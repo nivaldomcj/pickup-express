@@ -1,0 +1,92 @@
+# RE / port feasibility
+
+Goal: a native port playable on macOS, Linux and Windows (and maybe the web), with
+working internet multiplayer, in the style of the SkiFree port
+(`../skifree`: Rust + miniquad, REA + Ghidra, the player supplies the original files).
+
+Target build: the **PT-BR disc** (`Pickup.exe`, 2002-10-15), the most complete
+version (PUE2 engine, 5 towns, all cheats). Later: SV PUE1 and PUE2 as data variants.
+
+## What the binaries look like
+
+All built with **MSVC 6.0** (linker 6.0), C++, 32-bit x86, no packer.
+
+| Module | Size (.text) | Role |
+|---|---|---|
+| `Pickup.exe` | ~245 KB | Game logic: modes, AI, deliveries, menus, network, sound |
+| `Cc.dll` | ~297 KB | UDS engine ("Cc"): scene/BSP/portals, camera, rigid-body physics, collision, images/fonts |
+| `gtDirect3D8.dll` / `gtDirect3D.dll` / `gtSoftware.dll` / `gt3DFX.dll` | 12–40 KB each | Renderer plugins (D3D8 / D3D / DirectDraw software / Glide) |
+
+### Why this is favourable
+
+- **`Cc.dll` exports 1,125 C++ symbols with full mangled names**: classes, methods
+  and argument types for free (`CcRigidBody::ApplyImpulse`, `CcCamera::SetPosAndTracePortals`,
+  `PhSphere::GetBspCollision`, `GtImage::Convert(GT_FMT)`, `CcLoadedScene::GetNullByName`…).
+  `Pickup.exe` imports 153 of them, so every engine call site in the game is labelled.
+  This is far better than SkiFree, where every name had to be invented.
+- **Renderers are thin plugins** behind a `GtDevice` interface (`dllCreate/dllName/dllVer`
+  exports; `ProcessPoly`, `Blit*`, `Fill`, `Fog*`, clip window). One new backend
+  (miniquad/wgpu) replaces all four; no need to understand D3D8 itself.
+- Small code size overall (~550 KB of x86 across exe + engine).
+- Assets are on disc in UDS formats (`.gti` chunked container `GtIm`, `.ccf`, `.vcfg`,
+  `.spn`, `.lang`), with no archive or encryption. Music is plain CD-audio (already ripped).
+
+### Platform surface to replace (`Pickup.exe` imports)
+
+| API | Use | Port replacement |
+|---|---|---|
+| DINPUT (`DirectInputCreateA`) | Keyboard/joystick | miniquad / gilrs |
+| DSOUND | Sound effects | any audio crate |
+| WINMM `mciSendCommandA` + mixer | **CD-audio music** + volume | play the ripped tracks (OGG/FLAC) |
+| AVIFIL32 | AVI video playback (intros) | decode once at extract time, or skip |
+| WSOCK32 (socket, bind, sendto, recvfrom, setsockopt, gethostbyname…) | **LAN multiplayer** over UDP | see below |
+| SHELL32 `ShellExecuteA` | "Patrocinadores" opens sponsor URLs | open URL / no-op |
+| RPCRT4 `UuidCreate` | Player/session ID | uuid crate |
+
+## Multiplayer
+
+The original only speaks **UDP on a LAN** (sendto/recvfrom + setsockopt, which probably
+means broadcast discovery; "Conectar" lists the servers found). The official FAQ
+says internet play was never supported. Options, increasing in effort:
+
+1. **Wire-compatible LAN**: reimplement the same UDP protocol, so a port can play
+   against the original exe on a LAN. This is also how the port's netcode gets validated.
+2. **Internet play**: same protocol, plus direct IP join and a tiny relay/lobby
+   server instead of broadcast discovery. NAT traversal comes through the relay.
+3. Modern rollback/lockstep would mean redesigning the sim. Not needed for a
+   faithful port.
+
+## Main risks
+
+- **Physics fidelity**: the game uses the engine's rigid-body ODE solver (`CcODE::EulerODE`)
+  and BSP collision in floating point. Bit-exact replays like SkiFree's are harder:
+  x87 80-bit precision vs SSE/wasm f32/f64. Expect "faithful" not "bit-identical",
+  unless the arithmetic is matched carefully (a design decision to make early).
+- **Scope**: this is a 3D engine (BSP, portals, lighting, projectors) and several game
+  modes with AI drivers, roughly **10–20×** SkiFree's logic. It's doable in stages.
+- **Ground truth**: a Windows XP VM (or Wine with a dgVoodoo-like wrapper) is needed
+  to capture reference behaviour, as `vm-ground-truth.md` does in the SkiFree repo.
+- **Legal**: same model as SkiFree, with no game files in the repo and the user supplying
+  their disc. Unlike SkiFree, there's **no official free download**; see
+  [distribution.md](distribution.md).
+
+## Suggested milestones
+
+1. **Asset tools**: decode `.gti` (images/meshes?), the scene/town format, `.ccf`/`.vcfg`,
+   `.lang`. Build a viewer that renders a town with a free camera. *(Proves the engine
+   data model; no game logic yet.)*
+2. **Engine core**: port `Cc` scene + BSP/portal culling + renderer backend.
+3. **Driving**: port `CcRigidBody` / collision + vehicle model. Drive a car in a town.
+4. **Game logic**: Delivery Express (packages, fuel, money, environmental bonus, AI rivals),
+   then Thunder Race / Formula Express, menus, championship, cheats.
+5. **Audio**: SFX + CD tracks.
+6. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
+7. **Variants**: SV PUE1 / PUE2 data, web build.
+
+## Verdict
+
+**Plausible**, and better positioned than SkiFree in one key way: the engine's symbol
+names are exported. The hard parts are scope (a full 3D engine plus physics) and
+floating-point fidelity, not obfuscation or missing information. A town viewer
+(milestone 1) is a few sessions of work. A playable single-player Delivery Express
+is a substantial but realistic project.

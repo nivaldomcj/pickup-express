@@ -1,0 +1,12 @@
+# Original game files and everything derived from them — never committed.
+*.zip
+extracted/
+audio/
+.DS_Store
+
+# Personal progress board — local only
+TODO.md
+
+# Agent skills — installed locally from skills-lock.json, not vendored
+.agents/
+.claude/skills/
