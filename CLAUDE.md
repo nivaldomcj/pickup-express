@@ -37,9 +37,9 @@ Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 
 ## Tooling
 
-- RE: REA MCP (`rea`, local scope) with Ghidra 12.2 from Homebrew
-  (`GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`, JDK from
-  `/opt/homebrew/opt/openjdk`).
+- RE: REA MCP (`rea`, user scope in the agent profiles) with
+  Ghidra 12.2 from Homebrew (`GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`,
+  JDK from `/opt/homebrew/opt/openjdk`), plus REA's `reverse-engineer-anything` skill.
 - Ground truth: Windows XP VM in VMware on a separate x86 Windows 11 laptop.
   Reachable over the built-in VMware VNC (VNC MCP `@hrrrsn/mcp-vnc`) and SSH
   through VMware NAT port forwarding. The Mac's own XP VM is emulated and too
