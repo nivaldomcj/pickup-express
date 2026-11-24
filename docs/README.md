@@ -15,7 +15,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 ## Repo layout
 
 ```
-*.zip                     original downloads (git-ignored)
+originals/*.zip           original downloads (git-ignored)
 extracted/<zip-name>/     unpacked ZIPs, track1.iso, disc/ file tree (git-ignored)
 audio/<zip-name>/         ripped CD-audio tracks as WAV (git-ignored)
 tools/                    helper scripts (bin2iso, audio rip, audio compare)

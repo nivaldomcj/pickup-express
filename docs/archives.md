@@ -1,6 +1,7 @@
 # Source archives and discs
 
-Five ZIPs downloaded from the web. Each was extracted to `extracted/<zip-name>/`.
+Five ZIPs downloaded from the web, kept in `originals/` (git-ignored). Each was
+extracted to `extracted/<zip-name>/`.
 
 | ZIP | Contents | Identification |
 |---|---|---|
