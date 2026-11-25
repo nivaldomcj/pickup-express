@@ -1,0 +1,19 @@
+# XP VM helpers
+
+Small Win32 programs for the Windows XP ground-truth VM. They use no C runtime
+(Homebrew's mingw-w64 links against the UCRT, which XP doesn't have), only
+`kernel32`/`user32`/`winmm`, so the binaries run on XP SP3.
+
+| Program | What it does | Status |
+|---|---|---|
+| `mcicd.exe` | MCI CD check, the same API the game uses for music. `mcicd [X:]` lists tracks (type, length); `mcicd [X:] play N S` plays track N for S seconds and reports the position. Without `X:` it uses MCI's default CD device (the first CD drive), like the game. | in use (`c:\tools\mcicd.exe`) |
+| `timerres.exe` | Prints the timer resolution (`NtQueryTimerResolution`); `timerres set` requests 1 ms in-process first. | diagnostics |
+| `timer1ms.exe` | Holds the system timer at 1 ms while running. | **not used**: did not fix the VM audio (the cause was Hyper-V on the host) and would change the game's timing |
+
+Build on the Mac (`brew install mingw-w64`):
+
+```bash
+tools/xp/build.sh <outdir>
+```
+
+Copy to the VM with `tools/vm/xp.sh put <outdir>/mcicd.exe /C/tools/`.

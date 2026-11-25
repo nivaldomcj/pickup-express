@@ -14,6 +14,9 @@ __pycache__/
 # Personal progress board — local only
 TODO.md
 
+# XP VM access state (ssh known_hosts, askpass with the VM password) — local only
+/.vm/
+
 # Agent skills — installed locally from skills-lock.json, not vendored
 .agents/
 .claude/skills/
