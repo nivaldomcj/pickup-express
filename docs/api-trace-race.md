@@ -1,8 +1,8 @@
 # API trace: a Delivery Express race
 
 Recorded with API Monitor v2 on the XP VM, 2026-11-25, PT-BR install, renderer
-"Placa 3D aceleradora". The user drove a short Delivery Express race (~1–2 min);
-from the files loaded it was most likely in **Country** (inference).
+"Placa 3D aceleradora". The user drove a short Delivery Express race (~1–2 min)
+in **Country** (confirmed by the user; also matches the 622 files loaded from `Towns\Country`).
 
 Same API groups as [api-trace-menus.md](api-trace-menus.md) plus Windows System
 Information → Time. 107,205 calls. Raw files (git-ignored): `captures/apimon-race.apmx86`,

@@ -15,6 +15,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [game-install-and-first-run.md](game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
 | [api-trace-menus.md](api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
 | [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
+| [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
 ## Repo layout

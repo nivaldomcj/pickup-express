@@ -23,3 +23,6 @@ TODO.md
 
 # Raw traces from the XP VM (API Monitor, Process Monitor) — large, local paths
 /captures/
+
+# Decompiler output (derived from the game binaries) — never commit
+/analysis/
