@@ -16,6 +16,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [api-trace-menus.md](api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
 | [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
+| [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugin interface from `gtDirect3D.dll`: `GtDevice` vtable (49 slots), D3D7 usage, 2D/3D rendering model |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
