@@ -20,3 +20,6 @@ TODO.md
 # Agent skills — installed locally from skills-lock.json, not vendored
 .agents/
 .claude/skills/
+
+# Raw traces from the XP VM (API Monitor, Process Monitor) — large, local paths
+/captures/

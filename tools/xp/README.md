@@ -7,6 +7,7 @@ Small Win32 programs for the Windows XP ground-truth VM. They use no C runtime
 | Program | What it does | Status |
 |---|---|---|
 | `mcicd.exe` | MCI CD check, the same API the game uses for music. `mcicd [X:]` lists tracks (type, length); `mcicd [X:] play N S` plays track N for S seconds and reports the position. Without `X:` it uses MCI's default CD device (the first CD drive), like the game. | in use (`c:\tools\mcicd.exe`) |
+| `clipsave.exe` | `clipsave <file>` writes the clipboard's text as UTF-8 (GUI subsystem; run from the desktop session, not SSH). Used to export API Monitor's Summary rows. | in use (`c:\tools\clipsave.exe`) |
 | `timerres.exe` | Prints the timer resolution (`NtQueryTimerResolution`); `timerres set` requests 1 ms in-process first. | diagnostics |
 | `timer1ms.exe` | Holds the system timer at 1 ms while running. | **not used**: did not fix the VM audio (the cause was Hyper-V on the host) and would change the game's timing |
 
