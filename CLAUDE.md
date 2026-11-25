@@ -20,7 +20,10 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 - `originals/`: the user's own game ZIPs (git-ignored, never commit)
 - `extracted/<zip-name>/`: BIN/CUE, `track1.iso`, `disc/` file tree (git-ignored)
 - `audio/<zip-name>/`: ripped CD-audio WAVs (git-ignored)
-- `tools/`: our scripts (Python 3 standard library only, so far)
+- `tools/`: our scripts (Python 3 standard library only); the reference for formats
+- `src/formats/`, `src/viewer/`, `tests/`: the C++20 port (CMake + Ninja, SDL3,
+  OpenGL 3.3); build into `build/` (git-ignored). Programs take the disc path;
+  never bundle or commit game data or screenshots of it. See `docs/viewer.md`
 - `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
 
 Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.

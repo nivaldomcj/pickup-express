@@ -26,3 +26,7 @@ TODO.md
 
 # Decompiler output (derived from the game binaries) — never commit
 /analysis/
+
+# CMake build trees
+/build/
+/build-*/

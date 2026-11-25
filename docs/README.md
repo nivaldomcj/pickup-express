@@ -23,6 +23,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
+| [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
 ## Repo layout
@@ -34,6 +35,9 @@ audio/<zip-name>/         ripped CD-audio tracks as WAV (git-ignored)
 tools/                    helper scripts (bin2iso, audio rip, audio compare)
 tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
 tools/xp/                 small Win32 helpers built for the XP VM
+src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
+tests/                    pux-formats-check (parses every .gti/.ccf of a disc)
+build/                    CMake build tree (git-ignored)
 tools/re/                 static-analysis helpers (read game binaries by path, print only)
 .vm/                      VM access state: askpass, known_hosts (git-ignored)
 docs/                     these notes

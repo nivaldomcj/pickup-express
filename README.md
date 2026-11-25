@@ -55,6 +55,18 @@ drop-in replacements that run inside the original game, until everything is
 ours and builds natively. See `docs/stack-research.md` and
 `docs/re-feasibility.md`.
 
+## Town viewer (first code)
+
+Loads the towns straight from your extracted disc (nothing is bundled):
+
+```sh
+brew install cmake ninja sdl3
+cmake -S . -B build -G Ninja && cmake --build build
+./build/pux-viewer extracted/Pickup-Express_Win_PT-BR_CD/disc country
+```
+
+Controls and details: `docs/viewer.md`.
+
 ## Documentation
 
 | Doc | Content |
@@ -67,6 +79,8 @@ ours and builds natively. See `docs/stack-research.md` and
 | `docs/vm-ground-truth.md` | The Windows XP reference VM |
 | `docs/game-install-and-first-run.md` | What the installer and the first launch do |
 | `docs/dev-environment.md` | Mac-side tooling and how the VM is driven |
+| `docs/viewer.md` | The town viewer: build, controls, how it renders |
+| `docs/formats/` | File formats (`.gti`, `.ccf`, `.tcfg`, settings file) |
 
 ## Legal note
 
