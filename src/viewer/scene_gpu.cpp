@@ -156,6 +156,45 @@ SceneGpu::SceneGpu(const fs::path& disc_root, const fs::path& scene_path) {
     }
     tri_count_ = verts.size() / 3;
 
+    // Gameplay markers as coloured diamonds floating above each null
+    auto diamond = [&](const pux::ccf::Vec3& at, float r, const Vec3& colour) {
+        const Vec3 c{at[0], at[1] + 1.5f * r + 0.5f, -at[2]};
+        const Vec3 pts[6] = {{c[0], c[1] + 1.5f * r, c[2]}, {c[0], c[1] - 1.5f * r, c[2]},
+                             {c[0] + r, c[1], c[2]}, {c[0] - r, c[1], c[2]},
+                             {c[0], c[1], c[2] + r}, {c[0], c[1], c[2] - r}};
+        const int faces[8][3] = {{0, 2, 4}, {0, 4, 3}, {0, 3, 5}, {0, 5, 2},
+                                 {1, 4, 2}, {1, 3, 4}, {1, 5, 3}, {1, 2, 5}};
+        for (int f = 0; f < 8; ++f)
+            for (int k = 0; k < 3; ++k) {
+                GpuVertex gv{};
+                const Vec3& p = pts[faces[f][k]];
+                std::copy(p.begin(), p.end(), gv.pos);
+                const float shade = (f % 2) ? 0.75f : 1.0f;  // facets readable without lighting
+                for (int i = 0; i < 3; ++i) gv.colour[i] = to_byte(colour[i] * shade);
+                gv.colour[3] = 255;
+                verts.push_back(gv);
+            }
+    };
+    using MK = pux::ccf::MarkerKind;
+    markers_.first = uint32_t(verts.size());
+    for (const auto& n : scene.nulls) {
+        auto m = pux::ccf::marker(n);
+        if (!m || m->kind == MK::Ai) continue;
+        const Vec3 colour = m->kind == MK::Pickup ? Vec3{0.2f, 0.9f, 0.2f}
+                          : m->kind == MK::Drop   ? Vec3{0.95f, 0.2f, 0.15f}
+                          : m->kind == MK::Fuel   ? Vec3{1.0f, 0.85f, 0.1f}
+                                                  : Vec3{1.0f, 1.0f, 1.0f};  // spawn
+        diamond(n.srt.t, 1.8f, colour);
+        ++marker_count_;
+    }
+    markers_.count = uint32_t(verts.size()) - markers_.first;
+    ai_markers_.first = uint32_t(verts.size());
+    for (const auto& n : scene.nulls) {
+        auto m = pux::ccf::marker(n);
+        if (m && m->kind == MK::Ai) diamond(n.srt.t, 0.7f, Vec3{0.2f, 0.5f, 1.0f});
+    }
+    ai_markers_.count = uint32_t(verts.size()) - ai_markers_.first;
+
     program_ = link_program();
     u_mvp_ = gl::glGetUniformLocation(program_, "u_mvp");
     u_tex_ = gl::glGetUniformLocation(program_, "u_tex");
@@ -262,6 +301,11 @@ void SceneGpu::draw(const float* view_proj, const Vec3& eye, const DrawFlags& f)
             drawn_ += r.count / 3;
         }
     }
+    gl::glBindTexture(GL_TEXTURE_2D, white_);
+    gl::glUniform1i(u_has_tex_, 0);
+    if (f.markers && markers_.count) gl::glDrawArrays(GL_TRIANGLES, GLint(markers_.first), GLsizei(markers_.count));
+    if (f.ai_points && ai_markers_.count)
+        gl::glDrawArrays(GL_TRIANGLES, GLint(ai_markers_.first), GLsizei(ai_markers_.count));
     gl::glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     gl::glBindVertexArray(0);
 }

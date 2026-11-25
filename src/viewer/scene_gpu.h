@@ -20,6 +20,8 @@ struct DrawFlags {
     bool portals = false;      // draw portal polygons (normally invisible)
     bool lod = true;           // pick LOD by distance; off = most detailed only
     bool wireframe = false;
+    bool markers = true;       // pickup / drop / spawn / fuel points
+    bool ai_points = false;    // AI navigation points (AIP0)
 };
 
 class SceneGpu {
@@ -36,6 +38,7 @@ public:
     Vec3 bounds_min() const { return min_; }
     Vec3 bounds_max() const { return max_; }
     size_t triangles() const { return tri_count_; }
+    size_t marker_count() const { return marker_count_; }
     size_t last_drawn_triangles() const { return drawn_; }
     std::vector<std::string> warnings;
 
@@ -62,10 +65,11 @@ private:
     std::vector<std::filesystem::path> search_;
     std::map<std::string, Tex> textures_;
     std::vector<ObjectDraw> objects_;
+    Range markers_, ai_markers_;
     uint32_t vao_ = 0, vbo_ = 0, program_ = 0, white_ = 0;
     int u_mvp_ = -1, u_tex_ = -1, u_has_tex_ = -1, u_light_ = -1;
     Vec3 min_{}, max_{};
-    size_t tri_count_ = 0;
+    size_t tri_count_ = 0, marker_count_ = 0;
     mutable size_t drawn_ = 0;
 };
 

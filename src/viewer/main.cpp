@@ -232,7 +232,8 @@ int main(int argc, char** argv) {
             return false;
         }
         for (const auto& w : scene->warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
-        std::printf("%s: %zu triangles, loaded in %llu ms\n", scenes[i].string().c_str(), scene->triangles(),
+        std::printf("%s: %zu triangles, %zu markers, loaded in %llu ms\n", scenes[i].string().c_str(),
+                    scene->triangles(), scene->marker_count(),
                     static_cast<unsigned long long>(SDL_GetTicks() - t0));
         cam = overview(*scene);
         current = i;
@@ -240,12 +241,22 @@ int main(int argc, char** argv) {
     };
     if (!load(current)) return 1;
 
+    // PUX_VIEWER_FLAGS for --shot: letters toggle like the keys (e.g. "n" = AI points on)
+    viewer::DrawFlags flags;
+    if (const char* fl = SDL_getenv("PUX_VIEWER_FLAGS"))
+        for (const char* c = fl; *c; ++c) {
+            if (*c == 'l') flags.vertex_light = !flags.vertex_light;
+            if (*c == 'p') flags.portals = !flags.portals;
+            if (*c == 'o') flags.lod = !flags.lod;
+            if (*c == 'f') flags.wireframe = !flags.wireframe;
+            if (*c == 'm') flags.markers = !flags.markers;
+            if (*c == 'n') flags.ai_points = !flags.ai_points;
+        }
     if (shot_cam.size() == 5) {
         cam.eye = {shot_cam[0], shot_cam[1], -shot_cam[2]};  // game coordinates in, GL space here
         cam.yaw = shot_cam[3];
         cam.pitch = shot_cam[4];
     }
-    viewer::DrawFlags flags;
     bool running = true, mouse_look = false;
     Uint64 last = SDL_GetTicksNS(), fps_t0 = last;
     int frames = 0;
@@ -274,6 +285,8 @@ int main(int argc, char** argv) {
                         case SDLK_P: flags.portals = !flags.portals; break;
                         case SDLK_O: flags.lod = !flags.lod; break;
                         case SDLK_F: flags.wireframe = !flags.wireframe; break;
+                        case SDLK_M: flags.markers = !flags.markers; break;
+                        case SDLK_N: flags.ai_points = !flags.ai_points; break;
                         case SDLK_HOME: cam = overview(*scene); break;
                         case SDLK_PAGEDOWN: load((current + 1) % scenes.size()); break;
                         case SDLK_PAGEUP: load((current + scenes.size() - 1) % scenes.size()); break;

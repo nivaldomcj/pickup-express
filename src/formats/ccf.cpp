@@ -2,6 +2,7 @@
 // reference implementation is tools/ccf.py.
 #include "formats/ccf.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "formats/reader.h"
@@ -252,6 +253,37 @@ void light_body(Chunk& c, Node& n) {
 }
 
 }  // namespace
+
+std::optional<Marker> marker(const Node& n) {
+    const auto& d = n.data;
+    if (d.size() < 4) return std::nullopt;
+    const std::string magic(d.begin(), d.begin() + 4);
+    Marker m{};
+    if (magic == "PKP1") { m.kind = MarkerKind::Pickup; m.has_lists = true; }
+    else if (magic == "PKP0") m.kind = MarkerKind::Pickup;
+    else if (magic == "DRP0") { m.kind = MarkerKind::Drop; m.has_lists = true; }
+    else if (magic == "DRP1") m.kind = MarkerKind::Drop;  // its lists are ignored by the game
+    else if (magic == "SPWN") m.kind = MarkerKind::Spawn;
+    else if (magic == "FUEL") m.kind = MarkerKind::Fuel;
+    else if (magic == "AIP0") m.kind = MarkerKind::Ai;
+    else return std::nullopt;
+    if (m.has_lists) {
+        auto read_list = [&](size_t flag_at, bool& has, std::vector<std::string>& out) {
+            if (d.size() <= flag_at || !d[flag_at]) return;
+            has = true;
+            std::string cur;
+            for (size_t i = flag_at + 1; i < std::min(d.size(), flag_at + 257) && d[i]; ++i) {
+                const char c = char(d[i]);
+                if (c == '\r' || c == '\n') { if (!cur.empty()) out.push_back(cur); cur.clear(); }
+                else cur += c;
+            }
+            if (!cur.empty()) out.push_back(cur);
+        };
+        read_list(4, m.has_allow, m.allow);
+        read_list(0x105, m.has_deny, m.deny);
+    }
+    return m;
+}
 
 const Mesh* Scene::mesh_by_ref(uint32_t ref) const {
     for (const auto& m : meshes)

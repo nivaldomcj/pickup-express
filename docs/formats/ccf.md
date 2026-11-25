@@ -137,7 +137,7 @@ name `0xF010`, u32 ref, u32 *(ignored)*, u32 parent, SRT, then:
 - **null:** `0x4210` user data: u32 size + bytes (`CcNull+0x110/+0x114`). The game
   uses it for logic markers, identified by a 4-byte magic: `AIP0` 3,172,
   `DRP1` 448 (drop zones), `PKP1` 346 (pickup zones; text list of package names,
-  e.g. `philips\r\npolar\r\nheinz…`), `SPWN` 182, `FUEL` 62. Format not decoded yet.
+  e.g. `philips\r\npolar\r\nheinz…`), `SPWN` 182, `FUEL` 62: see [markers.md](markers.md).
 - **light:** any of:
 
 | Chunk | Contents |
@@ -219,4 +219,3 @@ Exports are game content: keep them out of the repo.
 - The 3-float rotation form (never used on the disc), the BSP node/polygon vectors,
   mesh flag A, `0xF0B0`/`0xF0B1`/`0xF0B2`, object flag, material `0x2140`/`0x2150`
   and light values: identify through `CcMaterial`, `CcLight`, `CcObject` uses.
-- Null user-data formats `AIP0`, `DRP1`, `PKP1`, `SPWN`, `FUEL` (read by `Pickup.exe`).

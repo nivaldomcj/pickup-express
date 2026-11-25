@@ -25,7 +25,8 @@ D=extracted/Pickup-Express_Win_PT-BR_CD/disc
 
 `--shot <png> [x y z yaw pitch]` renders a single frame (camera in game
 coordinates; yaw 0 looks along +z) and writes an uncompressed PNG: used to check
-rendering without a person at the screen. Screenshots are game content: keep them
+rendering without a person at the screen. `PUX_VIEWER_FLAGS` toggles options for
+it with the key letters, e.g. `PUX_VIEWER_FLAGS=n` (AI points on). Screenshots are game content: keep them
 out of the repo.
 
 ## Controls
@@ -42,6 +43,8 @@ out of the repo.
 | P | show portal polygons |
 | O | LOD by distance on/off (off = most detailed level only) |
 | F | wireframe |
+| M | gameplay markers: pickup green, drop red, spawn white, fuel yellow ([formats/markers.md](formats/markers.md)) |
+| N | AI navigation points (blue) |
 | Esc | quit |
 
 The window title shows the scene, drawn/total triangles and the frame rate.
@@ -89,5 +92,5 @@ and renders at the display rate on an M3 Max.
 - **Long brown "beams"** at roof height along Country's streets (probably cables or
   wires the original draws differently): to identify.
 - Backdrop (sky), lights and lens flares, projectors (shadows), room/portal culling.
-- Markers (`SPWN`, `PKP1`, `DRP1`, `FUEL`, `AIP0`) as overlays once their formats are known.
+- AI graph edges (needs the BSP line test, [formats/markers.md](formats/markers.md#ai-navigation-graph-built-at-load-time)).
 - Windows/Linux builds (code is portable; only macOS has been built so far).

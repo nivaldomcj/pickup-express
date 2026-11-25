@@ -25,6 +25,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
 | [formats/lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
+| [formats/markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |

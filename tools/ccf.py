@@ -4,6 +4,7 @@ usage:
   python3 -I tools/ccf.py summary <file-or-dir>...      # counts per file
   python3 -I tools/ccf.py verify <file-or-dir>...       # strict parse of every chunk
   python3 -I tools/ccf.py dump <file.ccf> [--max N]     # entities, readable
+  python3 -I tools/ccf.py markers <file-or-dir>...      # gameplay markers (null user data)
   python3 -I tools/ccf.py obj <file.ccf> <out-dir>      # OBJ + MTL + PNG textures
 
 Format: docs/formats/ccf.md. "CcFf", u32 0x98092901, then one chunk 0x0001.
@@ -357,6 +358,27 @@ def parse(path):
 
 # ---- commands ---------------------------------------------------------------
 
+MARKERS = {b"PKP1": "pickup", b"PKP0": "pickup (no lists)", b"DRP1": "drop", b"DRP0": "drop (lists)",
+           b"SPWN": "spawn", b"FUEL": "fuel", b"AIP0": "ai"}
+
+
+def marker(data):
+    """Null user data used by Pickup.exe (docs/formats/markers.md): magic (read
+    big-endian by the game), then for PKPx/DRPx two optional lists: u8 flag at 4,
+    char[256] at 5; u8 flag at 0x105, char[256] at 0x106 (CRLF-separated names).
+    Returns (kind, allow list, deny list) or None."""
+    if len(data) < 4 or data[:4] not in MARKERS:
+        return None
+    lists = []
+    for flag_at in (4, 0x105):
+        if len(data) > flag_at and data[flag_at]:
+            raw = data[flag_at + 1:flag_at + 257].split(b"\0")[0].decode("latin-1")
+            lists.append([x for x in raw.replace("\r", "\n").split("\n") if x])
+        else:
+            lists.append(None)
+    return MARKERS[data[:4]], lists[0], lists[1]
+
+
 def files(args):
     out = []
     for a in args:
@@ -489,6 +511,25 @@ def main(argv):
                   if k == "mesh" else e.get("data", b"")[:60])
         for k, e in s["instances"][:mx]:
             print("instance", k, {x: y for x, y in e.items() if x not in ("bsp", "data")}, e.get("data", b"")[:60])
+    elif len(argv) >= 2 and argv[0] == "markers":
+        for p in files(argv[1:]):
+            s = parse(p)
+            counts = collections.Counter()
+            rows = []
+            for k, e in s["instances"]:
+                m = marker(e.get("data", b"")) if k == "null" else None
+                if m:
+                    counts[m[0]] += 1
+                    rows.append((m, e))
+            anim = sum(1 for k, e in s["instances"] if k == "object" and e["name"][0][:6].upper() == "ANIMSF")
+            print(f"{p}: " + " ".join(f"{k}={v}" for k, v in sorted(counts.items())) + f" ANIMSF-objects={anim}")
+            if len(argv) == 2:
+                for (kind, allow, deny), e in rows:
+                    if kind == "ai":
+                        continue
+                    t = " ".join(f"{x:.1f}" for x in e["t"])
+                    extra = (f" allow={','.join(allow)}" if allow else "") + (f" deny={','.join(deny)}" if deny else "")
+                    print(f"  {kind:6} {e['name'][0]:20} ({t}){extra}")
     elif len(argv) == 3 and argv[0] == "obj":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         write_obj(parse(argv[1]), argv[2], argv[1])

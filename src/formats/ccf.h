@@ -111,6 +111,20 @@ struct Scene {
     const Material* material_by_ref(uint32_t ref) const;
 };
 
+// Gameplay markers: null user data read by Pickup.exe (docs/formats/markers.md)
+enum class MarkerKind { Pickup, Drop, Spawn, Fuel, Ai };
+
+struct Marker {
+    MarkerKind kind;
+    bool has_lists = false;           // PKP1 / DRP0 carry lists
+    std::vector<std::string> allow;   // list 1: packages accepted (empty + !has_allow = all)
+    std::vector<std::string> deny;    // list 2: packages refused
+    bool has_allow = false, has_deny = false;
+};
+
+// nullopt if the null carries no recognized marker block.
+std::optional<Marker> marker(const Node& null_instance);
+
 // Strict parse: every chunk must be consumed exactly (throws FormatError).
 Scene parse(std::span<const uint8_t> data, const std::string& where = "ccf");
 
