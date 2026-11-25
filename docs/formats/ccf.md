@@ -106,7 +106,7 @@ BSP Tree").
 | `0x2140` | `0xF030` colour 1, `0xF030` colour 2, f32 | colour 1 = 0.5 grey, 1.0 or 0.0; colour 2 mostly 1.0 |
 | `0x2150` | u8, u8, u32 | third value 0 or 3 (3 on wheel/window textures with alpha: probably `GT_ALPHA`) |
 | `0x2152` | u32, f32, f32 | not on the disc |
-| `0x2153` | u32, f32, f32, f32 | e.g. `(0, 1.0, 0.9, 0.0)` |
+| `0x2153` | u32 surface type (`None` 0, `Tree` 2, `Concrete` 10, `Water` 15), f32 friction, f32 energy absorption, f32 *(unknown, 0 or 2)* | compiled from the `.ccm` files ([ccm.md](ccm.md)); e.g. `(0, 1.0, 0.9, 0.0)` |
 
 ### `0x3100` mesh blueprint
 
@@ -217,7 +217,6 @@ Exports are game content: keep them out of the repo.
 ## Open
 
 - The 3-float rotation form (never used on the disc), the BSP node/polygon vectors,
-  mesh flag A, `0xF0B0`/`0xF0B1`/`0xF0B2`, object flag, material `0x2140`/`0x2150`/
-  `0x2153` and light values: identify through `CcMaterial`, `CcLight`, `CcObject` uses.
+  mesh flag A, `0xF0B0`/`0xF0B1`/`0xF0B2`, object flag, material `0x2140`/`0x2150`
+  and light values: identify through `CcMaterial`, `CcLight`, `CcObject` uses.
 - Null user-data formats `AIP0`, `DRP1`, `PKP1`, `SPWN`, `FUEL` (read by `Pickup.exe`).
-- `.ccm` files next to each town `.ccf` (not loaded by `LoadScene`).

@@ -19,8 +19,11 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
 | [engine-cc.md](engine-cc.md) | `Cc.dll`: 115 classes by subsystem, what the game imports, `GtDevice` base 2D path, `GT_FMT` pixel formats, `.gti` container, texture loading |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
+| [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
 | [formats/ccf.md](formats/ccf.md) | `.ccf` scenes: `CcFf` chunks, rooms/BSP, materials, mesh/null/light blueprints and instances, portals, LOD, transforms, load flags; parser/OBJ exporter `tools/ccf.py` |
+| [formats/ccm.md](formats/ccm.md) | `.ccm` surface materials (friction, absorption): exporter input, baked into `.ccf` chunk `0x2153` |
 | [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
+| [formats/lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
@@ -55,6 +58,8 @@ docs/sources/             the XP tools' download manifest
   MTL + PNG textures ([formats/ccf.md](formats/ccf.md)).
 - `tools/gti.py info|png|pngdir|verify` — reads `.gti` images, exports PNG, checks
   `CRC0` ([formats/gti.md](formats/gti.md)).
+- `tools/lang.py dump|check` — reads `.lang`; checks it against the exe's string table.
+- `tools/inventory.py types|compare|magic` — file types per disc, differences between discs.
 - `tools/pucfg.py <PickupExpress.cfg> [--raw OUT]` — decodes the game's settings/records
   file to JSON (or writes the decoded bytes).
 - `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`

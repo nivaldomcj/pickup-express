@@ -27,6 +27,8 @@ The data tracks are raw 2352-byte sectors, which 7-Zip can't open directly.
 
 ## Disc layout
 
+Full inventory and release-by-release differences: [disc-inventory.md](disc-inventory.md).
+
 Common to all versions:
 
 - `Pickup.exe` / `PickUp.exe` / `Pickup2.exe` — the game; `Setup.exe` + `autorun.inf` (`open=setup.exe`).
