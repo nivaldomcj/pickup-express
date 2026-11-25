@@ -37,10 +37,20 @@ state machine (below)
 | 2 | `FUN_00419f80` | `FUN_0041bc10` | menus? |
 | 3 | `FUN_0041aa20` | per mode (below) | in game |
 
-Game modes in state 3 (enter / per frame): 1 `FUN_00405ac0` / `FUN_00405bd0`,
-2 `FUN_00407550` / `FUN_00407610`, 3 `FUN_00406910` / `FUN_00406960`,
-4 `FUN_004052f0` / `FUN_00405370`. Presumably Delivery Express, Corrida Express,
-Formula Express and Thunder Race in some order — to map.
+Game mode `+0x2a0` in state 3 (enter / per frame), mapped through the town
+filter in `FUN_00419f80` (mode N requires the town's `.tcfg` flag N, see
+[formats/tcfg.md](formats/tcfg.md)) and the language file's string IDs:
+
+| Mode | Enter / per frame | Town variant | Name (PT-BR) | String ID / internal name |
+|---|---|---|---|---|
+| 1 | `FUN_00405ac0` / `FUN_00405bd0` | `-express` | Delivery Express | `STRING_EXPRESS_CONTEST` |
+| 2 | `FUN_00407550` / `FUN_00407610` | `-stunt` | Formula Express | `STRING_STUNT_RACE`, lock `Gamemode: Stuntrace` |
+| 3 | `FUN_00406910` / `FUN_00406960` | `-bomb` | Thunder Race | `STRING_HOT_GOODS`, lock `Gamemode: Hotgoods` |
+| 4 | `FUN_004052f0` / `FUN_00405370` | — | unknown | set from state 1 (`FUN_0041adc0`) before switching to state 2; perhaps the menu/attract scene — to confirm |
+
+Campeonato (`STRING_CHAMPIONSHIP`) and Corrida Express (`STRING_SINGLE_RACE`) are
+menu entries; how they map onto modes 1–3 is not traced yet. The language file's
+first key is `STRING_MOTOR_MANIA` (= "PickUp Express"), apparently the working title.
 
 ## Game clock and scheduler — `FUN_0041cdd0` (reset), `FUN_0041ceb0` (tick)
 
