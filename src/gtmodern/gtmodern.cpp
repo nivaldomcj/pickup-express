@@ -107,6 +107,9 @@ class GlDevice : public GtDevice {
   bool CreateContext();
   void PlaceWindow(bool fullscreen);
   void SetupViewport();
+  void ImageRect(int cw, int ch, int* x, int* y, int* w, int* h) const;
+  void Upscale();
+  void Pace();
   void Add(const GtVertex* v);
   void Flush();
 
@@ -118,6 +121,22 @@ class GlDevice : public GtDevice {
   GT_ALPHA alpha_ = GT_ALPHA_OPAQUE;
   GlTexture* texture_ = nullptr;
   GLuint screenTex_ = 0;  // WriteScreen
+  // Default: the frame is drawn at the game's resolution in the back buffer's
+  // bottom-left corner (native_), so every pixel is what gtDirect3D draws, then
+  // copied to presentTex_ and scaled to the window in Present.
+  // GTMODERN_HIRES=1 draws straight at window size instead (sharper 3D, but
+  // filtered 2D: seams at texture tile edges).
+  bool hires_ = false;
+  bool native_ = false;
+  GLuint presentTex_ = 0;
+  int presentW_ = 0, presentH_ = 0;
+  // Frame pacing: the original presents with Flip(DDFLIP_WAIT), i.e. vsync.
+  int vsync_ = 1;        // GTMODERN_VSYNC
+  int cap_ = 0;          // frame cap (GTMODERN_FPS, or 60 when vsync has no effect)
+  bool capAuto_ = true;  // no GTMODERN_FPS given
+  double tick_ = 0.0;               // seconds per QueryPerformanceCounter count
+  double next_ = 0.0, mark_ = 0.0;  // seconds (doubles: no 64-bit division helpers)
+  unsigned markFrame_ = 0, fps_ = 0;
   int count_ = 0;
   unsigned triangles_ = 0;
   // Diagnostics: per-frame counts (logged for the first frames and then every
@@ -271,11 +290,21 @@ bool GlDevice::CreateContext() {
   }
   Log("GL: %s | %s | %s\n", (const char*)glGetString(GL_VENDOR),
       (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+  const char* e = getenv("GTMODERN_VSYNC");
+  vsync_ = e ? atoi(e) : 1;
   typedef BOOL(WINAPI * SwapIntervalFn)(int);
-  if (auto swap = (SwapIntervalFn)wglGetProcAddress("wglSwapIntervalEXT")) {
-    const char* e = getenv("GTMODERN_VSYNC");
-    swap(e ? atoi(e) : 1);
-  }
+  if (auto swap = (SwapIntervalFn)wglGetProcAddress("wglSwapIntervalEXT"))
+    Log("vsync: wglSwapIntervalEXT(%d) %s\n", vsync_, swap(vsync_) ? "ok" : "failed");
+  else
+    Log("vsync: no wglSwapIntervalEXT\n");
+  e = getenv("GTMODERN_FPS");
+  capAuto_ = !e;
+  cap_ = e ? atoi(e) : 0;
+  int64_t freq = 0;
+  QueryPerformanceFrequency(&freq);
+  tick_ = freq > 0 ? 1.0 / (double)freq : 0.0;
+  e = getenv("GTMODERN_HIRES");
+  hires_ = e && e[0] == '1';
   return true;
 }
 
@@ -304,18 +333,36 @@ void GlDevice::PlaceWindow(bool fullscreen) {
                SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }
 
-// The game's w x h picture, scaled to fit the client area with its aspect.
-void GlDevice::SetupViewport() {
-  RECT c;
-  GetClientRect(window_, &c);
-  const int cw = c.right - c.left, ch = c.bottom - c.top;
-  if (cw <= 0 || ch <= 0 || width_ <= 0 || height_ <= 0) return;
+// Where the game's w x h picture goes in a cw x ch client area: as large as
+// fits with its aspect, centred.
+void GlDevice::ImageRect(int cw, int ch, int* x, int* y, int* w, int* h) const {
   int vw = cw, vh = cw * height_ / width_;
   if (vh > ch) {
     vh = ch;
     vw = ch * width_ / height_;
   }
-  glViewport((cw - vw) / 2, (ch - vh) / 2, vw, vh);
+  *x = (cw - vw) / 2;
+  *y = (ch - vh) / 2;
+  *w = vw;
+  *h = vh;
+}
+
+// Viewport and projection for the game's drawing: at game resolution in the
+// bottom-left corner (native_, scaled later by Upscale), or straight to the
+// letterboxed window area (GTMODERN_HIRES=1, or a window smaller than the mode).
+void GlDevice::SetupViewport() {
+  RECT c;
+  GetClientRect(window_, &c);
+  const int cw = c.right - c.left, ch = c.bottom - c.top;
+  if (cw <= 0 || ch <= 0 || width_ <= 0 || height_ <= 0) return;
+  native_ = !hires_ && cw >= width_ && ch >= height_;
+  if (native_) {
+    glViewport(0, 0, width_, height_);
+  } else {
+    int x, y, w, h;
+    ImageRect(cw, ch, &x, &y, &w, &h);
+    glViewport(x, y, w, h);
+  }
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
   // Screen pixels -> clip space. D3D7 puts pixel centres on integers, GL on
@@ -359,7 +406,9 @@ void GlDevice::Shutdown() {
   if (!rc_) return;
   FlushTextures();  // deletes every GtTexture while the context still exists
   if (screenTex_) glDeleteTextures(1, &screenTex_);
-  screenTex_ = 0;
+  if (presentTex_) glDeleteTextures(1, &presentTex_);
+  screenTex_ = presentTex_ = 0;
+  presentW_ = presentH_ = 0;
   wglMakeCurrent(nullptr, nullptr);
   wglDeleteContext(rc_);
   rc_ = nullptr;
@@ -382,11 +431,92 @@ void GlDevice::Present() {
   if (inBatch_) End();
   ++frame_;
   if (frame_ <= 3 || frame_ % 500 == 0)
-    Log("frame %u: %u batches, %u triangles, %u screen writes, GL error %u\n", frame_, batches_,
-        triangles_, writes_, glGetError());
+    Log("frame %u: %u batches, %u triangles, %u screen writes, %u fps, GL error %u\n", frame_,
+        batches_, triangles_, writes_, fps_, glGetError());
   DumpFrame();
+  if (native_) Upscale();
   SwapBuffers(dc_);
+  Pace();
+  if (native_) SetupViewport();  // back to the game's projection
   triangles_ = batches_ = writes_ = 0;
+}
+
+// Scale the frame drawn at game resolution (bottom-left corner of the back
+// buffer) to the window: copy it to a texture, clear, draw one quad.
+// GTMODERN_FILTER=nearest|linear; default nearest at whole-number scales.
+void GlDevice::Upscale() {
+  RECT c;
+  GetClientRect(window_, &c);
+  const int cw = c.right - c.left, ch = c.bottom - c.top;
+  if (!presentTex_) glGenTextures(1, &presentTex_);
+  glBindTexture(GL_TEXTURE_2D, presentTex_);
+  const int tw = NextPow2Min8(width_), th = NextPow2Min8(height_);
+  if (tw != presentW_ || th != presentH_) {
+    presentW_ = tw;
+    presentH_ = th;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, tw, th, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+  }
+  glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width_, height_);
+  int x, y, w, h;
+  ImageRect(cw, ch, &x, &y, &w, &h);
+  const char* e = getenv("GTMODERN_FILTER");
+  const bool nearest = e ? e[0] == 'n' : (w % width_ == 0 && h % height_ == 0);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
+  glViewport(0, 0, cw, ch);
+  glClear(GL_COLOR_BUFFER_BIT);  // letterbox bars, and the corner the frame was drawn in
+  glViewport(x, y, w, h);
+  glMatrixMode(GL_PROJECTION);
+  glLoadIdentity();
+  glOrtho(0.0, 1.0, 0.0, 1.0, -1.0, 1.0);
+  glMatrixMode(GL_MODELVIEW);
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_BLEND);
+  glEnable(GL_TEXTURE_2D);
+  glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+  texture_ = nullptr;
+  // GL texture rows start at the bottom, like the copied framebuffer rows.
+  const float su = (float)width_ / tw, sv = (float)height_ / th;
+  const float q[6][4] = {{0, 0, 0, 0}, {1, 0, su, 0}, {1, 1, su, sv},
+                         {0, 0, 0, 0}, {1, 1, su, sv}, {0, 1, 0, sv}};
+  for (int i = 0; i < 6; ++i) {
+    GlVertex& d = batch_[i];
+    d = {q[i][0], q[i][1], 0.0f, 1.0f, 255, 255, 255, 255, q[i][2], q[i][3]};
+  }
+  glDrawArrays(GL_TRIANGLES, 0, 6);
+  glEnable(GL_DEPTH_TEST);
+}
+
+// Measure the frame rate (fps_, every 120 frames). If vsync was asked for but
+// frames come faster than 90/s (e.g. VMware's driver ignores the swap interval),
+// cap at 60 like a vsync-locked display. GTMODERN_FPS=n sets the cap (0 = none).
+void GlDevice::Pace() {
+  if (tick_ <= 0.0) return;
+  int64_t count;
+  QueryPerformanceCounter(&count);
+  double now = (double)count * tick_;
+  if (frame_ - markFrame_ >= 120) {
+    if (mark_ > 0.0 && now > mark_) fps_ = (unsigned)(int)((double)(frame_ - markFrame_) / (now - mark_));
+    mark_ = now;
+    markFrame_ = frame_;
+    if (capAuto_ && !cap_ && vsync_ > 0 && fps_ > 90) {
+      cap_ = 60;
+      Log("vsync has no effect (%u fps): capping at 60 fps\n", fps_);
+    }
+  }
+  if (cap_ <= 0) return;
+  const double period = 1.0 / cap_;
+  next_ += period;
+  if (next_ < now - period) next_ = now;  // fell behind: don't try to catch up
+  for (;;) {
+    QueryPerformanceCounter(&count);
+    const double left = next_ - (double)count * tick_;
+    if (left <= 0.0) break;
+    Sleep(left > 0.016 ? 1 : 0);  // Sleep(1) can take a whole 15.6 ms timer tick
+  }
 }
 
 void GlDevice::DumpFrame() {
@@ -399,9 +529,10 @@ void GlDevice::DumpFrame() {
     if (*p == ',') ++p;
   }
   if (!want) return;
+  // The frame at game resolution (native_), else the whole client area.
   RECT c;
   GetClientRect(window_, &c);
-  const int w = c.right - c.left, h = c.bottom - c.top;
+  const int w = native_ ? width_ : c.right - c.left, h = native_ ? height_ : c.bottom - c.top;
   uint8_t* px = (uint8_t*)malloc((size_t)w * h * 4);
   if (!px) return;
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
@@ -566,11 +697,27 @@ bool GlDevice::WriteScreen(GtImage* image, int x, int y) {
   return true;
 }
 
-// Screenshots (Print Screen): the frame being drawn, at the game's resolution
-// (read from the viewport, nearest-pixel when the window is scaled).
+// Screenshots: gtDirect3D locks the primary surface, i.e. the last presented
+// frame. Native mode keeps exactly that frame in presentTex_; otherwise read
+// the back buffer (nearest pixel when the window is scaled).
 GtImage* GlDevice::ReadScreen(GtImage* into) {
   TRACE("ReadScreen %p\n", (void*)into);
   if (!rc_ || !into || width_ <= 0) return nullptr;
+  if (presentTex_ && !hires_) {
+    uint8_t* tex = (uint8_t*)malloc((size_t)presentW_ * presentH_ * 4);
+    if (!tex) return nullptr;
+    glBindTexture(GL_TEXTURE_2D, presentTex_);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_BGRA, GL_UNSIGNED_BYTE, tex);
+    if (texture_) glBindTexture(GL_TEXTURE_2D, texture_->gl_);  // in case a batch is open
+    into->Create(width_, height_, GT_FMT_ARGB8888);
+    uint8_t* dst = (uint8_t*)into->GetImagePtr(0);
+    const int pitch = into->GetPitch(0);
+    for (int y = 0; y < height_; ++y)  // texture rows are bottom-up
+      memcpy(dst + y * pitch, tex + (size_t)(height_ - 1 - y) * presentW_ * 4, (size_t)width_ * 4);
+    free(tex);
+    return into;
+  }
   RECT c;
   GetClientRect(window_, &c);
   const int cw = c.right - c.left, ch = c.bottom - c.top;

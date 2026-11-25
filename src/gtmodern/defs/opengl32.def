@@ -31,6 +31,8 @@ EXPORTS
   glColorPointer@16
   glTexCoordPointer@16
   glDrawArrays@12
+  glCopyTexSubImage2D@32
+  glGetTexImage@20
   glReadPixels@28
   glReadBuffer@4
   glGetString@4

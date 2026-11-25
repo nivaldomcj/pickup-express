@@ -5,10 +5,13 @@ the **original** `Pickup.exe` + `Cc.dll` can run windowed on modern Windows and 
 Wine without DirectX 7. Interface: [renderer-plugin.md](renderer-plugin.md). Code:
 `src/gtmodern/`.
 
-Status (2026-11-25): builds, matches the original plugin's ABI slot for slot, loads
-in the real game under Wine and draws the first frame; the game then crashes under
-Wine on this Mac for a reason that also hits the original renderers (see
-[Wine on macOS](#wine-on-macos-apple-silicon)). Not yet run on Windows.
+Status (2026-11-25): builds, matches the original plugin's ABI slot for slot, and
+**runs the game on Windows XP** (the ground-truth VM, VMware's OpenGL driver): menus,
+a full race, the pause overlay, quitting, with no GL errors and frames that match
+`gtDirect3D` (see [Windows XP VM](#windows-xp-vm-ground-truth)). Under Wine on this
+Mac the game crashes while loading, with the original renderers too (see
+[Wine on macOS](#wine-on-macos-apple-silicon)); not pursued, since the end goal is a
+native port.
 
 ## Build
 
@@ -94,12 +97,31 @@ Windows driver and in Wine.
 | Filtering | trilinear, repeat | same |
 | Clear | colour 0, z 1 | same |
 | Full-screen images (`WriteScreen`) | uploaded to a texture and drawn 1:1 | `SetSurfaceDesc` + `Blt` |
-| Screenshots (`ReadScreen`) | reads the back buffer at game resolution | locks the primary surface |
+| Output | drawn at the game's resolution, then scaled to the window (below) | flips a 640×480 fullscreen surface |
+| Screenshots (`ReadScreen`) | the last presented frame (kept in a texture) | locks the primary surface (= the last presented frame) |
 | `Activate` / `Deactivate` | nothing to do (GL keeps its resources) | rebuild / free the surfaces |
 
 **Window.** Windowed: the client area becomes mode size × `GTMODERN_SCALE` (default 2).
 "Fullscreen": a borderless window over the monitor, no display mode change. The
 picture is scaled to the window, keeping its aspect.
+
+**Native resolution, then scale.** Each frame is drawn at the game's resolution
+(640×480) in the bottom-left corner of the back buffer, so every pixel is the one
+`gtDirect3D` draws; `Present` copies it to a texture (`glCopyTexSubImage2D`, plain
+GL 1.1) and draws it scaled to the window, nearest-pixel at whole-number scales,
+bilinear otherwise. Drawing straight at window size (`GTMODERN_HIRES=1`) gives sharper
+3D but is not faithful in 2D: the menus are built from 256-texel tiles and font
+glyphs packed in textures, and bilinear filtering at a non-1:1 scale pulls in texels
+across tile and glyph edges (seen on XP: a dark seam at x = 256 in the menu banner,
+specks after "Iniciar" and "Voltar"). At 1:1 with the U/V 0.5 correction, sampling
+hits texel centres and nothing bleeds, as in the original.
+
+**Frame pacing.** The original presents with `Flip(DDFLIP_WAIT)`, i.e. once per
+vsync. The plugin asks for `wglSwapIntervalEXT(1)` and measures the frame rate every
+120 frames; if it is still above 90 fps (the driver ignores the swap interval, as
+VMware's does), it caps at 60 fps with `Sleep` and a short spin. Physics is a fixed
+100 Hz step ([engine-timing.md](engine-timing.md)), so the frame rate does not change
+gameplay; uncapped, the menu ran at ~450–750 fps in the VM.
 
 ## Running
 
@@ -109,11 +131,49 @@ Put `gtModern.dll` next to `Pickup.exe` and start `Pickup.exe -driver gtModern`
 | Variable | Effect |
 |---|---|
 | `GTMODERN_SCALE=n` | window scale in windowed mode (default 2) |
+| `GTMODERN_HIRES=1` | draw at window size instead of game resolution + scale |
+| `GTMODERN_FILTER=nearest\|linear` | scaling filter (default: nearest at whole-number scales) |
 | `GTMODERN_VSYNC=0` | no vsync (default on) |
+| `GTMODERN_FPS=n` | frame cap, 0 = none (default: 60 only if vsync has no effect) |
 | `GTMODERN_LOG=0` | no `gtModern.log` (written next to the game) |
 | `GTMODERN_TRACE=n` | log the first n plugin calls (not per vertex) |
-| `GTMODERN_SHOT=30,200` | write those frames as `gtModern-NNNN.tga` |
+| `GTMODERN_SHOT=30,200` | write those frames as `gtModern-NNNN.tga` (game resolution) |
 | `GTMODERN_CRASHLOG=1` | log faults (code, address, registers, x87 state, stack) |
+
+## Windows XP VM (ground truth)
+
+Run on 2026-11-25 in the XP VM ([vm-ground-truth.md](vm-ground-truth.md)): VMware SVGA
+II with 3D on; its OpenGL driver is `vmwogl32.dll` (VMware Tools, 2016), registered under
+`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\vmx_fb`, reporting
+"VMware, Inc. | Gallium 0.4 on SVGA3D | 2.1 Mesa 10.0". `gtModern.dll` copied next to
+the installed game; started from the desktop (not over SSH) with a batch file:
+
+```bat
+cd /d "C:\Program Files\Addgames\Pickup Express"
+set GTMODERN_CRASHLOG=1
+set GTMODERN_SHOT=1,60,300,900,1500,2500
+start "" Pickup.exe -driver gtModern
+```
+
+Results:
+
+- Main menu → Um Jogador → Delivery Express → Corrida Express → Iniciar: the race runs
+  (town, road, trees and portraits with alpha, HUD dials, timer); Esc shows the pause
+  menu blended over the scene; "Abortar o game" back to the menus; "Finalizar Game" →
+  Gugu Games screen → Sair. `Shutdown` logged, process gone, no exceptions, `glGetError`
+  0 throughout. Race: ~250–270 batches, ~800–1170 triangles per frame.
+- The game asks for `SetMode(640, 480, fullscreen)`; the plugin covers the 1024×768
+  desktop with a borderless window (×1.6).
+- First version (drawing at window size) showed the tile seam and glyph specks
+  described above; fixed by drawing at game resolution.
+- vsync: `wglSwapIntervalEXT(1)` returns success but has no effect (453 fps measured);
+  the 60 fps cap engages and holds 56–60 fps in menus and race.
+- Comparison with `gtDirect3D` (same main menu): our 640×480 frame dump against a VNC
+  capture of `gtDirect3D` (JPEG): best alignment at offset (0, 0), mean difference 3.8/255,
+  per-channel bias under 3 levels; the remaining differences are JPEG edge noise. A
+  lossless reference is still to do: the game's Print Screen screenshot (`ReadScreen` →
+  `ScreenShots\image%03d.tga`) did not trigger from a VNC Print key, in the menu or
+  in the race.
 
 ## Wine on macOS (Apple Silicon)
 
@@ -160,8 +220,11 @@ XP VM, if its virtual GPU has OpenGL) is the other way to test the plugin itself
 
 ## Open
 
-- Run on Windows; compare frames with `gtDirect3D` (`GTMODERN_SHOT` vs. screenshots).
-- The Wine/Rosetta crash above.
+- A lossless `gtDirect3D` reference frame for a pixel-exact comparison (the game's own
+  screenshot key, or a capture tool in the VM), and a run on a real Windows GPU.
+- `ReadScreen` in game (the screenshot key) not exercised yet.
+- The Wine/Rosetta crash above: not pursued (a Wine/Rosetta matter, and the end goal
+  is a native port).
 - `CreateTexture` (`$Internal` textures): written from the D3D code, never seen called.
 - Fog (inherited from `Cc.dll`, which only stores the values; the game seems not to use fog).
 - `GT_FMT` of `GetScreenFormat`: ARGB8888 here; `gtDirect3D` returns the primary

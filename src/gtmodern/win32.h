@@ -52,6 +52,9 @@ enum : DWORD {
 WIN_IMPORT void WINAPI OutputDebugStringA(const char*);
 WIN_IMPORT DWORD WINAPI GetModuleFileNameA(HMODULE, char*, DWORD);
 WIN_IMPORT void* WINAPI AddVectoredExceptionHandler(unsigned long first, void* handler);
+WIN_IMPORT BOOL WINAPI QueryPerformanceCounter(int64_t*);
+WIN_IMPORT BOOL WINAPI QueryPerformanceFrequency(int64_t*);
+WIN_IMPORT void WINAPI Sleep(DWORD ms);
 // user32
 WIN_IMPORT HDC WINAPI GetDC(HWND);
 WIN_IMPORT int WINAPI ReleaseDC(HWND, HDC);
@@ -138,6 +141,9 @@ WIN_IMPORT void WINAPI glVertexPointer(GLint, GLenum, GLsizei, const void*);
 WIN_IMPORT void WINAPI glColorPointer(GLint, GLenum, GLsizei, const void*);
 WIN_IMPORT void WINAPI glTexCoordPointer(GLint, GLenum, GLsizei, const void*);
 WIN_IMPORT void WINAPI glDrawArrays(GLenum, GLint, GLsizei);
+WIN_IMPORT void WINAPI glCopyTexSubImage2D(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei,
+                                           GLsizei);
+WIN_IMPORT void WINAPI glGetTexImage(GLenum, GLint, GLenum, GLenum, void*);
 WIN_IMPORT void WINAPI glReadPixels(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*);
 WIN_IMPORT void WINAPI glReadBuffer(GLenum);
 WIN_IMPORT const GLubyte* WINAPI glGetString(GLenum);

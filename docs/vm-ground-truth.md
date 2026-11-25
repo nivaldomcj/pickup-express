@@ -62,6 +62,7 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 | Security | XP firewall on, no antivirus (it would flag debuggers and drop-in DLLs), Automatic Updates off |
 | CPU / RAM | 1 socket × 4 cores, 4 GB |
 | Display | VMware SVGA II, 3D acceleration on (DirectDraw/Direct3D enabled in dxdiag; "AGP texture acceleration: not available" is normal), 1024×768 32-bit, Autofit Guest off |
+| OpenGL | VMware Tools' `vmwogl32.dll` (2016): "Gallium 0.4 on SVGA3D", OpenGL 2.1 Mesa 10.0. `wglSwapIntervalEXT` is accepted but ignored (no vsync). Used by `gtModern.dll` ([gtmodern.md](gtmodern.md)) |
 | Look | Windows Classic theme, black background, font smoothing off (crisper VNC screenshots, ~14–30 KB each) |
 | Sound | Creative AudioPCI (ES1371) — VMware's virtual card with XP's built-in WDM driver 5.2.3633 |
 | DirectX | XP's built-in 9.0c. The game only imports DirectDraw, Direct3D 7/8, DirectInput and DirectSound, so no redistributable is needed. The game installer's own DirectX 8.1 update is declined. |
@@ -108,7 +109,7 @@ are kept in `c:\tools\dl`. Sources and SHA-256 were recorded when downloaded.
 | Dependency Walker | 2.2.6000 | `c:\tools\depends` | |
 | API Monitor | v2 Alpha-r13 | `C:\Program Files\rohitab.com\API Monitor` | use `apimonitor-x86.exe` |
 | Virtual CloneDrive | 5.5.3.0 | `C:\Program Files\Elaborate Bytes\VirtualCloneDrive` | Signed (Elaborate Bytes); XP shows a "not Windows Logo tested" driver prompt. Mounts CloneCD `.ccd/.img/.sub` **with audio tracks**. CLI: `vcdmount.exe /d=0 <image.ccd>` |
-| Our helpers | — | `c:\tools` | `mcicd.exe` (MCI CD check), `clipsave.exe` (clipboard text → UTF-8 file), `get.vbs` (HTTP download). Source in `tools/xp/`, `tools/vm/`. |
+| Our helpers | — | `c:\tools` | `mcicd.exe` (MCI CD check), `clipsave.exe` (clipboard text → UTF-8 file), `get.vbs` (HTTP download). Source in `tools/xp/`, `tools/vm/`. `gtmodern.bat` / `gtd3d.bat` start the game with `-driver gtModern` / `gtDirect3D` (contents in [gtmodern.md](gtmodern.md#windows-xp-vm-ground-truth)). |
 
 Bitvise's Control Panel was removed from logon (HKCU `Run` value
 "Persistent BvSshServer Control Panel"), so its connection popups don't cover the
