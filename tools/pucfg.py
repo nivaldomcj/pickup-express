@@ -1,0 +1,96 @@
+"""Decode (and re-encode) PickupExpress.cfg, the PT-BR PickUp Express settings/records file.
+
+Format and encoding: docs/formats/pickupexpress-cfg.md.
+
+    python3 -I tools/pucfg.py <PickupExpress.cfg>            # print as JSON
+    python3 -I tools/pucfg.py <PickupExpress.cfg> --raw OUT  # write the decoded bytes
+"""
+import json
+import struct
+import sys
+
+HEADER = 0x94
+TABLE = 356      # records table: level name + 6 entries
+TABLE_HEAD = 20
+ENTRY = 56
+LOCK = 64
+
+
+def xor_block(buf, file_size):
+    """Each block is XORed with a key that starts at the file size's low byte and
+    grows by the number of bytes left after each byte. The same call encodes and decodes."""
+    out = bytearray(buf)
+    key = file_size & 0xFF
+    left = len(buf)
+    for i in range(len(out)):
+        out[i] ^= key
+        left -= 1
+        key = (key + left) & 0xFF
+    return out
+
+
+def cstr(b):
+    return b.split(b'\0', 1)[0].decode('latin-1')
+
+
+def decode(data):
+    n = len(data)
+    if n < HEADER:
+        raise ValueError(f'file too short ({n} bytes)')
+    h = xor_block(data[:HEADER], n)
+    if h[:4] != b'PCF3':
+        raise ValueError(f'bad magic {bytes(h[:4])!r}')
+    tables, locks = struct.unpack_from('<ii', h, 0x7C)
+    expected = HEADER + tables * TABLE + locks * LOCK
+    if expected != n:
+        raise ValueError(f'size {n} != header-declared {expected} ({tables} tables, {locks} locks)')
+    out = {
+        'player': {'name': cstr(h[0x04:0x14]), 'character': cstr(h[0x14:0x24]),
+                   'car': cstr(h[0x24:0x34]), 'field_0x34': cstr(h[0x34:0x44])},
+        'player2': {'name': cstr(h[0x45:0x58]), 'character': cstr(h[0x5C:0x6C]),
+                    'car': cstr(h[0x6C:0x7C])},
+        'field_0x84': struct.unpack_from('<i', h, 0x84)[0],
+        'volume_0x88': struct.unpack_from('<f', h, 0x88)[0],
+        'volume_0x8c': struct.unpack_from('<f', h, 0x8C)[0],
+        'records': [],
+        'locked': [],
+    }
+    off = HEADER
+    for _ in range(tables):
+        t = xor_block(data[off:off + TABLE], n)
+        off += TABLE
+        rows = []
+        for e in range(6):
+            s = t[TABLE_HEAD + e * ENTRY:TABLE_HEAD + (e + 1) * ENTRY]
+            rows.append({'name': cstr(s[0:16]), 'character': cstr(s[16:32]), 'car': cstr(s[32:48]),
+                         'points': struct.unpack_from('<i', s, 48)[0],
+                         'field_52': struct.unpack_from('<i', s, 52)[0]})
+        out['records'].append({'level': cstr(t[0:16]), 'entries': rows})
+    for _ in range(locks):
+        out['locked'].append(cstr(xor_block(data[off:off + LOCK], n)))
+        off += LOCK
+    return out
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    data = open(argv[1], 'rb').read()
+    if len(argv) == 4 and argv[2] == '--raw':
+        n = len(data)
+        h = xor_block(data[:HEADER], n)
+        tables, locks = struct.unpack_from('<ii', h, 0x7C)
+        raw = bytearray(h)
+        off = HEADER
+        for size in [TABLE] * tables + [LOCK] * locks:
+            raw += xor_block(data[off:off + size], n)
+            off += size
+        open(argv[3], 'wb').write(raw)
+        return 0
+    print(json.dumps(decode(data), indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

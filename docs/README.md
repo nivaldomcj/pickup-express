@@ -16,6 +16,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [api-trace-menus.md](api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
 | [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
+| [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
 ## Repo layout
@@ -39,6 +40,8 @@ docs/sources/             the XP tools' download manifest
 - `tools/rip.py <cue> <outdir>` — rips every AUDIO track from a cue/bin to WAV via ffmpeg.
 - `tools/cmp.py <ref.wav> <other.wav>...` — finds the sample offset between two rips
   and checks if the aligned audio is identical.
+- `tools/pucfg.py <PickupExpress.cfg> [--raw OUT]` — decodes the game's settings/records
+  file to JSON (or writes the decoded bytes).
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
 - `tools/vm/get.vbs` — HTTP download on XP; `tools/vm/mkshortcuts.vbs` — desktop
   shortcuts for the installed tools.
