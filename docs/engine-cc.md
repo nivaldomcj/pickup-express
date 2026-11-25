@@ -24,7 +24,7 @@ recovered with `tools/re/gtdevice.py vftable`) and 5 free functions. Inventory:
 | Sprites | `CcSprite`, `CcSpriteTemplate`, `CcTempSprite` | |
 | Camera / rendering | `CcCamera` (`Render`, `RenderRoom`, `SetFov`, `SetWindow`, `SetDevice`), `CcCameraData`, `CcRenderList`, `CcObjPolygon`, `CcObjVertex`, `CcLinkSort`, `CcSortObject` | |
 | Polygon pipeline | `CcPolyProcess`, `CcPolyVertex` (`Project`), `CcClippingRect`, `CcClippingShape`, `CcDistClip`, `CcScreenClip`, `CcShapeBuilder`, `CcRectBuilder`, `CcPolyCounter`, `CcPolyPaint*` | clip/project chain ending in `GtDevice::ProcessPoly`; `CcPolyPaint*` look like software painters |
-| Loading | `CcLoadedScene` (`Get*ByName`/`ByReference`), `CcLoaded*` (Room, Object, Mesh, Light, Material, Null, Blueprint, Entity), `CcChunkReadStream`/`CcChunkWriteStream`, `CcRead/WriteHeaderData` | **chunked file format** (`OpenChunk`, `ChunkLen`, `ChunksLeft`): likely the `.ccf` scenes, to confirm |
+| Loading | `CcLoadedScene` (`Get*ByName`/`ByReference`), `CcLoaded*` (Room, Object, Mesh, Light, Material, Null, Blueprint, Entity), `CcChunkReadStream`/`CcChunkWriteStream`, `CcRead/WriteHeaderData` | chunked `.ccf` scenes, read by `CcRoom::LoadScene`: [formats/ccf.md](formats/ccf.md) |
 | Physics | `PhWorld`, `PhMesh`, `PhOBB`, `PhSphere`, `PhLine`, `PhPoint`, `PhEdge`, `PhPoly`, `PhCollided*`, `CcRigidBody`, `CcODE` (`EulerODE`, `RungeODE`), `CcConstraint`, `CcConstraintPlane` | collision against BSP/portal BSP; rigid bodies integrated by Euler or Runge-Kutta |
 | Graphics layer | `GtDevice`, `GtImage` (63), `GtTexture`, `GtTextureGroup`, `GtTextureReference`, `GtTexturePath`, `GtTga`, `GtPict`, `GtFont`, `GtFontChar`, `GtVertex`, `GtMaterial` | see below |
 | Utilities | `CcName`, `CcString`, `CcCallback`, `CcListVertex`, `CcCS*` | |
@@ -130,7 +130,6 @@ bit-count arguments 12 / 16; inferred), so original D3D textures were usually 8-
 
 ## Open
 
-- Is `CcChunkReadStream` the `.ccf` reader? (`CcLoadedScene`, `CcRoom::LoadScene`.)
 - Camera → room/portal rendering path (`CcCamera::Render`), sorting, projectors.
 - Physics: `CcRigidBody` + `CcODE` integration, `PhOBB`/`PhSphere` collision (needed
   for the 100 Hz simulation in [engine-timing.md](engine-timing.md)).
