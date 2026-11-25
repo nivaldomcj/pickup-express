@@ -45,6 +45,7 @@ out of the repo.
 | F | wireframe |
 | M | gameplay markers: pickup green, drop red, spawn white, fuel yellow ([formats/markers.md](formats/markers.md)) |
 | N | AI navigation points (blue) |
+| H | HUD on/off (scene, triangles, fps, toggles), drawn with the game's `font150` ([formats/fnt.md](formats/fnt.md)) |
 | Esc | quit |
 
 The window title shows the scene, drawn/total triangles and the frame rate.
@@ -55,10 +56,12 @@ The window title shows the scene, drawn/total triangles and the frame rate.
 |---|---|
 | `src/formats/gti.*` | `.gti` reader ([formats/gti.md](formats/gti.md)), RGBA decode, `CRC0` |
 | `src/formats/ccf.*` | strict `.ccf` reader ([formats/ccf.md](formats/ccf.md)), same read order as `CcRoom::LoadScene` |
+| `src/formats/fnt.*` | `.fnt` reader and `GtFont::Print`-style layout ([formats/fnt.md](formats/fnt.md)) |
 | `src/formats/files.*` | file reading; case- and accent-insensitive lookup (Latin-1 names in `.ccf`, NFD names on macOS, `textures` vs `Textures`) |
 | `tests/formats_check.cpp` | `pux-formats-check`: the C++ counterpart of `tools/gti.py verify` + `tools/ccf.py verify` |
 | `src/viewer/gl.*` | OpenGL 3.3 loader through `SDL_GL_GetProcAddress` (no vendored loader) |
 | `src/viewer/scene_gpu.*` | scene → one vertex buffer, draw ranges per object and texture, textures with mipmaps |
+| `src/viewer/hud.*` | HUD text: alpha-blended glyph quads, scaled by whole steps of the original 640×480 |
 | `src/viewer/main.cpp` | window, camera, input, `--shot` |
 
 The Python tools in `tools/` stay the reference; `pux-formats-check` must agree

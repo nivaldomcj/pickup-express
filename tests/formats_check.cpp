@@ -1,6 +1,6 @@
 // Parses every .gti and .ccf under a directory (the player's extracted disc)
 // and checks CRC0 and texture lookups, like tools/gti.py verify and
-// tools/ccf.py verify. Exit code 1 on any failure.
+// tools/ccf.py verify, and every .fnt's glyphs against its textures. Exit code 1 on any failure.
 //
 // usage: pux-formats-check <disc-dir>
 #include <cstdio>
@@ -10,6 +10,7 @@
 
 #include "formats/ccf.h"
 #include "formats/files.h"
+#include "formats/fnt.h"
 #include "formats/gti.h"
 #include "formats/reader.h"
 
@@ -25,7 +26,8 @@ int main(int argc, char** argv) {
     size_t ccf_ok = 0, ccf_bad = 0, tex_total = 0, tex_missing = 0;
     std::map<std::string, size_t> totals;
 
-    std::vector<fs::path> ccfs;
+    std::vector<fs::path> ccfs, fnts;
+    size_t fnt_ok = 0, fnt_bad = 0;
     for (const auto& e : fs::recursive_directory_iterator(root)) {
         if (!e.is_regular_file()) continue;
         std::string ext = pux::name_key_utf8(e.path().extension().string());
@@ -39,6 +41,8 @@ int main(int argc, char** argv) {
                 else { ++crc_bad; std::printf("CRC0 mismatch: %s\n", e.path().string().c_str()); }
             } else if (ext == ".ccf") {
                 ccfs.push_back(e.path());
+            } else if (ext == ".fnt") {
+                fnts.push_back(e.path());
             }
         } catch (const pux::FormatError& err) {
             ++gti_bad;
@@ -81,10 +85,34 @@ int main(int argc, char** argv) {
             std::printf("ERROR %s\n", err.what());
         }
     }
+    // fonts: every glyph's texture must exist next to the .fnt and hold the glyph rectangle
+    for (const auto& p : fnts) {
+        const auto font = pux::fnt::parse(pux::read_file(p));
+        bool ok = font.count() > 0;
+        std::map<std::string, std::pair<uint32_t, uint32_t>> sizes;
+        for (const auto& g : font.glyphs) {
+            if (!g) continue;
+            if (!sizes.count(g->texture)) {
+                auto tf = pux::find_in_dir(p.parent_path(), g->texture + ".gti");
+                std::pair<uint32_t, uint32_t> wh{0, 0};
+                if (tf) {
+                    auto gf = pux::gti::parse(pux::read_file(*tf), tf->string().c_str());
+                    if (auto* im = pux::gti::pick(gf)) wh = {im->width, im->height};
+                }
+                sizes[g->texture] = wh;
+            }
+            const auto [w, h] = sizes[g->texture];
+            if (g->x < 0 || g->y < 0 || uint32_t(g->x + g->w) > w || uint32_t(g->y + g->h) > h) ok = false;
+        }
+        if (ok) ++fnt_ok;
+        else { ++fnt_bad; std::printf("font problem: %s\n", p.string().c_str()); }
+        totals["glyphs"] += font.count();
+    }
+    std::printf("fnt: %zu ok, %zu failed\n", fnt_ok, fnt_bad);
     std::printf("gti: %zu ok, %zu failed; CRC0 %zu match, %zu mismatch, %zu absent\n", gti_ok, gti_bad,
                 crc_ok, crc_bad, crc_none);
     std::printf("ccf: %zu ok, %zu failed; textures %zu, missing %zu\n", ccf_ok, ccf_bad, tex_total,
                 tex_missing);
     for (const auto& [k, v] : totals) std::printf("  %s: %zu\n", k.c_str(), v);
-    return (gti_bad || ccf_bad || tex_missing) ? 1 : 0;
+    return (gti_bad || ccf_bad || tex_missing || fnt_bad) ? 1 : 0;
 }

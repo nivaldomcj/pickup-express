@@ -22,6 +22,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
 | [formats/ccf.md](formats/ccf.md) | `.ccf` scenes: `CcFf` chunks, rooms/BSP, materials, mesh/null/light blueprints and instances, portals, LOD, transforms, load flags; parser/OBJ exporter `tools/ccf.py` |
 | [formats/ccm.md](formats/ccm.md) | `.ccm` surface materials (friction, absorption): exporter input, baked into `.ccf` chunk `0x2153` |
+| [formats/fnt.md](formats/fnt.md) | `.fnt` bitmap fonts: parsing and drawing rules of `GtFont`, the PT-BR accent additions, glyph coverage |
 | [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
 | [formats/lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
@@ -57,6 +58,7 @@ docs/sources/             the XP tools' download manifest
   and checks if the aligned audio is identical.
 - `tools/ccf.py verify|summary|dump|obj` — parses `.ccf` scenes strictly; exports OBJ +
   MTL + PNG textures ([formats/ccf.md](formats/ccf.md)).
+- `tools/fnt.py info|coverage|render` — reads `.fnt`, checks a `.lang` against a font, renders text.
 - `tools/gti.py info|png|pngdir|verify` — reads `.gti` images, exports PNG, checks
   `CRC0` ([formats/gti.md](formats/gti.md)).
 - `tools/lang.py dump|check` — reads `.lang`; checks it against the exe's string table.

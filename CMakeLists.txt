@@ -17,10 +17,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
 endif()
 
-# Asset formats (.gti images, .ccf scenes): docs/formats/
+# Asset formats (.gti images, .ccf scenes, .fnt fonts): docs/formats/
 add_library(pux_formats STATIC
   src/formats/gti.cpp
   src/formats/ccf.cpp
+  src/formats/fnt.cpp
   src/formats/files.cpp)
 target_include_directories(pux_formats PUBLIC src)
 
@@ -33,5 +34,6 @@ find_package(SDL3 CONFIG REQUIRED)
 add_executable(pux-viewer
   src/viewer/main.cpp
   src/viewer/gl.cpp
-  src/viewer/scene_gpu.cpp)
+  src/viewer/scene_gpu.cpp
+  src/viewer/hud.cpp)
 target_link_libraries(pux-viewer PRIVATE pux_formats SDL3::SDL3)

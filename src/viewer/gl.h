@@ -55,6 +55,7 @@
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation)                      \
     X(PFNGLUNIFORM1IPROC, glUniform1i)                                        \
     X(PFNGLUNIFORM1FPROC, glUniform1f)                                        \
+    X(PFNGLUNIFORM2FPROC, glUniform2f)                                        \
     X(PFNGLUNIFORM3FPROC, glUniform3f)                                        \
     X(PFNGLUNIFORMMATRIX4FVPROC, glUniformMatrix4fv)
 

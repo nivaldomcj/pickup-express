@@ -14,7 +14,7 @@ differ. Source discs and extraction: [archives.md](archives.md). Tool:
 | `.ccm` | 13 | 15 | 15 | surface materials, text; **not read by the game** | [formats/ccm.md](formats/ccm.md) — decoded |
 | `.vcfg` | 11 | 10 | 10 | vehicle config, magic `PEV7` | to do |
 | `.tcfg` | 9 | 11 | 11 | town variant config, magic `PET0` | [formats/tcfg.md](formats/tcfg.md) — decoded |
-| `.fnt` | 6 | 6 | 6 | bitmap font: INI-style text, `[font] HSpace = n`, then `'c' = x y w h texture` per character | format plain; port with the UI |
+| `.fnt` | 6 | 6 | 6 | bitmap fonts | [formats/fnt.md](formats/fnt.md) — decoded |
 | `.pnt` | – | 9 | 6 | pickup points: text, `pickup <null name>` + `allow pkg::pkg::…` | PT-BR: all five `town.pnt` are **empty**; package lists live in the `PKP1` null data of the `.ccf` |
 | `.lang` | 1 | 2 | 1 | UI strings | [formats/lang.md](formats/lang.md) — decoded |
 | `.spn` | – | – | 12 | sponsor link `Open: <url>` | [formats/lang.md](formats/lang.md#spn-pt-br-only) |
