@@ -10,7 +10,7 @@ shared folders such as `~/.agents/skills`.
 
 | Component | Where | Notes |
 |---|---|---|
-| REA MCP (`rea`) | user scope in each agent profile | installed by `rea-agents setup` (6.10.1); env `GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`, `JAVA_HOME=/opt/homebrew/opt/openjdk` |
+| REA MCP (`rea`) | user scope in each agent profile | installed by `rea-agents setup` (6.10.1); env `GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`, `JAVA_HOME=/opt/homebrew/opt/openjdk`, `REA_GHIDRA_CHECKPOINT_DIR=~/.rea/ghidra-checkpoints` (mode 700: Ghidra renames/comments survive `close_binary` and restarts) |
 | Ghidra | Homebrew formula, 12.2 | needs Java ≥ 25; Homebrew openjdk 27 |
 | `reverse-engineer-anything` skill | `<profile>/skills/` of each agent profile | moved out of `~/.agents/skills`, where setup put it |
 | VNC MCP (`vnc`) | user scope in the agent profile | `@hrrrsn/mcp-vnc` 1.0.2, globally installed with npm; entry point is `dist/index.js` (not `dist/server.js`, which only defines a class and exits); env `VNC_HOST=<laptop-ip>`, `VNC_PORT=5901`, `VNC_PASSWORD` |
@@ -73,6 +73,8 @@ This is only for throwaway helpers. The real port toolchain is planned in
 
 ## Static analysis workflow
 
+- **Persisted names.** With `REA_GHIDRA_CHECKPOINT_DIR` set (all four agent configs; backups `*.bak-rea-checkpoint-*`), renames and comments
+  made through REA are kept between sessions. Restart the agent after changing it.
 - **REA + Ghidra** for decompiling: `open_binary` → `decompile_all` into
   `analysis/<binary>/functions/<addr>.c` (git-ignored, never commit), then
   `close_binary`. Ghidra misses functions reached only through vtables (in
