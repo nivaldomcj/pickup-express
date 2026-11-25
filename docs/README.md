@@ -19,6 +19,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
 | [engine-cc.md](engine-cc.md) | `Cc.dll`: 115 classes by subsystem, what the game imports, `GtDevice` base 2D path, `GT_FMT` pixel formats, `.gti` container, texture loading |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
+| [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
@@ -45,6 +46,8 @@ docs/sources/             the XP tools' download manifest
 - `tools/rip.py <cue> <outdir>` — rips every AUDIO track from a cue/bin to WAV via ffmpeg.
 - `tools/cmp.py <ref.wav> <other.wav>...` — finds the sample offset between two rips
   and checks if the aligned audio is identical.
+- `tools/gti.py info|png|pngdir|verify` — reads `.gti` images, exports PNG, checks
+  `CRC0` ([formats/gti.md](formats/gti.md)).
 - `tools/pucfg.py <PickupExpress.cfg> [--raw OUT]` — decodes the game's settings/records
   file to JSON (or writes the decoded bytes).
 - `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`

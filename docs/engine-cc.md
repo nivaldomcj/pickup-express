@@ -102,27 +102,16 @@ R/G/B/A shifts.
 | 12 | `GT_FMT_ARGB8332` | 16 | 29 | `GT_FMT_ABGR8233` | 16 |
 | 13–16 | `GT_FMT_DXT1`…`DXT4` | – | 30–33 | `GT_FMT_RGBA4444`, `RGBA8888`, `RGBA5551`, `RGBA3328` | 16/32/16/16 |
 
-## `.gti` images (container)
+## `.gti` images
 
-From `GtImage::FormatAvailable` (`0x100409c0`): magic `GtIm`, a u32 version (4),
-then chunks `{char tag[4]; u32 length; u8 data[length]}` to the end of the file. An
-`Imag` chunk starts with its `GT_FMT` (u32); `CRC0` holds a checksum. Checked on
-all **830** `.gti` files of the PT-BR disc (all parse to the exact file end):
-
-| `Imag` chunks per file | Files |
-|---|---|
-| `P8` + `RGB888` (opaque) | 607 |
-| `AP88` + `ARGB8888` (with alpha) | 221 |
-| `P8` + `RGB888` + `AP88` + `ARGB8888` | 1 |
-| `ARGB8888` only | 1 |
-
-So every texture ships **twice: palettized and true colour**, and the renderer
-picks one. `gtDirect3D` takes `P8` if the device has a palettized texture format;
-otherwise the true-colour image converted to a 16-bit device format first
-(`ARGB4444` for alpha, `RGB565` for opaque, from the bit-count arguments 12 / 16;
-inferred), so original D3D textures were usually 8- or 16-bit. Layout inside
-`Imag` (width, height, palette, mipmaps) and `CRC0`: not decoded yet
-(`GtImage::LoadAs` `0x10040c00`).
+Full format: [formats/gti.md](formats/gti.md). In short: `GtIm`, version 4, chunks
+`CRC0` (CRC-32 of the ARGB8888 pixels) and one `Imag` per pixel format. Every texture
+on the disc ships **twice: palettized (`P8`/`AP88`) and true colour
+(`RGB888`/`ARGB8888`)**, and the renderer picks one. `gtDirect3D` takes `P8` if the
+device has a palettized texture format; otherwise the true-colour image converted
+to a 16-bit device format first (`ARGB4444` for alpha, `RGB565` for opaque, from the
+bit-count arguments 12 / 16; inferred), so original D3D textures were usually 8- or
+16-bit.
 
 ## Textures: `GtTextureGroup`
 
@@ -141,7 +130,6 @@ inferred), so original D3D textures were usually 8- or 16-bit. Layout inside
 
 ## Open
 
-- `Imag`/`CRC0` chunk layouts; `GtImage::LoadAs` and `CreateMipmapLevels`.
 - Is `CcChunkReadStream` the `.ccf` reader? (`CcLoadedScene`, `CcRoom::LoadScene`.)
 - Camera → room/portal rendering path (`CcCamera::Render`), sorting, projectors.
 - Physics: `CcRigidBody` + `CcODE` integration, `PhOBB`/`PhSphere` collision (needed
