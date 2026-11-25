@@ -32,8 +32,9 @@ PickUp Express is unusually well suited to (2) because of its seams:
 - **Renderer plugins:** write `gtModern.dll` implementing the `GtDevice`
   interface (`dllCreate/dllName/dllVer`, `ProcessPoly`, `Blit*`, `Fill`,
   `Fog*`). This is **the first deliverable**: the original game running in
-  a window on modern Windows and in Wine (macOS/Linux) with no XP VM or
-  dgVoodoo, and it teaches the whole render data path.
+  a window on modern Windows with no XP VM or dgVoodoo, and it teaches the
+  whole render data path. (Wine was dropped as a target on 2026-11-25; see
+  [gtmodern.md](gtmodern.md).)
 - **`Cc.dll`:** a drop-in replacement that exports the same mangled names,
   reimplemented class by class and tested against the original exe.
 - **`Pickup.exe`:** hooked or recompiled function by function last. Then everything
@@ -92,8 +93,10 @@ if the web build matters early (WebGL2). The renderer sits behind the game's own
   `Cc.dll` exports first). REA as used in SkiFree.
 - **Build:** CMake + clang. Cross-compile the Windows-x86 drop-in DLLs with `clang-cl`
   + `lld-link` and the xwin MSVC CRT/SDK headers, from macOS.
-- **Run the original on macOS/Linux:** Wine (CrossOver/Whisky-style on Apple Silicon
-  via Rosetta; 32-bit support through WoW64) with our `gtModern.dll`.
+- **Run the original on macOS/Linux:** not a goal. Wine was tried (Apple Silicon,
+  Rosetta, WoW64) and dropped on 2026-11-25: the game crashes while loading with every
+  renderer, and Wine would only show how the game behaves in Wine. macOS/Linux get the
+  native port ([gtmodern.md](gtmodern.md#wine-on-macos-apple-silicon)).
 - **Verification:** per-function differential tests (call the original and ours
   with the same inputs inside the process), replay capture of inputs and positions.
 - **Float fidelity:** MSVC 6 used x87 with 53-bit precision control (Windows
@@ -106,7 +109,7 @@ if the web build matters early (WebGL2). The renderer sits behind the game's own
 interface), CMake + clang/clang-cl, plain UDP sockets with a small relay for internet
 play. Use the **incremental drop-in strategy**:
 
-1. `gtModern.dll`: the original game runs natively-windowed on modern Windows/Wine.
+1. `gtModern.dll`: the original game runs natively-windowed on modern Windows.
 2. `Cc.dll` replacement, class by class, diff-tested against the original.
 3. `Pickup.exe` logic, function by function.
 4. Remove the Windows shims and build natively for macOS/Linux/Windows (+ Emscripten).

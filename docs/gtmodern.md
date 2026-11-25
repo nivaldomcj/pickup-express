@@ -1,8 +1,9 @@
 # `gtModern.dll`: an OpenGL renderer plugin for the original game
 
 Milestone 2's first deliverable: a drop-in renderer plugin, like `gtDirect3D.dll`, so
-the **original** `Pickup.exe` + `Cc.dll` can run windowed on modern Windows and in
-Wine without DirectX 7. Interface: [renderer-plugin.md](renderer-plugin.md). Code:
+the **original** `Pickup.exe` + `Cc.dll` can run windowed on modern Windows without
+DirectX 7. Wine is not a target (decided 2026-11-25: it would only show how the game
+behaves in Wine, and the end goal is a native port). Interface: [renderer-plugin.md](renderer-plugin.md). Code:
 `src/gtmodern/`.
 
 Status (2026-11-25): builds, matches the original plugin's ABI slot for slot, and
@@ -84,7 +85,7 @@ converts to a surface format with the same alpha-ness.
 Fixed-function OpenGL 1.x on a legacy context created with WGL on the game's own
 window. It maps one to one onto the D3D7 pipeline `gtDirect3D` drives (vertices
 already transformed by `Cc.dll`, texture × diffuse, four blend modes) and runs on any
-Windows driver and in Wine.
+Windows driver.
 
 | Item | gtModern | from gtDirect3D |
 |---|---|---|
@@ -214,9 +215,9 @@ Ruled out:
 - Writable code sections: the game's `.text` sections are normal.
 - `GtImage::Convert` itself: converting fresh 16–64 px RGB888 images in `Init` works.
 
-So something the game does breaks Rosetta's / Wine's mode switch. Next ideas:
-another Wine build (`wine@devel`, CrossOver) or a narrower reproduction. Windows (or the
-XP VM, if its virtual GPU has OpenGL) is the other way to test the plugin itself.
+So something the game does breaks Rosetta's / Wine's mode switch. Not investigated
+further: Wine is not a target, and the plugin is tested on Windows instead (the XP VM
+above). Kept as a record of what was tried.
 
 ## Open
 
