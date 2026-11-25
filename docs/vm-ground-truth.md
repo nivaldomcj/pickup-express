@@ -137,8 +137,15 @@ The game plays its music from the CD's audio tracks through MCI (`mciSendCommand
 - Fix, inside XP with `diskpart`: VMware CD → `Z:`, Virtual CloneDrive → `D:`.
   `mcicd.exe` (no drive argument) then lists 7 tracks, and the music plays in the menu.
 - To undo: `diskpart`, `select volume N`, `remove letter=X`, `assign letter=Y`.
-- After a snapshot/restart the image was found unmounted once; remount with
-  `vcdmount.exe /d=0 c:\images\pickupexpress\pickupexpress.ccd` (persistence still to verify).
+  The letters survive reboots.
+- **Remount at boot:** Virtual CloneDrive settings → "Automount last Image"
+  (`HKCU\Software\Elaborate Bytes\VirtualCloneDrive\AutoMount` = 1). Saving that
+  dialog while nothing is mounted clears `…\0\LastMountedFile`, so mount the image
+  again afterwards: `vcdmount.exe /d=0 c:\images\pickupexpress\pickupexpress.ccd`.
+  Verified after a reboot: `D:` = `PICKUP_EXPRESS`, 7 tracks.
+- **CD autorun off** (`HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\NoDriveTypeAutoRun`
+  = `0xB5`; XP default `0x91` stays in HKCU, HKLM wins), so the game's launcher doesn't
+  pop up at every logon. The game itself doesn't need autorun.
 
 Track list as MCI reports it (`mcicd.exe`):
 

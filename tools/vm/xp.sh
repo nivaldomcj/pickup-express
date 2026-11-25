@@ -20,7 +20,8 @@ export SSH_ASKPASS="$state/askpass" SSH_ASKPASS_REQUIRE=force
 opts=(-o "UserKnownHostsFile=$state/known_hosts" -o StrictHostKeyChecking=accept-new
       -o ControlMaster=auto -o "ControlPath=/tmp/pux-ssh/%C" -o ControlPersist=30m
       -o ServerAliveInterval=30 -o LogLevel=ERROR
-      -o PreferredAuthentications=publickey,password,keyboard-interactive)
+      -o PubkeyAuthentication=no -o IdentitiesOnly=yes -o IdentityAgent=none
+      -o PreferredAuthentications=password,keyboard-interactive)
 
 case "${1:-}" in
   put) shift; dest="${@: -1}"; set -- "${@:1:$(($#-1))}"
