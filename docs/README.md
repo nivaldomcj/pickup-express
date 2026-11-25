@@ -11,6 +11,9 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
+| [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
+| [game-install-and-first-run.md](game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
+| [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
 ## Repo layout
 
@@ -19,8 +22,11 @@ originals/*.zip           original downloads (git-ignored)
 extracted/<zip-name>/     unpacked ZIPs, track1.iso, disc/ file tree (git-ignored)
 audio/<zip-name>/         ripped CD-audio tracks as WAV (git-ignored)
 tools/                    helper scripts (bin2iso, audio rip, audio compare)
+tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
+tools/xp/                 small Win32 helpers built for the XP VM
+.vm/                      VM access state: askpass, known_hosts (git-ignored)
 docs/                     these notes
-docs/sources/             raw HTML saved from the Wayback Machine
+docs/sources/             the XP tools' download manifest
 ```
 
 ## Tools
@@ -30,3 +36,8 @@ docs/sources/             raw HTML saved from the Wayback Machine
 - `tools/rip.py <cue> <outdir>` — rips every AUDIO track from a cue/bin to WAV via ffmpeg.
 - `tools/cmp.py <ref.wav> <other.wav>...` — finds the sample offset between two rips
   and checks if the aligned audio is identical.
+- `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
+- `tools/vm/get.vbs` — HTTP download on XP; `tools/vm/mkshortcuts.vbs` — desktop
+  shortcuts for the installed tools.
+- `tools/xp/build.sh <outdir>` — builds `mcicd.exe` (MCI CD-audio check) and the
+  timer helpers for XP; see `tools/xp/README.md`.

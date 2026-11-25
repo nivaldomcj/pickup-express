@@ -10,6 +10,10 @@ incremental drop-in replacement of `gt*.dll` → `Cc.dll` → `Pickup.exe`).
 
 Progress board: `TODO.md` (local, git-ignored). Keep it updated as tasks
 start and finish: `[~]` in progress, `[x]` done with the commit hash.
+**Every finding also goes into `docs/`** (TODO.md is not committed): VM setup →
+`docs/vm-ground-truth.md`, game behaviour → `docs/game-install-and-first-run.md`
+or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
+`docs/README.md`.
 
 ## Layout
 
@@ -42,7 +46,12 @@ Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
   JDK from `/opt/homebrew/opt/openjdk`), plus REA's `reverse-engineer-anything` skill.
 - Ground truth: Windows XP VM in VMware on a separate x86 Windows 11 laptop.
   Reachable over the built-in VMware VNC (VNC MCP `@hrrrsn/mcp-vnc`) and SSH
-  through VMware NAT port forwarding. The Mac's own XP VM is emulated and too
-  slow for this.
+  through VMware NAT port forwarding (`tools/vm/xp.sh`, state in `.vm/`). The
+  Mac's own XP VM is emulated and too slow for this. Details and gotchas:
+  `docs/vm-ground-truth.md`, `docs/dev-environment.md`.
+- VM work goes **one step at a time**: check the VM state first, report each
+  step's result, and wait for the user's OK before changes they haven't
+  approved. Never install or copy game files into the VM before the user has
+  taken the snapshot they asked for.
 - Skills: `npx skills experimental_install -a claude-code` restores them from
   `skills-lock.json`.

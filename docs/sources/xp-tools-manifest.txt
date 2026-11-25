@@ -1,0 +1,84 @@
+xp-share manifest (downloaded 2026-11-25 on the mac with curl; nothing here was executed)
+signature check: osslsigncode not available. "signed" below means an Authenticode
+blob is present AND its embedded file digest matches the file (checked with a
+python script); signer names come from openssl. Certificate chain trust NOT verified.
+
+file:     7z2606.exe
+tool:     7-Zip 26.06 (2026-11-06), 32-bit x86 installer
+source:   https://www.7-zip.org/a/7z2606.exe (302 -> https://github.com/ip7z/7zip/releases/download/26.06/7z2606.exe)
+size:     1359350
+sha256:   5e38f80c3752de43887e7a99ad10668c14bf64dcc929a636510b54616ea7dec7  (matches github release digest)
+signed:   no (7-zip installers are unsigned)
+xp:       https://www.7-zip.org/ "7-Zip works in Windows 11 / 10 / 8 / 7 / Vista / XP / ..."
+
+file:     odbg110.zip
+tool:     OllyDbg 1.10
+source:   http://www.ollydbg.de/odbg110.zip
+size:     1333471
+sha256:   73b1770f28893dab22196eb58d45ede8ddf5444009960ccc0107d09881a7cd1e
+signed:   ollydbg.exe no; bundled dbghelp.dll yes (Microsoft Corporation)
+xp:       http://www.ollydbg.de/requires.htm "Windows 2000 or higher"
+note:     names inside the zip are uppercase (OLLYDBG.EXE)
+
+file:     x64dbg_snapshot_2025-03-15_15-57.zip   (renamed from snapshot_2025-03-15_15-57.zip)
+tool:     x64dbg snapshot 2025-03-15_15-57 (last vs2013/qt5.6 build; use release\x32\x32dbg.exe)
+source:   https://github.com/x64dbg/x64dbg/releases/download/snapshot/snapshot_2025-03-15_15-57.zip
+size:     34992033
+sha256:   490a428d209c0ed87ed050db6e47b5f626ae98a7f69917c9f87f14a7c53afca0
+signed:   x32dbg.exe / x96dbg.exe yes (signer "Open Source Developer", sha256 digest matches); x32dbg.dll, x32gui.dll, x32bridge.dll unsigned
+xp:       https://github.com/x64dbg/x64dbg/wiki/Transition (xp dropped; build xp-deprecated branch for xp);
+          xp-deprecated branch head = commit 1d3aa9b 2025-03-15T14:52Z, same day as this snapshot;
+          https://x64dbg.com/blog/2025/06/30/release-announcement.html "Windows XP is no longer supported" (2025.06.30+)
+          static check: x32 exes subsystem 5.1, no vista-only kernel32/psapi imports. NOT tested on xp. Unofficial.
+
+file:     processexplorer_16.05.zip   (wayback copy of download.sysinternals.com/files/ProcessExplorer.zip)
+tool:     Sysinternals Process Explorer 16.05 (procexp.exe build 2015-05-11, page "Published: March 10, 2015")
+source:   https://web.archive.org/web/20150617065623id_/http://download.sysinternals.com/files/ProcessExplorer.zip
+size:     1186640
+sha256:   6efad85dbf8d1188b65baaaea5d715bce060b3cd008084e9cb4e7ba933bef582
+signed:   yes, procexp.exe (Microsoft Corporation, sha1 authenticode)
+xp:       https://web.archive.org/web/20151208231511/https://technet.microsoft.com/en-us/sysinternals/bb896653
+          v16.05 "Client: Windows XP and higher"; v16.10 (2016-01-04) page says "Windows Vista and higher"
+
+file:     processmonitor_3.20.zip   (wayback copy of download.sysinternals.com/files/ProcessMonitor.zip)
+tool:     Sysinternals Process Monitor 3.20 (procmon.exe build 2015-05-26)
+source:   https://web.archive.org/web/20150626202814id_/http://download.sysinternals.com/files/ProcessMonitor.zip
+size:     967601
+sha256:   add6a55dcdd64d8f62c26d88d216356ab3f869c4c2df4fb61f803280da34f57b
+signed:   yes, procmon.exe (Microsoft Corporation, sha1 authenticode)
+xp:       https://web.archive.org/web/20151105170803/https://technet.microsoft.com/en-us/sysinternals/bb896645
+          v3.2 "Client: Windows XP SP2 and higher"; next release 3.31 (2016-08) is Vista+
+
+file:     depends22_x86.zip
+tool:     Dependency Walker 2.2.6000 x86
+source:   https://www.dependencywalker.com/depends22_x86.zip
+size:     610769
+sha256:   03d73abba0e856c81ba994505373fdb94a13b84eb29e6c268be1bf21b7417ca3
+signed:   no
+xp:       https://www.dependencywalker.com/ "runs on Windows 95, 98, Me, NT, 2000, XP, 2003, Vista, 7, and 8"
+
+file:     api-monitor-v2r13-setup-x86.exe
+tool:     API Monitor v2 Alpha-r13, 32-bit installer
+source:   http://www.rohitab.com/download/api-monitor-v2r13-setup-x86.exe (-> /site/files/downloads/2013/03/api-monitor-v2r13-setup-x86.exe)
+size:     5185408
+sha256:   b06e5a44d513380ea6a388d2f90f8b1a0af9172ff5357100724fef6ec04f72a3
+signed:   yes (Rohitab Batra, VeriSign Class 3 Code Signing 2010 CA)
+xp:       http://www.rohitab.com/downloads "32-bit for Windows 2000, Server 2003, XP, Vista, Windows 7, Server 2008 and Windows 8"
+
+file:     daemon347.exe
+tool:     DAEMON Tools 3.47 (classic, pre-SPTD, pre-adware; PE build 2004-08-26)  <- virtual CD drive, primary choice
+source:   https://web.archive.org/web/20060903102544id_/http://www.daemon-tools.cc:80/dtcc/files/daemon347.exe (official site, archived)
+size:     504320
+sha256:   459ed9e870fe725e4928b438cd7a99f748fb1cb3c67fdd8fc8b0dc443a2311de
+signed:   no (upx-packed; installs its own unsigned d347 drivers, needs reboot)
+xp:       https://www.daemon-tools.cc/faq (lists 3.47 as the last version for Windows 98; XP-era release)
+note:     version resource is packed; "3.47" comes from the official file name, not verified from inside the binary
+
+file:     setupvcd_5.5.3.0.exe   (renamed from SetupVCD.exe)
+tool:     Elaborate Bytes Virtual CloneDrive 5.5.3.0 (2025-02-10)  <- fallback virtual drive, needs ccd/img/sub images
+source:   https://www.elby.ch/download/SetupVCD.exe
+size:     1795424
+sha256:   c676e1cad4d505e3511715efc3be72617053dfb08812e24e0706238be6b8c627
+signed:   yes (Elaborate Bytes AG, GlobalSign EV, sha256 authenticode)
+xp:       https://www.elby.ch/en/products/vcd.html "Windows XP/XP64/VISTA/..."; 5.5.2.0 fixed ElbyCDIO on XP
+note:     version from vendor page; NSIS payload could not be unpacked to confirm

@@ -64,6 +64,9 @@ ours and builds natively. See `docs/stack-research.md` and
 | `docs/re-feasibility.md` | Binary analysis and milestones |
 | `docs/stack-research.md` | Language and library choice |
 | `docs/cheats.md` | The 9 secret passwords |
+| `docs/vm-ground-truth.md` | The Windows XP reference VM |
+| `docs/game-install-and-first-run.md` | What the installer and the first launch do |
+| `docs/dev-environment.md` | Mac-side tooling and how the VM is driven |
 
 ## Legal note
 

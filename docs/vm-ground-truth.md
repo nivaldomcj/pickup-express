@@ -1,0 +1,175 @@
+# Ground-truth VM (Windows XP)
+
+The original game runs in a Windows XP VM, used as the reference for everything
+the port must reproduce (rendering, timing, audio, menus, saves, network).
+The Mac (Apple silicon) can't run XP at usable speed, so the VM lives on a
+separate x86 laptop and is driven from the Mac over VNC and SSH.
+
+## Host
+
+| Item | Value |
+|---|---|
+| Machine | A laptop, Windows 11 x64, wired Ethernet |
+| Hypervisor | VMware Workstation 26.0.1 (build 25688693) |
+| Host IP | `<laptop-ip>` (static, set on the Ethernet adapter) |
+| Host changes | VMware only, plus two inbound firewall rules (below). Nothing else installed on Win11. |
+
+**Hyper-V must be off on the host.** With Hyper-V (or anything else that starts
+the Windows hypervisor) active, VMware runs on top of it instead of its own
+monitor, and the XP guest's audio played choppy and at about 0.25× speed.
+Guest-side fixes did nothing (see [Audio](#audio)). Fix applied on 2026-11-25:
+uninstall VMware, disable Hyper-V, Virtual Machine Platform, Windows Hypervisor
+Platform, Windows Sandbox, WSL2 and Memory integrity (Core isolation / VBS),
+reboot, reinstall VMware. Checks:
+
+- `bcdedit /enum | findstr hypervisorlaunchtype` → `Off` or nothing
+- `msinfo32` → "Virtualization-based security: Not enabled"
+- the VM's `vmware.log` → `Monitor Mode: CPL0` (native). `ULM` means it's still on Hyper-V.
+
+If guest audio or timing breaks again, check the host first: Windows updates,
+WSL or Memory integrity can turn the hypervisor back on.
+
+## Network
+
+The LAN's router offers no DHCP reservations, so both machines use fixed addresses:
+
+| Machine | Address | How |
+|---|---|---|
+| Mac | `<mac-ip>` | macOS "Using DHCP with manual address" (Wi-Fi, private address "Fixed") |
+| laptop | `<laptop-ip>` | manual IPv4 on Ethernet |
+| XP guest | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>` |
+
+The VM is never exposed beyond the LAN:
+
+| Path | Port | Restriction |
+|---|---|---|
+| VNC (VMware built-in, per-VM setting in the `.vmx`) | laptop `5901` | Win11 firewall rule "XP VM - VNC (Mac only)", remote `<mac-ip>` |
+| SSH via VMnet8 NAT port forward → `<vm1-ip>:22` | laptop `2222` | Win11 firewall rule "XP VM - SSH (Mac only)", remote `<mac-ip>`; XP firewall allows 22 only from `<vmnet8-subnet>` and `<mac-ip>` |
+
+VMware NAT keeps the Mac's source address (Bitvise logs connections from
+`<mac-ip>`), which is why the XP firewall rule lists it.
+
+Optional hardening not applied: disable the "VMware Authd Service (private)"
+inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
+
+## Guest
+
+| Item | Value |
+|---|---|
+| OS | Windows XP Professional SP3, en-US (5.1.2600) |
+| Updates | Legacy Update, all high-priority updates (10 rounds). Declined: POSReady 2009 updates, Microsoft Security Essentials, Windows Live Essentials (hidden). |
+| Consequence | No TLS 1.2 (only POSReady's KB4019276 adds it), so IE can't open most HTTPS sites. Files come from the Mac instead (below). |
+| Security | XP firewall on, no antivirus (it would flag debuggers and drop-in DLLs), Automatic Updates off |
+| CPU / RAM | 1 socket × 4 cores, 4 GB |
+| Display | VMware SVGA II, 3D acceleration on (DirectDraw/Direct3D enabled in dxdiag; "AGP texture acceleration: not available" is normal), 1024×768 32-bit, Autofit Guest off |
+| Look | Windows Classic theme, black background, font smoothing off (crisper VNC screenshots, ~14–30 KB each) |
+| Sound | Creative AudioPCI (ES1371) — VMware's virtual card with XP's built-in WDM driver 5.2.3633 |
+| DirectX | XP's built-in 9.0c. The game only imports DirectDraw, Direct3D 7/8, DirectInput and DirectSound, so no redistributable is needed. The game installer's own DirectX 8.1 update is declined. |
+| Login | Account `<user>` with a password (XP refuses network logons to blank-password accounts); autologon on |
+
+## Access from the Mac
+
+- **VNC:** MCP server `vnc` (`@hrrrsn/mcp-vnc`, entry `dist/index.js`) → `<laptop-ip>:5901`.
+  Screenshots come back at the guest's resolution (1024×768 desktop, 640×480 in game),
+  so clicks map 1:1.
+- **SSH/SFTP:** Bitvise SSH Server in the guest; Mac side uses a private ssh config
+  (own `known_hosts`, `ControlMaster`). See [dev-environment.md](dev-environment.md).
+
+VNC typing quirks (the MCP's `type_text`):
+
+- uppercase letters arrive lowercase; shifted symbols are fine. Windows paths and
+  commands don't care; HTTP verbs etc. need `ucase("get")` tricks.
+- In XP's Run box, Ctrl+A doesn't select all: use End, Shift+Home, Delete.
+- A console window in QuickEdit selection mode pauses the program writing to it
+  (the Bitvise installer "hung" until Escape was pressed).
+- Always screenshot before typing: a popup (e.g. Bitvise's feedback form after
+  uninstall) can steal the keystrokes.
+
+Over SSH (Bitvise runs `cmd /c`):
+
+- a command line starting with a quoted path loses its quotes: `cd /d "dir" & prog.exe` instead.
+- `%var%` set on the same line expands before `set` runs.
+- programs started from SSH die with the session; start long-running GUI tools
+  (Process Monitor, timer helpers) from the desktop via VNC.
+
+## Installed software
+
+All have a desktop shortcut (created by `c:\tools\mkshortcuts.vbs`). Installers
+are kept in `c:\tools\dl`. Sources and SHA-256 were recorded when downloaded.
+
+| Tool | Version | Where | Notes |
+|---|---|---|---|
+| Bitvise SSH Server | 9.66 Personal Edition | `C:\Program Files\Bitvise SSH Server` | Last version for XP (9.68 dropped it). Personal Edition is free for non-commercial personal use; the unattended install (`-defaultInstance -acceptEULA`) gives a 30-day evaluation instead, so it was installed interactively. Easy settings: only Windows account `<user>` may log in; Windows Firewall left alone. |
+| 7-Zip | 26.06 x86 | `C:\Program Files\7-Zip` | Silent install `/S` |
+| OllyDbg | 1.10 | `c:\tools\ollydbg` | |
+| x64dbg (x32dbg) | snapshot 2025-03-15 | `c:\tools\x64dbg\release\x32` | Last build from the XP-capable toolchain; shows an "unsupported OS" notice, then works |
+| Process Explorer | 16.05 | `c:\tools\procexp` | Last for XP (16.10 is Vista+) |
+| Process Monitor | 3.20 | `c:\tools\procmon` | Last for XP (3.31 is Vista+) |
+| Dependency Walker | 2.2.6000 | `c:\tools\depends` | |
+| API Monitor | v2 Alpha-r13 | `C:\Program Files\rohitab.com\API Monitor` | use `apimonitor-x86.exe` |
+| Virtual CloneDrive | 5.5.3.0 | `C:\Program Files\Elaborate Bytes\VirtualCloneDrive` | Signed (Elaborate Bytes); XP shows a "not Windows Logo tested" driver prompt. Mounts CloneCD `.ccd/.img/.sub` **with audio tracks**. CLI: `vcdmount.exe /d=0 <image.ccd>` |
+| Our helpers | — | `c:\tools` | `mcicd.exe` (MCI CD check), `get.vbs` (HTTP download). Source in `tools/xp/`. |
+
+Rejected: WinCDEmu (no audio tracks), DAEMON Tools Lite 4.x+ (adware, SPTD),
+Alcohol 52% (bundles), DAEMON Tools 3.47 (unsigned; kept as fallback only).
+
+## Audio
+
+Symptom: choppy audio at ~0.25× speed (Volume Control beeps, WAV and MP3 all affected).
+
+| Tried | Result |
+|---|---|
+| ES1371 virtual card (already the default for XP) | — |
+| Hold the guest timer at 1 ms (`tools/xp/timer1ms.exe`, measured 0.976 ms) | No effect. Removed: it would also change the game's timing. |
+| Ensoniq driver swap, VMAudioFixTray, SetTimerService | Not tried; reported not to help on Workstation 17+ ([VMware community thread](https://communities.vmware.com/t5/VMware-Workstation-Pro/Windows-XP-guest-sound-distortion-workstation-17-X/td-p/2949679), via Wayback) |
+| **Disable Hyper-V on the host, reinstall VMware** | **Fixed** — normal speed, no crackle |
+
+## CD audio (game music)
+
+The game plays its music from the CD's audio tracks through MCI (`mciSendCommand`,
+`cdaudio`), and MCI's default `cdaudio` device is the **first** CD drive.
+
+- The disc image is the Internet Archive CloneCD dump (byte-identical data track to
+  the PT-BR CD, with audio tracks 2–7; see [archives.md](archives.md)), copied to
+  `c:\images\pickupexpress\pickupexpress.{ccd,img,sub}` and mounted with Virtual CloneDrive.
+- VMware's own CD drive (with the VMware Tools ISO) was `D:` and Virtual CloneDrive
+  `E:`, so on the first run the game probed `D:` and played **no music**.
+- Fix, inside XP with `diskpart`: VMware CD → `Z:`, Virtual CloneDrive → `D:`.
+  `mcicd.exe` (no drive argument) then lists 7 tracks, and the music plays in the menu.
+- To undo: `diskpart`, `select volume N`, `remove letter=X`, `assign letter=Y`.
+- After a snapshot/restart the image was found unmounted once; remount with
+  `vcdmount.exe /d=0 c:\images\pickupexpress\pickupexpress.ccd` (persistence still to verify).
+
+Track list as MCI reports it (`mcicd.exe`):
+
+| Track | Type | Length |
+|---|---|---|
+| 1 | data | 20:01:68 |
+| 2 | audio | 05:06:14 |
+| 3 | audio | 04:59:48 |
+| 4 | audio | 04:51:12 |
+| 5 | audio | 05:12:45 |
+| 6 | audio | 04:29:26 |
+| 7 | audio | 05:22:61 |
+
+(mm:ss:frames, 75 frames/s. Track 2 = 5:06, matching our rip in `audio/`.)
+
+## Snapshots
+
+Taken by hand in VMware, in order:
+
+| Snapshot | State |
+|---|---|
+| (several) | XP install, VMware Tools, Legacy Update rounds |
+| updated, pre-tools | all updates, static IP |
+| display tuned, pre-tools | 1024×768, Classic theme |
+| ssh + timer1ms, pre-audio-driver | Bitvise installed, `timer1ms` (later removed). The VM was rolled back here before the tools install. |
+| tools baseline | all tools above, no game files. Clean XP base for other RE projects too. |
+| game installed, never run | after the PT-BR install, before the first launch |
+
+## Gotchas
+
+- The XP `dir /s` export and `reg export` files are cp437 / UTF-16; `reg export`
+  can contain invalid UTF-16 sequences (decode with `errors='replace'`).
+- Windows Media Player 11's first run asks for a license; XP's `sndrec32` and
+  `mplay32` play files without setup.

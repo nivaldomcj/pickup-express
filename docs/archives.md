@@ -63,6 +63,21 @@ PT-BR only: `Sponsors/` — each sponsor has a `.gti` logo and a `.spn` file hol
 
 The PT-BR `Packages/` still contains Swedish leftovers (Aftonbladet, Löfbergs, Stimorol).
 
+## The CloneCD image (Internet Archive)
+
+`extracted/pickupexpress/PickUp Express.{ccd,img,sub}` is a complete raw image
+of the PT-BR disc, data **and** audio, which makes it the image to mount in the
+XP VM (Virtual CloneDrive plays its audio tracks through MCI; see
+[vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music)).
+
+- `.img`: 529,846,800 bytes = 225,275 raw sectors × 2352 (lead-out at LBA 225,275).
+- `.ccd` TOC: first track 1, last track 7; track 1 data (`Control=0x04`) at LBA 0,
+  tracks 2–7 audio (`Control=0x00`) at LBA 90143, 113107, 135580, 157417, 180862, 201063.
+- `.sub`: 21,626,400 bytes = 96 bytes of subchannel per sector.
+
+Mounted on XP, the data track's volume label is `PICKUP_EXPRESS` (serial `73C1-16CA`)
+and MCI reports the same 7 tracks (lengths in the VM doc).
+
 ## Why the PT-BR disc looks like PUE2
 
 Although it is sold as "PickUp Express" with the PUE1 soundtrack, the PT-BR build:

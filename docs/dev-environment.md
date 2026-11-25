@@ -1,0 +1,78 @@
+# Development environment (Mac side)
+
+How the Mac is set up to analyse the binaries and drive the XP reference VM
+([vm-ground-truth.md](vm-ground-truth.md)).
+
+## Agent profiles
+
+The tools are installed per agent profile (Claude Code, Codex, Kimi Code), never in
+shared folders such as `~/.agents/skills`.
+
+| Component | Where | Notes |
+|---|---|---|
+| REA MCP (`rea`) | user scope in each agent profile | installed by `rea-agents setup` (6.10.1); env `GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`, `JAVA_HOME=/opt/homebrew/opt/openjdk` |
+| Ghidra | Homebrew formula, 12.2 | needs Java ≥ 25; Homebrew openjdk 27 |
+| `reverse-engineer-anything` skill | `<profile>/skills/` of each agent profile | moved out of `~/.agents/skills`, where setup put it |
+| VNC MCP (`vnc`) | user scope in the agent profile | `@hrrrsn/mcp-vnc` 1.0.2, globally installed with npm; entry point is `dist/index.js` (not `dist/server.js`, which only defines a class and exits); env `VNC_HOST=<laptop-ip>`, `VNC_PORT=5901`, `VNC_PASSWORD` |
+| Project skills | `.agents/skills` + `.claude/skills` symlinks (git-ignored) | restore with `npx skills experimental_install -a claude-code` from `skills-lock.json` |
+
+A new MCP or skill needs an agent session restart to show up.
+
+## Talking to the VM
+
+### SSH: `tools/vm/xp.sh`
+
+```bash
+tools/vm/xp.sh 'dir c:\tools'                 # run a cmd.exe command line
+tools/vm/xp.sh put file1 file2 /C/tools/      # copy to the VM (SFTP paths: /C/...)
+tools/vm/xp.sh get /C/snap/firstrun.csv .     # copy from the VM
+```
+
+State is kept in `.vm/` at the repo root (git-ignored):
+
+- `askpass`: a 2-line script that prints the VM account password (`chmod 700`).
+  Password auth is used, so `~/.ssh` is never touched.
+- `known_hosts`: the pinned Bitvise host key.
+
+The ssh `ControlPath` lives in `/tmp/pux-ssh/` because macOS limits socket paths
+to 104 bytes.
+
+### VNC
+
+Through the `vnc` MCP (screenshot, click, key, type). See the typing quirks in
+[vm-ground-truth.md](vm-ground-truth.md#access-from-the-mac).
+
+### File transfer before SSH existed
+
+XP can't do modern HTTPS, so the first files went over plain HTTP on the LAN:
+
+1. Mac: `python3 -I -m http.server 8000 --bind <mac-ip>` in a folder holding only the files to serve.
+2. XP: `cscript //nologo get.vbs http://<mac-ip>:8000/<file> <file>` ([`tools/vm/get.vbs`](../tools/vm/get.vbs)).
+
+Python's HTTP server rejects a lowercase `get` method (501), which is why the
+script must send `GET` (the VNC typing quirk lowercases capitals).
+
+### Downloading tools for XP
+
+XP-compatible versions were downloaded on the Mac with curl (vendor sites or
+Wayback copies of them), never run on the Mac, then copied over. Versions,
+sources, SHA-256 and signature status: [sources/xp-tools-manifest.txt](sources/xp-tools-manifest.txt).
+
+## Building small XP helpers
+
+`tools/xp/` has tiny Win32 programs for the VM, built on the Mac with
+Homebrew's mingw-w64 (`brew install mingw-w64`) by `tools/xp/build.sh <outdir>`.
+
+Homebrew's mingw-w64 targets the UCRT (`api-ms-win-crt-*.dll`), which XP doesn't
+have. The helpers therefore use **no C runtime**: `-nostdlib -fno-builtin`, entry
+point `entry@0`, only `kernel32`/`user32`/`winmm`. `build.sh` prints the imports
+of each binary to confirm.
+
+This is only for throwaway helpers. The real port toolchain is planned in
+[stack-research.md](stack-research.md) (clang-cl/lld-link + xwin).
+
+## Shell quirks on this Mac
+
+- The `rtk` command-rewriting hook mangles shell variables in compound one-liners
+  (`D=...; cmd $D/x` loses `$D`). Put multi-step logic in a script file.
+- `ffmpeg`, `7z`, `python3 -I` and `i686-w64-mingw32-*` are on the PATH.
