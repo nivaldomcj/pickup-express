@@ -125,38 +125,49 @@ def short_name(imp):
     return f"{m.group(2)}::{m.group(1)}" if m else nm
 
 
+def plugin_slots(pe, vtable, n=NSLOTS):
+    """Resolve n vtable slots: Cc.dll import (inherited) or local function + ret N."""
+    slots = []
+    for i in range(n):
+        p = pe.u32(vtable + 4 * i)
+        imp = pe.thunk_target(p)
+        if imp:
+            slots.append({"slot": i, "addr": hex(p), "inherited": short_name(imp), "import": imp})
+        else:
+            r, k = pe.first_ret(p)
+            slots.append({"slot": i, "addr": hex(p), "ret": r, "ninstr": k})
+    return slots
+
+
+def plugin_info(path):
+    pe = PE(path)
+    create = pe.exports["dllCreate"]
+    rows = pe.dis(create, 0x60)
+    size = next((int(m.group(1), 16) for _, ins in rows
+                 if (m := re.match(r"push\s+0x([0-9a-f]+)$", ins))), None)
+    ctor = None
+    for _, ins in rows:
+        m = re.match(r"call\s+0x([0-9a-f]+)", ins)
+        if m and not pe.thunk_target(int(m.group(1), 16)):
+            ctor = int(m.group(1), 16)
+    stores = []
+    for _, ins in pe.dis(ctor, 0x200):
+        m = re.match(r"mov\s+DWORD PTR \[e[a-z]{2}\],0x([0-9a-f]+)", ins)
+        if m:
+            stores.append(int(m.group(1), 16))
+        if ins.startswith("ret"):
+            break
+    vtable = stores[-1]
+    return {"dll": path.rsplit("/", 1)[-1], "dllCreate": hex(create), "object_size": size,
+            "ctor": hex(ctor), "vtable": hex(vtable), "slots": plugin_slots(pe, vtable)}
+
+
 def plugins(paths):
     for path in paths:
-        pe = PE(path)
-        create = pe.exports["dllCreate"]
-        rows = pe.dis(create, 0x60)
-        size = next((int(m.group(1), 16) for _, ins in rows
-                     if (m := re.match(r"push\s+0x([0-9a-f]+)$", ins))), None)
-        ctor = None
-        for _, ins in rows:
-            m = re.match(r"call\s+0x([0-9a-f]+)", ins)
-            if m and not pe.thunk_target(int(m.group(1), 16)):
-                ctor = int(m.group(1), 16)
-        stores = []
-        for _, ins in pe.dis(ctor, 0x200):
-            m = re.match(r"mov\s+DWORD PTR \[e[a-z]{2}\],0x([0-9a-f]+)", ins)
-            if m:
-                stores.append(int(m.group(1), 16))
-            if ins.startswith("ret"):
-                break
-        vtable = stores[-1]
-        slots = []
-        for i in range(NSLOTS):
-            p = pe.u32(vtable + 4 * i)
-            imp = pe.thunk_target(p)
-            if imp:
-                slots.append({"slot": i, "addr": hex(p), "inherited": short_name(imp)})
-            else:
-                r, n = pe.first_ret(p)
-                slots.append({"slot": i, "addr": hex(p), "ret": r, "ninstr": n})
-        print(json.dumps({"dll": path.rsplit("/", 1)[-1], "dllCreate": hex(create),
-                          "object_size": size, "ctor": hex(ctor), "vtable": hex(vtable),
-                          "slots": slots}))
+        info = plugin_info(path)
+        for s in info["slots"]:
+            s.pop("import", None)
+        print(json.dumps(info))
 
 
 def vftable(path, cls, n):

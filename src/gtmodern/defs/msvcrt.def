@@ -1,0 +1,16 @@
+; msvcrt.dll functions used by gtModern (the CRT Cc.dll and the original plugins use)
+LIBRARY msvcrt.dll
+EXPORTS
+  malloc
+  free
+  _strdup
+  memcpy
+  memset
+  _vsnprintf
+  getenv
+  atoi
+  fopen
+  fputs
+  fwrite
+  fflush
+  fclose

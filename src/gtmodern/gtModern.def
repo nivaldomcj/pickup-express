@@ -1,0 +1,6 @@
+; Exports Cc.dll's GtOpenDevice looks up (docs/renderer-plugin.md)
+LIBRARY gtModern.dll
+EXPORTS
+  dllCreate
+  dllName DATA
+  dllVer DATA

@@ -3,7 +3,7 @@
 Static analysis (REA + Ghidra 12.2, objdump) of the PT-BR renderer plugins, mainly
 `gtDirect3D.dll` (68 KB, sha256 `12f2f719…ab1c5`), the plugin behind the launcher's
 "Placa 3D aceleradora". Decompiler output: `analysis/gtdirect3d-dll/` (git-ignored).
-This is the blueprint for our own plugin (`gtModern.dll`, milestone 2).
+This is the blueprint for our own plugin, `gtModern.dll` ([gtmodern.md](gtmodern.md)).
 
 Slot names come from three sources, marked in the table:
 **export** = the name of `Cc.dll`'s base implementation in its exported
@@ -35,7 +35,8 @@ strings inside the plugin's body. Names not backed by an export are ours.
 - Without a choice, `Pickup.exe` (`FUN_00412490`) falls back to `gtSoftware`.
 - It calls `GtOpenDevice(name, hwnd)` (`Cc.dll`), which loads the DLL and calls
   its export **`dllCreate(HINSTANCE, HWND)`** → `GtDevice*`. Other exports:
-  `dllName`, `dllVer` (data).
+  `dllName` (char array, used in error messages), `dllVer` (int, must be `0x10b`,
+  checked by `GtOpenDevice` `0x1003a580`).
 - Then `Pickup.exe` calls slot 3 (init) and gives up if it returns false, then
   `SetMode(640, 480, fullscreen)` (`FUN_0041beb0`); if that fails it retries with
   `fullscreen` toggled, and once more toggled back.

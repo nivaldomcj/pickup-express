@@ -34,3 +34,6 @@ TODO.md
 # clangd: symlink to build/compile_commands.json
 /compile_commands.json
 /.cache/
+
+# Wine prefix for running the original game with gtModern.dll (holds a game copy) — local only
+/.wine/

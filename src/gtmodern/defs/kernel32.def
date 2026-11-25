@@ -1,0 +1,5 @@
+LIBRARY kernel32.dll
+EXPORTS
+  OutputDebugStringA@4
+  GetModuleFileNameA@12
+  AddVectoredExceptionHandler@8

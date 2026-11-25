@@ -24,6 +24,9 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 - `src/formats/`, `src/viewer/`, `tests/`: the C++20 port (CMake + Ninja, SDL3,
   OpenGL 3.3); build into `build/` (git-ignored). Programs take the disc path;
   never bundle or commit game data or screenshots of it. See `docs/viewer.md`
+- `src/gtmodern/`: `gtModern.dll`, our renderer plugin for the original game
+  (32-bit MSVC ABI, `src/gtmodern/build.sh` → `build-gtmodern/`). See `docs/gtmodern.md`
+- `.wine/`: Wine prefix with a game copy for testing (git-ignored, never commit)
 - `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
 
 Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.

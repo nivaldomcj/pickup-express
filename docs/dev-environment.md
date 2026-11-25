@@ -96,6 +96,22 @@ This is only for throwaway helpers. The real port toolchain is planned in
 - Record every step's addresses in the topic doc's "How to reproduce" section so a
   later pass can check it.
 
+## Windows cross-builds and Wine
+
+- **32-bit Windows DLLs with the MSVC C++ ABI** (`gtModern.dll`): Homebrew `llvm`
+  (`clang-cl`, `llvm-dlltool`) and `lld` (`lld-link`; not part of the `llvm` formula,
+  installed 2026-11-25). No Windows SDK: declarations by hand, import libraries from
+  `.def` files. Details: [gtmodern.md](gtmodern.md#build).
+- **Wine**: Homebrew cask `wine-stable` 11.0 (WoW64 mode; 32-bit code runs through
+  Rosetta 2). Project prefix `.wine/` (git-ignored) with a game copy in
+  `C:\PickupExpress`. Set `WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0` (MoltenVK prints its
+  extension list otherwise) and `HKCU\Software\Wine\WineDbg\ShowCrashDialog = 0`.
+  `winedbg` cannot attach to the 32-bit game (its helper thread faults under WoW64);
+  use the plugin's `GTMODERN_CRASHLOG=1` instead. The original game currently crashes
+  during loading in this setup: [gtmodern.md](gtmodern.md#wine-on-macos-apple-silicon).
+- Don't screenshot the whole desktop to look at a game window: the plugin writes its
+  own frames (`GTMODERN_SHOT`).
+
 ## Shell quirks on this Mac
 
 - The `rtk` command-rewriting hook mangles shell variables in compound one-liners

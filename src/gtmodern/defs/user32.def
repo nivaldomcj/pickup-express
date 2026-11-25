@@ -1,0 +1,13 @@
+LIBRARY user32.dll
+EXPORTS
+  GetDC@4
+  ReleaseDC@8
+  GetClientRect@8
+  AdjustWindowRectEx@16
+  GetWindowLongA@8
+  SetWindowLongA@12
+  SetWindowPos@28
+  MonitorFromWindow@8
+  GetMonitorInfoA@8
+  ShowCursor@4
+  MessageBoxA@16

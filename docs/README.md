@@ -29,6 +29,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
+| [gtmodern.md](gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, Wine status |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
@@ -42,6 +43,9 @@ tools/                    helper scripts (bin2iso, audio rip, audio compare)
 tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
 tools/xp/                 small Win32 helpers built for the XP VM
 src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
+src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/gtmodern.md)
+build-gtmodern/           its build output (git-ignored)
+.wine/                    Wine prefix with a game copy for testing (git-ignored)
 tests/                    pux-formats-check (parses every .gti/.ccf of a disc)
 build/                    CMake build tree (git-ignored)
 tools/re/                 static-analysis helpers (read game binaries by path, print only)
@@ -70,6 +74,8 @@ docs/sources/             the XP tools' download manifest
 - `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`
   plugin vtables (slot → `Cc.dll` import or local function + `ret N`), an exported
   `Cc.dll` vftable with names, and a PE's dialog controls. Needs mingw-w64 objdump.
+- `tools/re/gtmodern_check.py <gtModern.dll> <map> <gtDirect3D.dll>` — compares our
+  plugin's 49 vtable slots with the original's (same Cc.dll imports, same `ret N`).
 - `tools/re/exports.py classes|class|free <dll>` — groups an MSVC DLL's exports by class
   (light mangled-name parser, no full demangling).
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.

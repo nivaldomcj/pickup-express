@@ -1,0 +1,6 @@
+LIBRARY gdi32.dll
+EXPORTS
+  ChoosePixelFormat@8
+  SetPixelFormat@12
+  GetPixelFormat@4
+  SwapBuffers@4
