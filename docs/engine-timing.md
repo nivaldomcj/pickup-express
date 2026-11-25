@@ -102,7 +102,20 @@ Tick behaviour:
 
 | Constructor | vtable | Type | Period | What |
 |---|---|---|---|---|
-| `FUN_004111c0` | `0x43d830` | **fixed** | **1000 ticks = 10 ms (100 Hz)** | **physics body**: contains a `PhOBB` (Cc.dll oriented bounding box) at `+0x68` and a `CcMatrixRot` at `+0x88`; registered in a body list at `world+0x188`; start time aligned down to a 10 ms boundary. Created by `0x424aa0`, `0x42ae40`, `0x42b970`, `0x432d10` (car, AI, packages…? to map). |
+| `FUN_004111c0` | `0x43d830` | **fixed** | **1000 ticks = 10 ms (100 Hz)** | **physics body**: contains a `PhOBB` (Cc.dll oriented bounding box) at `+0x68` and a `CcMatrixRot` at `+0x88`; registered in a body list at `world+0x188`; start time aligned down to a 10 ms boundary. |
+
+Physics-body subclasses (all fixed 100 Hz through the base):
+
+| Constructor | vtable | What | Evidence |
+|---|---|---|---|
+| `FUN_00432d10` | `0x43dbb0` | **vehicle** | named nodes `wheel0`–`wheel3`, `frontcam`, `backcam`; `CcProjector` shadow; `CcBlueprint::MakeInstance` |
+| `FUN_0042b970` | `0x43dac8` | **animated scene prop** | created by `FUN_00430980` for objects tagged `ANIMSF`, called from the town scene loader `FUN_0042d500` |
+| `FUN_0042ae40` | `0x43da68` | unknown blueprint-instance body | no direct callers (created through a virtual call) |
+| (`FUN_00424aa0`) | — | not a body: the **town list loader** ("Added Town %s %s", scans `Towns\*` and `.tcfg`), refers to the body code | |
+
+Town scene loader `FUN_0042d500`: loads `Towns\<t>\<t>-<variant>.ccf`, `Towns\<t>\Backdrop.ccf`,
+`General\Arrow.ccf`, `General\direction.ccf`, `General\pyramid.ccf` and the BSP tree
+(`Bsp tree`, `room %s` debug strings).
 | `FUN_0042ceb0` | `0x43db3c` | variable | — | **town** (loads textures, `CcWorld`); town IDs: Country 1, Downtown 2, Chinatown 3, Docks 4, … |
 
 ## Implications for the port
@@ -115,8 +128,18 @@ Tick behaviour:
 - Bit-exactness also depends on x87 float behaviour (see `re-feasibility.md`); the
   scheduling itself is integer-exact.
 
+## Other timer uses
+
+- **QPC in `0x401000`–`0x405200`:** small UI/animation classes (e.g. `FUN_004010f0`) kept in
+  two lists at `+0x94` / `+0x98` of their owner; each reads QPC/QPF itself for its own
+  animation clock. Not profiling, not the game clock.
+- **`GetTickCount`** (`0x410eff`…`0x411068`, inside a function Ghidra did not fully
+  recover — a jump table): an **input-event generator**. It compares old and new device
+  state (32 buttons at `+0x60` vs `+0x80`) and emits events stamped with
+  `GetTickCount()` (event types 0xc, 0xe, …); axis values are rescaled with
+  `(x − 5000) · 255 / 5000` (DirectInput 0–10000 joystick range). Timestamps only.
+
 ## Open
 
-- What the 38 paired QPC calls in `0x401165`–`0x40513e` measure (profiling?).
-- The `GetTickCount` function at `~0x410eff`.
-- Which object each physics-body constructor creates; the game-mode numbering.
+- Game mode 4; how Campeonato / Corrida Express map onto modes 1–3.
+- `FUN_0042ae40` body type.
