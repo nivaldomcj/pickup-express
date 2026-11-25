@@ -97,7 +97,11 @@ drive. Our version reads the rips from the user's disc instead.
 ## Open questions
 
 - Which plugins the other two renderer buttons load (`gtSoftware`, `gtDirect3D2`, `gtDirect3D8`?).
-- `PickupExpress.cfg` format and obfuscation; when it is written (exit only?).
-- Where records (Recordes) and championship progress are saved.
+- `PickupExpress.cfg` format and obfuscation. Answered so far: read at startup,
+  rewritten in full on exit (916 bytes after the first run, 1,984 after the
+  second; see [api-trace-menus.md](api-trace-menus.md)).
+- Where records (Recordes) and championship progress are saved (likely the same `.cfg`).
 - Whether the game checks for the CD at all (no file reads seen on the first run).
 - What "Conectar Agora" opens.
+
+The second session (menus, under API Monitor) is in [api-trace-menus.md](api-trace-menus.md).

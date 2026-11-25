@@ -108,7 +108,35 @@ are kept in `c:\tools\dl`. Sources and SHA-256 were recorded when downloaded.
 | Dependency Walker | 2.2.6000 | `c:\tools\depends` | |
 | API Monitor | v2 Alpha-r13 | `C:\Program Files\rohitab.com\API Monitor` | use `apimonitor-x86.exe` |
 | Virtual CloneDrive | 5.5.3.0 | `C:\Program Files\Elaborate Bytes\VirtualCloneDrive` | Signed (Elaborate Bytes); XP shows a "not Windows Logo tested" driver prompt. Mounts CloneCD `.ccd/.img/.sub` **with audio tracks**. CLI: `vcdmount.exe /d=0 <image.ccd>` |
-| Our helpers | — | `c:\tools` | `mcicd.exe` (MCI CD check), `get.vbs` (HTTP download). Source in `tools/xp/`. |
+| Our helpers | — | `c:\tools` | `mcicd.exe` (MCI CD check), `clipsave.exe` (clipboard text → UTF-8 file), `get.vbs` (HTTP download). Source in `tools/xp/`, `tools/vm/`. |
+
+Bitvise's Control Panel was removed from logon (HKCU `Run` value
+"Persistent BvSshServer Control Panel"), so its connection popups don't cover the
+game. The SSH service is unaffected.
+
+## Tracing recipes
+
+**Process Monitor** (file/registry activity): start from the desktop (Run box),
+not over SSH:
+
+```
+c:\tools\procmon\procmon.exe /accepteula /quiet /minimized /backingfile c:\snap\<name>.pml
+  … run the scenario …
+c:\tools\procmon\procmon.exe /terminate
+c:\tools\procmon\procmon.exe /accepteula /quiet /openlog c:\snap\<name>.pml /saveas c:\snap\<name>.csv
+```
+
+**API Monitor** (API calls with parameters): tick the API groups in the API Filter
+tree (Graphics and Gaming → DirectX: Direct3D, DirectDraw, DirectX Input; Audio and
+Video → Legacy: DirectSound, Windows Multimedia; Data Access and Storage → Local File
+Systems; Networking → Windows Sockets 2), then "Monitor New Process" with the game's
+folder as "Start in". Save with File → Save As (`.apmx86`). For text: click a row in
+Summary, right-click → Select All, Ctrl+C, then run `c:\tools\clipsave.exe c:\snap\<name>.txt`
+from the Run box. Turn off API Monitor's "Process Starting" notifications
+(Explorer keeps spawning `verclsid.exe`).
+
+Copy results to the Mac with `tools/vm/xp.sh get /C/snap/<file> captures/`
+(`captures/` is git-ignored).
 
 Rejected: WinCDEmu (no audio tracks), DAEMON Tools Lite 4.x+ (adware, SPTD),
 Alcohol 52% (bundles), DAEMON Tools 3.47 (unsigned; kept as fallback only).
