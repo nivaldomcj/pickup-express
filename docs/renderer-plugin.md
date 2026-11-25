@@ -82,7 +82,7 @@ the argument size):
 | 13 | +0x34 | **`FogEnable(CcColorInt colour, float density)`** | 8 | export | implemented | `FOGENABLE`, `FOGTABLEMODE`, `FOGCOLOR`, `FOGDENSITY` |
 | 14 | +0x38 | **`FogDisable()`** | 0 | export | implemented | `FOGENABLE = FALSE` |
 | 15 | +0x3c | **`SetZRange(float near, float far)`** | 8 | export | implemented | builds the projection matrix, `SetTransform(PROJECTION)` |
-| 16 | +0x40 | **`Begin(const GtRenderState*, int zmode, int primitive)`** (ours) | 12 | caller + D3D | pure | sets Z/shade/blend/texture states, locks the vertex buffer (below) |
+| 16 | +0x40 | **`Begin(const GtMaterial*, int zmode, int primitive)`** (ours) | 12 | caller + D3D | pure | sets Z/shade/blend/texture states, locks the vertex buffer (below) |
 | 17 | +0x44 | **`End()`** (ours) | 0 | caller + D3D | pure | unlocks the VB; if any vertices, `DrawPrimitiveVB(TRIANGLELIST)` |
 | 18 | +0x48 | **`DrawPoint(GtVertex*)`** (ours) | 4 | D3D | pure | only inside a points batch: `DrawPrimitive(POINTLIST, XYZRHW\|DIFFUSE, 1)` at once |
 | 19 | +0x4c | **`DrawLine(GtVertex*, GtVertex*)`** (ours) | 8 | D3D | pure | only inside a lines batch: `DrawPrimitive(LINELIST, XYZRHW\|DIFFUSE, 2)` at once |
@@ -98,7 +98,7 @@ the argument size):
 | 43 | +0xac | **`WriteScreen(GtImage*, int x, int y) → bool`** | 12 | export + caller | implemented | points a "copy buffer" surface at the image pixels (`SetSurfaceDesc`) and `Blt`s it to the back buffer |
 | 44–45 | +0xb0–0xb4 | `SetClipWindow(x0, y0, x1, y1)`, `ResetClipWindow()` | | export | implemented | (inherited) |
 | 46 | +0xb8 | deleting destructor (`flags`) | 4 | `Release()` | not exported | |
-| 47 | +0xbc | **`LoadTexture(char* name, char* file, bool, bool, bool, bool) → GtTexture*`** (ours) | 24 | caller + code | pure | new `GtTexture`, copies both strings, loads the file in the best format the device supports (tries `GT_FMT` 3, then 8 with alpha, then 7, …); `+0x85` = has alpha. Called from `Cc.dll` `0x10045b34` (texture-group code, inferred) |
+| 47 | +0xbc | **`LoadTexture(char* name, char* file, bool flipA, bool flipB, bool rotate, bool rotateDir) → GtTexture*`** (ours) | 24 | caller + code | pure | new `GtTexture`, copies both strings, loads the `.gti` image in the best format the device supports (`P8`, else `ARGB8888`, else `RGB888`), flips/rotates, fits and pads to a power of two; `+0x85` = has alpha. Only caller: `GtTextureGroup::LoadTexture` ([engine-cc.md](engine-cc.md#textures-gttexturegroup)) |
 | 48 | +0xc0 | **`CreateTexture(int w, int h, GT_FMT) → GtTexture*`** | 12 | export | implemented (returns null) | empty texture named `$Internal` |
 
 **X/Y/U/V corrections.** `Cc.dll`'s `Blit(tex, x, y, bool)` (`0x1003d370`) adds slot 9
@@ -129,12 +129,12 @@ and draw nothing in the wrong batch type.
 | 3 | LESSEQUAL | FALSE |
 | 4 | ALWAYS | FALSE |
 
-`state` struct (our name `GtRenderState`, layout from the reads):
+`state` struct (probably `GtMaterial`, 16 bytes, see [engine-cc.md](engine-cc.md#gtmaterial-inferred)):
 
 | Offset | Type | Meaning | D3D |
 |---|---|---|---|
 | +0 | u8 | Gouraud shading | `SHADEMODE` = GOURAUD (2) if set, FLAT (1) if not |
-| +4 | int | blend mode 0–3 (below), also used by the vertex conversion | `ALPHABLENDENABLE`, `SRCBLEND`, `DESTBLEND` |
+| +4 | `GT_ALPHA` | blend mode 0–3 (below), also used by the vertex conversion | `ALPHABLENDENABLE`, `SRCBLEND`, `DESTBLEND` |
 | +8 | `GtTexture*` | texture or null | `SetTexture(0, tex+0x98 or NULL)`. If the texture has alpha (`tex+0x85`): stage 0 `ALPHAOP = MODULATE`, `ALPHAARG1 = TEXTURE`; else `ALPHAOP = DISABLE` |
 
 | Blend mode | Effect | `SRCBLEND` | `DESTBLEND` | Vertex alpha |
@@ -249,8 +249,13 @@ COM calls: `IDirect3DDevice7` `Clear` +0x28, `SetTransform` +0x2c, `SetRenderSta
 
 ## Open
 
-- Slot 47's four bool flags (mipmaps? keep in memory? colour key?): read them in `Cc.dll`
-  (`0x10045b34`, from a struct at `+0xc…+0xf`).
-- Fog mode/units in `FogEnable` (`FOGTABLEMODE` value; density vs. distance).
-- Who calls slot 4 `Shutdown` (not `Pickup.exe` directly).
+Resolved in the `Cc.dll` pass ([engine-cc.md](engine-cc.md)):
+- Slot 47's flags are `GtTextureGroup`'s flip (2) and rotate (2) parameters.
+- Fog: `EXP2` table fog with the game's density, but no caller was found, so
+  the game seems not to use fog.
+- Slot 4 `Shutdown` is called directly (not through the vtable) by the plugin's own
+  destructor.
+- `Begin`'s state struct is probably `GtMaterial`, and its blend field is `GT_ALPHA`.
+
+Still open:
 - Confirm `-driver gtDirect3D8` works, and what key `0x2c` is in the second input state.

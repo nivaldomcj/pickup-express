@@ -17,6 +17,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
 | [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
+| [engine-cc.md](engine-cc.md) | `Cc.dll`: 115 classes by subsystem, what the game imports, `GtDevice` base 2D path, `GT_FMT` pixel formats, `.gti` container, texture loading |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
@@ -49,6 +50,8 @@ docs/sources/             the XP tools' download manifest
 - `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`
   plugin vtables (slot → `Cc.dll` import or local function + `ret N`), an exported
   `Cc.dll` vftable with names, and a PE's dialog controls. Needs mingw-w64 objdump.
+- `tools/re/exports.py classes|class|free <dll>` — groups an MSVC DLL's exports by class
+  (light mangled-name parser, no full demangling).
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
 - `tools/vm/get.vbs` — HTTP download on XP; `tools/vm/mkshortcuts.vbs` — desktop
   shortcuts for the installed tools.
