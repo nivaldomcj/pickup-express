@@ -68,8 +68,8 @@ have. The helpers therefore use **no C runtime**: `-nostdlib -fno-builtin`, entr
 point `entry@0`, only `kernel32`/`user32`/`winmm`. `build.sh` prints the imports
 of each binary to confirm.
 
-This is only for throwaway helpers. The real port toolchain is planned in
-[stack-research.md](stack-research.md) (clang-cl/lld-link + xwin).
+This is only for throwaway helpers. The Windows drop-in DLLs (`gtModern.dll`) use
+clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](gtmodern.md#build).
 
 ## Static analysis workflow
 

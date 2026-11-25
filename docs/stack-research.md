@@ -91,8 +91,11 @@ if the web build matters early (WebGL2). The renderer sits behind the game's own
 
 - **RE:** Ghidra (C++ class recovery helped by the exported mangled names; import
   `Cc.dll` exports first). REA as used in SkiFree.
-- **Build:** CMake + clang. Cross-compile the Windows-x86 drop-in DLLs with `clang-cl`
-  + `lld-link` and the xwin MSVC CRT/SDK headers, from macOS.
+- **Build:** CMake + clang for the native port. The Windows-x86 drop-in DLLs are
+  cross-compiled from macOS with `clang-cl` + `lld-link` and **no** Windows SDK or MSVC
+  CRT (hand-written declarations, import libraries from `.def` files, msvcrt.dll as the
+  runtime, as `Cc.dll` uses); the xwin CRT/SDK first planned here turned out
+  unnecessary. See [gtmodern.md](gtmodern.md#build).
 - **Run the original on macOS/Linux:** not a goal. Wine was tried (Apple Silicon,
   Rosetta, WoW64) and dropped on 2026-11-25: the game crashes while loading with every
   renderer, and Wine would only show how the game behaves in Wine. macOS/Linux get the
