@@ -12,7 +12,7 @@ differ. Source discs and extraction: [archives.md](archives.md). Tool:
 | `.ccf` | 52 | 54 | 60 | scenes, `CcFf` | [formats/ccf.md](formats/ccf.md) — decoded |
 | `.wav` | 33 | 32 | 32 | sound effects, engine sounds (RIFF WAVE) | standard |
 | `.ccm` | 13 | 15 | 15 | surface materials, text; **not read by the game** | [formats/ccm.md](formats/ccm.md) — decoded |
-| `.vcfg` | 11 | 10 | 10 | vehicle config, magic `PEV7` | to do |
+| `.vcfg` | 11 | 10 | 10 | vehicle configs, magic `PEV7` | [formats/vcfg.md](formats/vcfg.md) — layout decoded; physics fields named in milestone 3 |
 | `.tcfg` | 9 | 11 | 11 | town variant config, magic `PET0` | [formats/tcfg.md](formats/tcfg.md) — decoded |
 | `.fnt` | 6 | 6 | 6 | bitmap fonts | [formats/fnt.md](formats/fnt.md) — decoded |
 | `.pnt` | – | 9 | 6 | pickup points: text, `pickup <null name>` + `allow pkg::pkg::…` | PT-BR: all five `town.pnt` are **empty**; package lists live in the `PKP1` null data of the `.ccf` |
@@ -47,7 +47,7 @@ has `-express` and `-bomb`; Downtown also `-stunt`.
 **Vehicles.** PUE1/PUE2 ship a Toyota line-up in `Vehicles\Toyota\` (PUE1: Avensis,
 Camry, Celica, Corolla, Hiace, Hilux, Land Cruiser, Prius, Yaris, Yaris Verso; PUE2
 drops the Camry) plus the bus. **PT-BR removes the brand** but keeps the models,
-in `Vehicles\Cars\` (matched by texture names and mesh sizes):
+in `Vehicles\Cars\` (matched by texture names and mesh sizes; the `.vcfg` files are byte-identical to PUE2's and still name the Toyota models):
 
 | PT-BR | Model | PT-BR | Model |
 |---|---|---|---|

@@ -25,6 +25,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [formats/fnt.md](formats/fnt.md) | `.fnt` bitmap fonts: parsing and drawing rules of `GtFont`, the PT-BR accent additions, glyph coverage |
 | [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
 | [formats/lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
+| [formats/vcfg.md](formats/vcfg.md) | `.vcfg` vehicle configs: 193-byte layout, mass, inertia, wheels, package capacity, menu ratings; PT-BR = PUE2 values |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
@@ -63,6 +64,7 @@ docs/sources/             the XP tools' download manifest
   `CRC0` ([formats/gti.md](formats/gti.md)).
 - `tools/lang.py dump|check` — reads `.lang`; checks it against the exe's string table.
 - `tools/inventory.py types|compare|magic` — file types per disc, differences between discs.
+- `tools/vcfg.py dump|table|diff` — reads `.vcfg` vehicle configs.
 - `tools/pucfg.py <PickupExpress.cfg> [--raw OUT]` — decodes the game's settings/records
   file to JSON (or writes the decoded bytes).
 - `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`
