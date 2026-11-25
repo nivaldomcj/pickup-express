@@ -51,10 +51,14 @@ A dialog appears on **every** launch (not remembered):
 
 | Button | Plugin loaded |
 |---|---|
-| Placa Normal | not tested yet (probably `gtSoftware.dll`) |
-| **Placa 3D aceleradora** | `gtDirect3D.dll` → DirectX 7 Direct3D (`d3dim700.dll`) |
-| Placa 3D (com problema de velocidade) | not tested yet |
+| Placa Normal | `gtSoftware.dll` (from the code; not run yet) |
+| **Placa 3D aceleradora** | `gtDirect3D.dll` → DirectX 7 Direct3D (`d3dim700.dll`) (observed) |
+| Placa 3D (com problema de velocidade) | `gtDirect3D2.dll` (from the code; same renderer without a vertex buffer) |
 | Cancelar | — |
+
+On Windows NT 4 a different dialog offers "Placa 3DFX compatível" (`gt3DFX.dll`)
+instead of the two Direct3D buttons. The command-line switch `-driver <name>` skips
+the dialog. Details: [renderer-plugin.md](renderer-plugin.md#loading-and-choosing-a-plugin).
 
 The game then switches to fullscreen **640×480**.
 
@@ -96,7 +100,8 @@ drive. Our version reads the rips from the user's disc instead.
 
 ## Open questions
 
-- Which plugins the other two renderer buttons load (`gtSoftware`, `gtDirect3D2`, `gtDirect3D8`?).
+- ~~Which plugins the other two renderer buttons load~~ → answered from the code in
+  [renderer-plugin.md](renderer-plugin.md#loading-and-choosing-a-plugin).
 - `PickupExpress.cfg` format and obfuscation. Answered so far: read at startup,
   rewritten in full on exit (916 bytes after the first run, 1,984 after the
   second; see [api-trace-menus.md](api-trace-menus.md)).

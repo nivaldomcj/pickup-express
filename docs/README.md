@@ -16,7 +16,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [api-trace-menus.md](api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
 | [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
-| [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugin interface from `gtDirect3D.dll`: `GtDevice` vtable (49 slots), D3D7 usage, 2D/3D rendering model |
+| [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
 | [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
@@ -31,6 +31,7 @@ audio/<zip-name>/         ripped CD-audio tracks as WAV (git-ignored)
 tools/                    helper scripts (bin2iso, audio rip, audio compare)
 tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
 tools/xp/                 small Win32 helpers built for the XP VM
+tools/re/                 static-analysis helpers (read game binaries by path, print only)
 .vm/                      VM access state: askpass, known_hosts (git-ignored)
 docs/                     these notes
 docs/sources/             the XP tools' download manifest
@@ -45,6 +46,9 @@ docs/sources/             the XP tools' download manifest
   and checks if the aligned audio is identical.
 - `tools/pucfg.py <PickupExpress.cfg> [--raw OUT]` — decodes the game's settings/records
   file to JSON (or writes the decoded bytes).
+- `tools/re/gtdevice.py plugins|vftable|dialogs` — dumps and compares the `gt*.dll`
+  plugin vtables (slot → `Cc.dll` import or local function + `ret N`), an exported
+  `Cc.dll` vftable with names, and a PE's dialog controls. Needs mingw-w64 objdump.
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
 - `tools/vm/get.vbs` — HTTP download on XP; `tools/vm/mkshortcuts.vbs` — desktop
   shortcuts for the installed tools.

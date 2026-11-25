@@ -71,8 +71,30 @@ of each binary to confirm.
 This is only for throwaway helpers. The real port toolchain is planned in
 [stack-research.md](stack-research.md) (clang-cl/lld-link + xwin).
 
+## Static analysis workflow
+
+- **REA + Ghidra** for decompiling: `open_binary` → `decompile_all` into
+  `analysis/<binary>/functions/<addr>.c` (git-ignored, never commit), then
+  `close_binary`. Ghidra misses functions reached only through vtables (in
+  `gtDirect3D.dll` it found 37), so read those with objdump.
+- **objdump** for everything address-exact: `i686-w64-mingw32-objdump -d -M intel
+  --start-address=… --stop-address=… <file>`; `-s` for data (jump tables,
+  vtables, float constants); `-p` for imports/exports.
+- **`tools/re/gtdevice.py`** for vtables (plugins vs. `Cc.dll`'s exported vftables) and
+  dialog resources. MSVC `thiscall`: `ret N` = stack-argument bytes, a quick
+  argument count for any virtual method.
+- `Cc.dll` exports many vftables (`??_7Class@@6B@`): dump them before guessing slot
+  names, since base implementations carry real (mangled) names; `_purecall` marks
+  pure virtuals.
+- Record every step's addresses in the topic doc's "How to reproduce" section so a
+  later pass can check it.
+
 ## Shell quirks on this Mac
 
 - The `rtk` command-rewriting hook mangles shell variables in compound one-liners
   (`D=...; cmd $D/x` loses `$D`). Put multi-step logic in a script file.
 - `ffmpeg`, `7z`, `python3 -I` and `i686-w64-mingw32-*` are on the PATH.
+- `rtk` also shortens long `grep`/`cat` output (it prints "+N more … see remaining").
+  Use `rtk proxy <cmd>` to get the full output, e.g. when reading decompiled files.
+- zsh does not word-split unquoted variables: `D="objdump -d"; $D file` fails. Use a
+  small script (`tools/re/…`) instead.
