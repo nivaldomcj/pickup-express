@@ -75,6 +75,11 @@ This is only for throwaway helpers. The real port toolchain is planned in
 
 - **Persisted names.** With `REA_GHIDRA_CHECKPOINT_DIR` set (all four agent configs; backups `*.bak-rea-checkpoint-*`), renames and comments
   made through REA are kept between sessions. Restart the agent after changing it.
+- **Our function names** live in `tools/re/ghidra-names.json` (per binary, keyed by sha256; 91 so far:
+  Pickup.exe 60, gtDirect3D.dll 28, Cc.dll 3). They are applied in the checkpoints; to restore them
+  elsewhere, open the binary in REA and pass a binary's `names` map to `set_addresses_names`.
+  Add new names to the file whenever a function is identified. Functions whose role is only half
+  known keep their `FUN_` name.
 - **REA + Ghidra** for decompiling: `open_binary` → `decompile_all` into
   `analysis/<binary>/functions/<addr>.c` (git-ignored, never commit), then
   `close_binary`. Ghidra misses functions reached only through vtables (in
