@@ -29,48 +29,44 @@ cp "$OUT/gtModern.dll" "$OUT/package/bin/printkey.exe" "$STAGE/game/"
 crlf() { python3 -I -c 'import sys; d = sys.stdin.read(); sys.stdout.write(d.replace("\n", "\r\n"))'; }
 crlf > "$STAGE/1 gtModern fullscreen.bat" <<'EOF'
 @echo off
-rem gtModern, fullscreen (borderless window, no display mode change).
-rem Writes gtModern.log and frame dumps gtModern-NNNN.tga into the game folder.
+rem gtModern, fullscreen (borderless window, no display mode change). Waits for
+rem the game to close, then keeps its log in results\.
 cd /d "%~dp0game"
+mkdir "%~dp0results" 2>nul
 set GTMODERN_CRASHLOG=1
-set GTMODERN_SHOT=60,300,900,1500,3000,6000
-start "" Pickup.exe -driver gtModern
+set GTMODERN_SHOT=1,60,300,900,1500,3000,6000
+start "" /wait Pickup.exe -driver gtModern
+copy /y gtModern.log "%~dp0results\1-fullscreen.log" >nul
+move /y gtModern-*.tga "%~dp0results\" >nul 2>nul
 EOF
 crlf > "$STAGE/2 gtModern windowed.bat" <<'EOF'
 @echo off
 rem gtModern in a window (x2 when it fits the screen).
 cd /d "%~dp0game"
+mkdir "%~dp0results" 2>nul
 set GTMODERN_CRASHLOG=1
-start "" Pickup.exe -driver gtModern -windowed
+start "" /wait Pickup.exe -driver gtModern -windowed
+copy /y gtModern.log "%~dp0results\2-windowed.log" >nul
 EOF
-crlf > "$STAGE/3 gtModern menu screenshot.bat" <<'EOF'
+crlf > "$STAGE/3 gtDirect3D windowed.bat" <<'EOF'
 @echo off
-rem gtModern; 20 s after start, presses Print Screen: the game saves the main
-rem menu to game\ScreenShots\imageNNN.tga. Don't touch anything until then.
+rem The original Direct3D 7 renderer in a window, for comparison: does the first
+rem key press get lost with it too?
 cd /d "%~dp0game"
-start "" printkey.exe 20
-start "" Pickup.exe -driver gtModern
+start "" /wait Pickup.exe -driver gtDirect3D -windowed
 EOF
-crlf > "$STAGE/4 gtDirect3D menu screenshot.bat" <<'EOF'
+crlf > "$STAGE/4 collect results.bat" <<'EOF'
 @echo off
-rem The original Direct3D 7 renderer, for comparison (it may not work on
-rem Windows 11; that is fine, just note what happens). Same 20 s screenshot.
-cd /d "%~dp0game"
-start "" printkey.exe 20
-start "" Pickup.exe -driver gtDirect3D
-EOF
-crlf > "$STAGE/5 collect results.bat" <<'EOF'
-@echo off
-rem Packs the log, frame dumps and screenshots into results.zip next to this file.
+rem Packs results\ (logs, frame dumps) and any game screenshots into results.zip.
 cd /d "%~dp0"
 del results.zip 2>nul
-tar -a -c -f results.zip game\gtModern.log game\gtModern-*.tga game\ScreenShots 2>nul
+tar -a -c -f results.zip results game\ScreenShots 2>nul
 if exist results.zip (echo results.zip written) else (echo nothing to collect yet)
 pause
 EOF
 crlf > "$STAGE/README.txt" <<'EOF'
-PickUp Express with gtModern.dll - test on a real Windows GPU
-==============================================================
+PickUp Express with gtModern.dll - test on a real Windows GPU (round 2)
+=======================================================================
 
 Nothing is installed. The game runs from this folder. Unzip anywhere
 (e.g. the Desktop), double-click the .bat files, delete the folder afterwards.
@@ -80,28 +76,26 @@ The only file the game writes outside this folder is its settings file:
 Delete it too when you are done. No registry keys, no services, no drivers.
 There is no music: the game plays it from the CD's audio tracks.
 
-Steps (quit the game each time with Finalizar Game > Sair, or Alt+F4):
+Quit the game each time with Finalizar Game > Sair (or Alt+F4); each .bat
+waits for the game to close and saves that run's log in results\.
 
 1 gtModern fullscreen.bat
-    Play a little: menus, start a race (Um Jogador > Delivery Express >
-    Corrida Express > Iniciar), Esc for the pause menu, quit. Note anything that
-    looks wrong (flicker, missing things, wrong colours, speed).
+    a. At the start, before touching anything: does the first key press work now?
+    b. Watch the loading screen ("Aguarde o game ...") and the start of a race
+       (Um Jogador > Delivery Express > Corrida Express > Iniciar): any flicker,
+       black frames, or a picture with only a bar/text? Say when exactly.
+    c. Play a little, Esc for the pause menu, quit.
 2 gtModern windowed.bat
-    Same, briefly, in a window.
-3 gtModern menu screenshot.bat
-    Start it and wait at the main menu for 20 s without touching anything.
-4 gtDirect3D menu screenshot.bat
-    The original renderer, same 20 s wait. If it fails or crashes, just note it.
-5 collect results.bat
-    Makes results.zip here. Copy it to the Mac (repo: captures/win11/).
+    Same a, b and a race start, in a window.
+3 gtDirect3D windowed.bat
+    The original renderer in a window: is the first key press lost there too?
+    If it fails to start, just note it.
+4 collect results.bat
+    Makes results.zip here. Copy it to the Mac (build-gtmodern/nivaldo/ is fine).
 
-If Print Screen opens the Snipping Tool instead (Windows 11 setting
-"Use the Print screen key to open screen capture"), steps 3 and 4 save no
-screenshot; that's fine, the frame dumps from step 1 are enough.
-
-Also useful: the GPU model (Settings > System > Display > Advanced display).
-gtModern.log shows the OpenGL driver it got; if it says "GDI Generic", the
-graphics driver is not installed and gtModern can't work.
+Changes since round 1: the window takes the keyboard focus at start; a frame
+the game draws over the previous one keeps that previous picture (as the
+original DirectDraw renderer does); no 60 fps cap on a 165 Hz screen.
 EOF
 rm -f "$OUT/$NAME.zip"
 (cd "$OUT/package" && zip -qr -X "../$NAME.zip" "$NAME")

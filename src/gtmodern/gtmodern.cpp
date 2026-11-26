@@ -110,7 +110,9 @@ class GlDevice : public GtDevice {
   void SetupViewport();
   void ImageRect(int cw, int ch, int* x, int* y, int* w, int* h) const;
   void Upscale();
+  void RestoreFrame();
   void Pace();
+  void TakeFocus();
   void Add(const GtVertex* v);
   void Flush();
 
@@ -138,12 +140,13 @@ class GlDevice : public GtDevice {
   double tick_ = 0.0;               // seconds per QueryPerformanceCounter count
   double next_ = 0.0, mark_ = 0.0;  // seconds (doubles: no 64-bit division helpers)
   unsigned markFrame_ = 0, fps_ = 0;
+  int refresh_ = 60;  // display refresh rate (Hz), for telling a working vsync apart
   int count_ = 0;
   unsigned triangles_ = 0;
   // Diagnostics: per-frame counts (logged for the first frames and then every
   // 500th) and optional frame dumps, GTMODERN_SHOT=<frame>[,<frame>...] ->
   // gtModern-<frame>.tga in the game folder.
-  unsigned frame_ = 0, batches_ = 0, writes_ = 0;
+  unsigned frame_ = 0, batches_ = 0, writes_ = 0, clears_ = 0, partialLogged_ = 0;
   void DumpFrame();
   GlVertex batch_[kMaxBatch];
 };
@@ -332,6 +335,9 @@ bool GlDevice::CreateContext() {
   e = getenv("GTMODERN_FPS");
   capAuto_ = !e;
   cap_ = e ? atoi(e) : 0;
+  refresh_ = GetDeviceCaps(dc_, VREFRESH);
+  if (refresh_ <= 1) refresh_ = 60;  // 0/1 = "hardware default"
+  Log("display: %d Hz\n", refresh_);
   int64_t freq = 0;
   QueryPerformanceFrequency(&freq);
   tick_ = freq > 0 ? 1.0 / (double)freq : 0.0;
@@ -352,6 +358,7 @@ void GlDevice::PlaceWindow(bool fullscreen) {
     SetWindowPos(window_, nullptr, mi.rcMonitor.left, mi.rcMonitor.top,
                  mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top,
                  SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    TakeFocus();
     return;
   }
   // The largest whole-number scale up to GTMODERN_SCALE whose window fits the
@@ -381,6 +388,16 @@ void GlDevice::PlaceWindow(bool fullscreen) {
   if (y < work.top) y = work.top;
   SetWindowPos(window_, nullptr, x, y, ww, wh, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
   Log("window: %dx%d client (x%d)\n", width_ * scale, height_ * scale, scale);
+  TakeFocus();
+}
+
+// The game acquires its keyboard and other input devices in its WM_ACTIVATE
+// handler (Pickup.exe 0x414090). gtDirect3D's fullscreen mode (DirectDraw
+// exclusive) brings the window to the foreground; our window has to ask, or on
+// Windows 10/11 it can start inactive and the first key press only activates it.
+void GlDevice::TakeFocus() {
+  SetForegroundWindow(window_);
+  Log("foreground: %s\n", GetForegroundWindow() == window_ ? "yes" : "no");
 }
 
 // Where the game's w x h picture goes in a cw x ch client area: as large as
@@ -471,6 +488,7 @@ void GlDevice::Clear() {
   TRACE("Clear\n");
   if (!rc_) return;
   SetupViewport();  // follows window resizes
+  ++clears_;
   glDepthMask(1);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
@@ -483,12 +501,54 @@ void GlDevice::Present() {
   if (frame_ <= 3 || frame_ % 500 == 0)
     Log("frame %u: %u batches, %u triangles, %u screen writes, %u fps, GL error %u\n", frame_,
         batches_, triangles_, writes_, fps_, glGetError());
+  if (frame_ <= 3) Log("  foreground: %s\n", GetForegroundWindow() == window_ ? "yes" : "no");
+  // Small frames that draw over the previous one (no Clear, no full-screen
+  // picture), e.g. a loading screen that only adds its progress bar. (Race
+  // frames don't clear either, but they draw hundreds of batches.)
+  if (!clears_ && !writes_ && batches_ < 50 && partialLogged_ < 20) {
+    ++partialLogged_;
+    Log("frame %u draws over the previous frame (no Clear or WriteScreen): %u batches\n", frame_,
+        batches_);
+  }
   DumpFrame();
   if (native_) Upscale();
   SwapBuffers(dc_);
   Pace();
-  if (native_) SetupViewport();  // back to the game's projection
-  triangles_ = batches_ = writes_ = 0;
+  if (native_) RestoreFrame();
+  triangles_ = batches_ = writes_ = clears_ = 0;
+}
+
+// After a swap the back buffer's contents are undefined (and Upscale cleared
+// them). DirectDraw's surfaces keep their pixels, and a screen that only draws
+// what changed relies on that, so put the frame just shown back where the game
+// draws: the bottom-left corner, 1:1 from presentTex_. Then restore the game's
+// projection.
+void GlDevice::RestoreFrame() {
+  if (presentTex_) {
+    glViewport(0, 0, width_, height_);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0.0, 1.0, 0.0, 1.0, -1.0, 1.0);
+    glMatrixMode(GL_MODELVIEW);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glEnable(GL_TEXTURE_2D);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glBindTexture(GL_TEXTURE_2D, presentTex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    texture_ = nullptr;
+    const float su = (float)width_ / presentW_, sv = (float)height_ / presentH_;
+    const float q[6][4] = {{0, 0, 0, 0}, {1, 0, su, 0}, {1, 1, su, sv},
+                           {0, 0, 0, 0}, {1, 1, su, sv}, {0, 1, 0, sv}};
+    for (int i = 0; i < 6; ++i) {
+      GlVertex& d = batch_[i];
+      d = {q[i][0], q[i][1], 0.0f, 1.0f, 255, 255, 255, 255, q[i][2], q[i][3]};
+    }
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glEnable(GL_DEPTH_TEST);
+  }
+  SetupViewport();
 }
 
 // Scale the frame drawn at game resolution (bottom-left corner of the back
@@ -541,8 +601,10 @@ void GlDevice::Upscale() {
 }
 
 // Measure the frame rate (fps_, every 120 frames). If vsync was asked for but
-// frames come faster than 90/s (e.g. VMware's driver ignores the swap interval),
-// cap at 60 like a vsync-locked display. GTMODERN_FPS=n sets the cap (0 = none).
+// frames come clearly faster than the display refreshes (VMware's driver
+// ignores the swap interval), cap at the refresh rate like a vsync-locked
+// display. A 165 Hz screen running at 165 fps is vsync working, not a reason to
+// cap. GTMODERN_FPS=n sets the cap (0 = none).
 void GlDevice::Pace() {
   if (tick_ <= 0.0) return;
   int64_t count;
@@ -552,9 +614,10 @@ void GlDevice::Pace() {
     if (mark_ > 0.0 && now > mark_) fps_ = (unsigned)(int)((double)(frame_ - markFrame_) / (now - mark_));
     mark_ = now;
     markFrame_ = frame_;
-    if (capAuto_ && !cap_ && vsync_ > 0 && fps_ > 90) {
-      cap_ = 60;
-      Log("vsync has no effect (%u fps): capping at 60 fps\n", fps_);
+    if (capAuto_ && !cap_ && vsync_ > 0 && (int)fps_ > refresh_ + refresh_ / 4 + 5) {
+      cap_ = refresh_;
+      Log("vsync has no effect (%u fps on a %d Hz display): capping at %d fps\n", fps_, refresh_,
+          cap_);
     }
   }
   if (cap_ <= 0) return;

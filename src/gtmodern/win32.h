@@ -65,6 +65,8 @@ WIN_IMPORT long WINAPI SetWindowLongA(HWND, int, long);
 WIN_IMPORT BOOL WINAPI SetWindowPos(HWND, HWND, int, int, int, int, unsigned);
 WIN_IMPORT HMONITOR WINAPI MonitorFromWindow(HWND, DWORD);
 WIN_IMPORT BOOL WINAPI GetMonitorInfoA(HMONITOR, MONITORINFO*);
+WIN_IMPORT BOOL WINAPI SetForegroundWindow(HWND);
+WIN_IMPORT HWND WINAPI GetForegroundWindow();
 WIN_IMPORT int WINAPI ShowCursor(BOOL);
 WIN_IMPORT int WINAPI MessageBoxA(HWND, const char*, const char*, unsigned);
 // gdi32
@@ -72,6 +74,8 @@ WIN_IMPORT int WINAPI ChoosePixelFormat(HDC, const PIXELFORMATDESCRIPTOR*);
 WIN_IMPORT BOOL WINAPI SetPixelFormat(HDC, int, const PIXELFORMATDESCRIPTOR*);
 WIN_IMPORT int WINAPI GetPixelFormat(HDC);
 WIN_IMPORT BOOL WINAPI SwapBuffers(HDC);
+WIN_IMPORT int WINAPI GetDeviceCaps(HDC, int);
+enum { VREFRESH = 116 };
 // opengl32: WGL
 WIN_IMPORT HGLRC WINAPI wglCreateContext(HDC);
 WIN_IMPORT BOOL WINAPI wglDeleteContext(HGLRC);

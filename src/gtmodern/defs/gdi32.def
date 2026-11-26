@@ -4,3 +4,4 @@ EXPORTS
   SetPixelFormat@12
   GetPixelFormat@4
   SwapBuffers@4
+  GetDeviceCaps@8

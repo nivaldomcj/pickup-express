@@ -9,5 +9,7 @@ EXPORTS
   SetWindowPos@28
   MonitorFromWindow@8
   GetMonitorInfoA@8
+  SetForegroundWindow@4
+  GetForegroundWindow@0
   ShowCursor@4
   MessageBoxA@16

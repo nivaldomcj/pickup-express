@@ -213,6 +213,8 @@ no Z buffer, the maximum texture size is under 64, or alpha texturing is unsuppo
 - **Present:** slot 8, once per frame.
 - **Focus:** `Pickup.exe`'s `WM_ACTIVATE` handler (`FUN_00414090`) calls slot 5 on
   activation and slot 6 on deactivation, and acquires/unacquires the input devices.
+  The same handler takes `WM_SYSKEYDOWN` Enter with Alt held (lParam bit 29) as a
+  fullscreen/windowed toggle (flips game byte `+0x38`, calls `Game_SetVideoMode`).
 
 ## The five plugins compared
 

@@ -143,10 +143,29 @@ hits texel centres and nothing bleeds, as in the original.
 
 **Frame pacing.** The original presents with `Flip(DDFLIP_WAIT)`, i.e. once per
 vsync. The plugin asks for `wglSwapIntervalEXT(1)` and measures the frame rate every
-120 frames; if it is still above 90 fps (the driver ignores the swap interval, as
-VMware's does), it caps at 60 fps with `Sleep` and a short spin. Physics is a fixed
-100 Hz step ([engine-timing.md](engine-timing.md)), so the frame rate does not change
-gameplay; uncapped, the menu ran at ~450–750 fps in the VM.
+120 frames; if it is clearly above the display's refresh rate (`GetDeviceCaps(VREFRESH)`;
+more than refresh × 1.25 + 5), the driver ignores the swap interval (VMware's does) and
+the plugin caps at the refresh rate with `Sleep` and a short spin. (The first version
+capped at 60 above a fixed 90 fps, which wrongly capped a 165 Hz laptop screen where
+vsync worked.) Physics is a fixed 100 Hz step ([engine-timing.md](engine-timing.md)),
+so the frame rate does not change gameplay; uncapped, the menu ran at ~450–750 fps in
+the VM.
+
+**Previous frame kept.** After a swap the back buffer is undefined (and the scaling
+step clears it), but DirectDraw surfaces keep their pixels, and the game sometimes
+presents without redrawing everything: at the start of a race it presents one frame
+with nothing drawn (no `Clear`, no `WriteScreen`, 0 batches) and then loads the town
+for seconds. So after each swap the plugin draws the frame just shown back into the
+corner where the game draws (1:1 from the texture used for scaling). Before this, the
+screen went black for the town load. `gtModern.log` lists small frames drawn without
+a `Clear` or `WriteScreen` (up to 20). Race frames don't clear either; their 3D scene
+covers the whole screen.
+
+**Focus.** The game acquires its keyboard and other input devices in its
+`WM_ACTIVATE` handler (`Pickup.exe` `0x414090`, which also resets the key state, and
+handles Alt+Enter as a fullscreen/windowed toggle). `gtDirect3D`'s exclusive fullscreen
+makes the window the foreground window; our window calls `SetForegroundWindow` after
+placing itself and logs whether it is in front (at `SetMode` and in frames 1–3).
 
 ## Running
 
@@ -160,7 +179,7 @@ Put `gtModern.dll` next to `Pickup.exe` and start `Pickup.exe -driver gtModern`
 | `GTMODERN_FILTER=nearest\|linear` | scaling filter (default: nearest at whole-number scales) |
 | `GTMODERN_TEXTURES=32` | full 8-bit textures instead of gtDirect3D's 16-bit ones |
 | `GTMODERN_VSYNC=0` | no vsync (default on) |
-| `GTMODERN_FPS=n` | frame cap, 0 = none (default: 60 only if vsync has no effect) |
+| `GTMODERN_FPS=n` | frame cap, 0 = none (default: the display refresh rate, only if vsync has no effect) |
 | `GTMODERN_LOG=0` | no `gtModern.log` (written next to the game) |
 | `GTMODERN_TRACE=n` | log the first n plugin calls (not per vertex) |
 | `GTMODERN_SHOT=30,200` | write those frames as `gtModern-NNNN.tga` (game resolution) |
@@ -221,16 +240,42 @@ disc tree without the DirectX redistributable and installer, plus `gtModern.dll`
 `printkey.exe`, numbered batch files and a README. Nothing is installed; the game
 writes only its settings file `%LOCALAPPDATA%\PickupExpress.cfg` outside the folder.
 
+Round 2 batch files (each waits for the game to close and keeps that run's log in
+`results\`):
+
 | Batch file | What it does |
 |---|---|
-| `1 gtModern fullscreen.bat` | crash log on, frame dumps at frames 60, 300, 900, 1500, 3000, 6000 |
+| `1 gtModern fullscreen.bat` | crash log on, frame dumps at frames 1, 60, 300, 900, 1500, 3000, 6000 |
 | `2 gtModern windowed.bat` | `-windowed` |
-| `3 gtModern menu screenshot.bat` | game screenshot of the main menu after 20 s (`printkey.exe`) |
-| `4 gtDirect3D menu screenshot.bat` | the same with the original D3D7 renderer, for comparison |
-| `5 collect results.bat` | `results.zip` with `gtModern.log`, frame dumps and `ScreenShots\` (Windows' built-in `tar`) |
+| `3 gtDirect3D windowed.bat` | the original renderer in a window, to see whether the first key press is lost with it too |
+| `4 collect results.bat` | `results.zip` with `results\` and `game\ScreenShots\` (Windows' built-in `tar`) |
 
-Results go to `captures/win11/` (git-ignored) and are compared with `tools/tga_diff.py`
-against the XP references.
+Round 1 also had two screenshot steps (`printkey.exe` + Print Screen, gtModern and
+gtDirect3D). Results go to `captures/win11/` (git-ignored) and are compared with
+`tools/tga_diff.py` against the XP references.
+
+### Round 1 results (2026-11-26)
+
+Laptop: Windows 11, 1920×1080 at **165 Hz**, Intel UHD Graphics + NVIDIA RTX 3060
+Laptop GPU (Optimus); the game ran on the Intel GPU ("Intel(R) UHD Graphics", OpenGL
+4.6, driver 32.0.101.7088).
+
+- Fullscreen and windowed both ran menus and races. Race frames look right.
+- Main menu through the game's own screenshot (`ReadScreen`): 307,166 of 307,200
+  pixels identical to the XP `gtDirect3D` reference; the 34 others are in the
+  highlighted "Um Jogador" text, 1 level off in red (blending rounding on Intel). The
+  same against our XP frame.
+- Print Screen on Windows 11 also opens the Snipping Tool, but the game still received
+  the key and saved its screenshot.
+- `gtDirect3D` fullscreen on Windows 11 minimized itself when the Print Screen key
+  arrived (no screenshot, no crash).
+- Problems, addressed in round 2: the 60 fps cap engaged at 165 fps (vsync was
+  working); the first key press after start was ignored (fullscreen and windowed);
+  in fullscreen, a brief flicker showing only "the loading bar and text". In the VM
+  the start-up loading screen is drawn once (one `WriteScreen` + text, then 189
+  textures load with no further frames), and the race start presents an empty frame
+  before loading the town, which showed black before the previous-frame change. Where
+  exactly the flicker happens is still to be confirmed in round 2.
 
 ## Wine on macOS (Apple Silicon)
 
@@ -277,9 +322,9 @@ above). Kept as a record of what was tried.
 
 ## Open
 
-- A run on a real Windows GPU (filtering and blending in 3D scenes may differ from
-  VMware's; the menu comparison only covers 2D). A race frame can't be compared
-  directly: opponents and start positions are random.
+- Windows 11 round 2: first key press, the fullscreen flicker, and `gtDirect3D`
+  windowed for comparison. A race frame can't be compared pixel by pixel: opponents
+  and start positions are random.
 - The Wine/Rosetta crash above: not pursued (a Wine/Rosetta matter, and the end goal
   is a native port).
 - `CreateTexture` (`$Internal` textures): written from the D3D code, never seen called.
