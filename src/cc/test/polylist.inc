@@ -7,14 +7,16 @@
 // and records the result, every list word after the links and every poly's
 // words +0x10..+0x88; the list is then freed.
 
-enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_OBB, Q_COUNT };
+enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_OBB, Q_FREE, Q_COUNT };
 static const char* const kListLabels[Q_COUNT] = {"PhCollidedPolyList::GetCollision(a, b)",
                                                   "PhCollidedPolyList::GetPlaneCollisionAndFree",
-                                                  "PhCollidedPolyList::GetCollision(PhOBB&, bool)"};
+                                                  "PhCollidedPolyList::GetCollision(PhOBB&, bool)",
+                                                  "PhCollidedPolyList::GetCollisionAndFree"};
 static const char* const kListNames[Q_COUNT] = {
     "?GetCollision@PhCollidedPolyList@@QAE_NAAVCcCoord3d@@0@Z",
     "?GetPlaneCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@AAVCcCoord3d@@@Z",
-    "?GetCollision@PhCollidedPolyList@@QAEHAAVPhOBB@@_N@Z"};
+    "?GetCollision@PhCollidedPolyList@@QAEHAAVPhOBB@@_N@Z",
+    "?GetCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@_NAAVCcCoord3d@@@Z"};
 
 static const int kListPolys = 48;
 struct ListCase {
@@ -95,7 +97,7 @@ static void gen_list_case(ListOp op, ListCase& lc) {
         }
         hd = __builtin_sqrt(hd);
         for (int i = 0; i < lc.n; ++i) {
-            if (op == Q_OBB && rnd() % 4) {
+            if ((op == Q_OBB || op == Q_FREE) && rnd() % 4) {
                 // grazing: a small triangle around a point near the box's
                 // surface (a face centre pushed out or in a little)
                 const int k = (int)(rnd() % 3);
@@ -147,14 +149,18 @@ static int list_run(int d, const void* fn, ListOp op, const ListCase& lc, u32* o
         } else if (op == Q_PLANE_FREE) {
             const u32 args[2] = {(u32)box, (u32)&v};
             ret = call_thiscall(fn, l, args, 2, nullptr);
-        } else {
+        } else if (op == Q_OBB) {
             const u32 args[2] = {(u32)box, (u32)lc.flag};
             ret = call_thiscall(fn, l, args, 2, nullptr);
+        } else {
+            const u32 args[3] = {(u32)box, (u32)lc.flag, (u32)&v};
+            ret = call_thiscall(fn, l, args, 3, nullptr);
         }
     } else {
         if (op == Q_SEGMENT) ret = CL::list_segment(*l, a, b);
         else if (op == Q_PLANE_FREE) ret = (u32)CL::list_plane_free(*l, *reinterpret_cast<ObbView*>(box), v);
-        else ret = (u32)CL::list_obb(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0);
+        else if (op == Q_OBB) ret = (u32)CL::list_obb(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0);
+        else ret = (u32)CL::list_free(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0, v);
     }
     int k = 0;
     out[k++] = ret;

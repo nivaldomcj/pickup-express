@@ -87,9 +87,11 @@ struct CollidedPoly {
     CcCoord3d e12;           // +0x2c  v2 - v0
     CcCoord3d area_normal;   // +0x38
     CcCoord3d normal;        // +0x44  the unit normal, negated (points to the visible side)
-    unsigned char rest[0x30];  // +0x50  filled by PhCollidedPolyList's queries
+    unsigned char rest[0x18];  // +0x50
+    CcCoord3d free_dir;      // +0x68  GetCollisionAndFree: the direction of +0x84
+    unsigned char rest2[0xc];  // +0x74
     bool hit;                // +0x80  set by the queries for the polys they count
-    float free;              // +0x84  GetPlaneCollisionAndFree: distance to free along v
+    float free;              // +0x84  Get(Plane)CollisionAndFree: distance to free along v
     int unknown_88;          // +0x88  0 when created
 };
 struct CollidedPolyList {
@@ -150,6 +152,7 @@ public:
     CcCoord3d GetAvgNormal();  // normalised sum of the polys' normals
     bool GetCollision(CcCoord3d& a, CcCoord3d& b);  // nearest poly the segment a-b enters
     int GetCollision(PhOBB& b, bool all);  // polys the box touches (all: keep only those)
+    int GetCollisionAndFree(PhOBB& b, bool all, CcCoord3d& v);  // and per poly the distance to free along v
     int GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v);  // per poly plane: distance to free the box along v
 
     PhCollidedPoly* head;      // +0x04
@@ -323,6 +326,7 @@ static_assert(sizeof(PhCollidedPolyList) == 0x48);
 static_assert(sizeof(pux::cc::CollidedPolyList) == 0x48);
 static_assert(__builtin_offsetof(pux::cc::CollidedPolyList, poly_min) == 0x44);
 static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free) == 0x84);
+static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free_dir) == 0x68);
 static_assert(sizeof(PhCollidedPoly) == 0x8c);
 static_assert(__builtin_offsetof(PhCollidedPoly, poly) == 0x10);
 static_assert(sizeof(PhCollidedRoom) == 0x10);

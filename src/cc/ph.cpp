@@ -316,6 +316,10 @@ int PhCollidedPolyList::GetCollision(PhOBB& b, bool all) {
     CC_PROBE(PolyListObb);
     return C::list_obb(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b), all);
 }
+int PhCollidedPolyList::GetCollisionAndFree(PhOBB& b, bool all, CcCoord3d& v) {
+    CC_PROBE(PolyListObbFree);
+    return C::list_free(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b), all, v);
+}
 int PhCollidedPolyList::GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v) {
     CC_PROBE(PolyListPlaneFree);
     return C::list_plane_free(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b), v);

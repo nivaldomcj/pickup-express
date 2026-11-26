@@ -1274,6 +1274,170 @@ struct Coll {
             }
         return l.hits > 0;
     }
+
+    // 0x1002daf0 GetCollisionAndFree(box, all, v): the separating-axis test
+    // of GetCollision(box, all), and on each axis the distance along v that
+    // separates the box from the poly; the smallest over the axes (from
+    // FLT_MAX) goes to the poly's +0x84 and the list's +0x10 has its
+    // direction (axis x the side, or the last one set: it is not cleared
+    // between polys), copied to the poly's +0x68. Largest and smallest over
+    // the polys as GetPlaneCollisionAndFree. With `all` and any poly
+    // colliding, the others are deleted. Returns +0x0c > 0.
+    //
+    // The plane axis is GetPlaneCollisionAndFree's (with d = v0 - centre
+    // rounded and the reach of GetCollision(box)); on a box axis, v.axis is
+    // rounded and the projections' min may stay unrounded; on a cross, v.axis
+    // is unrounded and so is the cross's z for the offset (rounded only for
+    // A0 x e2), and A0 x e1 sums v.axis in its own order.
+    static void take_free(CollidedPolyList& l, float& best, X k, X s, const float* c) {
+        if (!(k < X(best))) return;
+        l.normal = {F(X(c[0]) * s), F(X(c[1]) * s), F(X(c[2]) * s)};
+        best = F(k);
+    }
+    static X plus_one() {  // not folded: c * 1 quietens a NaN
+        static volatile float k = 1.0f;
+        return k;
+    }
+    static X minus_one() {
+        static volatile float k = -1.0f;
+        return k;
+    }
+    static bool box_axis_free(CollidedPolyList& l, float& best, const float* Aj, float Ej, const float* d,
+                              const float* e1, const float* e12, const CcCoord3d& v, float& e1a, float& e12a) {
+        const float pv0 = F(dotr(d, Aj));
+        const X q1 = dotr(e1, Aj);
+        e1a = F(q1);
+        const float pv1 = F(q1 + pv0);
+        const X q2 = dotr(e12, Aj);
+        e12a = F(q2);
+        const X pv2 = q2 + pv0;
+        X mn;
+        float mx;
+        if (pv0 > pv1) {
+            if (X(pv0) > pv2)
+                mx = pv0, mn = X(pv1) < pv2 ? X(pv1) : pv2;
+            else
+                mx = F(pv2), mn = pv1;
+        } else {
+            if (X(pv1) > pv2)
+                mx = pv1, mn = pv2 < X(pv0) ? pv2 : X(pv0);
+            else
+                mx = F(pv2), mn = pv0;
+        }
+        if (mn > X(Ej)) return false;
+        const float nE = F(Fp::neg(X(Ej)));
+        if (mx < nE) return false;
+        const X vn = Fp::neg((X(Aj[0]) * v.x + X(Aj[2]) * v.z) + X(Aj[1]) * v.y);
+        const float vnf = F(vn);
+        if (above(fabsx(vn), 1e-5)) {
+            if (vnf > 0.0f)
+                take_free(l, best, (X(Ej) - mn) / vnf, plus_one(), Aj);
+            else
+                take_free(l, best, (X(nE) - mx) / vnf, minus_one(), Aj);
+        }
+        return true;
+    }
+    static bool cross_free(CollidedPolyList& l, float& best, const float* Aj, const float* E, const float* d, float aj,
+                           bool plus, float R, bool cz_rounded, bool xzy, const CcCoord3d& v) {
+        float c[3];
+        c[0] = F(X(Aj[1]) * E[2] - X(Aj[2]) * E[1]);
+        c[1] = F(X(Aj[2]) * E[0] - X(Aj[0]) * E[2]);
+        const X czu = X(Aj[0]) * E[1] - X(Aj[1]) * E[0];
+        c[2] = F(czu);
+        const X pp = ((cz_rounded ? X(c[2]) : czu) * d[2] + X(c[1]) * d[1]) + X(c[0]) * d[0];
+        const float q = F(plus ? X(aj) + pp : pp - aj);
+        float mn, mx;
+        if (pp > X(q))
+            mx = F(pp), mn = q;
+        else
+            mn = F(pp), mx = q;
+        if (mn > R) return false;
+        const float nR = F(Fp::neg(X(R)));
+        if (mx < nR) return false;
+        const X vn = Fp::neg(xzy ? (X(c[0]) * v.x + X(c[2]) * v.z) + X(c[1]) * v.y
+                                 : (X(c[2]) * v.z + X(c[1]) * v.y) + X(c[0]) * v.x);
+        if (above(fabsx(vn), 1e-5)) {
+            if (vn > X(0.0f))
+                take_free(l, best, (X(R) - mn) / vn, plus_one(), c);
+            else
+                take_free(l, best, (X(nR) - mx) / vn, minus_one(), c);
+        }
+        return true;
+    }
+    static int list_free(CollidedPolyList& l, const ObbView& o, bool all, const CcCoord3d& v) {
+        const float* A[3] = {o.rows, o.rows + 3, o.rows + 6};
+        const float ex = o.ext.x, ey = o.ext.y, ez = o.ext.z;
+        l.poly_max = nullptr, l.poly_min = nullptr;
+        l.hits = 0;
+        l.free_max = 0.0f, l.free_min = kFltMax;
+        for (CollidedPoly* p = l.head; p; p = p->next) {
+            p->hit = false;
+            const float* n = f3(p->area_normal);
+            const float d[3] = {F(X(p->v0.x) - o.center.x), F(X(p->v0.y) - o.center.y), F(X(p->v0.z) - o.center.z)};
+            const float dist = F(dotr(n, d));
+            const float a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
+            const X a0u = dotr(n, A[0]);
+            const float a0 = F(a0u);
+            const float reach = F(((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps);
+            if (dist > reach) continue;
+            const float nreach = F(Fp::neg(X(reach)));
+            if (dist < nreach) continue;
+            float best = kFltMax;
+            {  // the plane
+                const X vn = Fp::neg((X(n[0]) * v.x + X(n[2]) * v.z) + X(n[1]) * v.y);
+                if (above(fabsx(vn), 1e-5)) {
+                    if (vn > X(0.0f))
+                        take_free(l, best, (X(reach) - dist) / vn, plus_one(), n);
+                    else
+                        take_free(l, best, (X(nreach) - dist) / vn, minus_one(), n);
+                }
+            }
+            const float* e1 = f3(p->e1);
+            const float* e12 = f3(p->e12);
+            float e1a0, e12a0, e1a1, e12a1, e1a2, e12a2;
+            if (!box_axis_free(l, best, A[0], ex, d, e1, e12, v, e1a0, e12a0)) continue;
+            if (!box_axis_free(l, best, A[1], ey, d, e1, e12, v, e1a1, e12a1)) continue;
+            if (!box_axis_free(l, best, A[2], ez, d, e1, e12, v, e1a2, e12a2)) continue;
+            const float e2[3] = {F(X(e12[0]) - e1[0]), F(X(e12[1]) - e1[1]), F(X(e12[2]) - e1[2])};
+            auto e2dot = [&](const float* a) { return (X(e2[0]) * a[0] + X(a[2]) * e2[2]) + X(a[1]) * e2[1]; };
+            auto R = [](X u, float eu, X w, float ew) { return F((u * eu + w * ew) + kEps); };
+            if (!cross_free(l, best, A[0], e1, d, a0, true, R(fabsx(X(e1a1)), ez, fabsx(X(e1a2)), ey), false, true, v)) continue;
+            if (!cross_free(l, best, A[0], e12, d, a0, false, R(fabsx(X(e12a1)), ez, fabsx(X(e12a2)), ey), false, false, v))
+                continue;
+            const float e2a1 = F(e2dot(A[1])), e2a2 = F(fabsx(e2dot(A[2])));
+            if (!cross_free(l, best, A[0], e2, d, a0, false, R(fabsx(X(e2a1)), ez, X(e2a2), ey), true, false, v)) continue;
+            if (!cross_free(l, best, A[1], e1, d, a1, true, R(fabsx(X(e1a0)), ez, fabsx(X(e1a2)), ex), false, false, v)) continue;
+            if (!cross_free(l, best, A[1], e12, d, a1, false, R(fabsx(X(e12a0)), ez, fabsx(X(e12a2)), ex), false, false, v))
+                continue;
+            const X e2a0u = fabsx(e2dot(A[0]));
+            const float e2a0 = F(e2a0u);
+            if (!cross_free(l, best, A[1], e2, d, a1, false, R(e2a0u, ez, X(e2a2), ex), false, false, v)) continue;
+            if (!cross_free(l, best, A[2], e1, d, a2, true, R(fabsx(X(e1a1)), ex, fabsx(X(e1a0)), ey), false, false, v)) continue;
+            if (!cross_free(l, best, A[2], e12, d, a2, false, R(fabsx(X(e12a1)), ex, fabsx(X(e12a0)), ey), false, false, v))
+                continue;
+            if (!cross_free(l, best, A[2], e2, d, a2, false, R(fabsx(X(e2a1)), ex, X(e2a0), ey), false, false, v)) continue;
+            mov32(&p->free, &best);
+            mov96(&p->free_dir, &l.normal);
+            if (best > l.free_max) {
+                mov32(&l.free_max, &best);
+                l.poly_max = p;
+                mov96(&l.dir_max, &l.normal);
+            }
+            if (best < l.free_min) {
+                mov32(&l.free_min, &best);
+                l.poly_min = p;
+                mov96(&l.dir_min, &l.normal);
+            }
+            p->hit = true;
+            ++l.hits;
+        }
+        if (all && l.hits)
+            for (CollidedPoly *p = l.head, *next; p; p = next) {
+                next = p->next;
+                if (!p->hit) vdelete(p);
+            }
+        return l.hits > 0;
+    }
 };
 
 }  // namespace pux::cc
