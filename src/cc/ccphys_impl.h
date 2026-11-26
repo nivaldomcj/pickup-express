@@ -327,6 +327,126 @@ struct Phys {
         CcCoord3d J = {F(j * n.x), F(j * n.y), F(j * n.z)};
         impulse(J, p);
     }
+
+    // ---- CcConstraint ---------------------------------------------------
+
+    // 0x10020140 (~CcConstraint and ClearPlanes): unlink and delete each
+    // plane; the unlink goes through the plane's owner, as in the original.
+    static void con_clear(CcConstraint& c) {
+        while (CcConstraintPlane* p = c.head) {
+            if (p->next) p->next->prev = p->prev;
+            if (p->prev)
+                p->prev->next = p->next;
+            else
+                p->owner->head = p->next;
+            ::operator delete(p);
+        }
+    }
+
+    // 0x10020180: a new plane at the head of the list, unless one with
+    // almost the same normal (dot > 0.999) is already there.
+    static void con_add_plane(CcConstraint& c, const CcCoord3d& n) {
+        for (CcConstraintPlane* p = c.head; p; p = p->next)
+            if ((X(p->n.y) * n.y + X(p->n.z) * n.z) + X(p->n.x) * n.x > X(0.999)) return;
+        auto* p = static_cast<CcConstraintPlane*>(::operator new(sizeof(CcConstraintPlane)));
+        if (p) plane_link(p, &c);
+        p->n = n;
+    }
+
+    // 0x10020670 (CcConstraintPlane's constructor, inlined in AddPlane).
+    static void plane_link(CcConstraintPlane* p, CcConstraint* c) {
+        p->owner = c;
+        p->next = c->head;
+        if (p->next) p->next->prev = p;
+        p->prev = nullptr;
+        c->head = p;
+    }
+
+    // 0x100206a0
+    static void plane_unlink(CcConstraintPlane* p) {
+        if (p->next) p->next->prev = p->prev;
+        if (p->prev)
+            p->prev->next = p->next;
+        else
+            p->owner->head = p->next;
+    }
+
+    // a . b as the original sums it (0x10005230 and the inlined copies).
+    static X dot3(const CcCoord3d& a, const CcCoord3d& b) { return (X(a.z) * b.z + X(a.y) * b.y) + X(a.x) * b.x; }
+
+    // v - (p . v) p, every step rounded to float (0x10019280, 0x10019230).
+    static CcCoord3d project(const CcCoord3d& p, const CcCoord3d& v) {
+        const float d = F(dot3(v, p));
+        const CcCoord3d t = {F(X(d) * p.x), F(X(d) * p.y), F(X(d) * p.z)};
+        return {F(X(v.x) - t.x), F(X(v.y) - t.y), F(X(v.z) - t.z)};
+    }
+    // Does moving by v projected onto plane `on` still go into plane `into`?
+    static bool blocks(const CcConstraintPlane* into, const CcConstraintPlane* on, const CcCoord3d& v) {
+        return dot3(project(on->n, v), into->n) < X(0.0f);
+    }
+
+    // 0x10020200: the move v clipped by the planes it goes into (n . v < 0,
+    // chained through active_next, last one first): projected onto one plane,
+    // slid along the crease of two that block each other, or zero when three
+    // do (or the crease is degenerate, |n1 x n2|^2 < 0.0001).
+    static CcCoord3d con_attempt_move(CcConstraint& c, CcCoord3d v) {
+        CcConstraintPlane* active = nullptr;
+        for (CcConstraintPlane* p = c.head; p; p = p->next)
+            if (dot3(v, p->n) < X(0.0f)) p->active_next = active, active = p;
+        if (!active) return v;
+        CcConstraintPlane* base = active;
+        CcConstraintPlane* best = nullptr;
+        for (CcConstraintPlane* q = active->active_next; q; q = q->active_next) {
+            const bool q_after_base = blocks(q, base, v);
+            const bool base_after_q = blocks(base, q, v);
+            if (!q_after_base) continue;
+            if (base_after_q) {
+                if (!best) {
+                    best = q;
+                    continue;
+                }
+                const bool q_after_best = blocks(q, best, v);
+                const bool best_after_q = blocks(best, q, v);
+                if (!q_after_best) continue;
+                if (best_after_q) return {0, 0, 0};
+                best = q;
+            } else {
+                base = q;
+                if (!best) continue;
+                const bool q_after_best = blocks(q, best, v);
+                const bool best_after_q = blocks(best, q, v);
+                if (q_after_best && !best_after_q) best = nullptr;
+            }
+        }
+        if (!best) return project(base->n, v);
+        const CcCoord3d& b = base->n;
+        const CcCoord3d& e = best->n;
+        float cx = F(X(b.y) * e.z - X(b.z) * e.y);
+        float cy = F(X(e.x) * b.z - X(b.x) * e.z);
+        const float cz = F(X(b.x) * e.y - X(e.x) * b.y);
+        const X n2 = (X(cz) * cz + X(cy) * cy) + X(cx) * cx;
+        if (n2 < X(0.0001)) return {0, 0, 0};
+        X czx = cz;
+        if (n2 != X(1.0f)) {
+            const X inv = X(1.0f) / Fp::sqrt(n2);
+            cx = F(X(cx) * inv);
+            cy = F(X(cy) * inv);
+            czx = X(cz) * inv;
+        }
+        const X t = (X(v.z) * czx + X(cy) * v.y) + X(v.x) * cx;
+        return {F(X(cx) * t), F(X(cy) * t), F(czx * t)};
+    }
+
+    // 0x100206d0: v projected onto `other`'s plane, then tested against this
+    // plane: true if it still goes into it.
+    static bool plane_overrides(const CcConstraintPlane& self, const CcConstraintPlane& o, const CcCoord3d& v) {
+        const X d = (X(o.n.x) * v.x + X(o.n.y) * v.y) + X(v.z) * o.n.z;
+        const X a = d * o.n.x;
+        const float b = F(d * o.n.y);
+        const float c = F(d * o.n.z);
+        const X s = ((X(v.z) - c) * self.n.z + (X(v.y) - b) * self.n.y) + (X(v.x) - a) * self.n.x;
+        return s < X(0.0f);
+    }
 };
 
 }  // namespace pux::cc

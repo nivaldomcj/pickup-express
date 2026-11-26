@@ -89,3 +89,44 @@ void CcRigidBody::StaticCollision(CcCoord3d& p, CcCoord3d& n, float restitution)
     CC_PROBE(RbStaticCollision);
     P::rb_static_collision(*this, p, n, restitution, [this](CcCoord3d& j, CcCoord3d& q) { ApplyImpulse(j, q, 0); });
 }
+
+// ---- CcConstraint, CcConstraintPlane --------------------------------------
+
+CcConstraint::CcConstraint() : head(nullptr) { CC_PROBE(ConCtor); }
+CcConstraint::~CcConstraint() {
+    CC_PROBE(ConClear);
+    P::con_clear(*this);
+}
+CcConstraint& CcConstraint::operator=(const CcConstraint& b) {
+    CC_PROBE(ConAssign);
+    head = b.head;
+    return *this;
+}
+void CcConstraint::ClearPlanes() {
+    CC_PROBE(ConClear);
+    P::con_clear(*this);
+}
+void CcConstraint::AddPlane(CcCoord3d& n) {
+    CC_PROBE(ConAddPlane);
+    P::con_add_plane(*this, n);
+}
+CcCoord3d CcConstraint::AttemptMove(CcCoord3d v) {
+    CC_PROBE(ConAttemptMove);
+    return P::con_attempt_move(*this, v);
+}
+CcConstraintPlane::CcConstraintPlane(CcConstraint* c) {
+    CC_PROBE(PlaneCtor);
+    P::plane_link(this, c);
+}
+CcConstraintPlane::~CcConstraintPlane() {
+    CC_PROBE(PlaneDtor);
+    P::plane_unlink(this);
+}
+CcConstraintPlane& CcConstraintPlane::operator=(const CcConstraintPlane& b) {
+    CC_PROBE(PlaneAssign);
+    return pux::cc::copy_dwords(*this, b);
+}
+bool CcConstraintPlane::Overrides(CcConstraintPlane* other, CcCoord3d& v) {
+    CC_PROBE(PlaneOverrides);
+    return P::plane_overrides(*this, *other, v);
+}

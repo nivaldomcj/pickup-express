@@ -163,8 +163,8 @@ static void gen_rotation(float* m, double s) {  // s * (rotation from a random u
     for (int k = 0; k < 9; ++k) m[k] = (float)(r[k] * s);
 }
 
-enum Kind { K_NONE, K_COORD, K_MAT3, K_ROT, K_SRT, K_QUAT, K_AXIS, K_ODE, K_RB, K_STATE };
-static const int kWords[] = {0, 3, 9, 11, 14, 4, 4, 3, 60, 13};
+enum Kind { K_NONE, K_COORD, K_MAT3, K_ROT, K_SRT, K_QUAT, K_AXIS, K_ODE, K_RB, K_STATE, K_CON, K_PLANE };
+static const int kWords[] = {0, 3, 9, 11, 14, 4, 4, 3, 60, 13, 1, 7};
 
 // Objects with a vftable: before a call each DLL's object gets that DLL's
 // vftable; afterwards both are replaced by a token so the bytes compare.
@@ -402,6 +402,10 @@ PORT(p_qdot, set_st0(c, MM::quat_dot(S<CcQuaternion>(c), O<CcQuaternion>(c, 0)))
 PORT(p_qfrommat, MM::quat_from_matrix(S<CcQuaternion>(c), O<CcMatrixRot>(c, 0)))
 
 // Everything here must be constant-initialised: no CRT, so no static constructors.
+struct RawConWord {
+    u32 head;
+};
+
 // CcODE, CcRigidBody
 template <class X>
 static void rb_euler(CcRigidBody& b, float dt) {
@@ -442,6 +446,9 @@ PORT(p_rbtorque, PH::rb_torque_only(RB, O<CcCoord3d>(c, 0)))
 PORT(p_rbforce, PH::rb_force(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.i[2]))
 PORT(p_rbimpulse, PH::rb_impulse(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.i[2]))
 PORT(p_rbpointvel, R<CcCoord3d>(c) = PH::rb_point_vel(RB, O<CcCoord3d>(c, 0)))
+PORT(p_conctor, S<RawConWord>(c).head = 0)
+PORT(p_conassign, S<RawConWord>(c).head = O<RawConWord>(c, 0).head)
+PORT(p_planeassign, for (int k = 0; k < 7; ++k) c.self[k] = c.obj[0][k])
 PORT(p_rbcollide, rb_collide<X>(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.f[2]))
 
 static constexpr Arg kN = {A_NONE, K_NONE};
@@ -535,6 +542,9 @@ static constexpr Test kTests[] = {
     {"?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", "CcRigidBody::ApplyForce", K_RB, {obj(K_COORD), obj(K_COORD), kFlag}, R_VOID, K_NONE, PORTS(p_rbforce)},
     {"?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", "CcRigidBody::ApplyImpulse", K_RB, {obj(K_COORD), obj(K_COORD), kFlag}, R_VOID, K_NONE, PORTS(p_rbimpulse)},
     {"?GetPointVel@CcRigidBody@@QAE?AVCcCoord3d@@AAV2@@Z", "CcRigidBody::GetPointVel", K_RB, {obj(K_COORD)}, R_SRET, K_COORD, PORTS(p_rbpointvel)},
+    {"??0CcConstraint@@QAE@XZ", "CcConstraint::CcConstraint", K_CON, {kN}, R_SELF, K_NONE, PORTS(p_conctor)},
+    {"??4CcConstraint@@QAEAAV0@ABV0@@Z", "CcConstraint::operator=", K_CON, {obj(K_CON)}, R_SELF, K_NONE, PORTS(p_conassign)},
+    {"??4CcConstraintPlane@@QAEAAV0@ABV0@@Z", "CcConstraintPlane::operator=", K_PLANE, {obj(K_PLANE)}, R_SELF, K_NONE, PORTS(p_planeassign)},
     {"?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", "CcRigidBody::StaticCollision", K_RB, {obj(K_COORD), obj(K_COORD), kT}, R_VOID, K_NONE, PORTS(p_rbcollide)},
 };
 static const int kNumTests = sizeof(kTests) / sizeof(kTests[0]);
@@ -716,6 +726,7 @@ static void normalize_vft(Call& c) {
 }
 
 #include "sim.inc"
+#include "constraint.inc"
 
 static int run() {
     SetErrorMode(0x0003);  // SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX: a crash ends the process
@@ -839,6 +850,7 @@ static int run() {
             fflush(nullptr);
         }
         if (!filter || strstr("simulation", filter)) failures += run_simulations(orig, ours, mode.cw);
+        failures += run_constraints(orig, ours, mode.cw, iterations, filter, examples);
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
     return failures ? 1 : 0;

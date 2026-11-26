@@ -84,7 +84,16 @@
     X(RbForce, "CcRigidBody::ApplyForce")                                                                         \
     X(RbImpulse, "CcRigidBody::ApplyImpulse")                                                                     \
     X(RbPointVel, "CcRigidBody::GetPointVel")                                                                     \
-    X(RbStaticCollision, "CcRigidBody::StaticCollision")
+    X(RbStaticCollision, "CcRigidBody::StaticCollision")                                                         \
+    X(ConCtor, "CcConstraint::CcConstraint")                                                                      \
+    X(ConClear, "CcConstraint::~CcConstraint / ClearPlanes")                                                      \
+    X(ConAssign, "CcConstraint::operator=")                                                                       \
+    X(ConAddPlane, "CcConstraint::AddPlane")                                                                      \
+    X(ConAttemptMove, "CcConstraint::AttemptMove")                                                                \
+    X(PlaneCtor, "CcConstraintPlane::CcConstraintPlane")                                                          \
+    X(PlaneDtor, "CcConstraintPlane::~CcConstraintPlane")                                                         \
+    X(PlaneAssign, "CcConstraintPlane::operator=")                                                                \
+    X(PlaneOverrides, "CcConstraintPlane::Overrides")
 
 namespace pux::cc::probe {
 

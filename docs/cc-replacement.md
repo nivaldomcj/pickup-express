@@ -314,12 +314,42 @@ So without trig the right SSE type reproduces the original almost exactly; the
 remaining pc24 differences come from the double mass (the float variant does that
 sum in double) and the x87's wider exponent (inferred).
 
+## Step 3b: movement constraints (`CcConstraint`, `CcConstraintPlane`)
+
+All **10** exports. Code: `src/cc/ccphys.h` and `ccphys_impl.h` (`con_*`, `plane_*`).
+
+| Class | Layout |
+|---|---|
+| `CcConstraint` (4 bytes) | head of a list of planes; the constructor sets it to 0 |
+| `CcConstraintPlane` (0x1c) | normal (+0), owner `CcConstraint*` (+0xc), next (+0x10), prev (+0x14), and +0x18, a second link `AttemptMove` chains the planes a move goes into through (left as is otherwise) |
+
+| Function | Does |
+|---|---|
+| `AddPlane(n)` | nothing if a plane with normal·n > 0.999 (double) is already in the list; else a new plane from operator new (msvcrt) at the head |
+| `ClearPlanes`, `~CcConstraint` (one function) | unlink (through each plane's owner) and delete every plane |
+| `AttemptMove(v)` | the planes with v·n < 0 are chained (last one first). One plane: v − (v·n)n. Several: walks them keeping a "base" plane and a second plane that the base's projection still goes into and that blocks back; two such planes: v is moved along their crease, c (c·v) with c = n₁×n₂ normalised (zero if \|c\|² < 0.0001); three mutually blocking planes: zero. Every projection step is rounded to float, as in the original |
+| `CcConstraintPlane(owner)`, `~CcConstraintPlane` | link at the owner's head / unlink |
+| `Overrides(other, v)` | v projected onto `other`'s plane, then: does it still go into this plane? (not called by the game's imports) |
+
+Test (`src/cc/test/constraint.inc`): plane lists of 0-7 planes (random unit
+normals, some nearly parallel; garbage in +0x18), built separately for each variant
+and compared by structure (normals in list order, owner, prev and +0x18 as list
+indices), plus the returned vector or bool. **All 10 exports bit-identical** in all
+three precision modes (20,000 cases each). For the SSE variants: `AttemptMove`
+matches 100% with `double` at pc53 and 99.9% with `float` at pc24; the rest is
+exact (integer list work, or a single comparison).
+
+In the game (gtModern at `007f`, a race, clean exit): 146 `CcConstraint`
+constructions and destructions, 163 `AddPlane` and 163 `AttemptMove`, the same
+count as `StaticCollision` (163): `Pickup.exe` apparently builds a short-lived
+constraint per collision to clip a movement against the contact plane (inferred
+from the counts; not traced in `Pickup.exe` yet).
+
 ## Next steps
 
-1. Step 3b: `CcConstraint`, `CcConstraintPlane` (plane lists, `AttemptMove`).
-2. Step 3c: collision, `Ph*` (`PhLine`, `PhSphere`, `PhOBB`, `PhMesh`, `PhWorld`,
+1. Step 3c: collision, `Ph*` (`PhLine`, `PhSphere`, `PhOBB`, `PhMesh`, `PhWorld`,
    `PhCollided*`): BSP traces, polygon lists, rooms.
-3. Then the scene, camera and rendering classes mapped in
+2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and
    field offsets.

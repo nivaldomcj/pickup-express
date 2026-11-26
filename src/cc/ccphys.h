@@ -73,6 +73,40 @@ public:
     int unknown_ec;            // +0xec
 };
 
+// CcConstraint (4 bytes): head of a list of CcConstraintPlane (28 bytes):
+// normal (+0), owner (+0xc), next (+0x10), prev (+0x14), and +0x18, the link
+// AttemptMove chains the planes a move goes into through. Used to clip a
+// movement against walls (docs/cc-replacement.md, "Step 3b").
+class CcConstraintPlane;
+
+class CcConstraint {
+public:
+    CcConstraint();
+    ~CcConstraint();  // = ClearPlanes (one function in the original)
+    CcConstraint& operator=(const CcConstraint& b);
+    void ClearPlanes();
+    void AddPlane(CcCoord3d& n);
+    CcCoord3d AttemptMove(CcCoord3d v);
+
+    CcConstraintPlane* head;
+};
+
+class CcConstraintPlane {
+public:
+    explicit CcConstraintPlane(CcConstraint* owner);
+    ~CcConstraintPlane();
+    CcConstraintPlane& operator=(const CcConstraintPlane& b);
+    bool Overrides(CcConstraintPlane* other, CcCoord3d& v);
+
+    CcCoord3d n;                      // +0x00
+    CcConstraint* owner;              // +0x0c
+    CcConstraintPlane* next;          // +0x10
+    CcConstraintPlane* prev;          // +0x14
+    CcConstraintPlane* active_next;   // +0x18 (AttemptMove)
+};
+
+static_assert(sizeof(CcConstraint) == 4);
+static_assert(sizeof(CcConstraintPlane) == 0x1c);
 static_assert(sizeof(CcODE) == 12);
 static_assert(sizeof(CcRigidBody) == 0xf0);
 static_assert(__builtin_offsetof(CcRigidBody, mass) == 0x10);
