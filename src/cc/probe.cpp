@@ -5,6 +5,7 @@
 namespace pux::cc::probe {
 
 unsigned g_calls[Count][4];
+ControlWord g_words[8];
 
 static const char* const kNames[Count] = {
 #define CC_PROBE_NAME(id, name) name,
@@ -17,7 +18,10 @@ void write_log() {
     if (!path || !path[0]) return;
     FILE* f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "# calls by x87 precision control: pc24 pc53 pc64 function\n");
+    fprintf(f, "# x87 control words seen:");
+    for (const ControlWord& w : g_words)
+        if (w.count) fprintf(f, " %04x (%u calls)", w.cw, w.count);
+    fprintf(f, "\n# calls by x87 precision control: pc24 pc53 pc64 function\n");
     for (int i = 0; i < Count; ++i) {
         const unsigned* c = g_calls[i];
         if (c[0] | c[1] | c[2] | c[3])

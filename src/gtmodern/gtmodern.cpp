@@ -441,8 +441,33 @@ void GlDevice::SetupViewport() {
   glLoadIdentity();
 }
 
+// x87 precision control, as Direct3D leaves it. gtDirect3D sets its cooperative
+// level without DDSCL_FPUPRESERVE, so creating its device switches the FPU to
+// single precision, and the whole game (Cc.dll's maths and physics, Pickup.exe)
+// then computes at 24-bit precision; OpenGL leaves the Windows default, 53-bit
+// (docs/cc-replacement.md, "Probe"). GTMODERN_FPU=24 (default), 53 or 64 sets
+// the precision bits; GTMODERN_FPU=keep leaves the control word alone.
+static void SetFpuPrecision() {
+  static int pc = -1;  // precision-control bits 8-9: 0 = 24-bit, 2 = 53-bit, 3 = 64-bit
+  if (pc == -1) {
+    pc = 0;
+    if (const char* e = getenv("GTMODERN_FPU")) {
+      if (e[0] == 'k') pc = -2;
+      else if (e[0] == '5') pc = 2;
+      else if (e[0] == '6') pc = 3;
+    }
+  }
+  if (pc < 0) return;
+  unsigned short cw;
+  __asm__ volatile("fnstcw %0" : "=m"(cw));
+  const unsigned short set = (unsigned short)((cw & ~0x0300) | (pc << 8));
+  if (set != cw) __asm__ volatile("fldcw %0" : : "m"(set));
+  Log("x87 control word %04x -> %04x\n", cw, set);
+}
+
 bool GlDevice::SetMode(int w, int h, bool fullscreen) {
   Log("SetMode %dx%d %s\n", w, h, fullscreen ? "fullscreen" : "windowed");
+  SetFpuPrecision();
   if (rc_ && w == width_ && h == height_ && fullscreen == fullscreen_) return true;
   width_ = w;
   height_ = h;

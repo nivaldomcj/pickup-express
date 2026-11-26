@@ -78,10 +78,23 @@ enum Id {
 // [function][precision control: 0 = 24-bit, 1 = reserved, 2 = 53-bit, 3 = 64-bit]
 extern unsigned g_calls[Count][4];
 
+// Distinct full control words seen (rounding, exception masks too), with counts.
+struct ControlWord {
+    unsigned short cw;
+    unsigned count;
+};
+extern ControlWord g_words[8];
+
 inline void hit(Id id) {
     unsigned short cw;
     __asm__ volatile("fnstcw %0" : "=m"(cw));
     ++g_calls[id][(cw >> 8) & 3];
+    for (ControlWord& w : g_words) {
+        if (w.count && w.cw != cw) continue;
+        w.cw = cw;
+        ++w.count;
+        break;
+    }
 }
 
 void write_log();  // at DLL_PROCESS_DETACH

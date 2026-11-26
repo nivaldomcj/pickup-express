@@ -172,14 +172,23 @@ session each (menus, a race start of about 40 s, quit):
 13 of the 59 maths exports are used in this session; the other 46 are exact too, but
 nothing in a short race calls them.
 
-**The original game's x87 precision depends on the renderer.** With gtDirect3D,
-Direct3D switches the FPU to single precision when the device is created (its
-documented default without `DDSCL_FPUPRESERVE`; the measurement shows the effect,
-gtDirect3D's code was not checked for the call), so the whole game, physics included, runs at
-24-bit precision. gtModern (OpenGL) leaves the Windows default, 53-bit. The other
-original plugins have not been measured. So gtModern does not yet reproduce the
-arithmetic of a gtDirect3D game; setting 24-bit precision in gtModern would (see
-TODO).
+**The original game's x87 precision depends on the renderer.** The probe also logs
+the full control words seen. Menus alone call the maths (`CcMatrixRot::operator==`,
+`Reset`), so a menu-only session is enough to measure a renderer:
+
+| Renderer | Control word | Precision | How |
+|---|---|---|---|
+| gtDirect3D | `007f` | 24-bit | measured; `SetCooperativeLevel` 0x13/0xA without `DDSCL_FPUPRESERVE`, so creating the Direct3D device switches the FPU to single precision; no `fldcw` in the plugin |
+| gtDirect3D2 | `007f` | 24-bit | measured |
+| gtSoftware | `027f` | 53-bit | measured: DirectDraw only, no Direct3D device; its own `fldcw`s are restored |
+| gtDirect3D8 | `007f` (inferred) | 24-bit | not installed in the VM; `IDirect3D8::CreateDevice` with BehaviorFlags 0x80 (mixed vertex processing), no `D3DCREATE_FPU_PRESERVE` (0x2); its `fldcw`s are truncating conversions that restore the control word |
+| gt3DFX | ? | ? | needs Glide; not measured |
+| gtModern before `GTMODERN_FPU` | `027f` | 53-bit | measured |
+| gtModern now | `007f` | 24-bit | measured (race and menus); set in `SetMode`, see [gtmodern.md](gtmodern.md) |
+
+So the same game computed at different precisions on the same PC depending on the
+renderer chosen; with the Direct3D plugins (the usual choice) it is 24-bit. gtModern now
+reproduces that.
 
 ### x87 vs SSE: can a portable port be bit-exact?
 
@@ -225,12 +234,9 @@ This is input for the Milestone 3 decision "bit-exact vs. faithful" (TODO).
 
 ## Next steps
 
-1. **gtModern at 24-bit precision**, like Direct3D does, so the original game with
-   gtModern computes exactly what it computes with gtDirect3D (and the other
-   original plugins measured).
-2. Physics (`CcRigidBody`, `CcODE`, `Ph*`), with the same harness: these keep state,
+1. Physics (`CcRigidBody`, `CcODE`, `Ph*`), with the same harness: these keep state,
    so the test needs object snapshots rather than pure functions.
-3. Then the scene, camera and rendering classes mapped in
+2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and
    field offsets.

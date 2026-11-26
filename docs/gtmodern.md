@@ -133,6 +133,19 @@ the same reduction with the same `Convert` call and uploads the 16-bit data
 channels to 8 bits as D3D does (x · 255 / max, e.g. 4-bit × 17).
 `GTMODERN_TEXTURES=32` keeps full 8-bit textures (not the original look).
 
+**x87 precision, as Direct3D leaves it.** The game's arithmetic (Cc.dll's maths and
+physics, `Pickup.exe`) runs on the x87 FPU, and its precision control depends on the
+renderer: Direct3D switches the FPU to single precision when the device is created,
+unless asked not to, and `gtDirect3D` doesn't ask (`SetCooperativeLevel` flags 0x13
+fullscreen, 0xA windowed: no `DDSCL_FPUPRESERVE`). Measured with our Cc.dll's probe
+([cc-replacement.md](cc-replacement.md#probe-what-the-game-calls-and-at-which-fpu-precision)):
+the game runs at control word `007f` (24-bit) with gtDirect3D and gtDirect3D2, `027f`
+(53-bit, the Windows default) with gtSoftware. `gtModern` sets `007f`'s precision bits
+in every `SetMode`, the point where gtDirect3D creates its device, so the game computes
+as it does with gtDirect3D (verified: `007f` on every call, race and menus). `GTMODERN_FPU=53`
+(gtSoftware's arithmetic), `64` or `keep` change that; the log shows
+`x87 control word 027f -> 007f`.
+
 **Native resolution, then scale.** Each frame is drawn at the game's resolution
 (640×480) in the bottom-left corner of the back buffer, so every pixel is the one
 `gtDirect3D` draws; `Present` copies it to a texture (`glCopyTexSubImage2D`, plain
@@ -187,6 +200,7 @@ Put `gtModern.dll` next to `Pickup.exe` and start `Pickup.exe -driver gtModern`
 | `GTMODERN_TRACE=n` | log the first n plugin calls (not per vertex) |
 | `GTMODERN_SHOT=30,200` | write those frames as `gtModern-NNNN.tga` (game resolution) |
 | `GTMODERN_CRASHLOG=1` | log faults (code, address, registers, x87 state, stack) |
+| `GTMODERN_FPU=24\|53\|64\|keep` | x87 precision for the game (default 24, as with gtDirect3D; `keep`: leave the control word) |
 
 The log always records, once per texture, the blend mode a texture with an alpha
 channel is first drawn with (`alpha texture <name> drawn with blend mode <n>`), and the
