@@ -1094,6 +1094,113 @@ struct Coll {
         const float finv = F(inv);
         return {F(inv * x), F(X(finv) * fy), F(X(finv) * fz)};
     }
+
+    // 0x10032bb0 GetCollision(a, b): the nearest poly the segment a -> b
+    // enters from its front side, t in [0, 1) (from 1.0, strictly nearer).
+    // Every poly's +0x80 is cleared, then set on each poly that became the
+    // nearest so far. On a hit, +0x10 = its normal (+0x44) and +0x1c = t.
+    // A poly: w = a - v0 (rounded), in front (w.n >= 0, NaN passes); the
+    // segment crosses the plane: |d.n| / 2 > |d.n / 2 + w.n| (d = b - a,
+    // rounded; w.n stored to float); t = -(w.n / d.n); then three edge tests,
+    // each rejecting when q has the sign of s and lies beyond it.
+    static bool edge_out(X q, float s) { return (q > X(0.0f) && q > X(s)) || (q < X(0.0f) && q < X(s)); }
+    static bool list_segment(CollidedPolyList& l, const CcCoord3d& a, const CcCoord3d& b) {
+        const float D[3] = {F(X(b.x) - a.x), F(X(b.y) - a.y), F(X(b.z) - a.z)};
+        float best = 1.0f;
+        bool hit = false;
+        for (CollidedPoly* p = l.head; p; p = p->next) p->hit = false;
+        for (CollidedPoly* p = l.head; p; p = p->next) {
+            const float w[3] = {F(X(a.x) - p->v0.x), F(X(a.y) - p->v0.y), F(X(a.z) - p->v0.z)};
+            const float* n = f3(p->normal);
+            const X dw = (X(w[2]) * n[2] + X(w[1]) * n[1]) + X(w[0]) * n[0];
+            const float dwf = F(dw);
+            if (dw < X(0.0f)) continue;
+            const X dd = (X(D[2]) * n[2] + X(D[1]) * n[1]) + X(D[0]) * n[0];
+            if (!(fabsx(dd) * X(0.5) > fabsx(X(0.5) * dd + dwf))) continue;
+            const X t = Fp::neg(X(dwf) / dd);
+            if (!(t < X(best))) continue;
+            const float* e1 = f3(p->e1);
+            const float* e12 = f3(p->e12);
+            {  // e1 x d against e12
+                const X x = X(D[2]) * e1[1] - X(D[1]) * e1[2], y = X(D[0]) * e1[2] - X(D[2]) * e1[0],
+                        z = X(D[1]) * e1[0] - X(D[0]) * e1[1];
+                const float s = F((z * e12[2] + y * e12[1]) + x * e12[0]);
+                if (edge_out((z * w[2] + y * w[1]) + x * w[0], s)) continue;
+            }
+            {  // e12 x d against e1
+                const X x = X(D[2]) * e12[1] - X(D[1]) * e12[2], y = X(D[0]) * e12[2] - X(D[2]) * e12[0],
+                        z = X(D[1]) * e12[0] - X(D[0]) * e12[1];
+                const float s = F((z * e1[2] + y * e1[1]) + x * e1[0]);
+                if (edge_out((z * w[2] + y * w[1]) + x * w[0], s)) continue;
+            }
+            {  // (e12 - e1) x d, rounded, against e1
+                const X ux = X(e12[0]) - e1[0], uy = X(e12[1]) - e1[1], uz = X(e12[2]) - e1[2];
+                const float k[3] = {F(uy * D[2] - uz * D[1]), F(uz * D[0] - ux * D[2]), F(ux * D[1] - uy * D[0])};
+                const float s = F((X(k[2]) * e1[2] + X(k[1]) * e1[1]) + X(k[0]) * e1[0]);
+                if (edge_out((X(k[2]) * w[2] + X(k[1]) * w[1]) + X(k[0]) * w[0], s)) continue;  // 0x10005230
+            }
+            best = F(t);
+            hit = true;
+            mov96(&l.normal, &p->normal);
+            p->hit = true;
+        }
+        if (hit) l.t = best;
+        return hit;
+    }
+
+    // 0x1002f560 GetPlaneCollisionAndFree(box, v): for every poly whose
+    // plane (area normal +0x38 through v0) is within the box's reach
+    // (box_reach, +1e-6), the distance along v that takes the box off the
+    // plane's far side: (reach - dist) / vn towards the normal (vn > 0),
+    // (-reach - dist) / vn away from it, vn = -(n.v); FLT_MAX when
+    // |vn| <= 1e-5 or the quotient isn't below FLT_MAX. It goes to the poly's
+    // +0x84; +0x10 gets the signed normal when computed (else keeps the last
+    // one, even a previous call's); the largest and smallest distances with
+    // that direction and poly to +0x20/+0x28/+0x40 and +0x24/+0x34/+0x44.
+    // Counted polys get +0x80 and +0x0c; returns +0x0c > 0.
+    static int list_plane_free(CollidedPolyList& l, const ObbView& o, const CcCoord3d& v) {
+        l.poly_max = nullptr, l.poly_min = nullptr;
+        l.hits = 0;
+        l.free_max = 0.0f, l.free_min = kFltMax;
+        for (CollidedPoly* p = l.head; p; p = p->next) {
+            p->hit = false;
+            const X dx = X(p->v0.x) - o.center.x, dy = X(p->v0.y) - o.center.y, dz = X(p->v0.z) - o.center.z;
+            const float* n = f3(p->area_normal);
+            const float dist = F((X(n[2]) * dz + X(n[1]) * dy) + X(n[0]) * dx);
+            const float reach = F(box_reach(n, o));
+            if (X(dist) > X(reach)) continue;
+            const float nreach = F(Fp::neg(X(reach)));
+            if (X(dist) < X(nreach)) continue;
+            const X vn = Fp::neg((X(n[1]) * v.y + X(n[2]) * v.z) + X(n[0]) * v.x);
+            float f = kFltMax;
+            if (above(fabsx(vn), 1e-5)) {
+                static volatile float kOne = 1.0f, kMinusOne = -1.0f;  // not folded: n * 1 quietens a NaN
+                X k, sg;
+                if (vn > X(0.0f))
+                    k = (X(reach) - dist) / vn, sg = kOne;
+                else
+                    k = (X(nreach) - dist) / vn, sg = kMinusOne;
+                if (k < X(kFltMax)) {
+                    l.normal = {F(X(n[0]) * sg), F(X(n[1]) * sg), F(X(n[2]) * sg)};
+                    f = F(k);
+                }
+            }
+            mov32(&p->free, &f);
+            if (f > l.free_max) {
+                mov32(&l.free_max, &f);
+                l.poly_max = p;
+                mov96(&l.dir_max, &l.normal);
+            }
+            if (f < l.free_min) {
+                mov32(&l.free_min, &f);
+                l.poly_min = p;
+                mov96(&l.dir_min, &l.normal);
+            }
+            p->hit = true;
+            ++l.hits;
+        }
+        return l.hits > 0;
+    }
 };
 
 }  // namespace pux::cc

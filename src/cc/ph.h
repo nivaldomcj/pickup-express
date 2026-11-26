@@ -87,14 +87,24 @@ struct CollidedPoly {
     CcCoord3d e12;           // +0x2c  v2 - v0
     CcCoord3d area_normal;   // +0x38
     CcCoord3d normal;        // +0x44  the unit normal, negated (points to the visible side)
-    unsigned char rest[0x38];  // +0x50  filled by PhCollidedPolyList's queries
+    unsigned char rest[0x30];  // +0x50  filled by PhCollidedPolyList's queries
+    bool hit;                // +0x80  set by the queries for the polys they count
+    float free;              // +0x84  GetPlaneCollisionAndFree: distance to free along v
     int unknown_88;          // +0x88  0 when created
 };
 struct CollidedPolyList {
     void* vftable;
-    CollidedPoly* head;  // +0x04
-    int count;           // +0x08
-    unsigned char rest[0x3c];  // +0x0c  filled by its queries
+    CollidedPoly* head;      // +0x04
+    int count;               // +0x08
+    int hits;                // +0x0c  GetPlaneCollisionAndFree: polys in reach
+    CcCoord3d normal;        // +0x10  hit normal / last free direction
+    float t;                 // +0x1c  GetCollision(a, b): hit parameter
+    float free_max;          // +0x20  GetPlaneCollisionAndFree: largest distance (from 0)
+    float free_min;          // +0x24  smallest (from FLT_MAX)
+    CcCoord3d dir_max;       // +0x28  their directions
+    CcCoord3d dir_min;       // +0x34
+    CollidedPoly* poly_max;  // +0x40  and polys
+    CollidedPoly* poly_min;  // +0x44
 };
 
 // The PhOBB layout (0x6c) as the sphere tests read it.
@@ -138,6 +148,8 @@ public:
     static void operator delete(void* p);
     PhCollidedPoly* GetNextPoly(PhCollidedPoly* p);  // the head when p = 0
     CcCoord3d GetAvgNormal();  // normalised sum of the polys' normals
+    bool GetCollision(CcCoord3d& a, CcCoord3d& b);  // nearest poly the segment a-b enters
+    int GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v);  // per poly plane: distance to free the box along v
 
     PhCollidedPoly* head;      // +0x04
     int count;                 // +0x08
@@ -308,6 +320,8 @@ static_assert(__builtin_offsetof(PhOBB, dynamic) == 0x69);
 static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58);
 static_assert(sizeof(PhCollidedPolyList) == 0x48);
 static_assert(sizeof(pux::cc::CollidedPolyList) == 0x48);
+static_assert(__builtin_offsetof(pux::cc::CollidedPolyList, poly_min) == 0x44);
+static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free) == 0x84);
 static_assert(sizeof(PhCollidedPoly) == 0x8c);
 static_assert(__builtin_offsetof(PhCollidedPoly, poly) == 0x10);
 static_assert(sizeof(PhCollidedRoom) == 0x10);

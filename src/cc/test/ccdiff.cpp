@@ -731,6 +731,7 @@ static void normalize_vft(Call& c) {
 #include "collided.inc"
 #include "sphere.inc"
 #include "obb.inc"
+#include "polylist.inc"
 
 static int run() {
     SetErrorMode(0x0003);  // SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX: a crash ends the process
@@ -859,6 +860,7 @@ static int run() {
         failures += run_lines(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_spheres(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_obbs(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_polylists(orig, ours, mode.cw, iterations, filter, examples);
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
     return failures ? 1 : 0;

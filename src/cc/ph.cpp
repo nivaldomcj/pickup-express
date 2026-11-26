@@ -308,6 +308,14 @@ CcCoord3d PhCollidedPolyList::GetAvgNormal() {
     CC_PROBE(PolyListAvgNormal);
     return C::avg_normal(*reinterpret_cast<pux::cc::CollidedPolyList*>(this));
 }
+bool PhCollidedPolyList::GetCollision(CcCoord3d& a, CcCoord3d& b) {
+    CC_PROBE(PolyListSegment);
+    return C::list_segment(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), a, b);
+}
+int PhCollidedPolyList::GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v) {
+    CC_PROBE(PolyListPlaneFree);
+    return C::list_plane_free(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b), v);
+}
 
 PhCollidedPoly::PhCollidedPoly() : next(nullptr), prev(nullptr), list(nullptr), poly(nullptr) {
     CC_PROBE(PolyCtor);

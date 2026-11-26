@@ -638,9 +638,38 @@ car bumping ours, clean exit), every allocation came from our pools and was give
 | `PhCollidedPolyList::GetNextPoly` (from `Pickup.exe`) | 339,506 |
 | `PhOBB::GetCollisionAndFree` | 25 (first seen in game; during the bump *(inferred)*) |
 
+### `PhCollidedPolyList` queries
+
+The list fields they write (+0x0c..+0x44) and the poly's +0x80 / +0x84:
+
+| Offset | List field |
+|---|---|
+| +0x0c | `GetPlaneCollisionAndFree`: polys in reach |
+| +0x10 | hit normal (`GetCollision(a, b)`), last free direction (`GetPlaneCollisionAndFree`) |
+| +0x1c | `GetCollision(a, b)`: hit parameter t |
+| +0x20, +0x28, +0x40 | `GetPlaneCollisionAndFree`: largest distance (from 0), its direction, its poly |
+| +0x24, +0x34, +0x44 | smallest distance (from `FLT_MAX`), its direction, its poly |
+
+| Function | Does |
+|---|---|
+| `GetCollision(a, b)` (`0x10032bb0`) | the nearest poly the segment a → b enters from its front side. d = b − a and, per poly, w = a − v0 are rounded to float. A poly counts if w·n ≥ 0 (n: the poly's +0x44; NaN passes), the segment crosses its plane (\|d·n\| × 0.5 > \|0.5 × d·n + w·n\|, w·n stored to float first), t = −(w·n / d·n) is below the best so far (from 1.0, strictly) and three edge tests pass: for m = e1 × d against e1 + e2, m = (e1 + e2) × d against e1, and m = e2 × d (as (e1 + e2) − e1, each component rounded) against e1: with q = m·w (unrounded) and s = m·edge (rounded), the poly is rejected if q > 0 and q > s, or q < 0 and q < s (NaN passes). The third uses the helper at `0x10005230` (dot product of two `CcCoord3d`). Each poly that becomes the nearest gets +0x80 = 1 (all are cleared first); the list gets its normal (+0x10) and, at the end, t (+0x1c). Returns whether anything was hit |
+| `GetPlaneCollisionAndFree(box, v)` (`0x1002f560`) | for each poly whose plane (area normal +0x38 through v0) is within the box's reach (\|n·A₂\|e_z + \|n·A₁\|e_y + \|n·A₀\|e_x + 1e-6, rounded, as in `PhOBB::TraceBspNode`) on either side: with vn = −(n·v) and \|vn\| > 1e-5, the distance along v that puts the box past the plane, (reach − dist) / vn (vn > 0, direction n) or (−reach − dist) / vn (direction −n), if below `FLT_MAX`; else `FLT_MAX`. The distance goes to the poly's +0x84 and +0x80 = 1; the direction to the list's +0x10 only when computed, so a poly without one leaves the previous poly's (or the previous call's) there, and that is what the largest / smallest records copy. Returns +0x0c > 0 |
+
+Test (`src/cc/test/polylist.inc`): lists of up to 47 random triangles (with the fields
+the BSP walks give them; one in eight with the normal not negated, some degenerate or
+with special values) around a random segment or a random box (`gen_obb`), the rest of
+every poly and of the list random. Each variant builds the list in its own DLL's pools,
+and the result, every list word and every poly word +0x10..+0x88 are compared.
+
+**Result: both bit-identical** in all three precision modes (20,000 cases each; about
+14,000 segments hit something, 18,600 lists had polys in reach). The SSE port is exact at
+the matching precision (`double` at pc53 and pc64, `float` at pc24); with the other type
+only 25-50% of the calls match.
+
 ## Next steps
 
-1. Rest of step 3c: the five `PhCollidedPolyList` queries, then `PhPoint`, `PhEdge`,
+1. Rest of step 3c: `PhCollidedPolyList::GetCollision(PhOBB&, bool)`,
+   `GetCollisionAndFree` and `GetCollisionAndBestFree`, then `PhPoint`, `PhEdge`,
    `PhPoly`, `PhMesh`, `PhWorld` (after which the original's pools are unused).
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or

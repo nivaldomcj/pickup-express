@@ -131,6 +131,8 @@
     X(PolyListDelete, "PhCollidedPolyList::operator delete")                                                      \
     X(PolyListNextPoly, "PhCollidedPolyList::GetNextPoly")                                                        \
     X(PolyListAvgNormal, "PhCollidedPolyList::GetAvgNormal")                                                      \
+    X(PolyListSegment, "PhCollidedPolyList::GetCollision(a, b)")                                                  \
+    X(PolyListPlaneFree, "PhCollidedPolyList::GetPlaneCollisionAndFree")                                          \
     X(PolyCtor, "PhCollidedPoly::PhCollidedPoly")                                                                 \
     X(PolyCtorList, "PhCollidedPoly::PhCollidedPoly(list)")                                                       \
     X(PolyCopyCtor, "PhCollidedPoly::PhCollidedPoly(const&)")                                                     \
