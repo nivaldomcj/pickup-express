@@ -38,6 +38,8 @@
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray)            \
     X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer)                    \
     X(PFNGLDRAWARRAYSPROC, glDrawArrays)                                      \
+    X(PFNGLDRAWELEMENTSPROC, glDrawElements)                                  \
+    X(PFNGLDEPTHFUNCPROC, glDepthFunc)                                        \
     X(PFNGLCREATESHADERPROC, glCreateShader)                                  \
     X(PFNGLSHADERSOURCEPROC, glShaderSource)                                  \
     X(PFNGLCOMPILESHADERPROC, glCompileShader)                                \

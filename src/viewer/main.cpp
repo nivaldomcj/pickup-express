@@ -259,6 +259,9 @@ int main(int argc, char** argv) {
             if (*c == 'f') flags.wireframe = !flags.wireframe;
             if (*c == 'm') flags.markers = !flags.markers;
             if (*c == 'n') flags.ai_points = !flags.ai_points;
+            if (*c == 'i') flags.hidden = !flags.hidden;
+            if (*c == 'c') flags.cull = !flags.cull;
+            if (*c == 'b') flags.backdrop = !flags.backdrop;
         }
     if (shot_cam.size() == 5) {
         cam.eye = {shot_cam[0], shot_cam[1], -shot_cam[2]};  // game coordinates in, GL space here
@@ -296,6 +299,9 @@ int main(int argc, char** argv) {
                         case SDLK_M: flags.markers = !flags.markers; break;
                         case SDLK_H: show_hud = !show_hud; break;
                         case SDLK_N: flags.ai_points = !flags.ai_points; break;
+                        case SDLK_I: flags.hidden = !flags.hidden; break;
+                        case SDLK_C: flags.cull = !flags.cull; break;
+                        case SDLK_B: flags.backdrop = !flags.backdrop; break;
                         case SDLK_HOME: cam = overview(*scene); break;
                         case SDLK_PAGEDOWN: load((current + 1) % scenes.size()); break;
                         case SDLK_PAGEUP: load((current + scenes.size() - 1) % scenes.size()); break;
@@ -331,19 +337,19 @@ int main(int argc, char** argv) {
         gl::glClearColor(0.45f, 0.62f, 0.85f, 1.0f);
         gl::glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         gl::glEnable(GL_DEPTH_TEST);
-        gl::glDisable(GL_CULL_FACE);  // the D3D7 plugin sets CULLMODE = NONE
         const Mat4 vp = mul(perspective(60.0f, float(w) / float(std::max(h, 1)), 0.25f, 4000.0f),
                             view_matrix(cam.eye, cam.yaw, cam.pitch));
-        scene->draw(vp.m, cam.eye, flags);
+        scene->draw(vp.m, cam.eye, fwd, flags);
         if (hud && show_hud) {
             // the original UI is 640x480: scale the game font by whole steps of that
             const float s = std::max(1.0f, std::floor(float(h) / 480.0f));
             char line[512];
-            std::snprintf(line, sizeof line, "%s\n\x07%zu / %zu triangles   %.0f fps\n%s%s%s%s",
+            std::snprintf(line, sizeof line, "%s\n\x07%zu / %zu triangles   %.0f fps\n%s%s%s%s%s%s%s",
                           scenes[current].filename().string().c_str(), scene->last_drawn_triangles(),
                           scene->triangles(), double(fps), flags.markers ? "\x02Markers  " : "",
                           flags.ai_points ? "\x03" "AI  " : "", flags.vertex_light ? "" : "\x04No light  ",
-                          flags.lod ? "" : "\x06LOD off");
+                          flags.lod ? "" : "\x06LOD off  ", flags.hidden ? "\x05Hidden shown  " : "",
+                          flags.cull ? "" : "\x05No culling  ", flags.backdrop ? "" : "\x05No backdrop");
             hud->draw(viewer::to_latin1(line), 8 * s, 6 * s, s, w, h);
         }
         if (!shot.empty()) {

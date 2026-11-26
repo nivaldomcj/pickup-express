@@ -39,12 +39,15 @@ out of the repo.
 | arrow keys | turn / look up-down |
 | Page Up / Page Down | previous / next scene (all towns, then cars, packages, markers) |
 | Home | back to the overview camera |
-| L | vertex lighting on/off |
+| L | vertex colour on/off (baked paint or material colour; off = texture only) |
 | P | show portal polygons |
 | O | LOD by distance on/off (off = most detailed level only) |
 | F | wireframe |
 | M | gameplay markers: pickup green, drop red, spawn white, fuel yellow ([formats/markers.md](formats/markers.md)) |
 | N | AI navigation points (blue) |
+| I | also draw hidden objects (`0x4100` flag 0: fences, railings, race arrows…) |
+| C | back-face culling on/off |
+| B | backdrop (the town's `backdrop.ccf` sky) on/off |
 | H | HUD on/off (scene, triangles, fps, toggles), drawn with the game's `font150` ([formats/fnt.md](formats/fnt.md)) |
 | Esc | quit |
 
@@ -74,33 +77,37 @@ with them (it does: 830 `.gti`, 827/1/2 `CRC0`; 60 `.ccf`; 1,561 textures found;
 |---|---|---|
 | Coordinates | z negated at load (engine is left-handed like D3D, GL right-handed) | |
 | Placement | `world = v · R + t` per object; parent links ignored (positions in the files are already world space for static scenes) | `CcSrtNode` hierarchy |
-| Colour | texture × vertex paint (baked lighting, 0.4–1.0) | same data through `GtVertex` colours |
+| Colour | texture × (triangle paint, or the material's colour 1 when unpainted, textured or not); alpha = 1 with paint, else the `0x2140` float | same ([engine-scene.md](engine-scene.md#vertex-colour-pipeline)) |
 | Filtering | trilinear, repeat | trilinear (fixed state) |
-| Culling | none | `CULLMODE = NONE` |
-| Alpha | alpha **test** at 0.5 | alpha **blend** (`GT_ALPHA` 3) for textures with alpha |
-| LOD | per object, distance from the camera to the object's position, `0xF0D0` ranges | `0xF0D0` ranges (distance measure not checked) |
-| Portals | hidden (P shows them); everything drawn every frame | rooms + portals + BSP visibility (`CcCamera::Render`) |
-| Sky | plain colour | `Towns\<t>\Backdrop.ccf` |
+| Culling | back faces culled (GL counter-clockwise front after the z flip) | culled on the CPU (`CULLMODE = NONE` in D3D) |
+| Hidden objects | not drawn (I shows them) | `0x4100` flag 0 = hidden |
+| Alpha | only `GT_ALPHA` 3 blends (1/2 supported), sorted back to front per triangle by camera-space depth of the centre, depth test on, depth write off, after the opaque pass; `GT_ALPHA` 0 is opaque even with an alpha texture | same; no alpha test anywhere |
+| LOD | camera-space depth of the object's origin ÷ scale, `0xF0D0` ranges | same |
+| Portals | hidden (P shows them); everything drawn every frame | rooms behind portals clipped to the portal's screen rectangle (`CcCamera::RenderRoom`) |
+| Sky | `backdrop.ccf` (one mesh, flag A) centred on the camera, drawn first without depth test | backdrop drawn first, moved to the camera every frame |
 
 Performance: a town (12–15k triangles, ~1,000 draw ranges) loads in 0.1–0.25 s
 and renders at the display rate on an M3 Max.
 
 ## Known differences / next steps
 
-The original's rules for most of these are now in [engine-scene.md](engine-scene.md)
-(see its summary table): colour 1 for unpainted textured triangles, hidden objects,
-back-face culling, blending only for `GT_ALPHA` 3 (mode-0 alpha textures draw opaque),
-backdrop first, portal rectangles for culling, the car shadow projector. The hidden
-fences in Country (some 26–93 m long, about 10 m up) are the likely "brown beams"
-(inferred).
+Viewer v1 (2026-11-26) applies the rules from [engine-scene.md](engine-scene.md): colour 1
+for unpainted triangles, hidden objects, back-face culling, blending only for `GT_ALPHA`
+1–3 with back-to-front sorting, the backdrop, and the LOD measure. Findings while doing it:
 
-- **Alpha blending** with sorting, driven by the material's `GT_ALPHA` (probably the
-  third value of chunk `0x2150`); foliage edges are jagged with alpha test.
-- **Untextured and black surfaces**: some flat roofs render black and some untextured
-  walls flat-coloured; how material colours combine with vertex paint is not known
-  yet (`CcMaterial`, `CcPolyPaint*`).
-- **Long brown "beams"** at roof height along Country's streets (probably cables or
-  wires the original draws differently): to identify.
-- Backdrop (sky), lights and lens flares, projectors (shadows), room/portal culling.
+- The **black flat roofs** are faithful: their textures `tak` / `taki` (Statoil and ICA
+  roofs in Country) average 11–14 % brightness.
+- The "**brown beams**" were hidden objects: oversized brown rail fences (and white picket
+  fences) placed across streets as road barriers, hidden unless a game mode shows them (I
+  shows them in the viewer).
+- Seen from far above, a few strips of the town have **no ground** (light blue without the
+  backdrop); present with culling off and hidden objects on too, so they are gaps in the
+  data that the backdrop shows through in the game.
+
+Still to do:
+
+- Room/portal culling (`CcCamera::RenderRoom`); performance is fine without it.
+- Projectors (car shadow, skid marks) need cars and a game loop; lights and lens flares are
+  not used on the disc.
 - AI graph edges (needs the BSP line test, [formats/markers.md](formats/markers.md#ai-navigation-graph-built-at-load-time)).
 - Windows/Linux builds (code is portable; only macOS has been built so far).
