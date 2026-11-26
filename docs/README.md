@@ -76,10 +76,14 @@ docs/sources/             the XP tools' download manifest
   `Cc.dll` vftable with names, and a PE's dialog controls. Needs mingw-w64 objdump.
 - `tools/re/gtmodern_check.py <gtModern.dll> <map> <gtDirect3D.dll>` — compares our
   plugin's 49 vtable slots with the original's (same Cc.dll imports, same `ret N`).
+- `tools/tga_diff.py <a.tga> <b.tga> [--png diff.png]` — pixel-by-pixel comparison of
+  two frames (game screenshots, `gtModern` frame dumps): identical share, histogram,
+  bounding box, per-channel bias.
 - `tools/re/exports.py classes|class|free <dll>` — groups an MSVC DLL's exports by class
   (light mangled-name parser, no full demangling).
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
 - `tools/vm/get.vbs` — HTTP download on XP; `tools/vm/mkshortcuts.vbs` — desktop
   shortcuts for the installed tools.
-- `tools/xp/build.sh <outdir>` — builds `mcicd.exe` (MCI CD-audio check) and the
-  timer helpers for XP; see `tools/xp/README.md`.
+- `tools/xp/build.sh <outdir>` — builds `mcicd.exe` (MCI CD-audio check), `clipsave.exe`,
+  `printkey.exe` (delayed Print Screen, for the game's own screenshots) and the timer
+  helpers for XP; see `tools/xp/README.md`.
