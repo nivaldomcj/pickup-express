@@ -40,6 +40,9 @@ src/cc/build.sh extracted/Pickup-Express_Win_PT-BR_CD/disc
 - `tools/re/cc_def.py check` compares the built DLL's export table with the original:
   same names and ordinals, forwarders pointing to `CcOrig.<same name>`, implemented names
   not forwarded. Exit status 1 on any mismatch.
+- Imports: msvcrt.dll (`src/cc/defs/msvcrt.def`), and, since step 3c, a few functions
+  of classes not ported yet straight from `CcOrig.dll` (`src/cc/defs/ccorig.def`, see
+  [Step 3c](#step-3c-collision-ph)).
 
 ## Install and test (XP VM)
 
@@ -345,10 +348,111 @@ count as `StaticCollision` (163): `Pickup.exe` apparently builds a short-lived
 constraint per collision to clip a movement against the contact plane (inferred
 from the counts; not traced in `Pickup.exe` yet).
 
+## Step 3c: collision (`Ph*`)
+
+104 exports in 12 classes, about 8,000 lines of x87 code. They query the scene
+(rooms, BSP trees, objects), which stays the original's for now, so they are ported
+class by class against a real town loaded in the test. Code: `src/cc/ph.h`,
+`ph_impl.h` (`Coll<X, Env>`), `ph.cpp`.
+
+**Calling the original from ours.** The collision code calls a few functions of
+classes we haven't ported (`CcObjPolygon::GetPortalType`, `GetPortalRoom`,
+`GetObjectVisible`, `CcObject::GetCurrentRadius`, `CcSrtNode::GetWorldRelation`).
+Our `Cc.dll` imports them from `CcOrig.dll` (`src/cc/defs/ccorig.def`), declared as
+free `__thiscall` functions under their mangled names, so that `GetCurrentRadius`
+can return its unrounded ST(0) as `long double` (it returns `mesh radius × scale`
+unrounded and stores the rounded value in `obj+0x138`). `ph_impl.h` takes them as an
+`Env` parameter; the test passes the original's exports through `GetProcAddress`.
+
+### Loading a town in the test
+
+`src/cc/test/line.inc` loads `Towns\Country\country-express.ccf` once, with the
+original `Cc.dll`, the way `Pickup.exe` does (`0x42d500`: `CcRoom::LoadScene(path,
+textures, 0, callback)` on its `CcWorld`; path format `Towns\%s\%s-%s.ccf`):
+
+- `CcWorld::CcWorld` on a 0x100-byte block (the constructor writes up to `+0x78`).
+- No renderer: a `GtTextureGroup` built with a null `GtDevice` has no search path,
+  so `GtTextureGroup::LoadTexture` returns null at once and
+  `GtTextureReference::GetTexture(null)` returns null; materials load untextured.
+- Rooms: the world itself (not in its own room list) plus `GetFirstRoom` /
+  `GetNextRoom`. Country: 15 rooms (13 with BSPs), 17,750 BSP nodes, 27,234 node
+  polygons.
+- **No `.ccf` on the disc has a dynamic BSP** (`0x4101`; checked with
+  `tools/ccf.py` on every scene), but `Pickup.exe` imports `CreateDynamicBsp`,
+  `EnableDynamicBsp` and `DisableDynamicBsp`, so the game builds them at run time
+  *(which objects: not traced yet)*. The test does the same with the original's code
+  on 64 town objects (meshes of 4-300 polygons): `CreateDynamicBsp(false)` (vftable
+  slot 4: builds the tree from the mesh's vertices, in mesh space, into `obj+0x144`),
+  `SetRoom(world)` then `SetRoom(room)` (slot 1, as `LoadScene` does: relinking puts
+  the object on its room's dynamic list `room+4`) and `EnableDynamicBsp(false)` (slot
+  5: `obj+0x164 = 1`).
+
+Segments are built from the rooms' polygons so that most of them hit or graze
+something: through a polygon along its normal (half the time from its back side),
+through it at an angle, from one polygon to another, long segments across rooms,
+around objects with a dynamic BSP, degenerate ones (zero length, starting on a
+polygon's corner) and random floats. The whole `PhLine` (garbage in the fields the
+call doesn't set) and the result are compared.
+
+### `PhLine` (5 exports)
+
+| Offset | Field |
+|---|---|
+| +0x00 | `dir` = end − start (set by the queries) |
+| +0x0c | never written |
+| +0x10 | rotation of the object whose dynamic BSP is being traced, else 0 |
+| +0x14, +0x20 | start, end |
+| +0x2c | room (`CcRoom*`) |
+| +0x30 | follow room portals (u8, constructor: 1) |
+| +0x31 | also test the objects' dynamic BSPs (u8, constructor: 1) |
+| +0x34 | hit parameter t along start → end (starts at `FLT_MAX`) |
+| +0x38 | never written |
+| +0x3c | hit normal: the hit node's plane normal, world space |
+| +0x48 | hit polygon (`CcObjPolygon*`, the node polygon's `+0x44`) |
+
+The constructor sets only the room (0) and the two flags; `operator=` copies 0x13
+dwords.
+
+| Function | Does |
+|---|---|
+| `TraceBspNode(node, ta, tb)` | as in [engine-scene.md](engine-scene.md#bsp). Precisely: start and end relative to the node point, rounded; their plane distances d0, d1 rounded; tm = d0 / (d0 − d1) rounded. Near child (`d0 ≥ 0` → `+8`, else `+4`) over [ta, min(tm, tb)] if tm ≥ ta. The node's polygons if the segment crosses the plane (signs of d0, d1 differ, or \|d0\| or \|d1\| < 1e-6) and tm < best t: a polygon is hit if n·dir ≥ 0 (NaN passes), −(start − node point)·n ≥ −1e-6 and −(end − node point)·n ≤ 1e-6 (the node point, not the polygon's), and the three edge tests pass (each the sign of f = (e × dir)·(v0 − start) against the rounded f plus the edge's term). The first such polygon sets t = tm, the normal (node normal; with a rotation at +0x10, Rᵀn normalised unless its squared length is exactly 1) and the polygon. Then the far child (`d1 ≥ 0` → `+8`) over [max(tm, ta), tb] if tm < tb. Returns whether anything in the subtree was hit |
+| `GetBspCollision()` | room null: false. dir, t = `FLT_MAX`, +0x10 = 0; trace every static BSP tree of the room (`room+0x3c` chain). With +0x31, every object on the room's dynamic list (`room+4`, link `obj+0x10c`) with `obj+0x164` set and a tree at `obj+0x144`: `GetWorldRelation`, then a sphere test (radius `GetCurrentRadius` + half the segment length, around the object's world position `obj+0x84`, against the segment's midpoint); if it passes, start and end go into the object's space through its world `CcSRT` at `obj+0x58` (m (p − t) / scale², m the rows: rotation × scale), +0x10 = that `CcSRT`, trace the object's tree, restore start, end and dir (+0x10 stays set). If something was hit, +0x30 is set and the hit polygon's object is a visible type-0 portal: continue from start + t·dir to the same end in the portal's room (recursively, keeping +0x31); if that hits, take its polygon and normal and t = t + (1 − t)·t′, return true; **if nothing is hit behind the portal, return false** |
+| `GetPortalBspCollision()` | room null: 0. dir; a zero dir returns the room. t = `FLT_MAX`, +0x10 = 0; trace the room's portal BSPs (`room+0x40`). No hit: the room. +0x30 clear: the hit portal's room (one hop). Else, if the portal is a visible type 0: recurse from the crossing point in its room (flags 1, 1) and return that; otherwise the room |
+
+As compiled, the continuation point start + t·dir keeps the x product unrounded but
+stores the y and z products to float first.
+
+### Step 3c result so far (2026-11-26): `PhLine`
+
+All 5 `PhLine` exports **bit-identical to the original** in all three precision modes
+(20,000 cases each, Country with 64 dynamic BSPs; per mode about 3,900 hits for
+`TraceBspNode`, 11,000 hits for `GetBspCollision`, of which 8,400 traced a dynamic BSP,
+and 1,160 room changes for `GetPortalBspCollision`). The full regression stays exact:
+96 of 1,125 exports are ours.
+
+SSE variants (share of calls with the whole `PhLine` and the result identical):
+
+| | `TraceBspNode` | `GetBspCollision` | `GetPortalBspCollision` |
+|---|---|---|---|
+| pc53, SSE `double` | 100% | 100% | 100% |
+| pc24, SSE `float` | 100% | 99.99% (2 of 20,000) | 100% |
+| pc64, SSE `double` | 99.95% | 99.75% | 100% |
+| pc53, SSE `float` | 91% | 80% | 99% |
+
+At the matching precision the port is exact apart from 2 calls in 20,000 at pc24
+*(what differs in those two: not examined yet)*. With the wrong type, 1-20% of the
+calls differ, some of them in the result itself (hit or no hit, or another room).
+
+In the game (gtDirect3D at `007f`, a short Delivery Express race, clean exit; 4,698
+`EulerODE`, i.e. about 1,566 steps for three cars): 47,357 `PhLine` constructions,
+46,854 `GetBspCollision` (about 10 per car and step) and 4,698
+`GetPortalBspCollision`, exactly one per car and physics step *(inferred: room
+tracking of each car)*. `TraceBspNode` and `operator=` are not called from outside.
+
 ## Next steps
 
-1. Step 3c: collision, `Ph*` (`PhLine`, `PhSphere`, `PhOBB`, `PhMesh`, `PhWorld`,
-   `PhCollided*`): BSP traces, polygon lists, rooms.
+1. Rest of step 3c: `PhSphere`, `PhOBB`, then `PhCollidedRoom` / `PhCollidedPoly` /
+   `PhCollidedPolyList`, then `PhPoint`, `PhEdge`, `PhPoly`, `PhMesh`, `PhWorld`.
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and

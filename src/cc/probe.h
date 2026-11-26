@@ -93,7 +93,12 @@
     X(PlaneCtor, "CcConstraintPlane::CcConstraintPlane")                                                          \
     X(PlaneDtor, "CcConstraintPlane::~CcConstraintPlane")                                                         \
     X(PlaneAssign, "CcConstraintPlane::operator=")                                                                \
-    X(PlaneOverrides, "CcConstraintPlane::Overrides")
+    X(PlaneOverrides, "CcConstraintPlane::Overrides")                                                             \
+    X(LineCtor, "PhLine::PhLine")                                                                                 \
+    X(LineAssign, "PhLine::operator=")                                                                            \
+    X(LineBspCollision, "PhLine::GetBspCollision")                                                                \
+    X(LinePortalBspCollision, "PhLine::GetPortalBspCollision")                                                    \
+    X(LineTraceBspNode, "PhLine::TraceBspNode")
 
 namespace pux::cc::probe {
 

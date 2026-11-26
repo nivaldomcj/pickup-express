@@ -780,7 +780,9 @@ clears `room+4` and rebuilds the static BSP.
   (`line+0x10 = &obj->worldSRT`, used to rotate the hit normal back). Keeps the nearest hit
   (`+0x34` t, `+0x3c` normal, `+0x48` `CcObjPolygon*`). If the nearest hit is a visible
   type-0 portal and `+0x30` is set, it continues in the destination room from the hit
-  point and rescales t. This is the line-of-sight test `Pickup.exe` uses for the AI graph
+  point and rescales t; if nothing is hit behind the portal it returns false. No `.ccf`
+  on the disc has a dynamic BSP (`0x4101`), but `Pickup.exe` creates and enables some at
+  run time *(which objects: not traced yet)*. This is the line-of-sight test `Pickup.exe` uses for the AI graph
   ([markers.md](formats/markers.md)).
 - `PhSphere::GetBspCollision` (0x10033970) and `PhOBB::GetBspCollision` (0x10035a00): same
   BSPs, but over a `PhCollidedRoom` work list (rooms reached through portals); belongs to the
@@ -1105,10 +1107,12 @@ Size from the copy constructor 0x1000c1f0 (copies up to `+0x78`).
 
 #### `PhLine` (0x4c), fields used for portal tracing
 
+Full layout and exact behaviour (ported bit for bit): [cc-replacement.md](cc-replacement.md#phline-5-exports).
+
 | Offset | Type | Meaning | Evidence |
 |---|---|---|---|
 | 0x00 | CcCoord3d | `end − start` | `GetPortalBspCollision` 0x100351e0 |
-| 0x10 | CcSRT* | object transform while testing a dynamic BSP | `GetBspCollision` 0x10034d40 |
+| 0x10 | CcSRT* | world transform (`obj+0x58`) of the object whose dynamic BSP is being traced, else 0; left set after the object loop | `GetBspCollision` 0x10034d40 |
 | 0x14 / 0x20 | CcCoord3d | start / end | same |
 | 0x2c | CcRoom* | room to start in | same |
 | 0x30 | u8 | follow portals (default 1) | ctor 0x10034d20 |
