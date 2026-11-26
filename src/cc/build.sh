@@ -30,7 +30,7 @@ done
 # control rounds like the original (docs/cc-replacement.md).
 COMMON="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20
   /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4
-  /clang:-Wno-deprecated-copy-with-user-provided-copy"
+  /clang:-Wno-deprecated-copy-with-user-provided-copy /clang:-fno-sized-deallocation /clang:-Wno-invalid-offsetof"
 CFLAGS="$COMMON /arch:IA32"
 OBJS=""
 for f in "$SRC"/*.cpp; do

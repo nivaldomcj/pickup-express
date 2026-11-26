@@ -232,11 +232,94 @@ Full table: run `ccdiff`. Findings:
 
 This is input for the Milestone 3 decision "bit-exact vs. faithful" (TODO).
 
+## Step 3a: the rigid-body integrator (`CcODE`, `CcRigidBody`)
+
+### What is ours
+
+All **22** exports of `CcODE` (6) and `CcRigidBody` (16), vftables included.
+Declarations: `src/cc/ccphys.h`; arithmetic: `src/cc/ccphys_impl.h` (the same template
+over the x87 value type as the maths); members: `src/cc/ccphys.cpp`.
+
+| Class | Layout |
+|---|---|
+| `CcODE` (12 bytes) | vftable {`Derive`, `PostODE`} (pure in `CcODE`), `count` of state floats (+4), byte offset of the state array from `this` (+8). The constructor sets only `count = 0` |
+| `CcRigidBody` (0xf0 bytes) | +0x0c padding (never copied), +0x10 **mass (double)**, +0x18 inertia (`Cc3Matrix`; accumulated by `AddMassive*`), +0x3c angular damping k, +0x40 the 13 state floats: position, orientation quaternion (w first), momentum P, angular momentum L; +0x74 R (from the quaternion), +0x98 R·inertia·Rᵀ, +0xbc velocity, +0xc8 angular velocity, +0xd4 force, +0xe0 torque, +0xec (copied, not used by these functions) |
+
+The constructor sets count 13, offset 0x40, mass, inertia, damping, position,
+momenta to 0 and R to identity; it leaves the quaternion and the auxiliaries unset.
+`Pickup.exe` constructs it itself (`??0CcRigidBody@@QAE@XZ`) and imports `EulerODE`
+(not `RungeODE`), `CalcAuxiliary`, `ApplyForce`, `ApplyImpulse`, `AddMassiveBlock`,
+`ResetForceAndTorque`, `GetPointVel` and `StaticCollision`.
+
+What the functions compute (in the original's operation order, see the source):
+
+| Function | Computes |
+|---|---|
+| `EulerODE(dt)` | k = `Derive`(y) into a scratch array from operator new (msvcrt), y += dt·k, `PostODE` |
+| `RungeODE(dt)` | 4 `Derive` calls: k1..k3 stored as dt·f (rounded), each next stage from the unrounded product; **stage 3 is y + k3·dt, not y + k3**; y += (k1 + dt·f4)/6 + (k2 + k3)/3. Not used by the game |
+| `Derive(y, ydot)` (virtual) | reads the state at y − offset + field offset; R = q's matrix, v = P/m, R·inertia·Rᵀ, ω (all stored in the body); ydot = (v, ½·(0, ω)·q, force, torque − k·L) |
+| `PostODE` (virtual) | renormalise q |
+| `CalcAuxiliary` | R, v, R·inertia·Rᵀ, ω from the current state |
+| `ApplyForce(f, p, local)` | force += f, torque += p × f; with `local`, p and f are first rotated by R **in place** (the caller's vectors change) |
+| `ApplyForceOnly`, `ApplyTorqueOnly` | force += f (rotated in place if local), torque += t |
+| `ApplyImpulse(j, p, local)` | P += j, L += p × j. With `local` the original rotates p, then **overwrites j with R·force** (the accumulated force, not R·j): looks like a bug, reproduced as is; the game passes 0 |
+| `GetPointVel(r)` | v + ω × r |
+| `StaticCollision(p, n, e)` | recomputes R, v, R·inertia·Rᵀ, ω; if the contact point's velocity along n is < 0 (or NaN): impulse j·n at p with j = −(1+e)·(v·n) / (1/m + n·((I⁻¹(p×n))×p)) |
+| `AddMassiveBlock(size, m)` | mass += m, diagonal += m(b² + c²)/12 (solid box) |
+| `AddMassiveParticle(x, y, z, m)` | mass += m, point-mass inertia terms |
+
+The mass is a `double`: `mass += m` is computed at the FPU's precision and stored
+as a double (`D()` in the code). The "inertia" the integrator multiplies by is used
+as an inverse inertia (R·I·Rᵀ times L gives ω); `Pickup.exe` presumably inverts the
+accumulated tensor (it calls `Cc3Matrix::Invert`) before integrating (not traced yet).
+
+### Test
+
+`ccdiff` now also handles objects with a vftable: each DLL's object gets that DLL's
+vftable before the call (looked up by name, `??_7CcRigidBody@@6B@`), and the two are
+replaced by a token before comparing. Rigid bodies are generated with count 13 and
+offset 0x40 always (EulerODE and Derive locate the state with them), plausible
+masses, inverse inertias, unit quaternions, momenta, forces; plus random and
+special values. `Derive` is called both on the body's own state and on a separate
+array (as RungeODE does).
+
+**Simulations** (`src/cc/test/sim.inc`): 20 car-sized bodies × 200 steps, each step
+`ResetForceAndTorque`, gravity, a thrust at a body point (`ApplyForce`, local),
+`EulerODE` or `RungeODE` (dt 0.01-0.03 s), `CalcAuxiliary`, every third step a
+`StaticCollision` at a wheel-like contact point, and `GetPointVel`; the final body
+and point velocity are compared.
+
+### Step 3a result (2026-11-26)
+
+All 22 exports and both simulation kinds **bit-identical to the original** in all
+three precision modes (20,000 calls per export and mode). With the maths, 81 of
+1,125 exports are ours.
+
+In the game (gtDirect3D, `C:\PickupProxy`, menus and a 45-second race, clean exit),
+our physics ran the three cars; the probe counted (all at `007f`): 3
+`CcRigidBody` constructors and 3 `AddMassiveBlock`, 15,153 `EulerODE` (about 5,000
+per car: a fixed step of roughly 100 Hz, inferred), 15,156 `ResetForceAndTorque`,
+189,184 `ApplyForce` (about 12 per car and step: wheels, suspension; inferred),
+57,862 `GetPointVel` (about 4 per car and step), 167 `StaticCollision` and 177
+`ApplyImpulse`. No `RungeODE`.
+
+x87 vs SSE for the integrator (no trig involved):
+
+| Simulation, 20 × 200 steps | pc53: SSE double | pc24: SSE float |
+|---|---|---|
+| EulerODE | 20/20 bit-exact | 14/20 bit-exact, position error ≤ 1.1e-5 m |
+| RungeODE | 20/20 bit-exact | 9/20 bit-exact, position error ≤ 7.8e-6 m |
+
+So without trig the right SSE type reproduces the original almost exactly; the
+remaining pc24 differences come from the double mass (the float variant does that
+sum in double) and the x87's wider exponent (inferred).
+
 ## Next steps
 
-1. Physics (`CcRigidBody`, `CcODE`, `Ph*`), with the same harness: these keep state,
-   so the test needs object snapshots rather than pure functions.
-2. Then the scene, camera and rendering classes mapped in
+1. Step 3b: `CcConstraint`, `CcConstraintPlane` (plane lists, `AttemptMove`).
+2. Step 3c: collision, `Ph*` (`PhLine`, `PhSphere`, `PhOBB`, `PhMesh`, `PhWorld`,
+   `PhCollided*`): BSP traces, polygon lists, rooms.
+3. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and
    field offsets.

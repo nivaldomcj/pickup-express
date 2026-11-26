@@ -15,3 +15,6 @@ EXPORTS
   strstr
   fflush
   exit
+  ??2@YAPAXI@Z
+  ??3@YAXPAX@Z
+  _purecall

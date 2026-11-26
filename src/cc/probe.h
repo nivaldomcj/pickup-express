@@ -64,7 +64,27 @@
     X(QuatAdd, "CcQuaternion::operator+")                                                                         \
     X(QuatMix, "CcQuaternion::Mix")                                                                               \
     X(QuatDot, "CcQuaternion::operator*(CcQuaternion&)")                                                          \
-    X(QuatFromMatrix, "CcQuaternion::FromMatrix")
+    X(QuatFromMatrix, "CcQuaternion::FromMatrix")                                                                \
+    X(OdeCtor, "CcODE::CcODE")                                                                                    \
+    X(OdeCopyCtor, "CcODE::CcODE(const CcODE&)")                                                                  \
+    X(OdeAssign, "CcODE::operator=")                                                                              \
+    X(OdeEuler, "CcODE::EulerODE")                                                                                \
+    X(OdeRunge, "CcODE::RungeODE")                                                                                \
+    X(RbCtor, "CcRigidBody::CcRigidBody")                                                                         \
+    X(RbCopyCtor, "CcRigidBody::CcRigidBody(const CcRigidBody&)")                                                 \
+    X(RbAssign, "CcRigidBody::operator=")                                                                         \
+    X(RbResetForce, "CcRigidBody::ResetForceAndTorque")                                                           \
+    X(RbAddBlock, "CcRigidBody::AddMassiveBlock")                                                                 \
+    X(RbAddParticle, "CcRigidBody::AddMassiveParticle")                                                           \
+    X(RbPostODE, "CcRigidBody::PostODE")                                                                          \
+    X(RbDerive, "CcRigidBody::Derive")                                                                            \
+    X(RbCalcAux, "CcRigidBody::CalcAuxiliary")                                                                    \
+    X(RbForceOnly, "CcRigidBody::ApplyForceOnly")                                                                 \
+    X(RbTorqueOnly, "CcRigidBody::ApplyTorqueOnly")                                                               \
+    X(RbForce, "CcRigidBody::ApplyForce")                                                                         \
+    X(RbImpulse, "CcRigidBody::ApplyImpulse")                                                                     \
+    X(RbPointVel, "CcRigidBody::GetPointVel")                                                                     \
+    X(RbStaticCollision, "CcRigidBody::StaticCollision")
 
 namespace pux::cc::probe {
 

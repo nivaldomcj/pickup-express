@@ -19,6 +19,7 @@
 // The SSE variants show what a portable port gets; "ulp" is the largest
 // distance in float steps over all outputs (NaN vs NaN counts as 0).
 #include "../ccmath_impl.h"
+#include "../ccphys_impl.h"
 
 using namespace pux::cc;
 
@@ -162,8 +163,45 @@ static void gen_rotation(float* m, double s) {  // s * (rotation from a random u
     for (int k = 0; k < 9; ++k) m[k] = (float)(r[k] * s);
 }
 
-enum Kind { K_NONE, K_COORD, K_MAT3, K_ROT, K_SRT, K_QUAT, K_AXIS };
-static const int kWords[] = {0, 3, 9, 11, 14, 4, 4};
+enum Kind { K_NONE, K_COORD, K_MAT3, K_ROT, K_SRT, K_QUAT, K_AXIS, K_ODE, K_RB, K_STATE };
+static const int kWords[] = {0, 3, 9, 11, 14, 4, 4, 3, 60, 13};
+
+// Objects with a vftable: before a call each DLL's object gets that DLL's
+// vftable; afterwards both are replaced by a token so the bytes compare.
+static const u32 kTokenOde = 0x0de0de00, kTokenRb = 0x0b0d1e00;
+static u32 g_vft[2][2];  // [orig, ours][CcODE, CcRigidBody]
+
+static void unit_quat(float* q) {
+    double v[4], len = 0;
+    for (int i = 0; i < 4; ++i) v[i] = unit() * 2 - 1, len += v[i] * v[i];
+    len = __builtin_sqrt(len) + 1e-9;
+    for (int i = 0; i < 4; ++i) q[i] = (float)(v[i] / len);
+}
+
+// A rigid body (60 words): count 13, state offset 0x40 always (EulerODE and
+// Derive use them to find the state), mostly plausible values.
+static void gen_rigid_body(float* o) {
+    for (int i = 0; i < 60; ++i) o[i] = gen_float();
+    const u32 r = rnd() % 100;
+    const int count = 13, offset = 0x40;
+    memcpy(&o[1], &count, 4);
+    memcpy(&o[2], &offset, 4);
+    double mass = r < 85 ? 0.5 + 3000 * unit() : (r < 92 ? (double)gen_float() : 1.0);
+    memcpy(&o[4], &mass, 8);
+    if (r < 80) {  // inverse inertia: positive diagonal, small off-diagonal, symmetric
+        for (int i = 0; i < 9; ++i) o[6 + i] = uniform(-1e-3, 1e-3);
+        for (int i = 0; i < 3; ++i) o[6 + 4 * i] = uniform(1e-4, 1);
+        o[6 + 3] = o[6 + 1], o[6 + 6] = o[6 + 2], o[6 + 7] = o[6 + 5];
+        o[15] = uniform(0, 3);  // angular damping
+        for (int i = 16; i < 19; ++i) o[i] = uniform(-500, 500);
+        unit_quat(&o[19]);
+        for (int i = 23; i < 26; ++i) o[i] = uniform(-3e4, 3e4);
+        for (int i = 26; i < 29; ++i) o[i] = uniform(-100, 100);
+        gen_rotation(&o[29], 1);
+        for (int i = 53; i < 56; ++i) o[i] = uniform(-1e4, 1e4);
+        for (int i = 56; i < 59; ++i) o[i] = uniform(-1e3, 1e3);
+    }
+}
 
 static void gen_object(Kind k, float* o) {
     const int n = kWords[k];
@@ -210,6 +248,20 @@ static void gen_object(Kind k, float* o) {
             memcpy(&o[3], &v, 4);
         }
         break;
+    case K_ODE:
+        for (int i = 1; i < 3; ++i) o[i] = bits(rnd());
+        break;
+    case K_RB:
+        gen_rigid_body(o);
+        break;
+    case K_STATE:
+        if (r < 80) {
+            for (int i = 0; i < 3; ++i) o[i] = uniform(-500, 500);
+            unit_quat(&o[3]);
+            for (int i = 7; i < 10; ++i) o[i] = uniform(-3e4, 3e4);
+            for (int i = 10; i < 13; ++i) o[i] = uniform(-100, 100);
+        }
+        break;
     default:
         break;
     }
@@ -217,7 +269,8 @@ static void gen_object(Kind k, float* o) {
 
 // ---- tests ----------------------------------------------------------------
 
-enum ArgType { A_NONE, A_OBJ, A_SELF, A_FLOAT, A_SCALE, A_T01, A_ANGLE, A_INT3, A_COORDVAL };
+enum ArgType { A_NONE, A_OBJ, A_SELF, A_FLOAT, A_SCALE, A_T01, A_ANGLE, A_INT3, A_COORDVAL,
+               A_STATE, A_OUTPTR, A_DT, A_FLAG, A_MASS };
 enum Ret { R_VOID, R_SRET, R_ST0, R_BOOL, R_SELF };
 
 struct Arg {
@@ -226,8 +279,8 @@ struct Arg {
 };
 
 struct alignas(16) Call {
-    float self[16];
-    float obj[4][16];
+    float self[64];
+    float obj[4][64];
     float f[4];
     int i[4];
     float out[16];
@@ -349,11 +402,54 @@ PORT(p_qdot, set_st0(c, MM::quat_dot(S<CcQuaternion>(c), O<CcQuaternion>(c, 0)))
 PORT(p_qfrommat, MM::quat_from_matrix(S<CcQuaternion>(c), O<CcMatrixRot>(c, 0)))
 
 // Everything here must be constant-initialised: no CRT, so no static constructors.
+// CcODE, CcRigidBody
+template <class X>
+static void rb_euler(CcRigidBody& b, float dt) {
+    using PP = Phys<X>;
+    PP::euler(b, dt, [&](float* y, float* yd) { PP::rb_derive(b, y, yd); }, [&] { PP::rb_post(b); });
+}
+template <class X>
+static void rb_runge(CcRigidBody& b, float dt) {
+    using PP = Phys<X>;
+    PP::runge(b, dt, [&](float* y, float* yd) { PP::rb_derive(b, y, yd); }, [&] { PP::rb_post(b); });
+}
+template <class X>
+static void rb_collide(CcRigidBody& b, CcCoord3d& p, CcCoord3d& n, float e) {
+    using PP = Phys<X>;
+    PP::rb_static_collision(b, p, n, e, [&](CcCoord3d& j, CcCoord3d& q) { PP::rb_impulse(b, j, q, 0); });
+}
+#define RB S<CcRigidBody>(c)
+#define PH Phys<X>
+static void set_token(Call& c, u32 t) { memcpy(c.self, &t, 4); }
+PORT(p_odector, set_token(c, kTokenOde); S<CcODE>(c).count = 0)
+PORT(p_odecopy, set_token(c, kTokenOde); S<CcODE>(c).count = O<CcODE>(c, 0).count;
+     S<CcODE>(c).state_offset = O<CcODE>(c, 0).state_offset)
+PORT(p_odeassign, S<CcODE>(c).count = O<CcODE>(c, 0).count; S<CcODE>(c).state_offset = O<CcODE>(c, 0).state_offset)
+PORT(p_euler, rb_euler<X>(RB, c.f[0]))
+PORT(p_runge, rb_runge<X>(RB, c.f[0]))
+PORT(p_rbctor, set_token(c, kTokenRb); PH::rb_construct(RB))
+PORT(p_rbcopy, set_token(c, kTokenRb); PH::rb_copy(RB, O<CcRigidBody>(c, 0)))
+PORT(p_rbassign, PH::rb_copy(RB, O<CcRigidBody>(c, 0)))
+PORT(p_rbreset, PH::rb_reset_force(RB))
+PORT(p_rbblock, PH::rb_add_block(RB, O<CcCoord3d>(c, 0), c.f[1]))
+PORT(p_rbparticle, PH::rb_add_particle(RB, c.f[0], c.f[1], c.f[2], c.f[3]))
+PORT(p_rbpost, PH::rb_post(RB))
+PORT(p_rbderive, PH::rb_derive(RB, &c.self[16], c.out))
+PORT(p_rbderive2, PH::rb_derive(RB, c.obj[0], c.out))
+PORT(p_rbaux, PH::rb_calc_aux(RB))
+PORT(p_rbforceonly, PH::rb_force_only(RB, O<CcCoord3d>(c, 0), c.i[1]))
+PORT(p_rbtorque, PH::rb_torque_only(RB, O<CcCoord3d>(c, 0)))
+PORT(p_rbforce, PH::rb_force(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.i[2]))
+PORT(p_rbimpulse, PH::rb_impulse(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.i[2]))
+PORT(p_rbpointvel, R<CcCoord3d>(c) = PH::rb_point_vel(RB, O<CcCoord3d>(c, 0)))
+PORT(p_rbcollide, rb_collide<X>(RB, O<CcCoord3d>(c, 0), O<CcCoord3d>(c, 1), c.f[2]))
+
 static constexpr Arg kN = {A_NONE, K_NONE};
 static constexpr Arg obj(Kind k) { return {A_OBJ, k}; }
 static constexpr Arg kF = {A_FLOAT, K_NONE}, kScale = {A_SCALE, K_NONE}, kT = {A_T01, K_NONE},
                  kAng = {A_ANGLE, K_NONE}, kI = {A_INT3, K_NONE}, kCV = {A_COORDVAL, K_COORD},
-                 kSelf = {A_SELF, K_NONE};
+                 kSelf = {A_SELF, K_NONE}, kState = {A_STATE, K_NONE}, kOut = {A_OUTPTR, K_NONE},
+                 kDt = {A_DT, K_NONE}, kFlag = {A_FLAG, K_NONE}, kMass = {A_MASS, K_NONE};
 
 static constexpr Test kTests[] = {
     {"??DCc3Matrix@@QAE?AV0@AAV0@@Z", "Cc3Matrix::operator*(Cc3Matrix&)", K_MAT3, {obj(K_MAT3)}, R_SRET, K_MAT3, PORTS(p_m3mul)},
@@ -419,6 +515,27 @@ static constexpr Test kTests[] = {
     {"?Mix@CcQuaternion@@QAE?AV1@AAV1@M@Z", "CcQuaternion::Mix", K_QUAT, {obj(K_QUAT), kT}, R_SRET, K_QUAT, PORTS(p_qmix)},
     {"??DCcQuaternion@@QAEMAAV0@@Z", "CcQuaternion::operator*(CcQuaternion&)", K_QUAT, {obj(K_QUAT)}, R_ST0, K_NONE, PORTS(p_qdot)},
     {"?FromMatrix@CcQuaternion@@QAEXAAVCcMatrixRot@@@Z", "CcQuaternion::FromMatrix", K_QUAT, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_qfrommat)},
+    {"??0CcODE@@QAE@XZ", "CcODE::CcODE", K_ODE, {kN}, R_SELF, K_NONE, PORTS(p_odector)},
+    {"??0CcODE@@QAE@ABV0@@Z", "CcODE::CcODE(const CcODE&)", K_ODE, {obj(K_ODE)}, R_SELF, K_NONE, PORTS(p_odecopy)},
+    {"??4CcODE@@QAEAAV0@ABV0@@Z", "CcODE::operator=", K_ODE, {obj(K_ODE)}, R_SELF, K_NONE, PORTS(p_odeassign)},
+    {"?EulerODE@CcODE@@QAEXM@Z", "CcODE::EulerODE (rigid body)", K_RB, {kDt}, R_VOID, K_NONE, PORTS(p_euler)},
+    {"?RungeODE@CcODE@@QAEXM@Z", "CcODE::RungeODE (rigid body)", K_RB, {kDt}, R_VOID, K_NONE, PORTS(p_runge)},
+    {"??0CcRigidBody@@QAE@XZ", "CcRigidBody::CcRigidBody", K_RB, {kN}, R_SELF, K_NONE, PORTS(p_rbctor)},
+    {"??0CcRigidBody@@QAE@ABV0@@Z", "CcRigidBody::CcRigidBody(const&)", K_RB, {obj(K_RB)}, R_SELF, K_NONE, PORTS(p_rbcopy)},
+    {"??4CcRigidBody@@QAEAAV0@AAV0@@Z", "CcRigidBody::operator=", K_RB, {obj(K_RB)}, R_SELF, K_NONE, PORTS(p_rbassign)},
+    {"?ResetForceAndTorque@CcRigidBody@@QAEXXZ", "CcRigidBody::ResetForceAndTorque", K_RB, {kN}, R_VOID, K_NONE, PORTS(p_rbreset)},
+    {"?AddMassiveBlock@CcRigidBody@@QAEXAAVCcCoord3d@@M@Z", "CcRigidBody::AddMassiveBlock", K_RB, {obj(K_COORD), kMass}, R_VOID, K_NONE, PORTS(p_rbblock)},
+    {"?AddMassiveParticle@CcRigidBody@@QAEXMMMM@Z", "CcRigidBody::AddMassiveParticle", K_RB, {kF, kF, kF, kMass}, R_VOID, K_NONE, PORTS(p_rbparticle)},
+    {"?PostODE@CcRigidBody@@MAEXXZ", "CcRigidBody::PostODE", K_RB, {kN}, R_VOID, K_NONE, PORTS(p_rbpost)},
+    {"?Derive@CcRigidBody@@MAEXQAM0@Z", "CcRigidBody::Derive(own state)", K_RB, {kState, kOut}, R_VOID, K_NONE, PORTS(p_rbderive)},
+    {"?Derive@CcRigidBody@@MAEXQAM0@Z", "CcRigidBody::Derive(other state)", K_RB, {obj(K_STATE), kOut}, R_VOID, K_NONE, PORTS(p_rbderive2)},
+    {"?CalcAuxiliary@CcRigidBody@@QAEXXZ", "CcRigidBody::CalcAuxiliary", K_RB, {kN}, R_VOID, K_NONE, PORTS(p_rbaux)},
+    {"?ApplyForceOnly@CcRigidBody@@QAEXAAVCcCoord3d@@H@Z", "CcRigidBody::ApplyForceOnly", K_RB, {obj(K_COORD), kFlag}, R_VOID, K_NONE, PORTS(p_rbforceonly)},
+    {"?ApplyTorqueOnly@CcRigidBody@@QAEXAAVCcCoord3d@@@Z", "CcRigidBody::ApplyTorqueOnly", K_RB, {obj(K_COORD)}, R_VOID, K_NONE, PORTS(p_rbtorque)},
+    {"?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", "CcRigidBody::ApplyForce", K_RB, {obj(K_COORD), obj(K_COORD), kFlag}, R_VOID, K_NONE, PORTS(p_rbforce)},
+    {"?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", "CcRigidBody::ApplyImpulse", K_RB, {obj(K_COORD), obj(K_COORD), kFlag}, R_VOID, K_NONE, PORTS(p_rbimpulse)},
+    {"?GetPointVel@CcRigidBody@@QAE?AVCcCoord3d@@AAV2@@Z", "CcRigidBody::GetPointVel", K_RB, {obj(K_COORD)}, R_SRET, K_COORD, PORTS(p_rbpointvel)},
+    {"?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", "CcRigidBody::StaticCollision", K_RB, {obj(K_COORD), obj(K_COORD), kT}, R_VOID, K_NONE, PORTS(p_rbcollide)},
 };
 static const int kNumTests = sizeof(kTests) / sizeof(kTests[0]);
 
@@ -439,6 +556,9 @@ static void gen_call(const Test& t, Call& c) {
         case A_T01: c.f[k] = (rnd() % 10 < 8) ? uniform(0, 1) : gen_float(); break;
         case A_ANGLE: c.f[k] = gen_angle(); break;
         case A_INT3: c.i[k] = (int)(rnd() % 3); break;
+        case A_DT: c.f[k] = (rnd() % 10 < 9) ? uniform(0.0005, 0.05) : gen_float(); break;
+        case A_FLAG: c.i[k] = (int)(rnd() % 2); break;
+        case A_MASS: c.f[k] = (rnd() % 10 < 9) ? uniform(0.1, 2000) : gen_float(); break;
         default: break;
         }
     }
@@ -462,8 +582,13 @@ static void call_dll(const void* fn, const Test& t, Call& c) {
         case A_FLOAT:
         case A_SCALE:
         case A_T01:
-        case A_ANGLE: args[n++] = bits_of(c.f[k]); break;
-        case A_INT3: args[n++] = (u32)c.i[k]; break;
+        case A_ANGLE:
+        case A_DT:
+        case A_MASS: args[n++] = bits_of(c.f[k]); break;
+        case A_INT3:
+        case A_FLAG: args[n++] = (u32)c.i[k]; break;
+        case A_STATE: args[n++] = (u32)&c.self[16]; break;
+        case A_OUTPTR: args[n++] = (u32)c.out; break;
         case A_COORDVAL:
             for (int j = 0; j < 3; ++j) args[n++] = bits_of(c.obj[k][j]);
             break;
@@ -506,8 +631,8 @@ static Diff compare(const Test& t, const Call& a, const Call& b, bool full_st0) 
             }
         }
     };
-    words(a.self, b.self, 16);
-    for (int k = 0; k < 4; ++k) words(a.obj[k], b.obj[k], 16);
+    words(a.self, b.self, 64);
+    for (int k = 0; k < 4; ++k) words(a.obj[k], b.obj[k], 64);
     words(a.out, b.out, 16);
     if (t.ret == R_ST0) {
         if (full_st0) {
@@ -559,9 +684,9 @@ static void dump_inputs(const Call& c, const Test& t) {
         if (a.type == A_OBJ || a.type == A_COORDVAL) {
             printf("  arg%d", k);
             for (int j = 0; j < kWords[a.kind]; ++j) printf(" %08x", bits_of(c.obj[k][j]));
-        } else if (a.type == A_INT3) {
+        } else if (a.type == A_INT3 || a.type == A_FLAG) {
             printf("  arg%d %d", k, c.i[k]);
-        } else if (a.type != A_NONE && a.type != A_SELF) {
+        } else if (a.type != A_NONE && a.type != A_SELF && a.type != A_STATE && a.type != A_OUTPTR) {
             printf("  arg%d %08x", k, bits_of(c.f[k]));
         }
     }
@@ -579,6 +704,18 @@ static const char* next_arg(const char*& p, char* buf) {
     buf[n] = 0;
     return buf;
 }
+
+static void normalize_vft(Call& c) {
+    u32 w;
+    memcpy(&w, c.self, 4);
+    for (int d = 0; d < 2; ++d) {
+        if (w == g_vft[d][0]) w = kTokenOde;
+        if (w == g_vft[d][1]) w = kTokenRb;
+    }
+    memcpy(c.self, &w, 4);
+}
+
+#include "sim.inc"
 
 static int run() {
     SetErrorMode(0x0003);  // SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX: a crash ends the process
@@ -608,6 +745,10 @@ static int run() {
         printf("needs CcOrig.dll (the original) and Cc.dll (ours) in this folder\n");
         return 2;
     }
+    g_vft[0][0] = (u32)GetProcAddress(orig, "??_7CcODE@@6B@");
+    g_vft[0][1] = (u32)GetProcAddress(orig, "??_7CcRigidBody@@6B@");
+    g_vft[1][0] = (u32)GetProcAddress(ours, "??_7CcODE@@6B@");
+    g_vft[1][1] = (u32)GetProcAddress(ours, "??_7CcRigidBody@@6B@");
     static const struct {
         unsigned short cw;
         const char* name;
@@ -639,9 +780,16 @@ static int run() {
             Stat sd = {}, s2 = {}, s1 = {};
             int shown = 0;
             for (int it = 0; it < iterations; ++it) {
-                Call in, a, b, x, y;
+                static Call in, a, b, x, y;  // static: no __chkstk without a CRT
                 gen_call(t, in);
                 a = in, b = in, x = in, y = in;
+                const int cls = t.self == K_ODE ? 0 : t.self == K_RB ? 1 : -1;
+                if (cls >= 0) {
+                    memcpy(a.self, &g_vft[0][cls], 4);
+                    memcpy(b.self, &g_vft[1][cls], 4);
+                    set_token(x, cls ? kTokenRb : kTokenOde);
+                    set_token(y, cls ? kTokenRb : kTokenOde);
+                }
                 set_cw(mode.cw);
                 call_dll(fo, t, a);
                 if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(mode.cw);
@@ -650,6 +798,8 @@ static int run() {
                 t.port_double(x);
                 t.port_float(y);
                 set_cw(mode.cw);
+                normalize_vft(a);
+                normalize_vft(b);
                 if (t.ret == R_SELF) x.eax = y.eax = 1;
                 if (t.ret == R_SRET) x.eax = y.eax = 1;
                 const Diff dd = compare(t, a, b, true);
@@ -688,6 +838,7 @@ static int run() {
                    s1.max_ulp);
             fflush(nullptr);
         }
+        if (!filter || strstr("simulation", filter)) failures += run_simulations(orig, ours, mode.cw);
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
     return failures ? 1 : 0;

@@ -14,3 +14,6 @@ int __cdecl fclose(FILE* f);
 void* __cdecl memcpy(void* d, const void* s, size_t n);
 void* __cdecl memset(void* d, int c, size_t n);
 }
+
+// operator new/delete and _purecall come from msvcrt.dll as well (the
+// original's heap: objects may be freed by the other side).
