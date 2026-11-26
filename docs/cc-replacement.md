@@ -479,12 +479,13 @@ destructor deletes both lists.
 | `GetBspCollision()` | deletes the old lists; with a room, a new poly list and a work list holding the room; for each room not yet processed: its static BSP trees, and with +0x35 every enabled dynamic BSP whose object's bounding sphere it touches (the centre moved to object space, the radius × the object's scale +0x7c). Deletes the work list; the poly list stays for the caller (`GetPolyList`) |
 | `GetPolyList()` | +4 (the same code as `PhOBB::GetPolyList` and `CcName::GetPrefix`) |
 
-**The collision lists live in the original's pools.** `PhCollidedPolyList` (0x48),
+**The collision lists come from fixed pools.** `PhCollidedPolyList` (0x48),
 `PhCollidedRoom` (0x10) and `PhCollidedPoly` (0x8c) have class `operator new`/`delete`
 over static arrays of 32, 32 and 2,048 entries, used as stacks (delete pops only the
-top entry; the pool resets when its live count reaches 0) with no bounds check. Our code
-allocates through those exported operators and constructors in `CcOrig.dll`, so the
-lists stay the original's objects, deleted through their own vftables.
+top entry; the pool resets when its live count reaches 0) with no bounds check. Since
+those classes are ours too (below), our `PhSphere` and `PhOBB` allocate from our pools;
+before that they called the original's exported operators and constructors in
+`CcOrig.dll`.
 
 Two compiler traps the test caught: a float field copied with a C++ assignment goes
 through the x87 and turns a signalling-NaN bit pattern into a quiet one (the original
@@ -497,7 +498,8 @@ boxes around them; for the BSP walks, spheres near the town's polygons (on eithe
 or near a dynamic-BSP object), sized so that the polygons in reach stay under 1,500 (the
 pool has no bounds check). Each variant's lists are snapshot (every polygon's address
 and fields) and freed before the next variant runs, so every variant gets the same pool
-addresses.
+slots. Addresses are compared as pool and offset, since our DLL has its own pools, and
+the lists and rooms a case starts with come from the pools of the DLL under test.
 
 **Result: all 13 `PhSphere` exports bit-identical** in all three precision modes
 (2,000 cases per shape test and 500 per BSP walk in each mode; BSP walks collected up to
@@ -552,12 +554,94 @@ clean exit:
 Twice as many destructor as constructor calls: `Pickup.exe` also destroys objects it built
 without our constructor *(inferred: copies made with the inlined copy constructor, which
 it does not import)*. `PhOBB::GetCollisionAndFree` (imported) was not called in this race;
-the boxes feed `PhCollidedPolyList`'s queries, which are still the original's.
+the boxes feed `PhCollidedPolyList`'s queries, which are still the original's. A later
+race (below, with the `PhCollided*` pools ours) called it 25 times, on our code.
+
+### `PhCollidedPolyList`, `PhCollidedPoly`, `PhCollidedRoom`: pools and links
+
+The three classes hold the results of the BSP walks. 30 of their exports are plain
+bookkeeping and are ours now (with `GetAvgNormal`); the five queries of
+`PhCollidedPolyList` (`GetCollision` ×2, `GetPlaneCollisionAndFree`,
+`GetCollisionAndFree`, `GetCollisionAndBestFree`) follow below. `Pickup.exe` imports
+only those queries and `GetNextPoly`: it never allocates these objects; `Cc.dll` does
+(`PhSphere`, `PhOBB`, and still the original's `PhMesh` / `PhWorld::GetCollisionList`,
+which inline the pool code).
+
+| Class | Size | Fields |
+|---|---|---|
+| `PhCollidedPolyList` | 0x48 | vftable, head (+4), count (+8); +0x0c..+0x44 written by the queries (+0x10 hit normal, +0x1c hit t: `GetCollision(CcCoord3d&, CcCoord3d&)`) |
+| `PhCollidedPoly` | 0x8c | vftable, next (+4), prev (+8), list (+0xc), `CcObjPolygon*` (+0x10), v0, e1, e1 + e2, area normal, negated unit normal (+0x14..+0x4c, filled by the BSP walks), +0x50..+0x87 used by the queries (+0x80: a "hit" byte), +0x88 (0 when created) |
+| `PhCollidedRoom` | 0x10 | vftable, next (+4), `CcRoom*` (+8), processed (u8, +0xc) |
+
+All three vftables have one slot, the deleting destructor; they are exported data.
+
+**The pools are static arrays of constructed objects.** The original's CRT runs three
+static constructors at load (`.CRT$XCU` entries at `0x10058018`, `1c`, `20`:
+`0x1002c8e0` lists, `0x1002ca20` polys, `0x10034b80` rooms), each building every slot
+with the default constructor and registering an `atexit` destructor for the array
+(`0x1002c910`, `0x1002ca60`, `0x10034bb0`; they run in reverse order at unload and
+destroy every slot from the last: a live list deletes its polys, a linked poly
+unlinks, a room deletes the rest of its chain). In `.bss`: polys at `0x10120698`,
+lists at `0x10166698`, rooms at `0x10166f98`, then per pool three counters at
+`0x10167198` (live objects, slots in use below the top, high-water mark, which nothing
+reads); the tops are in `.data` (`0x100583dc` lists, `e0` polys, `e4` rooms).
+`operator new` returns the top slot and advances it; `operator delete` decrements the
+live count and resets the pool when it reaches 0, else pops the slot only if it is the
+top one. No bounds check: an overflow of the poly pool runs into the list pool.
+
+Ours (`src/cc/ph.cpp`) keeps the same layout in one struct (same order, so an overflow
+hits the same neighbour). Our DLL has no CRT, so `DllMainCRTStartup` runs the three
+constructors at `DLL_PROCESS_ATTACH` and the three destructors in reverse at
+`DLL_PROCESS_DETACH`. Until `PhMesh` and `PhWorld` are ours, both pools are in use:
+the original's code allocates from its own, ours from ours. That is safe because
+every delete goes through the object's vftable (slot 0), which leads back to the pool
+the object came from, and lists can hold polys from either.
+
+| Function | Does |
+|---|---|
+| `PhCollidedPoly(list)` | pushes at the head of the list (prev = 0, next = old head, its prev = this), count + 1, poly = 0, +0x88 = 0 |
+| `~PhCollidedPoly`, `Unlink` | if in a list: next's prev = prev; prev's next (or the list's head) = next; count − 1; list, next, prev = 0 |
+| `SetPolyList(list)` | unlink, then push as above (+0x88 is left alone) |
+| `~PhCollidedPolyList` | deletes the head through its vftable until the list is empty |
+| `PhCollidedRoom(room, head&)` | pushed at `*head` (next = old head), processed = 0 |
+| `~PhCollidedRoom` | deletes `next` (so the rest of the chain), next = 0 |
+| `GetRoomFromList(room)`, `GetUnprocessedRoom()` | this or a later entry with that room / not processed, else 0 |
+| `GetNextPoly(p)`, `GetNext()` | head when p = 0, else `p->next` |
+| copy constructors, `operator=` | dword copies: lists +4..+0x44 (the links too); polys everything (copy constructor) or +0x10..+0x88 (`operator=`, links kept), the byte at +0x80 alone, so +0x81..+0x83 are not copied; rooms next, room, processed |
+| `GetAvgNormal()` | sum of the polys' normals (+0x44) on the x87 stack, then normalised: squared length (z² + y²) + x² of the unrounded sums; returned as is (the stored sums) when exactly 1, else x from the unrounded 1/√ and sum, y and z from the stored float 1/√ and sums. An empty list gives NaN (0 × ∞) |
+
+Test (`src/cc/test/collided.inc`): both DLLs run the same random scripts (300 steps,
+up to 160 polys, 12 lists and 24 rooms in 8 chains): objects created with each
+constructor, polys moved between lists and unlinked, deleted through the vftable or
+through the exported destructor and `operator delete`, copied and assigned, and every
+query in between. Both DLLs' pools are filled with the same pattern before a script;
+after each step the used part of each pool, the copy target and the chain heads are
+hashed (pool pointers as pool and offset, vftables as tokens). Each script ends by
+deleting everything and checking that the next object of each class is the first slot
+again. The last slot of each pool, never used, is compared once for the static
+constructors.
+
+**Result: the 30 exports bit-identical** in all three precision modes (100 scripts of
+300 steps per mode; every step, pool slot and query result matches), and the
+static-constructor check passes. `GetAvgNormal` through SSE: `double` 79-96% exact,
+`float` 79-89%. With them **152 of 1,125 exports are ours**; the full regression stays
+exact.
+
+In the game (gtDirect3D at `007f`, a Delivery Express race of 16,410 `EulerODE`, an AI
+car bumping ours, clean exit), every allocation came from our pools and was given back:
+
+| Export | Calls |
+|---|---|
+| `PhCollidedPoly` `operator new` / `delete` (constructor with list / destructor) | 75,660 / 75,660 |
+| `PhCollidedPolyList` `operator new` / `delete` | 16,410 / 16,410 (one per `PhSphere::GetBspCollision`) |
+| `PhCollidedRoom` `operator new` / `delete` | 17,187 / 17,187 |
+| `PhCollidedPolyList::GetNextPoly` (from `Pickup.exe`) | 339,506 |
+| `PhOBB::GetCollisionAndFree` | 25 (first seen in game; during the bump *(inferred)*) |
 
 ## Next steps
 
-1. Rest of step 3c: `PhCollidedRoom` / `PhCollidedPoly` /
-   `PhCollidedPolyList`, then `PhPoint`, `PhEdge`, `PhPoly`, `PhMesh`, `PhWorld`.
+1. Rest of step 3c: the five `PhCollidedPolyList` queries, then `PhPoint`, `PhEdge`,
+   `PhPoly`, `PhMesh`, `PhWorld` (after which the original's pools are unused).
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and

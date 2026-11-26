@@ -728,6 +728,7 @@ static void normalize_vft(Call& c) {
 #include "sim.inc"
 #include "constraint.inc"
 #include "line.inc"
+#include "collided.inc"
 #include "sphere.inc"
 #include "obb.inc"
 
@@ -854,6 +855,7 @@ static int run() {
         }
         if (!filter || strstr("simulation", filter)) failures += run_simulations(orig, ours, mode.cw);
         failures += run_constraints(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_collided(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_lines(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_spheres(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_obbs(orig, ours, mode.cw, iterations, filter, examples);

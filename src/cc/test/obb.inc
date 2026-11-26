@@ -251,6 +251,7 @@ static int obb_run(const void* fn, ObbOp op, const ObbCase& oc, u32* out) {
         if (A.rooms) vdelete(A.rooms), A.rooms = nullptr;
         if (A.polys) vdelete(A.polys), A.polys = nullptr;
     }
+    for (int i = 0; i < k; ++i) out[i] = norm_pool(out[i]);  // ours and the original's pools
     return k;
 }
 
@@ -264,6 +265,10 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
     if (!any) return 0;
     if (!load_scene(orig)) {
         printf("%-42s scene not loaded: skipped\n", "PhOBB");
+        return 1;
+    }
+    if (!find_pools(orig, ours)) {
+        printf("%-42s pools not found: skipped\n", "PhOBB");
         return 1;
     }
     g_obb_vft[0] = (u32)GetProcAddress(orig, "??_7PhOBB@@6B@");
@@ -288,7 +293,9 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
             set_cw(cw);
             const int na = obb_run<long double>(fo, (ObbOp)op, oc, wa);
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
+            use_pools(1);
             const int nb = obb_run<long double>(fn, (ObbOp)op, oc, wb);
+            use_pools(0);
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
             const int nx = obb_run<double>(nullptr, (ObbOp)op, oc, wx);
             const int ny = obb_run<float>(nullptr, (ObbOp)op, oc, wy);

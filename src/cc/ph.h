@@ -68,17 +68,14 @@ struct ObjectView {
     static bool dynamic_bsp_enabled(char* o) { return o[0x164] != 0; }
 };
 
-// PhCollidedRoom (0x10, the original's pool): rooms a PhSphere / PhOBB BSP
-// query reaches through portals.
+// Views of PhCollidedRoom, PhCollidedPoly and PhCollidedPolyList (the
+// classes below) for ph_impl.h and the tests: same layouts, plain structs.
 struct CollidedRoom {
     void* vftable;
     CollidedRoom* next;  // +0x04
     CcRoom* room;        // +0x08
     bool processed;      // +0x0c
 };
-
-// PhCollidedPoly (0x8c, the original's pool): a BSP triangle a query touched,
-// in world space.
 struct CollidedPoly {
     void* vftable;
     CollidedPoly* next;      // +0x04
@@ -93,12 +90,11 @@ struct CollidedPoly {
     unsigned char rest[0x38];  // +0x50  filled by PhCollidedPolyList's queries
     int unknown_88;          // +0x88  0 when created
 };
-
-// PhCollidedPolyList (0x48, the original's pool).
 struct CollidedPolyList {
     void* vftable;
     CollidedPoly* head;  // +0x04
     int count;           // +0x08
+    unsigned char rest[0x3c];  // +0x0c  filled by its queries
 };
 
 // The PhOBB layout (0x6c) as the sphere tests read it.
@@ -124,6 +120,77 @@ inline void vdelete(void* p) {
     (*reinterpret_cast<Fn*>(*reinterpret_cast<void**>(p)))(p, 1);
 }
 
+}  // namespace pux::cc
+
+class PhCollidedPoly;
+
+// PhCollidedPolyList (0x48): the polygons a PhSphere / PhOBB BSP query
+// touched (a doubly linked list, newest first), and the queries on them.
+// Objects come from a fixed pool of 32 (operator new / delete; the pools are
+// in ph.cpp).
+class PhCollidedPolyList {
+public:
+    PhCollidedPolyList();                                         // head = 0, count = 0
+    PhCollidedPolyList(const PhCollidedPolyList& b);              // copies +0x04..+0x44
+    virtual ~PhCollidedPolyList();                                // deletes every poly
+    PhCollidedPolyList& operator=(const PhCollidedPolyList& b);  // copies +0x04..+0x44
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+    PhCollidedPoly* GetNextPoly(PhCollidedPoly* p);  // the head when p = 0
+    CcCoord3d GetAvgNormal();  // normalised sum of the polys' normals
+
+    PhCollidedPoly* head;      // +0x04
+    int count;                 // +0x08
+    unsigned char rest[0x3c];  // +0x0c
+};
+
+// PhCollidedPoly (0x8c): one triangle in a PhCollidedPolyList, in world
+// space (the fields of pux::cc::CollidedPoly). Pool of 2,048, no bounds check.
+class PhCollidedPoly {
+public:
+    PhCollidedPoly();                         // unlinked, poly = 0, +0x88 = 0
+    PhCollidedPoly(PhCollidedPolyList* l);    // pushed at the head of l
+    PhCollidedPoly(const PhCollidedPoly& b);  // copies everything, links too
+    virtual ~PhCollidedPoly();                // unlinks
+    PhCollidedPoly& operator=(const PhCollidedPoly& b);  // copies +0x10..+0x88, not the links
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+    PhCollidedPoly* GetNext();
+    void SetPolyList(PhCollidedPolyList* l);  // unlinks, then pushes at the head of l
+
+protected:
+    void Unlink();
+
+public:
+    PhCollidedPoly* next;      // +0x04
+    PhCollidedPoly* prev;      // +0x08
+    PhCollidedPolyList* list;  // +0x0c
+    CcObjPolygon* poly;        // +0x10
+    unsigned char data[0x78];  // +0x14..+0x8b (pux::cc::CollidedPoly)
+};
+
+// PhCollidedRoom (0x10): a singly linked list of the rooms a BSP query
+// reaches through portals, newest first. Pool of 32.
+class PhCollidedRoom {
+public:
+    PhCollidedRoom();                                        // next = room = 0, processed = 0
+    PhCollidedRoom(CcRoom* room, PhCollidedRoom*& head);     // pushed at *head
+    PhCollidedRoom(const PhCollidedRoom& b);
+    virtual ~PhCollidedRoom();  // deletes the rest of the list (next)
+    PhCollidedRoom& operator=(const PhCollidedRoom& b);
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+    PhCollidedRoom* GetRoomFromList(CcRoom* room);  // this or a later entry for room, else 0
+    PhCollidedRoom* GetUnprocessedRoom();           // this or a later unprocessed entry, else 0
+
+    PhCollidedRoom* next;  // +0x04
+    CcRoom* room;          // +0x08
+    bool processed;        // +0x0c
+};
+
+namespace pux::cc {
+void pools_init();  // DLL_PROCESS_ATTACH: the original's static constructors
+void pools_exit();  // DLL_PROCESS_DETACH: its atexit destructors
 }  // namespace pux::cc
 
 // PhSphere (0x38): a sphere tested against triangles, lines, other spheres,
@@ -239,3 +306,9 @@ static_assert(__builtin_offsetof(PhOBB, rows) == 0x20);
 static_assert(__builtin_offsetof(PhOBB, center) == 0x58);
 static_assert(__builtin_offsetof(PhOBB, dynamic) == 0x69);
 static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58);
+static_assert(sizeof(PhCollidedPolyList) == 0x48);
+static_assert(sizeof(pux::cc::CollidedPolyList) == 0x48);
+static_assert(sizeof(PhCollidedPoly) == 0x8c);
+static_assert(__builtin_offsetof(PhCollidedPoly, poly) == 0x10);
+static_assert(sizeof(PhCollidedRoom) == 0x10);
+static_assert(__builtin_offsetof(PhCollidedRoom, processed) == 0x0c);

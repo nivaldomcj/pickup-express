@@ -14,13 +14,6 @@ CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPo
 bool __thiscall cc_object_visible(CcObjPolygon*) __asm__("?GetObjectVisible@CcObjPolygon@@QAE_NXZ");
 long double __thiscall cc_current_radius(char*) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
 bool __thiscall cc_world_relation(char*) __asm__("?GetWorldRelation@CcSrtNode@@QAE_NXZ");
-// The PhCollided* pools (class operator new) and constructors.
-void* __cdecl cc_new_poly_list(unsigned) __asm__("??2PhCollidedPolyList@@SAPAXI@Z");
-void* __cdecl cc_new_room(unsigned) __asm__("??2PhCollidedRoom@@SAPAXI@Z");
-void* __cdecl cc_new_poly(unsigned) __asm__("??2PhCollidedPoly@@SAPAXI@Z");
-void* __thiscall cc_poly_list_ctor(void*) __asm__("??0PhCollidedPolyList@@QAE@XZ");
-void* __thiscall cc_room_ctor(void*, CcRoom*, void**) __asm__("??0PhCollidedRoom@@QAE@PAVCcRoom@@AAPAV0@@Z");
-void* __thiscall cc_poly_ctor(void*, void*) __asm__("??0PhCollidedPoly@@QAE@PAVPhCollidedPolyList@@@Z");
 }
 
 namespace {
@@ -30,15 +23,17 @@ struct OrigEnv {
     static bool object_visible(CcObjPolygon* p) { return cc_object_visible(p); }
     static void world_relation(char* o) { cc_world_relation(o); }
     static long double current_radius(char* o) { return cc_current_radius(o); }
-    // The original's inlined `new` checks for null; its pools never return it.
+    // Our pools (below). The original's inlined `new` checks for null; the
+    // pools never return it.
     static pux::cc::CollidedPolyList* new_poly_list() {
-        return static_cast<pux::cc::CollidedPolyList*>(cc_poly_list_ctor(cc_new_poly_list(0x48)));
+        return reinterpret_cast<pux::cc::CollidedPolyList*>(new PhCollidedPolyList);
     }
     static pux::cc::CollidedRoom* new_room(CcRoom* r, pux::cc::CollidedRoom** head) {
-        return static_cast<pux::cc::CollidedRoom*>(cc_room_ctor(cc_new_room(0x10), r, reinterpret_cast<void**>(head)));
+        return reinterpret_cast<pux::cc::CollidedRoom*>(
+            new PhCollidedRoom(r, *reinterpret_cast<PhCollidedRoom**>(head)));
     }
     static pux::cc::CollidedPoly* new_poly(pux::cc::CollidedPolyList* l) {
-        return static_cast<pux::cc::CollidedPoly*>(cc_poly_ctor(cc_new_poly(0x8c), l));
+        return reinterpret_cast<pux::cc::CollidedPoly*>(new PhCollidedPoly(reinterpret_cast<PhCollidedPolyList*>(l)));
     }
 };
 using C = pux::cc::Coll<long double, OrigEnv>;
@@ -198,4 +193,218 @@ PhCollidedPolyList* PhOBB::GetPolyList() {
 bool PhOBB::TraceBspNode(CcBspNode* node) {
     CC_PROBE(ObbTraceBspNode);
     return C::obb_trace(view(this), C::node(node));
+}
+
+// ---- PhCollidedPolyList, PhCollidedPoly, PhCollidedRoom -------------------
+
+// Placement new (no <new> without a CRT).
+inline void* operator new(size_t, void* p) noexcept { return p; }
+
+namespace {
+// The original's pools: static arrays of the objects (constructed at load,
+// destroyed at exit), each class's operator new a bump allocator over its
+// array. Same order as the original's .bss (polys 0x10120698, lists
+// 0x10166698, rooms 0x10166f98, counters 0x10167198), so that an overflow
+// (there is no bounds check) runs into the same neighbour.
+struct Pools {
+    alignas(4) unsigned char poly[2048][0x8c];
+    unsigned char list[32][0x48];
+    unsigned char room[32][0x10];
+    // live objects, slots in use below the top, high-water mark (never read)
+    int list_live, list_top, list_max;
+    int poly_live, poly_top, poly_max;
+    int room_live, room_top, room_max;
+};
+Pools g_pools;
+// The tops (the original's .data 0x100583dc, 0x100583e0, 0x100583e4).
+unsigned char* g_list_next = g_pools.list[0];
+unsigned char* g_poly_next = g_pools.poly[0];
+unsigned char* g_room_next = g_pools.room[0];
+
+// operator new: one more live object, the next slot. operator delete: one
+// less; at zero the pool starts over, else the slot is reclaimed only if it
+// is the top one.
+inline void* pool_new(unsigned char*& next, unsigned size, int& live, int& top, int& max) {
+    ++live;
+    if (++top > max) max = top;
+    unsigned char* p = next;
+    next += size;
+    return p;
+}
+inline void pool_delete(void* p, unsigned char*& next, unsigned char* base, unsigned size, int& live, int& top) {
+    if (--live == 0) {
+        next = base;
+        top = 0;
+        return;
+    }
+    if (p == next - size) next -= size, --top;
+}
+
+// 0x1002cd90 Unlink, also inlined in the destructor and SetPolyList. The
+// stores are volatile: in the destructor the compiler could drop them.
+inline void unlink(PhCollidedPoly* p) {
+    PhCollidedPoly* volatile self = p;
+    if (!p->list) return;
+    if (p->next) p->next->prev = p->prev;
+    if (p->prev) p->prev->next = p->next;
+    else p->list->head = p->next;
+    --p->list->count;
+    self->list = nullptr;
+    self->next = nullptr;
+    self->prev = nullptr;
+}
+
+// Dword copies (floats moved as integers, as the original does).
+inline void copy_words(void* dst, const void* src, unsigned from, unsigned to) {
+    for (unsigned o = from; o < to; o += 4) pux::cc::mov32(static_cast<char*>(dst) + o, static_cast<const char*>(src) + o);
+}
+}  // namespace
+
+void pux::cc::pools_init() {  // 0x1002c8e0, 0x1002ca20, 0x10034b80 (in that order)
+    for (auto& s : g_pools.list) ::new (s) PhCollidedPolyList;
+    for (auto& s : g_pools.poly) ::new (s) PhCollidedPoly;
+    for (auto& s : g_pools.room) ::new (s) PhCollidedRoom;
+    // Not calls from the game: the probe counts start after these.
+    namespace pr = pux::cc::probe;
+    const pr::Id ids[] = {pr::PolyListCtor, pr::PolyCtor, pr::RoomCtor};
+    for (pr::Id id : ids)
+        for (unsigned& n : pr::g_calls[id]) n = 0;
+}
+void pux::cc::pools_exit() {  // the atexit destructors in reverse: 0x10034bb0, 0x1002ca60, 0x1002c910
+    for (int i = 31; i >= 0; --i) reinterpret_cast<PhCollidedRoom*>(g_pools.room[i])->PhCollidedRoom::~PhCollidedRoom();
+    for (int i = 2047; i >= 0; --i) reinterpret_cast<PhCollidedPoly*>(g_pools.poly[i])->PhCollidedPoly::~PhCollidedPoly();
+    for (int i = 31; i >= 0; --i)
+        reinterpret_cast<PhCollidedPolyList*>(g_pools.list[i])->PhCollidedPolyList::~PhCollidedPolyList();
+}
+
+PhCollidedPolyList::PhCollidedPolyList() : head(nullptr), count(0) { CC_PROBE(PolyListCtor); }
+PhCollidedPolyList::PhCollidedPolyList(const PhCollidedPolyList& b) {
+    CC_PROBE(PolyListCopyCtor);
+    copy_words(this, &b, 4, 0x48);
+}
+PhCollidedPolyList::~PhCollidedPolyList() {
+    CC_PROBE(PolyListDtor);
+    PhCollidedPolyList* volatile self = this;
+    while (self->head) pux::cc::vdelete(self->head);
+}
+PhCollidedPolyList& PhCollidedPolyList::operator=(const PhCollidedPolyList& b) {
+    CC_PROBE(PolyListAssign);
+    copy_words(this, &b, 4, 0x48);
+    return *this;
+}
+void* PhCollidedPolyList::operator new(unsigned) {
+    CC_PROBE(PolyListNew);
+    return pool_new(g_list_next, 0x48, g_pools.list_live, g_pools.list_top, g_pools.list_max);
+}
+void PhCollidedPolyList::operator delete(void* p) {
+    CC_PROBE(PolyListDelete);
+    pool_delete(p, g_list_next, g_pools.list[0], 0x48, g_pools.list_live, g_pools.list_top);
+}
+PhCollidedPoly* PhCollidedPolyList::GetNextPoly(PhCollidedPoly* p) {
+    CC_PROBE(PolyListNextPoly);
+    return p ? p->next : head;
+}
+CcCoord3d PhCollidedPolyList::GetAvgNormal() {
+    CC_PROBE(PolyListAvgNormal);
+    return C::avg_normal(*reinterpret_cast<pux::cc::CollidedPolyList*>(this));
+}
+
+PhCollidedPoly::PhCollidedPoly() : next(nullptr), prev(nullptr), list(nullptr), poly(nullptr) {
+    CC_PROBE(PolyCtor);
+    reinterpret_cast<pux::cc::CollidedPoly*>(this)->unknown_88 = 0;
+}
+PhCollidedPoly::PhCollidedPoly(PhCollidedPolyList* l) : next(l->head), prev(nullptr), list(l), poly(nullptr) {
+    CC_PROBE(PolyCtorList);
+    if (next) next->prev = this;
+    list->head = this;
+    ++list->count;
+    reinterpret_cast<pux::cc::CollidedPoly*>(this)->unknown_88 = 0;
+}
+// Everything after the vftable, the links too; +0x81..+0x83 (padding after
+// the byte at +0x80) are not copied.
+PhCollidedPoly::PhCollidedPoly(const PhCollidedPoly& b) {
+    CC_PROBE(PolyCopyCtor);
+    copy_words(this, &b, 4, 0x80);
+    reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
+    copy_words(this, &b, 0x84, 0x8c);
+}
+PhCollidedPoly::~PhCollidedPoly() {
+    CC_PROBE(PolyDtor);
+    unlink(this);
+}
+// The links stay; +0x10..+0x88 as in the copy constructor.
+PhCollidedPoly& PhCollidedPoly::operator=(const PhCollidedPoly& b) {
+    CC_PROBE(PolyAssign);
+    copy_words(this, &b, 0x10, 0x80);
+    reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
+    copy_words(this, &b, 0x84, 0x8c);
+    return *this;
+}
+void* PhCollidedPoly::operator new(unsigned) {
+    CC_PROBE(PolyNew);
+    return pool_new(g_poly_next, 0x8c, g_pools.poly_live, g_pools.poly_top, g_pools.poly_max);
+}
+void PhCollidedPoly::operator delete(void* p) {
+    CC_PROBE(PolyDelete);
+    pool_delete(p, g_poly_next, g_pools.poly[0], 0x8c, g_pools.poly_live, g_pools.poly_top);
+}
+PhCollidedPoly* PhCollidedPoly::GetNext() {
+    CC_PROBE(PolyNext);
+    return next;
+}
+void PhCollidedPoly::SetPolyList(PhCollidedPolyList* l) {
+    CC_PROBE(PolySetList);
+    unlink(this);
+    prev = nullptr;
+    list = l;
+    next = l->head;
+    if (next) next->prev = this;
+    list->head = this;
+    ++list->count;
+}
+void PhCollidedPoly::Unlink() {
+    CC_PROBE(PolyUnlink);
+    unlink(this);
+}
+
+PhCollidedRoom::PhCollidedRoom() : next(nullptr), room(nullptr), processed(false) { CC_PROBE(RoomCtor); }
+PhCollidedRoom::PhCollidedRoom(CcRoom* r, PhCollidedRoom*& head) : next(head), room(r), processed(false) {
+    CC_PROBE(RoomCtorList);
+    head = this;
+}
+PhCollidedRoom::PhCollidedRoom(const PhCollidedRoom& b) : next(b.next), room(b.room), processed(b.processed) {
+    CC_PROBE(RoomCopyCtor);
+}
+PhCollidedRoom::~PhCollidedRoom() {
+    CC_PROBE(RoomDtor);
+    PhCollidedRoom* volatile self = this;
+    if (next) pux::cc::vdelete(next);
+    self->next = nullptr;
+}
+PhCollidedRoom& PhCollidedRoom::operator=(const PhCollidedRoom& b) {
+    CC_PROBE(RoomAssign);
+    next = b.next;
+    room = b.room;
+    processed = b.processed;
+    return *this;
+}
+void* PhCollidedRoom::operator new(unsigned) {
+    CC_PROBE(RoomNew);
+    return pool_new(g_room_next, 0x10, g_pools.room_live, g_pools.room_top, g_pools.room_max);
+}
+void PhCollidedRoom::operator delete(void* p) {
+    CC_PROBE(RoomDelete);
+    pool_delete(p, g_room_next, g_pools.room[0], 0x10, g_pools.room_live, g_pools.room_top);
+}
+PhCollidedRoom* PhCollidedRoom::GetRoomFromList(CcRoom* r) {
+    CC_PROBE(RoomFromList);
+    PhCollidedRoom* e = this;
+    while (e && e->room != r) e = e->next;
+    return e;
+}
+PhCollidedRoom* PhCollidedRoom::GetUnprocessedRoom() {
+    CC_PROBE(RoomUnprocessed);
+    PhCollidedRoom* e = this;
+    while (e && e->processed) e = e->next;
+    return e;
 }

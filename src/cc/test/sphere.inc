@@ -6,8 +6,9 @@
 // (PhCollidedPoly: 2,048 entries, no bounds check), so a case is only run
 // when a conservative count of the node polygons the sphere can reach stays
 // under 1,500, and every variant's lists are freed before the next variant
-// runs: the pools are stacks, so each variant gets the same addresses and the
-// lists can be compared pointer for pointer.
+// runs: the pools are stacks, so each variant gets the same slots and the
+// lists can be compared pointer for pointer (as pool offsets: our DLL has its
+// own pools, collided.inc).
 
 enum SphereOp {
     S_CTOR, S_COPY, S_ASSIGN, S_DTOR, S_POLYLIST, S_TRI, S_LINE, S_SPHERE, S_OBB, S_OBBFREE, S_TRACE, S_BSP, S_COUNT
@@ -362,6 +363,7 @@ static int sphere_run(const void* fn, SphereOp op, const SphereCase& sc, u32* ou
         if (S.rooms) vdelete(S.rooms), S.rooms = nullptr;
         if (S.polys) vdelete(S.polys), S.polys = nullptr;
     }
+    for (int i = 0; i < k; ++i) out[i] = norm_pool(out[i]);  // ours and the original's pools
     return k;
 }
 
@@ -375,6 +377,10 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
     if (!any) return 0;
     if (!load_scene(orig)) {
         printf("%-42s scene not loaded: skipped\n", "PhSphere");
+        return 1;
+    }
+    if (!find_pools(orig, ours)) {
+        printf("%-42s pools not found: skipped\n", "PhSphere");
         return 1;
     }
     g_sphere_vft[0] = (u32)GetProcAddress(orig, "??_7PhSphere@@6B@");
@@ -399,7 +405,9 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
             set_cw(cw);
             const int na = sphere_run<long double>(fo, (SphereOp)op, sc, wa);
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
+            use_pools(1);
             const int nb = sphere_run<long double>(fn, (SphereOp)op, sc, wb);
+            use_pools(0);
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
             const int nx = sphere_run<double>(nullptr, (SphereOp)op, sc, wx);
             const int ny = sphere_run<float>(nullptr, (SphereOp)op, sc, wy);

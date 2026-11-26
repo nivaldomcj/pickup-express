@@ -9,7 +9,7 @@
 //   bool object_visible(CcObjPolygon*)  CcObjPolygon::GetObjectVisible
 //   void world_relation(char* object)   CcSrtNode::GetWorldRelation
 //   long double current_radius(char*)   CcObject::GetCurrentRadius (unrounded ST(0))
-//   CollidedPolyList* new_poly_list()   the original's pool operator new + constructor
+//   CollidedPolyList* new_poly_list()   PhCollidedPolyList's pool operator new + constructor
 //   CollidedRoom* new_room(CcRoom*, CollidedRoom** head)   same, pushed at *head
 //   CollidedPoly* new_poly(CollidedPolyList*)              same, pushed on the list
 #pragma once
@@ -1071,6 +1071,28 @@ struct Coll {
         }
         normalize_xyz(f3(a.dir));
         return true;
+    }
+
+    // ---- PhCollidedPolyList ---------------------------------------------
+
+    // 0x10032f10 GetAvgNormal: the normals summed on the x87 stack (each
+    // fadds rounds to the precision control), squared length (z^2 + y^2) +
+    // x^2 of the unrounded sums; unchanged (the stored sums) when exactly 1.
+    // Else 1/sqrt: x from the unrounded factor and sum, y and z from the
+    // stored float factor and sums. An empty list gives 0 * inf = NaN.
+    static CcCoord3d avg_normal(const CollidedPolyList& l) {
+        X x = X(0.0f), y = X(0.0f), z = X(0.0f);
+        for (const CollidedPoly* p = l.head; p; p = p->next) {
+            x = x + X(p->normal.x);
+            y = y + X(p->normal.y);
+            z = z + X(p->normal.z);
+        }
+        const float fx = F(x), fy = F(y), fz = F(z);
+        const X len2 = (z * z + y * y) + x * x;
+        if (len2 == X(1.0f)) return {fx, fy, fz};
+        const X inv = X(1.0f) / Fp::sqrt(len2);
+        const float finv = F(inv);
+        return {F(inv * x), F(X(finv) * fy), F(X(finv) * fz)};
     }
 };
 

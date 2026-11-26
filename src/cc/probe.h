@@ -6,7 +6,7 @@
 #pragma once
 
 #define CC_PROBE_LIST(X)                                                                                           \
-    X(Mat3MulMat3, "Cc3Matrix::operator*(Cc3Matrix&)")                                                           \
+    X(Mat3MulMat3, "Cc3Matrix::operator*(Cc3Matrix&)")                                                            \
     X(Mat3Assign, "Cc3Matrix::operator=")                                                                         \
     X(Mat3Inverse, "Cc3Matrix::operator!")                                                                        \
     X(Mat3Invert, "Cc3Matrix::Invert")                                                                            \
@@ -64,7 +64,7 @@
     X(QuatAdd, "CcQuaternion::operator+")                                                                         \
     X(QuatMix, "CcQuaternion::Mix")                                                                               \
     X(QuatDot, "CcQuaternion::operator*(CcQuaternion&)")                                                          \
-    X(QuatFromMatrix, "CcQuaternion::FromMatrix")                                                                \
+    X(QuatFromMatrix, "CcQuaternion::FromMatrix")                                                                 \
     X(OdeCtor, "CcODE::CcODE")                                                                                    \
     X(OdeCopyCtor, "CcODE::CcODE(const CcODE&)")                                                                  \
     X(OdeAssign, "CcODE::operator=")                                                                              \
@@ -84,7 +84,7 @@
     X(RbForce, "CcRigidBody::ApplyForce")                                                                         \
     X(RbImpulse, "CcRigidBody::ApplyImpulse")                                                                     \
     X(RbPointVel, "CcRigidBody::GetPointVel")                                                                     \
-    X(RbStaticCollision, "CcRigidBody::StaticCollision")                                                         \
+    X(RbStaticCollision, "CcRigidBody::StaticCollision")                                                          \
     X(ConCtor, "CcConstraint::CcConstraint")                                                                      \
     X(ConClear, "CcConstraint::~CcConstraint / ClearPlanes")                                                      \
     X(ConAssign, "CcConstraint::operator=")                                                                       \
@@ -122,7 +122,34 @@
     X(ObbRough, "PhOBB::GetRoughCollision")                                                                       \
     X(ObbObbFree, "PhOBB::GetCollisionAndFree")                                                                   \
     X(ObbPolyList, "PhOBB::GetPolyList")                                                                          \
-    X(ObbTraceBspNode, "PhOBB::TraceBspNode")
+    X(ObbTraceBspNode, "PhOBB::TraceBspNode")                                                                     \
+    X(PolyListCtor, "PhCollidedPolyList::PhCollidedPolyList")                                                     \
+    X(PolyListCopyCtor, "PhCollidedPolyList::PhCollidedPolyList(const&)")                                         \
+    X(PolyListDtor, "PhCollidedPolyList::~PhCollidedPolyList")                                                    \
+    X(PolyListAssign, "PhCollidedPolyList::operator=")                                                            \
+    X(PolyListNew, "PhCollidedPolyList::operator new")                                                            \
+    X(PolyListDelete, "PhCollidedPolyList::operator delete")                                                      \
+    X(PolyListNextPoly, "PhCollidedPolyList::GetNextPoly")                                                        \
+    X(PolyListAvgNormal, "PhCollidedPolyList::GetAvgNormal")                                                      \
+    X(PolyCtor, "PhCollidedPoly::PhCollidedPoly")                                                                 \
+    X(PolyCtorList, "PhCollidedPoly::PhCollidedPoly(list)")                                                       \
+    X(PolyCopyCtor, "PhCollidedPoly::PhCollidedPoly(const&)")                                                     \
+    X(PolyDtor, "PhCollidedPoly::~PhCollidedPoly")                                                                \
+    X(PolyAssign, "PhCollidedPoly::operator=")                                                                    \
+    X(PolyNew, "PhCollidedPoly::operator new")                                                                    \
+    X(PolyDelete, "PhCollidedPoly::operator delete")                                                              \
+    X(PolyNext, "PhCollidedPoly::GetNext")                                                                        \
+    X(PolySetList, "PhCollidedPoly::SetPolyList")                                                                 \
+    X(PolyUnlink, "PhCollidedPoly::Unlink")                                                                       \
+    X(RoomCtor, "PhCollidedRoom::PhCollidedRoom")                                                                 \
+    X(RoomCtorList, "PhCollidedRoom::PhCollidedRoom(room, head)")                                                 \
+    X(RoomCopyCtor, "PhCollidedRoom::PhCollidedRoom(const&)")                                                     \
+    X(RoomDtor, "PhCollidedRoom::~PhCollidedRoom")                                                                \
+    X(RoomAssign, "PhCollidedRoom::operator=")                                                                    \
+    X(RoomNew, "PhCollidedRoom::operator new")                                                                    \
+    X(RoomDelete, "PhCollidedRoom::operator delete")                                                              \
+    X(RoomFromList, "PhCollidedRoom::GetRoomFromList")                                                            \
+    X(RoomUnprocessed, "PhCollidedRoom::GetUnprocessedRoom")
 
 namespace pux::cc::probe {
 
