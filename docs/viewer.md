@@ -87,6 +87,13 @@ and renders at the display rate on an M3 Max.
 
 ## Known differences / next steps
 
+The original's rules for most of these are now in [engine-scene.md](engine-scene.md)
+(see its summary table): colour 1 for unpainted textured triangles, hidden objects,
+back-face culling, blending only for `GT_ALPHA` 3 (mode-0 alpha textures draw opaque),
+backdrop first, portal rectangles for culling, the car shadow projector. The hidden
+fences in Country (some 26–93 m long, about 10 m up) are the likely "brown beams"
+(inferred).
+
 - **Alpha blending** with sorting, driven by the material's `GT_ALPHA` (probably the
   third value of chunk `0x2150`); foliage edges are jagged with alpha test.
 - **Untextured and black surfaces**: some flat roofs render black and some untextured

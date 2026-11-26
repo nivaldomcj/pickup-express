@@ -131,6 +131,7 @@ original D3D textures were 8- or 16-bit. Confirmed: the full order is in
 
 ## Open
 
-- Camera → room/portal rendering path (`CcCamera::Render`), sorting, projectors.
+- ~~Camera → room/portal rendering path, sorting, projectors~~: done in
+  [engine-scene.md](engine-scene.md).
 - Physics: `CcRigidBody` + `CcODE` integration, `PhOBB`/`PhSphere` collision (needed
   for the 100 Hz simulation in [engine-timing.md](engine-timing.md)).

@@ -44,7 +44,7 @@ ignored by the engine.
 | `0xF040` | 3 × f32, a vector |
 | `0xF050` | three `0xF040` rows: a 3×3 rotation matrix |
 | `0xF060` | 6 × f32: u, v for the 3 corners of a triangle |
-| `0xF070` | rotation: either one `0xF040` (3 floats) or one `0xF050` (matrix). Every rotation on the disc (19,118) uses the matrix |
+| `0xF070` | rotation: either one `0xF040` (3 floats: an axis rotation, `CcAxisRot`, `CcSrtNode` rotation mode 1) or one `0xF050` (matrix, mode 0). Every rotation on the disc (19,118) uses the matrix |
 | `0xF090` | vertex paint: u32 kind, then 1 (kind 1, `CcPolyPaintFlat`) or 3 (kind 3 `CcPolyPaintTri`, kind 4 `CcPolyPaintTriF`) `0xF030` colours |
 | `0xF0A0` | u32 `CC_VAMPIREMODE` (`CcMesh::SetVampireMode`); always 0 on the disc |
 | `0xF0B0`, `0xF0B1`, `0xF0B2` | small flags (u32, u32, u8), see the entities |
@@ -90,7 +90,7 @@ Blueprints: Mesh/Null/Light: %s", "Processing Instance: Object/Null/Light: %s",
 The first room is the world (`CcWorld`); later rooms are found by name or created
 (`CreateRoom`). Country has 15 rooms named `Suburb`, `a`…`m`, `z`.
 
-**BSP node `0xF0C0`:** u32 has-front, [`0xF0C0` front], u32 has-back, [`0xF0C0` back],
+**BSP node `0xF0C0`:** u32 has-first, [`0xF0C0` first], u32 has-second, [`0xF0C0` second],
 `0xF040`, `0xF040` (two vectors, node fields `+0xc`/`+0x18`: plane or bounds, not
 identified), then `0xF0C1` polygons until the end: 5 × `0xF040` and two u32, a
 polygon index and the owning object's ref (resolved after loading: "Post Processing
@@ -103,10 +103,10 @@ BSP Tree").
 | Chunk | Contents | Seen on the disc |
 |---|---|---|
 | `0x2110` | `0xF020` texture name → `GtTextureGroup::LoadTexture` | 1,561 materials |
-| `0x2140` | `0xF030` colour 1, `0xF030` colour 2, f32 | colour 1 = 0.5 grey, 1.0 or 0.0; colour 2 mostly 1.0 |
-| `0x2150` | u8, u8, u32 | third value 0 or 3 (3 on wheel/window textures with alpha: probably `GT_ALPHA`) |
+| `0x2140` | `0xF030` colour 1, `0xF030` colour 2, f32 | colour 1 = **base vertex colour** of triangles without paint (also multiplies their texture); colour 2 = light response, used only by the editor's light baker; f32 = vertex alpha of unpainted triangles (1.0 on the disc). Colour 1 is 0.5 grey, 1.0 or 0.0; colour 2 mostly 1.0 |
+| `0x2150` | u8, u8, u32 | u8 #1 = the baker's paint mode (0, 1 smooth, 2 faceted); u8 #2 = **gouraud**; u32 = **`GT_ALPHA`** blend mode (0 or 3 on the disc). `GtMaterial` is the first 16 bytes of `CcMaterial` |
 | `0x2152` | u32, f32, f32 | not on the disc |
-| `0x2153` | u32 surface type (`None` 0, `Tree` 2, `Concrete` 10, `Water` 15), f32 friction, f32 energy absorption, f32 *(unknown, 0 or 2)* | compiled from the `.ccm` files ([ccm.md](ccm.md)); e.g. `(0, 1.0, 0.9, 0.0)` |
+| `0x2153` | u32 surface type (`None` 0, `Tree` 2, `Concrete` 10, `Water` 15), f32 friction, f32 energy absorption, f32 z bias (0 or 2: material `+0xc`, added to the vertex z and then overwritten, so it has no visible effect) | compiled from the `.ccm` files ([ccm.md](ccm.md)); e.g. `(0, 1.0, 0.9, 0.0)` |
 
 ### `0x3100` mesh blueprint
 
@@ -125,7 +125,7 @@ Then any of:
 | `0x3110` vertex | `0xF040` position, then optional `0xF030` colour and `0xF040` normal, and `0x4500` (u32, always 0, **not read by the engine**; 123,871 vertices) |
 | `0x3120` triangle | u32 i0, i1, i2 (vertex indices in this mesh), u32 material ref; optional `0xF060` UVs and `0xF090` paint |
 | `0xF0A0` | vampire mode |
-| `0xF0B2` | u8 flag *(unknown)* |
+| `0xF0B2` | u8 flag: the mesh's default visibility (mesh `+0x140`) |
 | `0xF0D0` | LOD: e.g. the car bodies `car` 0–15, `car2` 15–40, `car_4` 40–∞ (±1.7e38 = unbounded) |
 
 UVs: v = 0 is the top row of the `.gti` image (OBJ export flips it).
@@ -142,10 +142,10 @@ name `0xF010`, u32 ref, u32 *(ignored)*, u32 parent, SRT, then:
 
 | Chunk | Contents |
 |---|---|
-| `0x4310` / `0x4311` | (`0x4311`: u8 flag first) f32, `0xF030` colour, f32, f32, optional `0xF020` light-map texture (`CcLight::SetLightMap`). All 826 lights on the disc are `0x4311` |
-| `0x4320` | lens flare: 4 × f32, optional two `0xF020` texture names (flare, star) → `CcLensFlare::Create` |
+| `0x4310` / `0x4311` | (`0x4311`: u8 "casts shadows when painting" first) f32 intensity, `0xF030` colour, f32 inner radius, f32 outer radius, optional `0xF020` light-map texture (`CcLight::SetLightMap`). All 826 lights on the disc are `0x4311`, none has a light map |
+| `0x4320` | lens flare: f32 star size, star intensity, star directional size, flare intensity; optional two `0xF020` texture names (**star, then flare**) → `CcLensFlare::Create`. On the disc always four zeros with no names: no lens flares |
 | `0x4330` | `0xF040` vector, f32, f32 *(probably spot direction and cone)* |
-| `0xF0B0` | u32 flag |
+| `0xF0B0` | u32 "baked" flag (1 on all lights) |
 
 ### `0x4000` instances
 
@@ -214,8 +214,20 @@ python3 -I tools/ccf.py obj <file.ccf> <out-dir>   # OBJ + MTL + PNG textures (p
 
 Exports are game content: keep them out of the repo.
 
+## Runtime meaning (from `Cc.dll`)
+
+Identified in [engine-scene.md](../engine-scene.md) (2026-11-26):
+
+| Chunk / field | Meaning |
+|---|---|
+| BSP node: first child | the **negative** side of the plane (`node+4`; `PhLine::TraceBspNode` 0x10035380 descends into it when the distance is < 0), second = positive side. `tools/ccf.py` calls them front/back |
+| `0x3100` flag A / flag B | backdrop mesh (drawn first, depth test off) / portal mesh |
+| `0x4100` u8 | object **visible**; 619 objects (2,884 triangles: fences, railings, race arrows, boxes) start hidden |
+| `0xF0B0` / `0xF0B1` on objects | static ("frozen") / collidable |
+| `0x3110` `0xF030` / `0xF040` | vertex colour (never used) / normal (recomputed at load) |
+| `0x3100` "centre"/"radius" (labels in `tools/ccf.py`) | the mesh's SRT translation and scale |
+| load flag `0x8000` | meant to give non-static objects a dynamic BSP; calls it on the template mesh instead (no effect, inferred) |
+
 ## Open
 
-- The 3-float rotation form (never used on the disc), the BSP node/polygon vectors,
-  mesh flag A, `0xF0B0`/`0xF0B1`/`0xF0B2`, object flag, material `0x2140`/`0x2150`
-  and light values: identify through `CcMaterial`, `CcLight`, `CcObject` uses.
+- The BSP node/polygon vectors beyond what engine-scene.md lists.
