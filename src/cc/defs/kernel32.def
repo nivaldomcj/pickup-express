@@ -1,0 +1,7 @@
+; kernel32.dll functions the differential test program (src/cc/test/ccdiff.cpp) uses
+LIBRARY kernel32.dll
+EXPORTS
+  LoadLibraryA@4
+  GetProcAddress@8
+  GetCommandLineA@0
+  SetErrorMode@4

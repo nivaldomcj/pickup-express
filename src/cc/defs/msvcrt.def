@@ -1,0 +1,17 @@
+; msvcrt.dll functions used by our Cc.dll (the original Cc.dll imports msvcrt.dll
+; too) and by the differential test program src/cc/test/ccdiff.cpp
+LIBRARY msvcrt.dll
+EXPORTS
+  _CIasin
+  getenv
+  fopen
+  fprintf
+  fclose
+  printf
+  memcpy
+  memset
+  memcmp
+  atoi
+  strstr
+  fflush
+  exit

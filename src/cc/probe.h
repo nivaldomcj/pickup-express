@@ -1,0 +1,91 @@
+// Call counters for our Cc.dll exports, by the x87 precision control in
+// force at the call (24-, 53- or 64-bit). Written at process exit to the file
+// named by the CC_PROBE environment variable; nothing is written without it.
+// Tells which functions the game uses and at which FPU precision it runs
+// (docs/cc-replacement.md, "Probe").
+#pragma once
+
+#define CC_PROBE_LIST(X)                                                                                           \
+    X(Mat3MulMat3, "Cc3Matrix::operator*(Cc3Matrix&)")                                                           \
+    X(Mat3Assign, "Cc3Matrix::operator=")                                                                         \
+    X(Mat3Inverse, "Cc3Matrix::operator!")                                                                        \
+    X(Mat3Invert, "Cc3Matrix::Invert")                                                                            \
+    X(Mat3Identity, "Cc3Matrix::Identity")                                                                        \
+    X(Mat3MultiplyRow, "Cc3Matrix::MultiplyRow")                                                                  \
+    X(Mat3AddRow, "Cc3Matrix::AddRow")                                                                            \
+    X(Mat3SetRow, "Cc3Matrix::SetRow")                                                                            \
+    X(Mat3SetCol, "Cc3Matrix::SetCol")                                                                            \
+    X(Mat3Transpose, "Cc3Matrix::Transpose")                                                                      \
+    X(Mat3MulVec, "Cc3Matrix::operator*(CcCoord3d&)")                                                             \
+    X(Mat3OrthoNormalize, "Cc3Matrix::OrthoNormalize")                                                            \
+    X(CoordChangeBaseSRT, "CcCoord3d::ChangeBase(CcSRT*)")                                                        \
+    X(CoordChangeBaseRot, "CcCoord3d::ChangeBase(CcMatrixRot*)")                                                  \
+    X(CoordRotateByVector, "CcCoord3d::RotateByVector")                                                           \
+    X(RotAssign, "CcMatrixRot::operator=")                                                                        \
+    X(RotReset, "CcMatrixRot::Reset")                                                                             \
+    X(RotFastNormalize, "CcMatrixRot::FastNormalize")                                                             \
+    X(RotScaleBy, "CcMatrixRot::ScaleBy")                                                                         \
+    X(RotScaleTo, "CcMatrixRot::ScaleTo")                                                                         \
+    X(RotX, "CcMatrixRot::RotateByXAxis")                                                                         \
+    X(RotY, "CcMatrixRot::RotateByYAxis")                                                                         \
+    X(RotZ, "CcMatrixRot::RotateByZAxis")                                                                         \
+    X(RotByAxisRot, "CcMatrixRot::RotateByAxisRot")                                                               \
+    X(RotByVector, "CcMatrixRot::RotateByVector")                                                                 \
+    X(RotByMatrixRot, "CcMatrixRot::RotateByMatrixRot")                                                           \
+    X(RotConvertToBase, "CcMatrixRot::ConvertToBase")                                                             \
+    X(RotFromAxisRot, "CcMatrixRot::FromAxisRot")                                                                 \
+    X(RotFromAxisRotScaled, "CcMatrixRot::FromAxisRot(scaled)")                                                   \
+    X(RotFromQuat, "CcMatrixRot::FromQuat")                                                                       \
+    X(RotFromQuatScaled, "CcMatrixRot::FromQuat(scaled)")                                                         \
+    X(RotInvert, "CcMatrixRot::Invert")                                                                           \
+    X(RotOrthoNormalize, "CcMatrixRot::OrthoNormalize")                                                           \
+    X(RotGetAxisRotation, "CcMatrixRot::GetAxisRotation")                                                         \
+    X(RotInverse, "CcMatrixRot::operator~")                                                                       \
+    X(RotAssignMat3, "CcMatrixRot::operator=(Cc3Matrix&)")                                                        \
+    X(RotEqual, "CcMatrixRot::operator==")                                                                        \
+    X(RotTranspose, "CcMatrixRot::Transpose")                                                                     \
+    X(AxisCtor, "CcAxisRot::CcAxisRot")                                                                           \
+    X(AxisAssign, "CcAxisRot::operator=")                                                                         \
+    X(AxisSet, "CcAxisRot::Set")                                                                                  \
+    X(AxisFromDirection, "CcAxisRot::FromDirection")                                                              \
+    X(AxisFromMatrixRot, "CcAxisRot::FromMatrixRot")                                                              \
+    X(SRTAssign, "CcSRT::operator=")                                                                              \
+    X(SRTAssignMat3, "CcSRT::operator=(Cc3Matrix&)")                                                              \
+    X(SRTCopyMatrixRot, "CcSRT::CopyMatrixRot")                                                                   \
+    X(SRTInherit, "CcSRT::InheritParentSRT(CcSRT&)")                                                              \
+    X(SRTInheritRot, "CcSRT::InheritParentSRT(CcMatrixRot&)")                                                     \
+    X(QuatAssign, "CcQuaternion::operator=")                                                                      \
+    X(QuatReset, "CcQuaternion::Reset")                                                                           \
+    X(QuatSet, "CcQuaternion::Set")                                                                               \
+    X(QuatApply, "CcQuaternion::ApplyQuaternion")                                                                 \
+    X(QuatNormalize, "CcQuaternion::Normalize")                                                                   \
+    X(QuatToMatrix, "CcQuaternion::TransformToMatrix")                                                            \
+    X(QuatScaled, "CcQuaternion::operator*(float)")                                                               \
+    X(QuatAdd, "CcQuaternion::operator+")                                                                         \
+    X(QuatMix, "CcQuaternion::Mix")                                                                               \
+    X(QuatDot, "CcQuaternion::operator*(CcQuaternion&)")                                                          \
+    X(QuatFromMatrix, "CcQuaternion::FromMatrix")
+
+namespace pux::cc::probe {
+
+enum Id {
+#define CC_PROBE_ID(id, name) id,
+    CC_PROBE_LIST(CC_PROBE_ID)
+#undef CC_PROBE_ID
+        Count
+};
+
+// [function][precision control: 0 = 24-bit, 1 = reserved, 2 = 53-bit, 3 = 64-bit]
+extern unsigned g_calls[Count][4];
+
+inline void hit(Id id) {
+    unsigned short cw;
+    __asm__ volatile("fnstcw %0" : "=m"(cw));
+    ++g_calls[id][(cw >> 8) & 3];
+}
+
+void write_log();  // at DLL_PROCESS_DETACH
+
+}  // namespace pux::cc::probe
+
+#define CC_PROBE(id) ::pux::cc::probe::hit(::pux::cc::probe::id)

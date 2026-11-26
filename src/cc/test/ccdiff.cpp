@@ -1,0 +1,697 @@
+// ccdiff: differential test of our Cc.dll against the original, on Windows
+// (the XP VM). Run it in a folder with both DLLs: the original renamed
+// CcOrig.dll and ours as Cc.dll (docs/cc-replacement.md, "Differential test").
+//
+//   ccdiff [iterations per function and mode] [filter] [-v]
+//
+// For each implemented export and each x87 precision control (24, 53 and
+// 64 bits) it feeds the same random inputs to:
+//   orig    CcOrig.dll's function (the reference)
+//   dll     our Cc.dll's export (80-bit x87, ccmath_impl.h with long double):
+//           must match bit for bit
+//   double  ccmath_impl.h compiled here with SSE double intermediates
+//   float   the same with SSE float intermediates
+// and compares every output: the object, the arguments, the returned object,
+// the ST(0) value of float functions (all 80 bits for dll, rounded to float
+// for the SSE variants), bool and this/sret pointer results. It also checks
+// that every call leaves the x87 stack empty.
+//
+// The SSE variants show what a portable port gets; "ulp" is the largest
+// distance in float steps over all outputs (NaN vs NaN counts as 0).
+#include "../ccmath_impl.h"
+
+using namespace pux::cc;
+
+typedef unsigned int u32;
+typedef unsigned long long u64;
+typedef long long i64;
+typedef unsigned int size_t;
+
+extern "C" {
+int _fltused = 0;
+__declspec(dllimport) void* __stdcall LoadLibraryA(const char*);
+__declspec(dllimport) void* __stdcall GetProcAddress(void*, const char*);
+__declspec(dllimport) char* __stdcall GetCommandLineA();
+__declspec(dllimport) u32 __stdcall SetErrorMode(u32);
+__declspec(dllimport) int __cdecl printf(const char*, ...);
+__declspec(dllimport) int __cdecl fflush(void*);
+__declspec(dllimport) void __cdecl exit(int);
+__declspec(dllimport) void* __cdecl memcpy(void*, const void*, size_t);
+__declspec(dllimport) void* __cdecl memset(void*, int, size_t);
+__declspec(dllimport) int __cdecl memcmp(const void*, const void*, size_t);
+__declspec(dllimport) int __cdecl atoi(const char*);
+__declspec(dllimport) char* __cdecl strstr(const char*, const char*);
+__declspec(dllimport) void __cdecl _CIasin();
+
+// call_thiscall(fn, this, args, n, st0): pushes args[n-1] .. args[0], calls
+// fn with ECX = this, then stores ST(0) (80 bits) to st0 if not null.
+// Returns EAX. The callee pops its arguments (thiscall).
+u32 __cdecl call_thiscall(const void* fn, void* self, const u32* args, int n, void* st0);
+}
+
+__asm__(R"(
+    .intel_syntax noprefix
+    .text
+    .globl _call_thiscall
+_call_thiscall:
+    push ebp
+    mov ebp, esp
+    push ebx
+    push esi
+    push edi
+    mov ecx, dword ptr [ebp + 20]
+    mov esi, dword ptr [ebp + 16]
+.Lpush:
+    test ecx, ecx
+    jz .Lcall
+    dec ecx
+    push dword ptr [esi + 4*ecx]
+    jmp .Lpush
+.Lcall:
+    mov ecx, dword ptr [ebp + 12]
+    call dword ptr [ebp + 8]
+    mov edx, dword ptr [ebp + 24]
+    test edx, edx
+    jz .Ldone
+    fstp tbyte ptr [edx]
+.Ldone:
+    lea esp, [ebp - 12]
+    pop edi
+    pop esi
+    pop ebx
+    pop ebp
+    ret
+    .att_syntax prefix
+)");
+
+// ---- FPU ------------------------------------------------------------------
+
+static void set_cw(unsigned short cw) { __asm__ volatile("fldcw %0" : : "m"(cw)); }
+static unsigned short fpu_tags() {  // tag word: 0xffff = x87 stack empty
+    u32 env[7];
+    __asm__ volatile("fnstenv %0" : "=m"(env));
+    __asm__ volatile("fldcw %0" : : "m"(*(unsigned short*)&env[0]));  // fnstenv masks exceptions
+    return (unsigned short)env[2];
+}
+static void fpu_reset(unsigned short cw) {
+    __asm__ volatile("fninit");
+    set_cw(cw);
+}
+
+// asin through MSVCRT's _CIasin, as GetAxisRotation does (argument and
+// result in ST(0)).
+static long double ci_asin(long double v) {
+    __asm__ volatile("call *%1" : "+t"(v) : "r"(&_CIasin) : "eax", "ecx", "edx", "memory");
+    return v;
+}
+
+// ---- random inputs --------------------------------------------------------
+
+static u64 g_rng = 0x9e3779b97f4a7c15ull;
+static u32 rnd() {
+    g_rng ^= g_rng << 13;
+    g_rng ^= g_rng >> 7;
+    g_rng ^= g_rng << 17;
+    return (u32)(g_rng >> 16);
+}
+static double unit() { return (rnd() & 0xffffff) / 16777216.0; }  // [0, 1)
+static float uniform(double a, double b) { return (float)(a + (b - a) * unit()); }
+static float bits(u32 b) {
+    float f;
+    memcpy(&f, &b, 4);
+    return f;
+}
+static u32 bits_of(float f) {
+    u32 b;
+    memcpy(&b, &f, 4);
+    return b;
+}
+
+static float special() {
+    static const u32 k[] = {0x00000000, 0x80000000, 0x3f800000, 0xbf800000, 0x3f000000, 0x40000000,
+                            0x7f800000, 0xff800000, 0x7fc00000, 0x00000001, 0x00800000, 0x3f3504f3,
+                            0x7149f2ca, 0xf149f2ca, 0x0001c3f8};
+    return bits(k[rnd() % (sizeof(k) / 4)]);
+}
+static float gen_float() {
+    const u32 r = rnd() % 100;
+    if (r < 60) return uniform(-2, 2);
+    if (r < 78) return uniform(-200, 200);
+    if (r < 85) return uniform(-1e-3, 1e-3);
+    if (r < 95) return (float)((int)(rnd() % 33) - 16) / 8.0f;  // exact small values
+    return special();
+}
+static float gen_angle() {
+    const u32 r = rnd() % 100;
+    if (r < 10) return 0.0f;
+    if (r < 90) return uniform(-6.2831853, 6.2831853);
+    if (r < 97) return uniform(-1e4, 1e4);
+    return special();
+}
+
+static void gen_rotation(float* m, double s) {  // s * (rotation from a random unit quaternion)
+    double q[4], n = 0;
+    for (int k = 0; k < 4; ++k) q[k] = unit() * 2 - 1, n += q[k] * q[k];
+    if (n < 1e-6) q[0] = n = 1;
+    n = __builtin_sqrt(n);
+    for (int k = 0; k < 4; ++k) q[k] /= n;
+    const double w = q[0], x = q[1], y = q[2], z = q[3];
+    const double r[9] = {1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y),
+                         2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x),
+                         2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)};
+    for (int k = 0; k < 9; ++k) m[k] = (float)(r[k] * s);
+}
+
+enum Kind { K_NONE, K_COORD, K_MAT3, K_ROT, K_SRT, K_QUAT, K_AXIS };
+static const int kWords[] = {0, 3, 9, 11, 14, 4, 4};
+
+static void gen_object(Kind k, float* o) {
+    const int n = kWords[k];
+    for (int i = 0; i < n; ++i) o[i] = gen_float();
+    const u32 r = rnd() % 100;
+    switch (k) {
+    case K_COORD:
+        if (r < 30) {
+            double v[3], len = 0;
+            for (int i = 0; i < 3; ++i) v[i] = unit() * 2 - 1, len += v[i] * v[i];
+            len = __builtin_sqrt(len) + 1e-9;
+            for (int i = 0; i < 3; ++i) o[i] = (float)(v[i] / len);
+        }
+        break;
+    case K_MAT3:
+        if (r < 50) gen_rotation(o, 1);
+        break;
+    case K_ROT:
+    case K_SRT:
+        if (r < 60) {
+            const double s = (r < 30) ? 1.0 : 0.25 + 3 * unit();
+            gen_rotation(o, s);
+            o[9] = (float)s;
+            o[10] = (float)(1 / (s * s));
+        }
+        if (k == K_SRT && r < 80)
+            for (int i = 11; i < 14; ++i) o[i] = uniform(-500, 500);
+        break;
+    case K_QUAT:
+        if (r < 60) {
+            float m[9];
+            (void)m;
+            double q[4], len = 0;
+            for (int i = 0; i < 4; ++i) q[i] = unit() * 2 - 1, len += q[i] * q[i];
+            len = __builtin_sqrt(len) + 1e-9;
+            for (int i = 0; i < 4; ++i) o[i] = (float)(q[i] / len);
+        }
+        break;
+    case K_AXIS:
+        for (int i = 0; i < 3; ++i) o[i] = (rnd() % 4 == 0) ? 0.0f : gen_angle();
+        {
+            const u32 ord = rnd() % 8;
+            int v = ord < 4 ? 0 : ord < 7 ? 1 : (int)rnd();
+            memcpy(&o[3], &v, 4);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+// ---- tests ----------------------------------------------------------------
+
+enum ArgType { A_NONE, A_OBJ, A_SELF, A_FLOAT, A_SCALE, A_T01, A_ANGLE, A_INT3, A_COORDVAL };
+enum Ret { R_VOID, R_SRET, R_ST0, R_BOOL, R_SELF };
+
+struct Arg {
+    ArgType type;
+    Kind kind;
+};
+
+struct alignas(16) Call {
+    float self[16];
+    float obj[4][16];
+    float f[4];
+    int i[4];
+    float out[16];
+    unsigned char st0[16];
+    u32 eax;
+    int leak;
+};
+
+template <class T>
+static T& S(Call& c) { return *reinterpret_cast<T*>(c.self); }
+template <class T>
+static T& O(Call& c, int k) { return *reinterpret_cast<T*>(c.obj[k]); }
+template <class T>
+static T& R(Call& c) { return *reinterpret_cast<T*>(c.out); }
+template <class T>
+static T* P(Call& c, int k) { return reinterpret_cast<T*>(c.obj[k]); }
+
+typedef void (*PortFn)(Call&);
+
+struct Test {
+    const char* name;  // export
+    const char* label;
+    Kind self;
+    Arg args[4];
+    Ret ret;
+    Kind ret_kind;
+    PortFn port_double, port_float;
+};
+
+static void set_st0(Call& c, long double v) { memcpy(c.st0, &v, 10); }
+
+#define PORT(id, ...)                         \
+    template <class X>                        \
+    static void id(Call& c) {                 \
+        using MM = Math<X>;                   \
+        (void)sizeof(MM);                     \
+        __VA_ARGS__;                          \
+    }
+#define PORTS(id) &id<double>, &id<float>
+
+// Cc3Matrix
+PORT(p_m3mul, copy_dwords(R<Cc3Matrix>(c), MM::mat3_mul(S<Cc3Matrix>(c), O<Cc3Matrix>(c, 0))))
+PORT(p_m3assign, copy_dwords(S<Cc3Matrix>(c), O<Cc3Matrix>(c, 0)))
+PORT(p_m3inverse, copy_dwords(R<Cc3Matrix>(c), MM::mat3_inverse(S<Cc3Matrix>(c))))
+PORT(p_m3invert, copy_dwords(S<Cc3Matrix>(c), MM::mat3_inverse(S<Cc3Matrix>(c)));
+     copy_dwords(R<Cc3Matrix>(c), S<Cc3Matrix>(c)))
+PORT(p_m3identity, float* m = S<Cc3Matrix>(c).m; for (int k = 0; k < 9; ++k) m[k] = 0;
+     m[0] = m[4] = m[8] = c.f[0])
+PORT(p_m3mulrow, MM::mat3_multiply_row(S<Cc3Matrix>(c), c.i[0], c.f[1]))
+PORT(p_m3addrow, MM::mat3_add_row(S<Cc3Matrix>(c), c.i[0], c.f[1], c.i[2]))
+PORT(p_m3setrow, float* m = S<Cc3Matrix>(c).m; int i = c.i[0]; m[i] = c.f[1], m[i + 3] = c.f[2], m[i + 6] = c.f[3])
+PORT(p_m3setcol, float* m = S<Cc3Matrix>(c).m; int i = c.i[0];
+     m[3 * i] = c.f[1], m[3 * i + 1] = c.f[2], m[3 * i + 2] = c.f[3])
+PORT(p_m3transpose, for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j)
+         R<Cc3Matrix>(c).m[3 * i + j] = S<Cc3Matrix>(c).m[3 * j + i])
+PORT(p_m3mulvec, copy_dwords(R<CcCoord3d>(c), MM::mat3_mul_vec(S<Cc3Matrix>(c), O<CcCoord3d>(c, 0))))
+PORT(p_m3ortho, MM::mat3_ortho_normalize(S<Cc3Matrix>(c)))
+// CcCoord3d
+PORT(p_cbsrt, copy_dwords(R<CcCoord3d>(c), MM::coord_change_base_srt(S<CcCoord3d>(c), O<CcSRT>(c, 0), O<CcSRT>(c, 1))))
+PORT(p_cbrot,
+     copy_dwords(R<CcCoord3d>(c), MM::coord_change_base_rot(S<CcCoord3d>(c), O<CcMatrixRot>(c, 0), O<CcMatrixRot>(c, 1))))
+PORT(p_crotvec, MM::coord_rotate_by_vector(S<CcCoord3d>(c), O<CcCoord3d>(c, 0), c.f[1]))
+// CcMatrixRot
+PORT(p_rassign, copy_dwords(S<CcMatrixRot>(c), O<CcMatrixRot>(c, 0)))
+PORT(p_rreset, MM::rot_reset(S<CcMatrixRot>(c)))
+PORT(p_rfastnorm, MM::rot_fast_normalize(S<CcMatrixRot>(c)))
+PORT(p_rscaleby, MM::rot_scale_by(S<CcMatrixRot>(c), c.f[0]))
+PORT(p_rscaleto, MM::rot_scale_to(S<CcMatrixRot>(c), c.f[0]))
+PORT(p_rx, MM::rot_x(S<CcMatrixRot>(c), c.f[0]))
+PORT(p_ry, MM::rot_y(S<CcMatrixRot>(c), c.f[0]))
+PORT(p_rz, MM::rot_z(S<CcMatrixRot>(c), c.f[0]))
+PORT(p_raxisrot, MM::rot_by_axis_rot(S<CcMatrixRot>(c), O<CcAxisRot>(c, 0)))
+PORT(p_rvec, MM::rot_by_vector(S<CcMatrixRot>(c), O<CcCoord3d>(c, 0), c.f[1]))
+PORT(p_rmat, MM::rot_by_matrix(S<CcMatrixRot>(c), O<CcMatrixRot>(c, 0)))
+PORT(p_rmatself, MM::rot_by_matrix(S<CcMatrixRot>(c), S<CcMatrixRot>(c)))
+PORT(p_rbase, MM::rot_convert_to_base(S<CcMatrixRot>(c), O<CcMatrixRot>(c, 0)))
+PORT(p_rbaseself, MM::rot_convert_to_base(S<CcMatrixRot>(c), S<CcMatrixRot>(c)))
+PORT(p_rfromaxis, MM::rot_reset(S<CcMatrixRot>(c)); MM::rot_by_axis_rot(S<CcMatrixRot>(c), O<CcAxisRot>(c, 0)))
+PORT(p_rfromaxiss, MM::rot_reset(S<CcMatrixRot>(c)); MM::rot_by_axis_rot(S<CcMatrixRot>(c), O<CcAxisRot>(c, 0));
+     MM::rot_scale_by(S<CcMatrixRot>(c), c.f[1]))
+PORT(p_rfromquat, MM::rot_from_quat(S<CcMatrixRot>(c), O<CcQuaternion>(c, 0)))
+PORT(p_rfromquats, MM::rot_from_quat_scaled(S<CcMatrixRot>(c), O<CcQuaternion>(c, 0), c.f[1]))
+PORT(p_rinvert, MM::rot_invert(S<CcMatrixRot>(c)))
+PORT(p_rortho, MM::rot_ortho_normalize(S<CcMatrixRot>(c)))
+PORT(p_raxisang, set_st0(c, ci_asin(MM::rot_axis_rotation_arg(S<CcMatrixRot>(c), O<CcCoord3d>(c, 0)))))
+PORT(p_rinverse, copy_dwords(R<CcMatrixRot>(c), MM::rot_inverse(S<CcMatrixRot>(c))))
+PORT(p_rassign3, CcMatrixRot& m = S<CcMatrixRot>(c); for (int k = 0; k < 9; ++k) m.m[k] = O<Cc3Matrix>(c, 0).m[k];
+     m.scale = m.inv_scale2 = 1.0f; MM::rot_ortho_normalize(m))
+PORT(p_requal, c.eax = MM::rot_equal(S<CcMatrixRot>(c), O<CcMatrixRot>(c, 0)))
+PORT(p_rtranspose, CcMatrixRot& r = R<CcMatrixRot>(c); const CcMatrixRot& m = S<CcMatrixRot>(c);
+     for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) r.m[3 * i + j] = m.m[3 * j + i];
+     r.scale = m.scale; r.inv_scale2 = m.inv_scale2)
+// CcAxisRot
+PORT(p_actor, S<CcAxisRot>(c).order = 0)
+PORT(p_aassign, copy_dwords(S<CcAxisRot>(c), O<CcAxisRot>(c, 0)))
+PORT(p_aset, CcAxisRot& a = S<CcAxisRot>(c); a.x = c.f[0], a.y = c.f[1], a.z = c.f[2])
+PORT(p_adir, MM::axis_from_direction(S<CcAxisRot>(c), O<CcCoord3d>(c, 0)))
+PORT(p_amat, MM::axis_from_matrix(S<CcAxisRot>(c), O<CcMatrixRot>(c, 0)))
+// CcSRT
+PORT(p_sassign, copy_dwords(S<CcSRT>(c), O<CcSRT>(c, 0)))
+PORT(p_sassign3, CcSRT& s = S<CcSRT>(c); for (int k = 0; k < 9; ++k) s.m[k] = O<Cc3Matrix>(c, 0).m[k];
+     s.scale = s.inv_scale2 = 1.0f)
+PORT(p_scopy, CcMatrixRot& m = O<CcMatrixRot>(c, 0); MM::copy_rot(S<CcSRT>(c), m.m, m.scale, m.inv_scale2))
+PORT(p_sinherit, MM::srt_inherit(S<CcSRT>(c), O<CcSRT>(c, 0), O<CcSRT>(c, 1)))
+PORT(p_sinheritself, MM::srt_inherit(S<CcSRT>(c), S<CcSRT>(c), O<CcSRT>(c, 1)))
+PORT(p_sinheritrot, MM::srt_inherit_rot(S<CcSRT>(c), O<CcSRT>(c, 0), O<CcMatrixRot>(c, 1), O<CcCoord3d>(c, 2)))
+// CcQuaternion
+PORT(p_qassign, copy_dwords(S<CcQuaternion>(c), O<CcQuaternion>(c, 0)))
+PORT(p_qreset, float* q = S<CcQuaternion>(c).q; q[0] = 1.0f, q[1] = q[2] = q[3] = 0)
+PORT(p_qset, float* q = S<CcQuaternion>(c).q; for (int k = 0; k < 4; ++k) q[k] = c.f[k])
+PORT(p_qapply, MM::quat_apply(S<CcQuaternion>(c), O<CcQuaternion>(c, 0)))
+PORT(p_qapplyself, MM::quat_apply(S<CcQuaternion>(c), S<CcQuaternion>(c)))
+PORT(p_qnorm, MM::quat_normalize(S<CcQuaternion>(c)))
+PORT(p_qmatrix, copy_dwords(R<Cc3Matrix>(c), MM::quat_to_matrix(S<CcQuaternion>(c))))
+PORT(p_qscaled, copy_dwords(R<CcQuaternion>(c), MM::quat_scaled(S<CcQuaternion>(c), c.f[0])))
+PORT(p_qadd, copy_dwords(R<CcQuaternion>(c), MM::quat_add(S<CcQuaternion>(c), O<CcQuaternion>(c, 0))))
+PORT(p_qmix, copy_dwords(R<CcQuaternion>(c), MM::quat_mix(S<CcQuaternion>(c), O<CcQuaternion>(c, 0), c.f[1])))
+PORT(p_qdot, set_st0(c, MM::quat_dot(S<CcQuaternion>(c), O<CcQuaternion>(c, 0))))
+PORT(p_qfrommat, MM::quat_from_matrix(S<CcQuaternion>(c), O<CcMatrixRot>(c, 0)))
+
+// Everything here must be constant-initialised: no CRT, so no static constructors.
+static constexpr Arg kN = {A_NONE, K_NONE};
+static constexpr Arg obj(Kind k) { return {A_OBJ, k}; }
+static constexpr Arg kF = {A_FLOAT, K_NONE}, kScale = {A_SCALE, K_NONE}, kT = {A_T01, K_NONE},
+                 kAng = {A_ANGLE, K_NONE}, kI = {A_INT3, K_NONE}, kCV = {A_COORDVAL, K_COORD},
+                 kSelf = {A_SELF, K_NONE};
+
+static constexpr Test kTests[] = {
+    {"??DCc3Matrix@@QAE?AV0@AAV0@@Z", "Cc3Matrix::operator*(Cc3Matrix&)", K_MAT3, {obj(K_MAT3)}, R_SRET, K_MAT3, PORTS(p_m3mul)},
+    {"??4Cc3Matrix@@QAEAAV0@AAV0@@Z", "Cc3Matrix::operator=", K_MAT3, {obj(K_MAT3)}, R_SELF, K_NONE, PORTS(p_m3assign)},
+    {"??7Cc3Matrix@@QAE?AV0@XZ", "Cc3Matrix::operator!", K_MAT3, {kN}, R_SRET, K_MAT3, PORTS(p_m3inverse)},
+    {"?Invert@Cc3Matrix@@QAE?AV1@XZ", "Cc3Matrix::Invert", K_MAT3, {kN}, R_SRET, K_MAT3, PORTS(p_m3invert)},
+    {"?Identity@Cc3Matrix@@QAEXM@Z", "Cc3Matrix::Identity", K_MAT3, {kF}, R_VOID, K_NONE, PORTS(p_m3identity)},
+    {"?MultiplyRow@Cc3Matrix@@IAEXHM@Z", "Cc3Matrix::MultiplyRow", K_MAT3, {kI, kF}, R_VOID, K_NONE, PORTS(p_m3mulrow)},
+    {"?AddRow@Cc3Matrix@@IAEXHMH@Z", "Cc3Matrix::AddRow", K_MAT3, {kI, kF, kI}, R_VOID, K_NONE, PORTS(p_m3addrow)},
+    {"?SetRow@Cc3Matrix@@QAEXHMMM@Z", "Cc3Matrix::SetRow", K_MAT3, {kI, kF, kF, kF}, R_VOID, K_NONE, PORTS(p_m3setrow)},
+    {"?SetCol@Cc3Matrix@@QAEXHMMM@Z", "Cc3Matrix::SetCol", K_MAT3, {kI, kF, kF, kF}, R_VOID, K_NONE, PORTS(p_m3setcol)},
+    {"?Transpose@Cc3Matrix@@QAE?AV1@XZ", "Cc3Matrix::Transpose", K_MAT3, {kN}, R_SRET, K_MAT3, PORTS(p_m3transpose)},
+    {"??DCc3Matrix@@QAE?AVCcCoord3d@@AAV1@@Z", "Cc3Matrix::operator*(CcCoord3d&)", K_MAT3, {obj(K_COORD)}, R_SRET, K_COORD, PORTS(p_m3mulvec)},
+    {"?OrthoNormalize@Cc3Matrix@@QAEXXZ", "Cc3Matrix::OrthoNormalize", K_MAT3, {kN}, R_VOID, K_NONE, PORTS(p_m3ortho)},
+    {"?ChangeBase@CcCoord3d@@QAE?AV1@PAVCcSRT@@0@Z", "CcCoord3d::ChangeBase(CcSRT*)", K_COORD, {obj(K_SRT), obj(K_SRT)}, R_SRET, K_COORD, PORTS(p_cbsrt)},
+    {"?ChangeBase@CcCoord3d@@QAE?AV1@PAVCcMatrixRot@@0@Z", "CcCoord3d::ChangeBase(CcMatrixRot*)", K_COORD, {obj(K_ROT), obj(K_ROT)}, R_SRET, K_COORD, PORTS(p_cbrot)},
+    {"?RotateByVector@CcCoord3d@@QAEXV1@M@Z", "CcCoord3d::RotateByVector", K_COORD, {kCV, kAng}, R_VOID, K_NONE, PORTS(p_crotvec)},
+    {"??4CcMatrixRot@@QAEAAV0@ABV0@@Z", "CcMatrixRot::operator=", K_ROT, {obj(K_ROT)}, R_SELF, K_NONE, PORTS(p_rassign)},
+    {"?Reset@CcMatrixRot@@QAEXXZ", "CcMatrixRot::Reset", K_ROT, {kN}, R_VOID, K_NONE, PORTS(p_rreset)},
+    {"?FastNormalize@CcMatrixRot@@QAEXXZ", "CcMatrixRot::FastNormalize", K_ROT, {kN}, R_VOID, K_NONE, PORTS(p_rfastnorm)},
+    {"?ScaleBy@CcMatrixRot@@QAEXM@Z", "CcMatrixRot::ScaleBy", K_ROT, {kScale}, R_VOID, K_NONE, PORTS(p_rscaleby)},
+    {"?ScaleTo@CcMatrixRot@@QAEXM@Z", "CcMatrixRot::ScaleTo", K_ROT, {kScale}, R_VOID, K_NONE, PORTS(p_rscaleto)},
+    {"?RotateByXAxis@CcMatrixRot@@QAEXM@Z", "CcMatrixRot::RotateByXAxis", K_ROT, {kAng}, R_VOID, K_NONE, PORTS(p_rx)},
+    {"?RotateByYAxis@CcMatrixRot@@QAEXM@Z", "CcMatrixRot::RotateByYAxis", K_ROT, {kAng}, R_VOID, K_NONE, PORTS(p_ry)},
+    {"?RotateByZAxis@CcMatrixRot@@QAEXM@Z", "CcMatrixRot::RotateByZAxis", K_ROT, {kAng}, R_VOID, K_NONE, PORTS(p_rz)},
+    {"?RotateByAxisRot@CcMatrixRot@@QAEXAAVCcAxisRot@@@Z", "CcMatrixRot::RotateByAxisRot", K_ROT, {obj(K_AXIS)}, R_VOID, K_NONE, PORTS(p_raxisrot)},
+    {"?RotateByVector@CcMatrixRot@@QAEXVCcCoord3d@@M@Z", "CcMatrixRot::RotateByVector", K_ROT, {kCV, kAng}, R_VOID, K_NONE, PORTS(p_rvec)},
+    {"?RotateByMatrixRot@CcMatrixRot@@QAEXAAV1@@Z", "CcMatrixRot::RotateByMatrixRot", K_ROT, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_rmat)},
+    {"?RotateByMatrixRot@CcMatrixRot@@QAEXAAV1@@Z", "CcMatrixRot::RotateByMatrixRot(self)", K_ROT, {kSelf}, R_VOID, K_NONE, PORTS(p_rmatself)},
+    {"?ConvertToBase@CcMatrixRot@@QAEXAAV1@@Z", "CcMatrixRot::ConvertToBase", K_ROT, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_rbase)},
+    {"?ConvertToBase@CcMatrixRot@@QAEXAAV1@@Z", "CcMatrixRot::ConvertToBase(self)", K_ROT, {kSelf}, R_VOID, K_NONE, PORTS(p_rbaseself)},
+    {"?FromAxisRot@CcMatrixRot@@QAEXAAVCcAxisRot@@@Z", "CcMatrixRot::FromAxisRot", K_ROT, {obj(K_AXIS)}, R_VOID, K_NONE, PORTS(p_rfromaxis)},
+    {"?FromAxisRot@CcMatrixRot@@QAEXAAVCcAxisRot@@M@Z", "CcMatrixRot::FromAxisRot(scaled)", K_ROT, {obj(K_AXIS), kScale}, R_VOID, K_NONE, PORTS(p_rfromaxiss)},
+    {"?FromQuat@CcMatrixRot@@QAEXAAVCcQuaternion@@@Z", "CcMatrixRot::FromQuat", K_ROT, {obj(K_QUAT)}, R_VOID, K_NONE, PORTS(p_rfromquat)},
+    {"?FromQuat@CcMatrixRot@@QAEXAAVCcQuaternion@@M@Z", "CcMatrixRot::FromQuat(scaled)", K_ROT, {obj(K_QUAT), kScale}, R_VOID, K_NONE, PORTS(p_rfromquats)},
+    {"?Invert@CcMatrixRot@@QAEXXZ", "CcMatrixRot::Invert", K_ROT, {kN}, R_VOID, K_NONE, PORTS(p_rinvert)},
+    {"?OrthoNormalize@CcMatrixRot@@QAEXXZ", "CcMatrixRot::OrthoNormalize", K_ROT, {kN}, R_VOID, K_NONE, PORTS(p_rortho)},
+    {"?GetAxisRotation@CcMatrixRot@@QAEMAAVCcCoord3d@@@Z", "CcMatrixRot::GetAxisRotation", K_ROT, {obj(K_COORD)}, R_ST0, K_NONE, PORTS(p_raxisang)},
+    {"??SCcMatrixRot@@QAE?AV0@XZ", "CcMatrixRot::operator~", K_ROT, {kN}, R_SRET, K_ROT, PORTS(p_rinverse)},
+    {"??4CcMatrixRot@@QAEAAV0@AAVCc3Matrix@@@Z", "CcMatrixRot::operator=(Cc3Matrix&)", K_ROT, {obj(K_MAT3)}, R_SELF, K_NONE, PORTS(p_rassign3)},
+    {"??8CcMatrixRot@@QAE_NAAV0@@Z", "CcMatrixRot::operator==", K_ROT, {obj(K_ROT)}, R_BOOL, K_NONE, PORTS(p_requal)},
+    {"?Transpose@CcMatrixRot@@QAE?AV1@XZ", "CcMatrixRot::Transpose", K_ROT, {kN}, R_SRET, K_ROT, PORTS(p_rtranspose)},
+    {"??0CcAxisRot@@QAE@XZ", "CcAxisRot::CcAxisRot", K_AXIS, {kN}, R_SELF, K_NONE, PORTS(p_actor)},
+    {"??4CcAxisRot@@QAEAAV0@ABV0@@Z", "CcAxisRot::operator=", K_AXIS, {obj(K_AXIS)}, R_SELF, K_NONE, PORTS(p_aassign)},
+    {"?Set@CcAxisRot@@QAEXMMM@Z", "CcAxisRot::Set", K_AXIS, {kF, kF, kF}, R_VOID, K_NONE, PORTS(p_aset)},
+    {"?FromDirection@CcAxisRot@@QAEXAAVCcCoord3d@@@Z", "CcAxisRot::FromDirection", K_AXIS, {obj(K_COORD)}, R_VOID, K_NONE, PORTS(p_adir)},
+    {"?FromMatrixRot@CcAxisRot@@QAEXAAVCcMatrixRot@@@Z", "CcAxisRot::FromMatrixRot", K_AXIS, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_amat)},
+    {"??4CcSRT@@QAEAAV0@ABV0@@Z", "CcSRT::operator=", K_SRT, {obj(K_SRT)}, R_SELF, K_NONE, PORTS(p_sassign)},
+    {"??4CcSRT@@QAEAAV0@AAVCc3Matrix@@@Z", "CcSRT::operator=(Cc3Matrix&)", K_SRT, {obj(K_MAT3)}, R_SELF, K_NONE, PORTS(p_sassign3)},
+    {"?CopyMatrixRot@CcSRT@@QAEXAAVCcMatrixRot@@@Z", "CcSRT::CopyMatrixRot", K_SRT, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_scopy)},
+    {"?InheritParentSRT@CcSRT@@QAEXAAV1@0@Z", "CcSRT::InheritParentSRT(CcSRT&)", K_SRT, {obj(K_SRT), obj(K_SRT)}, R_VOID, K_NONE, PORTS(p_sinherit)},
+    {"?InheritParentSRT@CcSRT@@QAEXAAV1@0@Z", "CcSRT::InheritParentSRT(self, CcSRT&)", K_SRT, {kSelf, obj(K_SRT)}, R_VOID, K_NONE, PORTS(p_sinheritself)},
+    {"?InheritParentSRT@CcSRT@@QAEXAAV1@AAVCcMatrixRot@@AAVCcCoord3d@@@Z", "CcSRT::InheritParentSRT(CcMatrixRot&)", K_SRT, {obj(K_SRT), obj(K_ROT), obj(K_COORD)}, R_VOID, K_NONE, PORTS(p_sinheritrot)},
+    {"??4CcQuaternion@@QAEAAV0@ABV0@@Z", "CcQuaternion::operator=", K_QUAT, {obj(K_QUAT)}, R_SELF, K_NONE, PORTS(p_qassign)},
+    {"?Reset@CcQuaternion@@QAEXXZ", "CcQuaternion::Reset", K_QUAT, {kN}, R_VOID, K_NONE, PORTS(p_qreset)},
+    {"?Set@CcQuaternion@@QAEXMMMM@Z", "CcQuaternion::Set", K_QUAT, {kF, kF, kF, kF}, R_VOID, K_NONE, PORTS(p_qset)},
+    {"?ApplyQuaternion@CcQuaternion@@QAEXAAV1@@Z", "CcQuaternion::ApplyQuaternion", K_QUAT, {obj(K_QUAT)}, R_VOID, K_NONE, PORTS(p_qapply)},
+    {"?ApplyQuaternion@CcQuaternion@@QAEXAAV1@@Z", "CcQuaternion::ApplyQuaternion(self)", K_QUAT, {kSelf}, R_VOID, K_NONE, PORTS(p_qapplyself)},
+    {"?Normalize@CcQuaternion@@QAEXXZ", "CcQuaternion::Normalize", K_QUAT, {kN}, R_VOID, K_NONE, PORTS(p_qnorm)},
+    {"?TransformToMatrix@CcQuaternion@@QAE?AVCc3Matrix@@XZ", "CcQuaternion::TransformToMatrix", K_QUAT, {kN}, R_SRET, K_MAT3, PORTS(p_qmatrix)},
+    {"??DCcQuaternion@@QAE?AV0@M@Z", "CcQuaternion::operator*(float)", K_QUAT, {kF}, R_SRET, K_QUAT, PORTS(p_qscaled)},
+    {"??HCcQuaternion@@QAE?AV0@AAV0@@Z", "CcQuaternion::operator+", K_QUAT, {obj(K_QUAT)}, R_SRET, K_QUAT, PORTS(p_qadd)},
+    {"?Mix@CcQuaternion@@QAE?AV1@AAV1@M@Z", "CcQuaternion::Mix", K_QUAT, {obj(K_QUAT), kT}, R_SRET, K_QUAT, PORTS(p_qmix)},
+    {"??DCcQuaternion@@QAEMAAV0@@Z", "CcQuaternion::operator*(CcQuaternion&)", K_QUAT, {obj(K_QUAT)}, R_ST0, K_NONE, PORTS(p_qdot)},
+    {"?FromMatrix@CcQuaternion@@QAEXAAVCcMatrixRot@@@Z", "CcQuaternion::FromMatrix", K_QUAT, {obj(K_ROT)}, R_VOID, K_NONE, PORTS(p_qfrommat)},
+};
+static const int kNumTests = sizeof(kTests) / sizeof(kTests[0]);
+
+// ---- running and comparing ------------------------------------------------
+
+static void gen_call(const Test& t, Call& c) {
+    memset(&c, 0, sizeof c);
+    gen_object(t.self, c.self);
+    for (int k = 0; k < 4; ++k) {
+        const Arg& a = t.args[k];
+        switch (a.type) {
+        case A_OBJ:
+        case A_COORDVAL:
+            gen_object(a.kind, c.obj[k]);
+            break;
+        case A_FLOAT: c.f[k] = gen_float(); break;
+        case A_SCALE: c.f[k] = (rnd() % 10 < 8) ? uniform(0.1, 4) : gen_float(); break;
+        case A_T01: c.f[k] = (rnd() % 10 < 8) ? uniform(0, 1) : gen_float(); break;
+        case A_ANGLE: c.f[k] = gen_angle(); break;
+        case A_INT3: c.i[k] = (int)(rnd() % 3); break;
+        default: break;
+        }
+    }
+    // operator==: equal (or nearly) matrices too
+    if (t.ret == R_BOOL && rnd() % 3 == 0) {
+        memcpy(c.obj[0], c.self, 44);
+        if (rnd() % 2) c.obj[0][rnd() % 9] = gen_float();
+    }
+    for (int k = 0; k < 16; ++k) c.out[k] = bits(0xcdcdcdcd);  // sret canary
+}
+
+static void call_dll(const void* fn, const Test& t, Call& c) {
+    u32 args[16];
+    int n = 0;
+    if (t.ret == R_SRET) args[n++] = (u32)c.out;
+    for (int k = 0; k < 4; ++k) {
+        const Arg& a = t.args[k];
+        switch (a.type) {
+        case A_OBJ: args[n++] = (u32)c.obj[k]; break;
+        case A_SELF: args[n++] = (u32)c.self; break;
+        case A_FLOAT:
+        case A_SCALE:
+        case A_T01:
+        case A_ANGLE: args[n++] = bits_of(c.f[k]); break;
+        case A_INT3: args[n++] = (u32)c.i[k]; break;
+        case A_COORDVAL:
+            for (int j = 0; j < 3; ++j) args[n++] = bits_of(c.obj[k][j]);
+            break;
+        default: break;
+        }
+    }
+    c.eax = call_thiscall(fn, c.self, args, n, t.ret == R_ST0 ? c.st0 : nullptr);
+    if (t.ret == R_BOOL) c.eax &= 0xff;
+    if (t.ret == R_SELF) c.eax = c.eax == (u32)c.self;
+    if (t.ret == R_SRET) c.eax = c.eax == (u32)c.out;
+}
+
+static i64 ord(u32 b) { return (b & 0x80000000u) ? -(i64)(b & 0x7fffffffu) : (i64)b; }
+static i64 ulp(u32 a, u32 b) {
+    const bool na = (a & 0x7fffffff) > 0x7f800000, nb = (b & 0x7fffffff) > 0x7f800000;
+    if (na || nb) return (na && nb) ? 0 : (i64)1 << 32;
+    const i64 d = ord(a) - ord(b);
+    return d < 0 ? -d : d;
+}
+static float st0_float(const unsigned char* st0) {
+    long double v;
+    memcpy(&v, st0, 10);
+    return (float)v;
+}
+
+// Words compared per test: self, objects (when the call may write them), sret.
+struct Diff {
+    bool exact;
+    i64 max_ulp;
+};
+static Diff compare(const Test& t, const Call& a, const Call& b, bool full_st0) {
+    Diff d = {true, 0};
+    auto words = [&](const float* x, const float* y, int n) {
+        for (int k = 0; k < n; ++k) {
+            const u32 p = bits_of(x[k]), q = bits_of(y[k]);
+            if (p != q) {
+                d.exact = false;
+                const i64 u = ulp(p, q);
+                if (u > d.max_ulp) d.max_ulp = u;
+            }
+        }
+    };
+    words(a.self, b.self, 16);
+    for (int k = 0; k < 4; ++k) words(a.obj[k], b.obj[k], 16);
+    words(a.out, b.out, 16);
+    if (t.ret == R_ST0) {
+        if (full_st0) {
+            if (memcmp(a.st0, b.st0, 10)) {
+                d.exact = false;
+                const i64 u = ulp(bits_of(st0_float(a.st0)), bits_of(st0_float(b.st0)));
+                if (u > d.max_ulp) d.max_ulp = u;
+            }
+        } else {
+            const float x = st0_float(a.st0), y = st0_float(b.st0);
+            words(&x, &y, 1);
+        }
+    }
+    if (t.ret == R_BOOL || t.ret == R_SELF || t.ret == R_SRET)
+        if (a.eax != b.eax) d.exact = false, d.max_ulp = (i64)1 << 32;
+    return d;
+}
+
+struct Stat {
+    u32 n, exact, over1, leaks;
+    i64 max_ulp;
+};
+static void add(Stat& s, const Diff& d) {
+    ++s.n;
+    if (d.exact) ++s.exact;
+    if (d.max_ulp > 1) ++s.over1;
+    if (d.max_ulp > s.max_ulp) s.max_ulp = d.max_ulp;
+}
+
+static void dump(const char* what, const Call& c, const Test& t) {
+    printf("    %-6s self", what);
+    for (int k = 0; k < kWords[t.self]; ++k) printf(" %08x", bits_of(c.self[k]));
+    if (t.ret == R_SRET) {
+        printf("  ret");
+        for (int k = 0; k < kWords[t.ret_kind]; ++k) printf(" %08x", bits_of(c.out[k]));
+    }
+    if (t.ret == R_ST0) {
+        printf("  st0 ");
+        for (int k = 9; k >= 0; --k) printf("%02x", c.st0[k]);
+    }
+    if (t.ret == R_BOOL || t.ret == R_SELF || t.ret == R_SRET) printf("  eax %u", c.eax);
+    printf("\n");
+}
+static void dump_inputs(const Call& c, const Test& t) {
+    printf("    in     self");
+    for (int k = 0; k < kWords[t.self]; ++k) printf(" %08x", bits_of(c.self[k]));
+    for (int k = 0; k < 4; ++k) {
+        const Arg& a = t.args[k];
+        if (a.type == A_OBJ || a.type == A_COORDVAL) {
+            printf("  arg%d", k);
+            for (int j = 0; j < kWords[a.kind]; ++j) printf(" %08x", bits_of(c.obj[k][j]));
+        } else if (a.type == A_INT3) {
+            printf("  arg%d %d", k, c.i[k]);
+        } else if (a.type != A_NONE && a.type != A_SELF) {
+            printf("  arg%d %08x", k, bits_of(c.f[k]));
+        }
+    }
+    printf("\n");
+}
+
+static const char* next_arg(const char*& p, char* buf) {
+    while (*p == ' ') ++p;
+    if (!*p) return nullptr;
+    int n = 0;
+    const bool q = *p == '"';
+    if (q) ++p;
+    while (*p && (q ? *p != '"' : *p != ' ') && n < 255) buf[n++] = *p++;
+    if (q && *p) ++p;
+    buf[n] = 0;
+    return buf;
+}
+
+static int run() {
+    SetErrorMode(0x0003);  // SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX: a crash ends the process
+    int iterations = 20000, examples = 0;
+    const char* filter = nullptr;
+    static char filter_buf[256];
+    {
+        const char* p = GetCommandLineA();
+        char buf[256];
+        next_arg(p, buf);  // program name
+        while (next_arg(p, buf)) {
+            if (buf[0] == '-' && buf[1] == 'v') examples = 3;
+            else if (buf[0] >= '0' && buf[0] <= '9') iterations = atoi(buf);
+            else {
+                memcpy(filter_buf, buf, 256);
+                filter = filter_buf;
+            }
+        }
+    }
+    printf("loading CcOrig.dll\n");
+    fflush(nullptr);
+    void* orig = LoadLibraryA("CcOrig.dll");
+    printf("loading Cc.dll\n");
+    fflush(nullptr);
+    void* ours = LoadLibraryA("Cc.dll");
+    if (!orig || !ours) {
+        printf("needs CcOrig.dll (the original) and Cc.dll (ours) in this folder\n");
+        return 2;
+    }
+    static const struct {
+        unsigned short cw;
+        const char* name;
+    } kModes[] = {{0x027f, "pc53"}, {0x007f, "pc24"}, {0x037f, "pc64"}};
+    printf("ccdiff: %d calls per function and precision mode\n", iterations);
+    fflush(nullptr);
+    int failures = 0;
+    for (const auto& mode : kModes) {
+        printf("\n== %s (x87 control word %04x)\n", mode.name, mode.cw);
+        printf("%-42s %8s %12s %22s %22s\n", "function", "calls", "dll", "double: exact >1ulp max",
+               "float: exact >1ulp max");
+        for (int ti = 0; ti < kNumTests; ++ti) {
+            const Test& t = kTests[ti];
+            if (filter && !strstr(t.label, filter)) continue;
+            const void* fo = GetProcAddress(orig, t.name);
+            const void* fn = GetProcAddress(ours, t.name);
+            if (!fo || !fn) {
+                printf("%-42s missing export\n", t.label);
+                ++failures;
+                continue;
+            }
+            if (fo == fn) {
+                printf("%-42s forwarded (not ours yet)\n", t.label);
+                continue;
+            }
+            printf("%-42s ", t.label);
+            fflush(nullptr);
+            g_rng = 0x9e3779b97f4a7c15ull ^ ((u64)ti << 32) ^ mode.cw;
+            Stat sd = {}, s2 = {}, s1 = {};
+            int shown = 0;
+            for (int it = 0; it < iterations; ++it) {
+                Call in, a, b, x, y;
+                gen_call(t, in);
+                a = in, b = in, x = in, y = in;
+                set_cw(mode.cw);
+                call_dll(fo, t, a);
+                if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(mode.cw);
+                call_dll(fn, t, b);
+                if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(mode.cw);
+                t.port_double(x);
+                t.port_float(y);
+                set_cw(mode.cw);
+                if (t.ret == R_SELF) x.eax = y.eax = 1;
+                if (t.ret == R_SRET) x.eax = y.eax = 1;
+                const Diff dd = compare(t, a, b, true);
+                add(sd, dd);
+                add(s2, compare(t, a, x, false));
+                add(s1, compare(t, a, y, false));
+                if (!dd.exact && shown < examples) {
+                    ++shown;
+                    printf("  mismatch %d:\n", it);
+                    dump_inputs(in, t);
+                    dump("orig", a, t);
+                    dump("dll", b, t);
+                }
+            }
+            char dll[32];
+            if (sd.exact == sd.n && !sd.leaks)
+                memcpy(dll, "exact", 6);
+            else
+                ++failures, dll[0] = 0;
+            if (!dll[0]) {
+                char* p = dll;
+                const char* s = "DIFF ";
+                while (*s) *p++ = *s++;
+                u32 v = sd.n - sd.exact, div = 1000000000;
+                bool started = false;
+                for (; div; div /= 10) {
+                    const u32 dgt = v / div;
+                    if (dgt || started || div == 1) *p++ = (char)('0' + dgt), started = true;
+                    v %= div;
+                }
+                if (sd.leaks) *p++ = '!';
+                *p = 0;
+            }
+            printf("%8u %12s %9.4f%% %6u %6I64d %9.4f%% %6u %6I64d\n", sd.n, dll,
+                   100.0 * s2.exact / s2.n, s2.over1, s2.max_ulp, 100.0 * s1.exact / s1.n, s1.over1,
+                   s1.max_ulp);
+            fflush(nullptr);
+        }
+    }
+    printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
+    return failures ? 1 : 0;
+}
+
+// msvcrt buffers stdout when it is a pipe (as over SSH); exit() flushes it.
+extern "C" void mainCRTStartup() { exit(run()); }

@@ -18,7 +18,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
 | [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
 | [engine-cc.md](engine-cc.md) | `Cc.dll`: 115 classes by subsystem, what the game imports, `GtDevice` base 2D path, `GT_FMT` pixel formats, `.gti` container, texture loading |
-| [cc-replacement.md](cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented, build, check, XP tests, next steps |
+| [cc-replacement.md](cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented; maths classes reimplemented bit-exact; differential test `ccdiff`; the game's x87 precision per renderer (gtDirect3D 24-bit, gtModern 53-bit); x87 vs SSE |
 | [engine-scene.md](engine-scene.md) | `Cc.dll` scene engine: camera and render path (portals, projection, culling, sorting), world/rooms/BSP/scene graph, meshes and materials (vertex colour, alpha), lights, projectors, lens flares; class layouts; what the port needs |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
 | [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |

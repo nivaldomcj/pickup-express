@@ -6,7 +6,8 @@
 # <disc> is the player's own disc tree; its Cc.dll supplies the export list.
 # Every export we don't implement yet is forwarded to the original, which must
 # sit next to ours renamed CcOrig.dll (docs/cc-replacement.md). Output:
-# build-cc/Cc.dll (+ .map, Cc.def, implemented.txt). Same toolchain as
+# build-cc/Cc.dll (+ .map, Cc.def, implemented.txt) and build-cc/ccdiff.exe, the
+# differential test against the original. Same toolchain as
 # src/gtmodern/build.sh: clang-cl + lld-link, no Windows SDK, no MSVC runtime.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
@@ -19,9 +20,18 @@ LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
 LLD=${LLD:-$(brew --prefix lld 2>/dev/null || echo /usr)/bin}
 [ -f "$ORIG" ] || { echo "no Cc.dll in $1" >&2; exit 1; }
 
-mkdir -p "$OUT"
-CFLAGS="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20
-  /clang:-ffreestanding /W4"
+mkdir -p "$OUT/lib"
+for def in "$SRC"/defs/*.def; do
+  "$LLVM/llvm-dlltool" -m i386 -k -d "$def" -l "$OUT/lib/$(basename "$def" .def).lib"
+done
+
+# x87 only (/arch:IA32: runs on the original's minimum CPUs too), with 80-bit
+# long double: ccmath_impl.h computes in long double so the FPU's precision
+# control rounds like the original (docs/cc-replacement.md).
+COMMON="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20
+  /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4
+  /clang:-Wno-deprecated-copy-with-user-provided-copy"
+CFLAGS="$COMMON /arch:IA32"
 OBJS=""
 for f in "$SRC"/*.cpp; do
   o="$OUT/$(basename "$f" .cpp).obj"
@@ -32,11 +42,20 @@ done
 
 # Names our objects define; the ones that are Cc.dll exports become ours.
 # shellcheck disable=SC2086
-"$LLVM/llvm-nm" --defined-only --extern-only -j $OBJS | sort -u > "$OUT/implemented.txt"
+"$LLVM/llvm-nm" --defined-only --extern-only -j $OBJS | grep -v ":$" | sort -u > "$OUT/implemented.txt"
 python3 -I "$ROOT/tools/re/cc_def.py" def "$ORIG" "$OUT/Cc.def" "$OUT/implemented.txt"
 
 # shellcheck disable=SC2086
 "$LLD/lld-link" /nologo /dll /nodefaultlib /entry:DllMainCRTStartup /machine:x86 \
-  /subsystem:windows "/def:$OUT/Cc.def" "/out:$OUT/Cc.dll" "/map:$OUT/Cc.map" $OBJS
+  /subsystem:windows "/def:$OUT/Cc.def" "/out:$OUT/Cc.dll" "/map:$OUT/Cc.map" $OBJS \
+  "$OUT/lib/msvcrt.lib"
 python3 -I "$ROOT/tools/re/cc_def.py" check "$ORIG" "$OUT/Cc.dll" "$OUT/implemented.txt"
 echo "built $OUT/Cc.dll"
+
+# The differential test (src/cc/test/ccdiff.cpp): SSE2 here, for the
+# double/float variants it measures against the original.
+# shellcheck disable=SC2086
+"$LLVM/clang-cl" $COMMON /arch:SSE2 /c "/Fo$OUT/ccdiff.obj" -- "$SRC/test/ccdiff.cpp"
+"$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
+  "/out:$OUT/ccdiff.exe" "$OUT/ccdiff.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
+echo "built $OUT/ccdiff.exe"
