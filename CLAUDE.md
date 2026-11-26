@@ -26,6 +26,9 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
   never bundle or commit game data or screenshots of it. See `docs/viewer.md`
 - `src/gtmodern/`: `gtModern.dll`, our renderer plugin for the original game
   (32-bit MSVC ABI, `src/gtmodern/build.sh` → `build-gtmodern/`). See `docs/gtmodern.md`
+- `src/cc/`: our `Cc.dll` for the original game, forwarding what isn't implemented yet to
+  the original renamed `CcOrig.dll` (`src/cc/build.sh <disc>` → `build-cc/`). See
+  `docs/cc-replacement.md`
 - `.wine/`: Wine prefix with a game copy for testing (git-ignored, never commit)
 - `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
 

@@ -36,7 +36,8 @@ PickUp Express is unusually well suited to (2) because of its seams:
   whole render data path. (Wine was dropped as a target on 2026-11-25; see
   [gtmodern.md](gtmodern.md).)
 - **`Cc.dll`:** a drop-in replacement that exports the same mangled names,
-  reimplemented class by class and tested against the original exe.
+  reimplemented class by class and tested against the original exe. Started: exports
+  not implemented yet forward to the original ([cc-replacement.md](cc-replacement.md)).
 - **`Pickup.exe`:** hooked or recompiled function by function last. Then everything
   is ours and builds natively for every platform.
 

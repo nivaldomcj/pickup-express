@@ -18,6 +18,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
 | [renderer-plugin.md](renderer-plugin.md) | `gt*.dll` renderer plugins: launcher button → DLL, `GtDevice` vtable (49 slots, names and arguments), batch/blend/Z states, vertex layout, the 5 plugins compared |
 | [engine-cc.md](engine-cc.md) | `Cc.dll`: 115 classes by subsystem, what the game imports, `GtDevice` base 2D path, `GT_FMT` pixel formats, `.gti` container, texture loading |
+| [cc-replacement.md](cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented, build, check, XP tests, next steps |
 | [engine-scene.md](engine-scene.md) | `Cc.dll` scene engine: camera and render path (portals, projection, culling, sorting), world/rooms/BSP/scene graph, meshes and materials (vertex colour, alpha), lights, projectors, lens flares; class layouts; what the port needs |
 | [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
 | [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
@@ -46,7 +47,8 @@ tools/xp/                 small Win32 helpers built for the XP VM
 src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
 src/engine/               engine logic ported from Cc.dll / Pickup.exe (BSP line test, AI graph)
 src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/gtmodern.md)
-build-gtmodern/           its build output (git-ignored)
+src/cc/                   our Cc.dll for the original game, class by class (docs/cc-replacement.md)
+build-gtmodern/, build-cc/ their build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)
 tests/                    pux-formats-check (parses every .gti/.ccf of a disc), pux-engine-check
 build/                    CMake build tree (git-ignored)
@@ -83,6 +85,9 @@ docs/sources/             the XP tools' download manifest
 - `tools/tga_diff.py <a.tga> <b.tga> [--png diff.png]` — pixel-by-pixel comparison of
   two frames (game screenshots, `gtModern` frame dumps): identical share, histogram,
   bounding box, per-channel bias.
+- `tools/re/cc_def.py def|check <Cc.dll> …` — module-definition file for our `Cc.dll`
+  (forwarders to `CcOrig.dll` for what isn't implemented) and a check of the built DLL's
+  export table against the original.
 - `tools/re/exports.py classes|class|free <dll>` — groups an MSVC DLL's exports by class
   (light mangled-name parser, no full demangling).
 - `tools/vm/xp.sh` — run commands on / copy files to and from the XP VM over SSH.
