@@ -109,9 +109,10 @@ Full format: [formats/gti.md](formats/gti.md). In short: `GtIm`, version 4, chun
 on the disc ships **twice: palettized (`P8`/`AP88`) and true colour
 (`RGB888`/`ARGB8888`)**, and the renderer picks one. `gtDirect3D` takes `P8` if the
 device has a palettized texture format; otherwise the true-colour image converted
-to a 16-bit device format first (`ARGB4444` for alpha, `RGB565` for opaque, from the
-bit-count arguments 12 / 16; inferred), so original D3D textures were usually 8- or
-16-bit.
+to a 16-bit device format first (`ARGB4444` for alpha, `RGB565` for opaque), so
+original D3D textures were 8- or 16-bit. Confirmed: the full order is in
+[gtmodern.md](gtmodern.md#texture-formats), and a `gtDirect3D` screenshot on XP shows
+16 levels per channel in textured areas.
 
 ## Textures: `GtTextureGroup`
 

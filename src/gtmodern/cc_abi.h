@@ -24,6 +24,8 @@ struct HWND__;
 enum GT_FMT {
   GT_FMT_NONE = 0,
   GT_FMT_P8 = 3,
+  GT_FMT_RGB565 = 5,    // 16-bit word: R 0xf800, G 0x07e0, B 0x001f
+  GT_FMT_ARGB4444 = 6,  // 16-bit word: A 0xf000, R 0x0f00, G 0x00f0, B 0x000f
   GT_FMT_RGB888 = 7,
   GT_FMT_ARGB8888 = 8,  // little-endian dword 0xAARRGGBB = bytes B, G, R, A
 };

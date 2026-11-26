@@ -12,7 +12,8 @@
 //   - vertex conversion 0x10004800/0x10004930: colour bytes = trunc(c * 255),
 //     alpha 255 in blend modes 0 and 1, z = 1 - rhw, uv * texture scale;
 //   - Begin 0x100030f0: z modes, blend modes, texture alpha;
-//   - texture loading 0x10005960: format choice, flip/rotate, power-of-two pad;
+//   - texture loading 0x10005960: format choice (16-bit ARGB4444 / RGB565),
+//     flip/rotate, power-of-two pad;
 //   - corrections: X/Y 0, U/V 0.5 (half texel), Clear to black, z = 1.
 #include "cc_abi.h"
 #include "win32.h"
@@ -156,9 +157,21 @@ GlTexture::~GlTexture() {
   if (gl_ && g_device && g_device->HasContext()) glDeleteTextures(1, &gl_);
 }
 
+// gtDirect3D's texture format choice (0x10005960, list lookup 0x10004080 by
+// colour bits): P8 if the card has palettized textures (no card since ~2001,
+// nor VMware's); else, for an image with alpha, the card's first of 12-bit
+// (ARGB4444), 24-bit (ARGB8888), 8-bit (ARGB8332) colour formats; without
+// alpha, 16-bit (RGB565), 15-bit (RGB555), 24-bit, 8-bit. Every card that
+// runs D3D7 offers ARGB4444 and RGB565, so the game's textures are 16-bit:
+// that is the original look (measured on XP: 16 levels per channel). We do
+// the same reduction with Cc.dll's own Convert; GTMODERN_TEXTURES=32 keeps
+// the images' full 8 bits per channel instead.
+bool FullColourTextures() {
+  const char* e = getenv("GTMODERN_TEXTURES");
+  return e && e[0] == '3';
+}
+
 bool GlTexture::Load(bool flipA, bool flipB, bool rotate, bool rotateDir) {
-  // gtDirect3D prefers P8 when the card has palettized textures; modern cards
-  // don't, so it takes ARGB8888 (alpha) and else RGB888, as we do.
   GT_FMT fmt;
   if (FormatAvailable(filename_, GT_FMT_ARGB8888)) {
     fmt = GT_FMT_ARGB8888;
@@ -176,9 +189,14 @@ bool GlTexture::Load(bool flipA, bool flipB, bool rotate, bool rotateDir) {
     return false;
   }
   TRACE("  loaded fmt %d %dx%d mips %d\n", (int)format_, width_, height_, mipLevels_);
-  if (!Convert(GT_FMT_ARGB8888, true)) {
-    Log("texture %s: Convert %d -> ARGB8888 failed (%dx%d)\n", name_, (int)format_, width_,
-        height_);
+  // gtDirect3D converts with alphaChange = false (same alpha-ness); P8-only
+  // images (no true-colour copy) need true to reach ARGB8888.
+  const GT_FMT target = FullColourTextures() ? GT_FMT_ARGB8888
+                        : hasAlpha_          ? GT_FMT_ARGB4444
+                                             : GT_FMT_RGB565;
+  if (!Convert(target, target == GT_FMT_ARGB8888)) {
+    Log("texture %s: Convert %d -> %d failed (%dx%d)\n", name_, (int)format_, (int)target,
+        width_, height_);
     return false;
   }
   TRACE("  converted\n");
@@ -206,7 +224,21 @@ void GlTexture::Bind() {
   glBindTexture(GL_TEXTURE_2D, gl_);
   if (!dirty_) return;
   dirty_ = false;
-  if (format_ != GT_FMT_ARGB8888 && !Convert(GT_FMT_ARGB8888, true)) return;
+  if (format_ != GT_FMT_ARGB8888 && format_ != GT_FMT_ARGB4444 && format_ != GT_FMT_RGB565 &&
+      !Convert(GT_FMT_ARGB8888, true))
+    return;
+  // 16-bit data goes up as is: GL expands 4- and 5/6-bit channels to 8 bits
+  // the way D3D hardware does (x * 255 / max, i.e. bit replication).
+  GLenum format = GL_BGRA, type = GL_UNSIGNED_BYTE;
+  int bytes = 4;
+  if (format_ == GT_FMT_ARGB4444) {
+    type = GL_UNSIGNED_SHORT_4_4_4_4_REV;  // B bits 0-3 ... A bits 12-15
+    bytes = 2;
+  } else if (format_ == GT_FMT_RGB565) {
+    format = GL_RGB;
+    type = GL_UNSIGNED_SHORT_5_6_5;  // R in the top 5 bits
+    bytes = 2;
+  }
   const int levels = GetMipmapLevels();
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -219,9 +251,9 @@ void GlTexture::Bind() {
   // vertex: the D3D plugin's ALPHAOP = DISABLE for textures without alpha.
   const GLint internal = hasAlpha_ ? GL_RGBA8 : GL_RGB8;
   for (int l = 0; l < (levels > 0 ? levels : 1); ++l) {
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, GetPitch(l) / 4);
-    glTexImage2D(GL_TEXTURE_2D, l, internal, GetWidth(l), GetHeight(l), 0, GL_BGRA,
-                 GL_UNSIGNED_BYTE, GetImagePtr(l));
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, GetPitch(l) / bytes);
+    glTexImage2D(GL_TEXTURE_2D, l, internal, GetWidth(l), GetHeight(l), 0, format, type,
+                 GetImagePtr(l));
   }
   glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
@@ -322,15 +354,33 @@ void GlDevice::PlaceWindow(bool fullscreen) {
                  SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     return;
   }
+  // The largest whole-number scale up to GTMODERN_SCALE whose window fits the
+  // monitor's work area (a 640x480 game at x2 does not fit a 1024x768 desktop).
   const char* e = getenv("GTMODERN_SCALE");
   int scale = e ? atoi(e) : 2;
   if (scale < 1) scale = 1;
   const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+  const DWORD exStyle = (DWORD)GetWindowLongA(window_, (int)GWL_EXSTYLE);
   SetWindowLongA(window_, (int)GWL_STYLE, (long)style);
-  RECT r = {0, 0, width_ * scale, height_ * scale};
-  AdjustWindowRectEx(&r, style, 0, (DWORD)GetWindowLongA(window_, (int)GWL_EXSTYLE));
-  SetWindowPos(window_, nullptr, 64, 64, r.right - r.left, r.bottom - r.top,
-               SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+  MONITORINFO mi = {};
+  mi.cbSize = sizeof(mi);
+  GetMonitorInfoA(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &mi);
+  const RECT& work = mi.rcWork;
+  RECT r;
+  for (;; --scale) {
+    r = {0, 0, width_ * scale, height_ * scale};
+    AdjustWindowRectEx(&r, style, 0, exStyle);
+    if (scale == 1 || (r.right - r.left <= work.right - work.left &&
+                       r.bottom - r.top <= work.bottom - work.top))
+      break;
+  }
+  const int ww = r.right - r.left, wh = r.bottom - r.top;
+  int x = work.left + (work.right - work.left - ww) / 2;
+  int y = work.top + (work.bottom - work.top - wh) / 2;
+  if (x < work.left) x = work.left;
+  if (y < work.top) y = work.top;
+  SetWindowPos(window_, nullptr, x, y, ww, wh, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+  Log("window: %dx%d client (x%d)\n", width_ * scale, height_ * scale, scale);
 }
 
 // Where the game's w x h picture goes in a cw x ch client area: as large as

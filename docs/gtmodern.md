@@ -94,7 +94,7 @@ Windows driver.
 | Corrections | X/Y 0, U/V 0.5 | same |
 | Colour | bytes = trunc(c × 255) (wraps like `ftol`), alpha 255 in blend modes 0–1, pre-multiplied values divided by rhw when the vertex is "projected" | same |
 | Z modes 1–4, blend modes 0–3 | same table | `Begin` `0x100030f0` |
-| Textures | ARGB8888 if the `.gti` has it (alpha), else RGB888, else P8 → converted to ARGB8888; flip/rotate; padded (not scaled) to a power of two, min 8; uv × original/padded size; uploaded on first use; RGB internal format when there is no alpha (alpha from the vertex, like `ALPHAOP = DISABLE`) | `0x10005960` (which prefers P8 on cards with palettized textures) |
+| Textures | ARGB8888 if the `.gti` has it (alpha), else RGB888, else P8; reduced to 16-bit **ARGB4444** (alpha) / **RGB565** (opaque) with Cc.dll's `Convert`, as gtDirect3D does on any card without palettized textures (below); flip/rotate; padded (not scaled) to a power of two, min 8; uv × original/padded size; uploaded as 16-bit on first use; RGB internal format when there is no alpha (alpha from the vertex, like `ALPHAOP = DISABLE`) | `0x10005960` |
 | Filtering | trilinear, repeat | same |
 | Clear | colour 0, z 1 | same |
 | Full-screen images (`WriteScreen`) | uploaded to a texture and drawn 1:1 | `SetSurfaceDesc` + `Blt` |
@@ -102,9 +102,33 @@ Windows driver.
 | Screenshots (`ReadScreen`) | the last presented frame (kept in a texture) | locks the primary surface (= the last presented frame) |
 | `Activate` / `Deactivate` | nothing to do (GL keeps its resources) | rebuild / free the surfaces |
 
-**Window.** Windowed: the client area becomes mode size × `GTMODERN_SCALE` (default 2).
-"Fullscreen": a borderless window over the monitor, no display mode change. The
-picture is scaled to the window, keeping its aspect.
+**Window.** The game asks for fullscreen unless started with `-windowed`. Windowed:
+the client area becomes mode size × the largest whole number up to `GTMODERN_SCALE`
+(default 2) whose window fits the monitor's work area, centred. "Fullscreen": a
+borderless window over the monitor, no display mode change. The picture is scaled to
+the window, keeping its aspect.
+
+### Texture formats
+
+`gtDirect3D` (`0x10005960`) keeps a list of the card's texture formats, each tagged
+with has-alpha and a colour bit count (`0x100040d0` maps the DirectDraw pixel format
+masks to a `GT_FMT` and the bits: 12 for 4444, 15 for 555/1555, 16 for 565, 24 for
+888/8888, 8 for 332/8332), and takes the first match of:
+
+| `.gti` has | Tried in order (has-alpha, colour bits) |
+|---|---|
+| `P8` | `P8`, if the card has palettized textures |
+| `ARGB8888` | (alpha, 12) = ARGB4444, (alpha, 24) = ARGB8888, (alpha, 10) = none exists, (alpha, 8) = ARGB8332 |
+| `RGB888` | (opaque, 16) = RGB565, (opaque, 15) = RGB555, (opaque, 24) = RGB888/XRGB8888, (opaque, 8) = RGB332 |
+
+then `GtImage::Convert(format, false)`. No card since about 2001 has palettized
+textures (VMware's doesn't), and every D3D7 card offers ARGB4444 and RGB565, so the
+game's textures are 16-bit: 16 levels per channel for alpha textures, 32/64/32 for
+opaque ones. That is the original look, not a limitation of one card. `gtModern` does
+the same reduction with the same `Convert` call and uploads the 16-bit data
+(`GL_UNSIGNED_SHORT_4_4_4_4_REV` / `GL_UNSIGNED_SHORT_5_6_5`); the GPU expands the
+channels to 8 bits as D3D does (x · 255 / max, e.g. 4-bit × 17).
+`GTMODERN_TEXTURES=32` keeps full 8-bit textures (not the original look).
 
 **Native resolution, then scale.** Each frame is drawn at the game's resolution
 (640×480) in the bottom-left corner of the back buffer, so every pixel is the one
@@ -131,9 +155,10 @@ Put `gtModern.dll` next to `Pickup.exe` and start `Pickup.exe -driver gtModern`
 
 | Variable | Effect |
 |---|---|
-| `GTMODERN_SCALE=n` | window scale in windowed mode (default 2) |
+| `GTMODERN_SCALE=n` | largest window scale in windowed mode (default 2; smaller if it doesn't fit) |
 | `GTMODERN_HIRES=1` | draw at window size instead of game resolution + scale |
 | `GTMODERN_FILTER=nearest\|linear` | scaling filter (default: nearest at whole-number scales) |
+| `GTMODERN_TEXTURES=32` | full 8-bit textures instead of gtDirect3D's 16-bit ones |
 | `GTMODERN_VSYNC=0` | no vsync (default on) |
 | `GTMODERN_FPS=n` | frame cap, 0 = none (default: 60 only if vsync has no effect) |
 | `GTMODERN_LOG=0` | no `gtModern.log` (written next to the game) |
@@ -169,12 +194,24 @@ Results:
   described above; fixed by drawing at game resolution.
 - vsync: `wglSwapIntervalEXT(1)` returns success but has no effect (453 fps measured);
   the 60 fps cap engages and holds 56–60 fps in menus and race.
-- Comparison with `gtDirect3D` (same main menu): our 640×480 frame dump against a VNC
-  capture of `gtDirect3D` (JPEG): best alignment at offset (0, 0), mean difference 3.8/255,
-  per-channel bias under 3 levels; the remaining differences are JPEG edge noise. A
-  lossless reference is still to do: the game's Print Screen screenshot (`ReadScreen` →
-  `ScreenShots\image%03d.tga`) did not trigger from a VNC Print key, in the menu or
-  in the race.
+- First comparison with `gtDirect3D` (main menu): our frame dump against a VNC capture
+  (JPEG): offset (0, 0), mean difference 3.8/255.
+- **Lossless comparison** (2026-11-26): both renderers saved the main menu through the
+  game's own screenshot (Print Screen → `ReadScreen` → `ScreenShots\image000.tga`),
+  triggered by `tools/xp/printkey.exe` 20 s after launch (the VNC Print key doesn't
+  reach the game). Compared with `tools/tga_diff.py`:
+  - with 8-bit textures: 62.3% of pixels identical, up to 16 levels off, all in textured
+    areas (banner, menu font); the full-screen `WriteScreen` picture was identical. The
+    `gtDirect3D` banner has exactly 16 levels per channel (multiples of 17): ARGB4444
+    textures, which led to [Texture formats](#texture-formats);
+  - with 16-bit textures like `gtDirect3D`: **307,200 of 307,200 pixels identical**,
+    fullscreen and `-windowed`.
+- `-windowed` at the default ×2 made a 1280×960 window on the 1024×768 desktop; the
+  scale now drops to what fits (×1 here) and the window is centred.
+
+Launchers in `c:\tools` (desktop session, Run box): `gtmodern.bat` (frame dumps and
+crash log on), `gtd3d.bat`, and `shot.bat <driver> <seconds> [game options]`, which
+starts `printkey.exe <seconds>` and then `Pickup.exe -driver <driver>`.
 
 ## Wine on macOS (Apple Silicon)
 
@@ -221,9 +258,9 @@ above). Kept as a record of what was tried.
 
 ## Open
 
-- A lossless `gtDirect3D` reference frame for a pixel-exact comparison (the game's own
-  screenshot key, or a capture tool in the VM), and a run on a real Windows GPU.
-- `ReadScreen` in game (the screenshot key) not exercised yet.
+- A run on a real Windows GPU (filtering and blending in 3D scenes may differ from
+  VMware's; the menu comparison only covers 2D). A race frame can't be compared
+  directly: opponents and start positions are random.
 - The Wine/Rosetta crash above: not pursued (a Wine/Rosetta matter, and the end goal
   is a native port).
 - `CreateTexture` (`$Internal` textures): written from the D3D code, never seen called.

@@ -99,7 +99,7 @@ the argument size):
 | 43 | +0xac | **`WriteScreen(GtImage*, int x, int y) → bool`** | 12 | export + caller | implemented | points a "copy buffer" surface at the image pixels (`SetSurfaceDesc`) and `Blt`s it to the back buffer |
 | 44–45 | +0xb0–0xb4 | `SetClipWindow(x0, y0, x1, y1)`, `ResetClipWindow()` | | export | implemented | (inherited) |
 | 46 | +0xb8 | deleting destructor (`flags`) | 4 | `Release()` | not exported | |
-| 47 | +0xbc | **`LoadTexture(char* name, char* file, bool flipA, bool flipB, bool rotate, bool rotateDir) → GtTexture*`** (ours) | 24 | caller + code | pure | new `GtTexture`, copies both strings, loads the `.gti` image in the best format the device supports (`P8`, else `ARGB8888`, else `RGB888`), flips/rotates, fits and pads to a power of two; `+0x85` = has alpha. Only caller: `GtTextureGroup::LoadTexture` ([engine-cc.md](engine-cc.md#textures-gttexturegroup)) |
+| 47 | +0xbc | **`LoadTexture(char* name, char* file, bool flipA, bool flipB, bool rotate, bool rotateDir) → GtTexture*`** (ours) | 24 | caller + code | pure | new `GtTexture`, copies both strings, loads the `.gti` image in the device format `gtDirect3D` prefers (`P8` if palettized textures exist, else 16-bit `ARGB4444` / `RGB565`; full order in [gtmodern.md](gtmodern.md#texture-formats)), flips/rotates, fits and pads to a power of two; `+0x85` = has alpha. Only caller: `GtTextureGroup::LoadTexture` ([engine-cc.md](engine-cc.md#textures-gttexturegroup)) |
 | 48 | +0xc0 | **`CreateTexture(int w, int h, GT_FMT) → GtTexture*`** | 12 | export | implemented (returns null) | empty texture named `$Internal` |
 
 **X/Y/U/V corrections.** `Cc.dll`'s `Blit(tex, x, y, bool)` (`0x1003d370`) adds slot 9
@@ -203,8 +203,13 @@ no Z buffer, the maximum texture size is under 64, or alpha texturing is unsuppo
   [api-trace-menus.md](api-trace-menus.md). (Pass 1 called slots 42/43 "lock/unlock
   frame buffer"; the export names correct that.)
 - **Screenshots:** `ReadScreen` into a `GtTga`, saved as `ScreenShots\image%03d.tga`
-  (`Pickup.exe` `FUN_0041e680`, DirectInput key `0xb7` = Print Screen; also key `0x2c`
-  in another input state, not traced).
+  (RLE, top-down) at the first free number. `Pickup.exe` `FUN_0041e680` handles two
+  kinds of input event: type 1 = DirectInput key down, where `0xb7` is `DIK_SYSRQ`
+  (Print Screen); type 3 = window key message, where `0x2c` is `VK_SNAPSHOT` (also Print
+  Screen). Both need a renderer and game byte `+0x20` = 0; `+0x20` is set by the
+  `-cdrun` command-line option, so launches from the CD's autorun take no screenshots.
+  A VNC "Print" key does not reach the game; `tools/xp/printkey.exe` (`SendInput`, scan
+  code E0 37) does.
 - **Present:** slot 8, once per frame.
 - **Focus:** `Pickup.exe`'s `WM_ACTIVATE` handler (`FUN_00414090`) calls slot 5 on
   activation and slot 6 on deactivation, and acquires/unacquires the input devices.
@@ -259,4 +264,4 @@ Resolved in the `Cc.dll` pass ([engine-cc.md](engine-cc.md)):
 - `Begin`'s state struct is probably `GtMaterial`, and its blend field is `GT_ALPHA`.
 
 Still open:
-- Confirm `-driver gtDirect3D8` works, and what key `0x2c` is in the second input state.
+- Confirm `-driver gtDirect3D8` works.
