@@ -73,9 +73,9 @@ void LineTest::trace(const ccf::BspTree& tree, int32_t ni, const Vec3& S, const 
     if (((0 <= d0) != (0 <= d1) || std::fabs(d0) < kEps || std::fabs(d1) < kEps) && tm < best.t) {
         for (const auto& p : n.polys) {
             const Vec3& N = p.normal;
-            if (!(dot(N, D) >= 0)) continue;
+            if (dot(N, D) < 0) continue;  // NaN passes, as in the original
             if (!(-dot(sp, N) >= -kEps)) continue;        // start behind (node point, polygon normal)
-            if (!(-dot(ep, N) < kEps)) continue;          // end in front
+            if (!(-dot(ep, N) <= kEps)) continue;         // end in front (or within 1e-6)
             const Vec3 a = sub(p.v0, S);
             const Vec3& e1 = p.e1;
             const Vec3& e2 = p.e2;
