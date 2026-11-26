@@ -1642,7 +1642,7 @@ camera-space position, +0x58 world `CcMatrixRot` (+0x7c world scale), +0x84 worl
    in `gtDirect3D.dll`), and blending is off. Disc: 203 materials (20,617 triangles) alpha
    texture + mode 3; 34 materials (5,212 triangles) alpha texture + mode 0 (car `*_low` LODs,
    `Gate`, `maxi2`, `tree01`/`staket03`/`veranda02/03` in Country, `stolpe02` in Docks) that the
-   original draws opaque (inferred; verify with an XP screenshot); 3 `bomb_plakat` materials are
+   original draws opaque (confirmed 2026-11-26, see below); 3 `bomb_plakat` materials are
    mode 3 with an opaque texture (sorted, look opaque). Replace the viewer's global alpha test
    with this rule. Vertex alpha is 1.0 on the whole disc, so the blend comes only from texture
    alpha.
@@ -1672,8 +1672,20 @@ camera-space position, +0x58 world `CcMatrixRot` (+0x7c world scale), +0x84 worl
   dynamic-lighting mode).
 - The real cause of the viewer's black roofs (see point 4): check after hiding flag-0 objects
   and enabling culling.
-- Alpha textures on GT_ALPHA 0 materials drawn opaque: confirm on the XP VM (e.g. Country
-  `tree01` mode 0 material, a car's `*_low` LOD).
+- ~~Alpha textures on GT_ALPHA 0 materials drawn opaque~~: **confirmed** (2026-11-26). At run
+  time in the XP VM (Country race, `gtModern` logging the blend mode each alpha texture is
+  first drawn with), the engine submits `staket03` with `GT_ALPHA` 0; every other alpha texture
+  seen (fonts, HUD, portraits, `tree01`, `staket01/02`, `kuliss01`, car wheels) came with mode 3.
+  `gtDirect3D` draws mode 0 with `ALPHABLENDENABLE` off and never sets `ALPHATESTENABLE` (15),
+  `ALPHAREF` (24) or `ALPHAFUNC` (25) (its 32 `SetRenderState` calls use 19 other states), and
+  D3D's default is alpha test off, so the alpha channel has no effect. Visible effect is small:
+  `staket03` is a mostly opaque hedge strip whose transparent top fringe is black underneath; the
+  mode-0 meshes in Country (one `tree01` grid, `staket03`, `veranda02/03`, `house22under`) are
+  100–400 m from every race start, so no screenshot of them was taken. The wooden fence
+  `staket01` (mode 3) shows the grass through its gaps, as expected.
+- Far car LODs (`car_3`/`car_4`, the `*_low` textures, used beyond 40 m): not drawn once in a
+  3-minute Country race with a parked camera (opponents probably never in view beyond 40 m
+  within the 150 m draw distance, `tcfg` `+0x13c`); unverified either way.
 
 ## Lights, projectors and lens flares
 

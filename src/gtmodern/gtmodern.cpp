@@ -67,6 +67,7 @@ class GlTexture : public GtTexture {
   void Bind();
 
   bool hasAlpha_ = false;
+  bool usageLogged_ = false;  // "alpha texture drawn with blend mode n" logged once
   float scaleU_ = 1.0f, scaleV_ = 1.0f;  // original size / padded size
   GLuint gl_ = 0;
   bool dirty_ = true;
@@ -693,6 +694,12 @@ void GlDevice::Begin(const GtMaterialData* m, int zmode, int primitive) {
   }
   texture_ = (primitive == 3 && m) ? static_cast<GlTexture*>(m->texture) : nullptr;
   if (texture_) {
+    // Which blend mode the engine draws textures that have alpha with: mode 0
+    // means the alpha is ignored (gtDirect3D never enables alpha testing).
+    if (texture_->hasAlpha_ && !texture_->usageLogged_) {
+      texture_->usageLogged_ = true;
+      Log("alpha texture %s drawn with blend mode %d\n", texture_->name_, (int)alpha_);
+    }
     glEnable(GL_TEXTURE_2D);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     texture_->Bind();

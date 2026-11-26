@@ -188,6 +188,10 @@ Put `gtModern.dll` next to `Pickup.exe` and start `Pickup.exe -driver gtModern`
 | `GTMODERN_SHOT=30,200` | write those frames as `gtModern-NNNN.tga` (game resolution) |
 | `GTMODERN_CRASHLOG=1` | log faults (code, address, registers, x87 state, stack) |
 
+The log always records, once per texture, the blend mode a texture with an alpha
+channel is first drawn with (`alpha texture <name> drawn with blend mode <n>`), and the
+first small frames drawn over the previous one.
+
 ## Windows XP VM (ground truth)
 
 Run on 2026-11-25 in the XP VM ([vm-ground-truth.md](vm-ground-truth.md)): VMware SVGA
