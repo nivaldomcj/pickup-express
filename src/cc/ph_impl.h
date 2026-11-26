@@ -1201,6 +1201,79 @@ struct Coll {
         }
         return l.hits > 0;
     }
+
+    // 0x1002cdd0 GetCollision(box, all): the box against every poly by
+    // separating axes, as PhOBB::TraceBspNode but compiled differently: the
+    // poly's plane first (area normal n = +0x38; dist n.d with d = v0 -
+    // centre rounded, reach (|n.A0| ex + |n.A1| ey) + |n.A2| ez + 1e-6 with
+    // n.A0 unrounded), then the three box axes (tri_overlaps), then the nine
+    // crosses Aj x edge, whose box reaches use the edges' stored (rounded)
+    // dot products with the axes and whose offset is the rounded n.Aj.
+    // Without `all`: 1 at the first poly that collides. With it: each
+    // colliding poly gets +0x80 and counts in +0x0c; if any did, the others
+    // are deleted. Returns +0x0c > 0.
+    static bool cross_apart(const float* A, const float* E, const float* d, float an, bool plus, float R) {
+        const X cx = X(A[1]) * E[2] - X(A[2]) * E[1];
+        const X cy = X(A[2]) * E[0] - X(A[0]) * E[2];
+        const X cz = X(A[0]) * E[1] - X(A[1]) * E[0];
+        const X pp = (cz * d[2] + cy * d[1]) + cx * d[0];
+        const float q = F(plus ? X(an) + pp : pp - an);
+        if (pp > X(R) && q > R) return true;
+        const float nR = F(Fp::neg(X(R)));
+        return pp < X(nR) && q < nR;
+    }
+    static int list_obb(CollidedPolyList& l, const ObbView& o, bool all) {
+        const float* A[3] = {o.rows, o.rows + 3, o.rows + 6};
+        const float ex = o.ext.x, ey = o.ext.y, ez = o.ext.z;
+        l.hits = 0;
+        for (CollidedPoly* p = l.head; p; p = p->next) {
+            p->hit = false;
+            const float* n = f3(p->area_normal);
+            const float d[3] = {F(X(p->v0.x) - o.center.x), F(X(p->v0.y) - o.center.y), F(X(p->v0.z) - o.center.z)};
+            const X dn = dotr(n, d);
+            const float a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
+            const X a0u = dotr(n, A[0]);
+            const float a0 = F(a0u);
+            const X reach = ((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps;
+            if (dn > reach || dn < Fp::neg(reach)) continue;
+            const float* e1 = f3(p->e1);
+            const float* e12 = f3(p->e12);
+            if (!tri_overlaps(F(dotr(d, A[0])), e1, e12, A[0], ex)) continue;
+            if (!tri_overlaps(F(dotr(d, A[1])), e1, e12, A[1], ey)) continue;
+            if (!tri_overlaps(F(dotr(d, A[2])), e1, e12, A[2], ez)) continue;
+            // the edges' dot products with the axes, as stored
+            const float e1a0 = F(dotr(e1, A[0])), e12a0 = F(dotr(e12, A[0]));
+            const float e1a1 = F(dotr(e1, A[1])), e12a1 = F(dotr(e12, A[1]));
+            const float e1a2 = F(dotr(e1, A[2])), e12a2 = F(dotr(e12, A[2]));
+            const float e2[3] = {F(X(e12[0]) - e1[0]), F(X(e12[1]) - e1[1]), F(X(e12[2]) - e1[2])};
+            auto e2dot = [&](const float* a) { return (X(e2[0]) * a[0] + X(a[2]) * e2[2]) + X(a[1]) * e2[1]; };
+            auto R = [](X u, float eu, X w, float ew) { return F((u * eu + w * ew) + kEps); };
+            // A0 x (e1, e12, e2)
+            if (cross_apart(A[0], e1, d, a0, true, R(fabsx(X(e1a1)), ez, fabsx(X(e1a2)), ey))) continue;
+            if (cross_apart(A[0], e12, d, a0, false, R(fabsx(X(e12a1)), ez, fabsx(X(e12a2)), ey))) continue;
+            const float e2a1 = F(e2dot(A[1])), e2a2 = F(fabsx(e2dot(A[2])));
+            if (cross_apart(A[0], e2, d, a0, false, R(fabsx(X(e2a1)), ez, X(e2a2), ey))) continue;
+            // A1 x (e1, e12, e2)
+            if (cross_apart(A[1], e1, d, a1, true, R(fabsx(X(e1a0)), ez, fabsx(X(e1a2)), ex))) continue;
+            if (cross_apart(A[1], e12, d, a1, false, R(fabsx(X(e12a0)), ez, fabsx(X(e12a2)), ex))) continue;
+            const X e2a0u = fabsx(e2dot(A[0]));
+            const float e2a0 = F(e2a0u);
+            if (cross_apart(A[1], e2, d, a1, false, R(e2a0u, ez, X(e2a2), ex))) continue;
+            // A2 x (e1, e12, e2)
+            if (cross_apart(A[2], e1, d, a2, true, R(fabsx(X(e1a1)), ex, fabsx(X(e1a0)), ey))) continue;
+            if (cross_apart(A[2], e12, d, a2, false, R(fabsx(X(e12a1)), ex, fabsx(X(e12a0)), ey))) continue;
+            if (cross_apart(A[2], e2, d, a2, false, R(fabsx(X(e2a1)), ex, X(e2a0), ey))) continue;
+            if (!all) return 1;
+            p->hit = true;
+            ++l.hits;
+        }
+        if (all && l.hits)
+            for (CollidedPoly *p = l.head, *next; p; p = next) {
+                next = p->next;
+                if (!p->hit) vdelete(p);
+            }
+        return l.hits > 0;
+    }
 };
 
 }  // namespace pux::cc

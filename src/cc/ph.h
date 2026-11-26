@@ -149,6 +149,7 @@ public:
     PhCollidedPoly* GetNextPoly(PhCollidedPoly* p);  // the head when p = 0
     CcCoord3d GetAvgNormal();  // normalised sum of the polys' normals
     bool GetCollision(CcCoord3d& a, CcCoord3d& b);  // nearest poly the segment a-b enters
+    int GetCollision(PhOBB& b, bool all);  // polys the box touches (all: keep only those)
     int GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v);  // per poly plane: distance to free the box along v
 
     PhCollidedPoly* head;      // +0x04

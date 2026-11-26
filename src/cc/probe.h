@@ -132,6 +132,7 @@
     X(PolyListNextPoly, "PhCollidedPolyList::GetNextPoly")                                                        \
     X(PolyListAvgNormal, "PhCollidedPolyList::GetAvgNormal")                                                      \
     X(PolyListSegment, "PhCollidedPolyList::GetCollision(a, b)")                                                  \
+    X(PolyListObb, "PhCollidedPolyList::GetCollision(PhOBB&, bool)")                                              \
     X(PolyListPlaneFree, "PhCollidedPolyList::GetPlaneCollisionAndFree")                                          \
     X(PolyCtor, "PhCollidedPoly::PhCollidedPoly")                                                                 \
     X(PolyCtorList, "PhCollidedPoly::PhCollidedPoly(list)")                                                       \

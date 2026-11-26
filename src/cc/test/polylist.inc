@@ -7,12 +7,14 @@
 // and records the result, every list word after the links and every poly's
 // words +0x10..+0x88; the list is then freed.
 
-enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_COUNT };
+enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_OBB, Q_COUNT };
 static const char* const kListLabels[Q_COUNT] = {"PhCollidedPolyList::GetCollision(a, b)",
-                                                  "PhCollidedPolyList::GetPlaneCollisionAndFree"};
+                                                  "PhCollidedPolyList::GetPlaneCollisionAndFree",
+                                                  "PhCollidedPolyList::GetCollision(PhOBB&, bool)"};
 static const char* const kListNames[Q_COUNT] = {
     "?GetCollision@PhCollidedPolyList@@QAE_NAAVCcCoord3d@@0@Z",
-    "?GetPlaneCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@AAVCcCoord3d@@@Z"};
+    "?GetPlaneCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@AAVCcCoord3d@@@Z",
+    "?GetCollision@PhCollidedPolyList@@QAEHAAVPhOBB@@_N@Z"};
 
 static const int kListPolys = 48;
 struct ListCase {
@@ -21,6 +23,7 @@ struct ListCase {
     u32 list[0x48 / 4];              // words 3.. used
     u32 box[27];
     CcCoord3d a, b, v;
+    int flag;
 };
 
 static void cross3(const double* u, const double* w, double* r) {
@@ -62,6 +65,7 @@ static void gen_tri(u32* w, const double* c, double size) {
 
 static void gen_list_case(ListOp op, ListCase& lc) {
     for (u32& x : lc.list) x = rnd();
+    lc.flag = rnd() & 1;
     lc.n = (int)(rnd() % 10 == 0 ? rnd() % 3 : rnd() % kListPolys);
     if (op == Q_SEGMENT) {
         lc.a = {uniform(-20, 20), uniform(-20, 20), uniform(-20, 20)};
@@ -82,8 +86,27 @@ static void gen_list_case(ListOp op, ListCase& lc) {
         ObbView& o = *reinterpret_cast<ObbView*>(lc.box);
         o.center = {uniform(-20, 20), uniform(-20, 20), uniform(-20, 20)};
         const double r = obb_reach(o);
+        // Half diagonal in world units (the axes carry the scale).
+        double hd = 0;
+        for (int k = 0; k < 3; ++k) {
+            const float* m = o.rows + 3 * k;
+            const double e = (&o.ext.x)[k];
+            hd += e * e * ((double)m[0] * m[0] + (double)m[1] * m[1] + (double)m[2] * m[2]);
+        }
+        hd = __builtin_sqrt(hd);
         for (int i = 0; i < lc.n; ++i) {
-            const CcCoord3d p = around(o.center, r * 0.8);
+            if (op == Q_OBB && rnd() % 4) {
+                // grazing: a small triangle around a point near the box's
+                // surface (a face centre pushed out or in a little)
+                const int k = (int)(rnd() % 3);
+                const float* m = o.rows + 3 * k;
+                const double sgn = (rnd() & 1) ? 1 : -1, f = (&o.ext.x)[k] * (0.9 + 0.25 * unit());
+                double c[3] = {o.center.x + sgn * f * m[0], o.center.y + sgn * f * m[1], o.center.z + sgn * f * m[2]};
+                for (int j = 0; j < 3; ++j) c[j] += (unit() - 0.5) * hd * 0.5;
+                gen_tri(lc.poly[i], c, 0.05 + hd * unit());
+                continue;
+            }
+            const CcCoord3d p = around(o.center, r * (rnd() % 3 ? 0.8 : 2.0));
             const double c[3] = {p.x, p.y, p.z};
             gen_tri(lc.poly[i], c, 0.3 + 4 * unit());
         }
@@ -121,13 +144,17 @@ static int list_run(int d, const void* fn, ListOp op, const ListCase& lc, u32* o
         if (op == Q_SEGMENT) {
             const u32 args[2] = {(u32)&a, (u32)&b};
             ret = call_thiscall(fn, l, args, 2, nullptr) & 0xff;
-        } else {
+        } else if (op == Q_PLANE_FREE) {
             const u32 args[2] = {(u32)box, (u32)&v};
+            ret = call_thiscall(fn, l, args, 2, nullptr);
+        } else {
+            const u32 args[2] = {(u32)box, (u32)lc.flag};
             ret = call_thiscall(fn, l, args, 2, nullptr);
         }
     } else {
         if (op == Q_SEGMENT) ret = CL::list_segment(*l, a, b);
-        else ret = (u32)CL::list_plane_free(*l, *reinterpret_cast<ObbView*>(box), v);
+        else if (op == Q_PLANE_FREE) ret = (u32)CL::list_plane_free(*l, *reinterpret_cast<ObbView*>(box), v);
+        else ret = (u32)CL::list_obb(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0);
     }
     int k = 0;
     out[k++] = ret;
@@ -135,7 +162,7 @@ static int list_run(int d, const void* fn, ListOp op, const ListCase& lc, u32* o
     for (int i = 3; i < 0x48 / 4; ++i) out[k++] = ((u32*)l)[i];
     for (CollidedPoly* p = l->head; p && k < 4000; p = p->next)
         for (int i = 4; i < 0x8c / 4; ++i) out[k++] = ((u32*)p)[i];
-    if (op == Q_PLANE_FREE) out[k++] = box[0] == lc.box[0] && !memcmp(box + 1, lc.box + 1, 26 * 4);
+    if (op != Q_SEGMENT) out[k++] = box[0] == lc.box[0] && !memcmp(box + 1, lc.box + 1, 26 * 4);
     vdelete(l);
     for (int i = 0; i < k; ++i) out[i] = norm_pool(out[i]);
     return k;
