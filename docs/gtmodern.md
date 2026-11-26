@@ -6,10 +6,13 @@ DirectX 7. Wine is not a target (decided 2026-11-25: it would only show how the 
 behaves in Wine, and the end goal is a native port). Interface: [renderer-plugin.md](renderer-plugin.md). Code:
 `src/gtmodern/`.
 
-Status (2026-11-25): builds, matches the original plugin's ABI slot for slot, and
-**runs the game on Windows XP** (the ground-truth VM, VMware's OpenGL driver): menus,
-a full race, the pause overlay, quitting, with no GL errors and frames that match
-`gtDirect3D` (see [Windows XP VM](#windows-xp-vm-ground-truth)). Under Wine on this
+Status (2026-11-26): builds, matches the original plugin's ABI slot for slot, and
+**runs the game on Windows XP** (the ground-truth VM, VMware's OpenGL driver) and on
+**Windows 11 with a real GPU** (Intel UHD, 165 Hz): menus, races, pause, Alt+Enter,
+quitting, fullscreen and windowed. The main menu is pixel-identical to `gtDirect3D` on
+XP and differs in 34 pixels by 1 level on the Intel GPU (see
+[Windows XP VM](#windows-xp-vm-ground-truth) and
+[Testing on a real Windows PC](#testing-on-a-real-windows-pc)). Under Wine on this
 Mac the game crashes while loading, with the original renderers too (see
 [Wine on macOS](#wine-on-macos-apple-silicon)); not pursued, since the end goal is a
 native port.
@@ -277,6 +280,29 @@ Laptop GPU (Optimus); the game ran on the Intel GPU ("Intel(R) UHD Graphics", Op
   before loading the town, which showed black before the previous-frame change. Where
   exactly the flicker happens is still to be confirmed in round 2.
 
+### Round 2 results (2026-11-26)
+
+- First key press works in fullscreen (a barely noticeable delay) and windowed; the log
+  shows the window in the foreground at `SetMode` and in frames 1–3.
+- No loading flicker. The log shows the empty frame at each race start
+  (`frame 4555 draws over the previous frame: 0 batches`), now showing the previous
+  picture instead of black.
+- vsync works at 165 Hz; no cap engaged.
+- Alt+Enter toggles fullscreen ↔ windowed in both gtModern runs (`SetMode … windowed`,
+  then `fullscreen`, window back in front each time).
+- `gtDirect3D -windowed`: first key press also fine, Alt+Enter works.
+
+**Display scaling.** The laptop runs at 125% (120 DPI). `Pickup.exe` is not DPI-aware,
+so Windows gives it a 1536×864 virtual desktop and stretches its window: windowed mode
+chose ×1 (×2 = 1280×960 does not fit 864 lines) and is shown at about 800×600; the
+fullscreen picture is drawn at 1536×864 and stretched to 1920×1080 by the compositor.
+Correct but softer than it could be. Untested fix without registry changes: start the
+game with `set __COMPAT_LAYER=HighDpiAware` (the per-launch form of the "high DPI
+scaling override" compatibility setting), so the window is created DPI-aware and the
+plugin scales to the real resolution itself. (The plugin can't change it: the game
+creates its window before loading the plugin, and a window's DPI awareness is fixed
+when it is created.)
+
 ## Wine on macOS (Apple Silicon)
 
 Setup: Homebrew `wine-stable` 11.0 (new WoW64 mode, 32-bit code through Rosetta 2),
@@ -322,9 +348,10 @@ above). Kept as a record of what was tried.
 
 ## Open
 
-- Windows 11 round 2: first key press, the fullscreen flicker, and `gtDirect3D`
-  windowed for comparison. A race frame can't be compared pixel by pixel: opponents
-  and start positions are random.
+- Display scaling above 100%: try `__COMPAT_LAYER=HighDpiAware` (see Round 2 results).
+- A race frame can't be compared pixel by pixel (opponents and start positions are
+  random); compared by eye only.
+- An NVIDIA run (the laptop's RTX 3060 was not used: Windows picked the Intel GPU).
 - The Wine/Rosetta crash above: not pursued (a Wine/Rosetta matter, and the end goal
   is a native port).
 - `CreateTexture` (`$Internal` textures): written from the D3D code, never seen called.
