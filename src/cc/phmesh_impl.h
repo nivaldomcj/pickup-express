@@ -8,7 +8,7 @@
 //   MeshEdge* new_edge()        same for PhEdge (vftable, next = 0)
 //   MeshPoly* new_mesh_poly()   same for PhPoly (vftable, next = 0)
 //   MeshView* new_mesh()        global operator new + PhMesh::PhMesh
-//   void mesh_note(int what)    test coverage: which kind of contact won (no-op in the DLL)
+//   void mesh_note(int what)    test coverage: which contact won / which axis separated (no-op in the DLL)
 #pragma once
 
 #include "ph_impl.h"
@@ -315,6 +315,385 @@ struct MeshColl {
     static bool in_reach(const CcCoord3d& l, X R) {
         const X d2 = (X(l.z) * l.z + X(l.y) * l.y) + X(l.x) * l.x;
         return R * R > d2;
+    }
+
+    // ---- box queries ------------------------------------------------------
+
+    // Test coverage: which axis separated (base + 0: plane, 1-3: box axes,
+    // 4-12: crosses U0 x E1 .. U2 x E3), base + 13: overlap.
+    static bool sep_note(bool sep, int id) {
+        if (sep) Env::mesh_note(id);
+        return sep;
+    }
+
+    // The box of a CcSRT: centre t, half axes the rows (rotation x scale x
+    // half extent), here in mesh space: centre c, unit axes U, half lengths L.
+    struct Box {
+        CcCoord3d c;
+        float U[3][3];
+        float L[3];
+    };
+
+    // 0x100200e0: a x b, each component rounded.
+    static void cross(const float* a, const float* b, float* r) {
+        const float x = F(X(a[1]) * b[2] - X(b[1]) * a[2]);
+        const float y = F(X(b[0]) * a[2] - X(a[0]) * b[2]);
+        const float z = F(X(b[1]) * a[0] - X(a[1]) * b[0]);
+        r[0] = x, r[1] = y, r[2] = z;
+    }
+
+    // Separated along an axis: every projection beyond +R, or every one
+    // beyond -R (strictly; NaN never separates).
+    static bool beyond3(X a, X b, X c, float R) {
+        if (a > X(R) && b > X(R) && c > X(R)) return true;
+        const float nR = -R;
+        return a < X(nR) && b < X(nR) && c < X(nR);
+    }
+    static bool beyond2(X a, X b, float R) {
+        if (a > X(R) && b > X(R)) return true;
+        const float nR = -R;
+        return a < X(nR) && b < X(nR);
+    }
+
+    // The axes from the SRT's rows: unrounded z of the first two rows, the
+    // lengths stored, then each row divided by its length.
+    static void box_normalize(Box& B, const float* A0, X a0z, const float* A1, X a1z, const float* A2) {
+        const X inv0 = X(1.0f) / B.L[0];
+        B.U[0][0] = F(X(A0[0]) * inv0), B.U[0][1] = F(X(A0[1]) * inv0), B.U[0][2] = F(a0z * inv0);
+        const X inv1 = X(1.0f) / B.L[1];
+        B.U[1][0] = F(X(A1[0]) * inv1), B.U[1][1] = F(X(A1[1]) * inv1), B.U[1][2] = F(a1z * inv1);
+        const X inv2 = X(1.0f) / B.L[2];
+        B.U[2][0] = F(X(A2[0]) * inv2), B.U[2][1] = F(X(A2[1]) * inv2), B.U[2][2] = F(X(A2[2]) * inv2);
+    }
+
+    // 0x1002a350's setup: false when the box's bounding sphere (radius |rows|)
+    // misses the mesh's (strictly; NaN goes on).
+    static bool box_setup_test(MeshView& m, const CcSRT& s, Box& B) {
+        refresh(m);
+        to_mesh(m, X(s.t.x) - m.pos.x, X(s.t.y) - m.pos.y, X(s.t.z) - m.pos.z, B.c);
+        const CcCoord3d& c = B.c;
+        const X D = Fp::sqrt((X(c.z) * c.z + X(c.y) * c.y) + X(c.x) * c.x);
+        const float* r = s.m;
+        const X S0 = (X(r[0]) * r[0] + X(r[1]) * r[1]) + X(r[2]) * r[2];
+        const X S2 = (X(r[6]) * r[6] + X(r[7]) * r[7]) + X(r[8]) * r[8];
+        const X S1 = (X(r[3]) * r[3] + X(r[4]) * r[4]) + X(r[5]) * r[5];
+        if (Fp::sqrt((S0 + S2) + S1) + m.radius < D) return false;
+        const float* M = m.rot;
+        const float k = m.inv_scale2;
+        float A[3][3];
+        X az[2];
+        for (int i = 0; i < 3; ++i) {
+            const float* v = r + 3 * i;
+            A[i][0] = F(((X(v[2]) * M[2] + X(v[1]) * M[1]) + X(v[0]) * M[0]) * k);
+            A[i][1] = F(((X(v[0]) * M[3] + X(v[2]) * M[5]) + X(v[1]) * M[4]) * k);
+            const X z = ((X(v[1]) * M[7] + X(v[0]) * M[6]) + X(v[2]) * M[8]) * k;
+            if (i < 2) az[i] = z;
+            else A[2][2] = F(z);
+        }
+        B.L[0] = F(Fp::sqrt((az[0] * az[0] + X(A[0][1]) * A[0][1]) + X(A[0][0]) * A[0][0]));
+        B.L[1] = F(Fp::sqrt((az[1] * az[1] + X(A[1][1]) * A[1][1]) + X(A[1][0]) * A[1][0]));
+        B.L[2] = F(Fp::sqrt((X(A[2][2]) * A[2][2] + X(A[2][1]) * A[2][1]) + X(A[2][0]) * A[2][0]));
+        box_normalize(B, A[0], az[0], A[1], az[1], A[2]);
+        return true;
+    }
+
+    // 0x1002b410's setup: the same, compiled with other sum orders.
+    static bool box_setup_list(MeshView& m, const CcSRT& s, Box& B) {
+        refresh(m);
+        to_mesh(m, X(s.t.x) - m.pos.x, X(s.t.y) - m.pos.y, X(s.t.z) - m.pos.z, B.c);
+        const CcCoord3d& c = B.c;
+        const X D = Fp::sqrt((X(c.x) * c.x + X(c.z) * c.z) + X(c.y) * c.y);
+        const float* r = s.m;
+        const X S1 = (X(r[3]) * r[3] + X(r[4]) * r[4]) + X(r[5]) * r[5];
+        const X S0 = (X(r[0]) * r[0] + X(r[1]) * r[1]) + X(r[2]) * r[2];
+        const X S2 = (X(r[6]) * r[6] + X(r[7]) * r[7]) + X(r[8]) * r[8];
+        if (Fp::sqrt((S1 + S0) + S2) + m.radius < D) return false;
+        const float* M = m.rot;
+        const float k = m.inv_scale2;
+        float A[3][3];
+        X az[2];
+        for (int i = 0; i < 3; ++i) {
+            const float* v = r + 3 * i;
+            A[i][0] = F(((X(v[2]) * M[2] + X(v[1]) * M[1]) + X(v[0]) * M[0]) * k);
+            A[i][1] = F(((X(v[2]) * M[5] + X(v[1]) * M[4]) + X(v[0]) * M[3]) * k);
+            const X z = ((X(v[2]) * M[8] + X(v[1]) * M[7]) + X(v[0]) * M[6]) * k;
+            if (i < 2) az[i] = z;
+            else A[2][2] = F(z);
+        }
+        B.L[0] = F(Fp::sqrt((X(A[0][0]) * A[0][0] + az[0] * az[0]) + X(A[0][1]) * A[0][1]));
+        B.L[1] = F(Fp::sqrt((X(A[1][0]) * A[1][0] + az[1] * az[1]) + X(A[1][1]) * A[1][1]));
+        B.L[2] = F(Fp::sqrt((X(A[2][0]) * A[2][0] + X(A[2][2]) * A[2][2]) + X(A[2][1]) * A[2][1]));
+        box_normalize(B, A[0], az[0], A[1], az[1], A[2]);
+        return true;
+    }
+
+    // A poly's corners relative to the box: D = p0 - c, E1 = p1 - p0,
+    // E2 = p2 - p0 and N = E1 x E2, all rounded.
+    struct Tri {
+        float D[3], E1[3], E2[3], N[3];
+    };
+    static void tri(const MeshPoly& q, const Box& B, Tri& T) {
+        const CcCoord3d &P0 = q.p[0]->p, &P1 = q.p[1]->p, &P2 = q.p[2]->p;
+        T.D[0] = F(X(P0.x) - B.c.x), T.D[1] = F(X(P0.y) - B.c.y), T.D[2] = F(X(P0.z) - B.c.z);
+        T.E1[0] = F(X(P1.x) - P0.x), T.E1[1] = F(X(P1.y) - P0.y), T.E1[2] = F(X(P1.z) - P0.z);
+        T.E2[0] = F(X(P2.x) - P0.x), T.E2[1] = F(X(P2.y) - P0.y), T.E2[2] = F(X(P2.z) - P0.z);
+        const float *a = T.E1, *b = T.E2;
+        T.N[0] = F(X(b[2]) * a[1] - X(b[1]) * a[2]);
+        T.N[1] = F(X(b[0]) * a[2] - X(b[2]) * a[0]);
+        T.N[2] = F(X(b[1]) * a[0] - X(b[0]) * a[1]);
+    }
+    // u x v unrounded (the inline crosses).
+    static void cross_x(const float* u, const float* v, X* r) {
+        r[0] = X(u[1]) * v[2] - X(u[2]) * v[1];
+        r[1] = X(u[2]) * v[0] - X(v[2]) * u[0];
+        r[2] = X(v[1]) * u[0] - X(u[1]) * v[0];
+    }
+    static X dot_x(const X* c, const float* d) { return (c[2] * d[2] + c[1] * d[1]) + c[0] * d[0]; }
+
+    // 0x1002a350 PhMesh::GetCollision(CcSRT& box): whether the box overlaps a
+    // poly, by the 13 separating axes (the poly's normal, the box axes, the
+    // box axes crossed with the edges E1, E2, E3 = E2 - E1); 1 at the first.
+    static int mesh_box(MeshView& m, const CcSRT& s) {
+        Box B;
+        if (!box_setup_test(m, s, B)) return 0;
+        const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
+        const float L0 = B.L[0], L1 = B.L[1], L2 = B.L[2];
+        for (MeshPoly* q = m.polys; q; q = q->next) {
+            Tri T;
+            tri(*q, B, T);
+            const float *D = T.D, *E1 = T.E1, *E2 = T.E2, *N = T.N;
+            // the plane
+            const X dist = (X(N[2]) * D[2] + X(N[1]) * D[1]) + X(N[0]) * D[0];
+            const float nU0 = F((X(N[0]) * U0[0] + X(U0[2]) * N[2]) + X(U0[1]) * N[1]);
+            const X nU2 = (X(N[0]) * U2[0] + X(U2[2]) * N[2]) + X(U2[1]) * N[1];
+            const X nU1 = (X(N[0]) * U1[0] + X(U1[2]) * N[2]) + X(U1[1]) * N[1];
+            const X R = (fabsx(nU2) * L2 + fabsx(nU1) * L1) + fabsx(X(nU0)) * L0;
+            if (sep_note(dist > R || dist < Fp::neg(R), 4)) continue;
+            // box axis 0
+            const X p0 = (X(D[0]) * U0[0] + X(U0[2]) * D[2]) + X(U0[1]) * D[1];
+            const X e1u0 = (X(E1[0]) * U0[0] + X(U0[2]) * E1[2]) + X(U0[1]) * E1[1];
+            const float e1u0f = F(e1u0);
+            const float a1 = F(e1u0 + p0);
+            const X e2u0 = (X(E2[0]) * U0[0] + X(U0[2]) * E2[2]) + X(U0[1]) * E2[1];
+            if (sep_note(beyond3(p0, X(a1), X(F(e2u0 + p0)), L0), 5)) continue;
+            // box axis 1
+            const X q0 = (X(D[0]) * U1[0] + X(U1[2]) * D[2]) + X(U1[1]) * D[1];
+            const X e1u1 = (X(E1[0]) * U1[0] + X(U1[2]) * E1[2]) + X(U1[1]) * E1[1];
+            const float e1u1f = F(e1u1);
+            const float b1 = F(e1u1 + q0);
+            const float y1 = F(X(U1[1]) * E2[1]), z1 = F(X(U1[2]) * E2[2]);
+            const X x1 = X(E2[0]) * U1[0];
+            const float x1f = F(x1);
+            if (sep_note(beyond3(q0, X(b1), X(F(((x1 + z1) + y1) + q0)), L1), 6)) continue;
+            // box axis 2
+            const X r0 = (X(D[0]) * U2[0] + X(U2[2]) * D[2]) + X(U2[1]) * D[1];
+            const X e1u2 = (X(E1[0]) * U2[0] + X(U2[2]) * E1[2]) + X(U2[1]) * E1[1];
+            const float e1u2f = F(e1u2);
+            const float c1 = F(e1u2 + r0);
+            const float y2 = F(X(U2[1]) * E2[1]), z2 = F(X(U2[2]) * E2[2]);
+            const X x2 = X(E2[0]) * U2[0];
+            const float x2f = F(x2);
+            if (sep_note(beyond3(r0, X(c1), X(F(((x2 + z2) + y2) + r0)), L2), 7)) continue;
+            // U0 x E1, U0 x E2, U0 x E3: projections q (v0) and q -/+ nU0
+            const float ae1u2 = F(fabsx(X(e1u2f)));
+            X cr[3];
+            {
+                const float R1 = F(fabsx(X(e1u1f)) * L2 + X(ae1u2) * L1);
+                cross_x(U0, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(X(nU0) + qq)), R1), 8)) continue;
+            }
+            {
+                const float R2 = F(fabsx((X(x1f) + z1) + y1) * L2 + fabsx((X(x2f) + z2) + y2) * L1);
+                cross_x(U0, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R2), 9)) continue;
+            }
+            const float E3[3] = {F(X(E2[0]) - E1[0]), F(X(E2[1]) - E1[1]), F(X(E2[2]) - E1[2])};
+            {
+                const X a = fabsx((X(E3[0]) * U1[0] + X(U1[2]) * E3[2]) + X(U1[1]) * E3[1]) * L2;
+                const float R3 = F(a + fabsx((X(E3[0]) * U2[0] + X(U2[2]) * E3[2]) + X(U2[1]) * E3[1]) * L1);
+                cross_x(U0, E3, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R3), 10)) continue;
+            }
+            // U1 x E1 (stored components), then U1 x E2, U1 x E3 and U2 x E*
+            // through the helpers 0x100200e0 (cross) and 0x10005230 (dot).
+            {
+                const float R4 = F(fabsx(X(e1u0f)) * L2 + X(ae1u2) * L0);
+                const float C[3] = {F(X(U1[1]) * E1[2] - X(U1[2]) * E1[1]), F(X(U1[2]) * E1[0] - X(E1[2]) * U1[0]),
+                                    F(X(E1[1]) * U1[0] - X(U1[1]) * E1[0])};
+                const float qf = F(CL::dot(C, D));
+                if (sep_note(beyond2(X(qf), CL::dot(U1, N) + qf, R4), 11)) continue;
+            }
+            const float* const E[3] = {E1, E2, E3};
+            bool sep = false;
+            for (int j = 1; j < 3 && !sep; ++j) {  // U1 x E2, U1 x E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L2);
+                const float R = F(fabsx(CL::dot(U2, E[j])) * L0 + a);
+                float C[3];
+                cross(U1, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                sep = sep_note(beyond2(X(qf), X(qf) - CL::dot(U1, N), R), 11 + j);
+            }
+            for (int j = 0; j < 3 && !sep; ++j) {  // U2 x E1, E2, E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L1);
+                const float R = F(fabsx(CL::dot(U1, E[j])) * L0 + a);
+                float C[3];
+                cross(U2, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                const X n = CL::dot(U2, N);
+                sep = sep_note(beyond2(X(qf), j == 0 ? n + qf : X(qf) - n, R), 14 + j);
+            }
+            if (!sep) return Env::mesh_note(17), 1;
+        }
+        return 0;
+    }
+
+    // 0x1002c7e0: a mesh point to world space, M^T v + translation.
+    static void point_to_world(float* v, const float* srt) {
+        const X y = (X(srt[7]) * v[2] + X(srt[1]) * v[0]) + X(srt[4]) * v[1];
+        const X z = (X(srt[8]) * v[2] + X(srt[2]) * v[0]) + X(srt[5]) * v[1];
+        const X x = (X(srt[6]) * v[2] + X(srt[3]) * v[1]) + X(srt[0]) * v[0];
+        v[0] = F(x + srt[11]), v[1] = F(y + srt[12]), v[2] = F(z + srt[13]);
+    }
+
+    // 0x1002b410 PhMesh::GetCollisionList(CcSRT& box, list): the same 13 axes
+    // (compiled with other roundings: the box axes' products with E1 and E2
+    // stored, the U0 and U1 crosses inline, the U2 ones through the
+    // helpers), and every overlapping poly is added to the list in world
+    // space, as the BSP walks do: v0, e1, e2, e1 x e2, the normal rotated and
+    // normalised, and u, v rotated (+0x50, +0x5c). The list's poly pointer
+    // (+0x10) stays 0.
+    static void mesh_box_list(MeshView& m, const CcSRT& s, CollidedPolyList* list) {
+        Box B;
+        if (!box_setup_list(m, s, B)) return;
+        const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
+        const float L0 = B.L[0], L1 = B.L[1], L2 = B.L[2];
+        for (MeshPoly* q = m.polys; q; q = q->next) {
+            Tri T;
+            tri(*q, B, T);
+            const float *D = T.D, *E1 = T.E1, *E2 = T.E2, *N = T.N;
+            // the plane; the products for N . U1 and N . U0 stored
+            const X dist = (X(N[2]) * D[2] + X(N[1]) * D[1]) + X(N[0]) * D[0];
+            const float t0 = F(X(N[0]) * U1[0]), t1 = F(X(U1[2]) * N[2]), t2 = F(X(U1[1]) * N[1]);
+            const float t3 = F(X(N[0]) * U0[0]), t4 = F(X(U0[2]) * N[2]), t5 = F(X(U0[1]) * N[1]);
+            const X nU2 = (X(U2[2]) * N[2] + X(U2[1]) * N[1]) + X(N[0]) * U2[0];
+            const X R = (fabsx(nU2) * L2 + fabsx((X(t2) + t1) + t0) * L1) + fabsx((X(t5) + t4) + t3) * L0;
+            if (sep_note(dist > R || dist < Fp::neg(R), 18)) continue;
+            // box axes: E1 . U summed (x + y) + z, E2 . U (x + z) + y, products stored
+            float ex[3][2], ey[3][2], ez[3][2];  // [axis][E1, E2]
+            const float* const U[3] = {U0, U1, U2};
+            const float Ls[3] = {L0, L1, L2};
+            bool sep = false;
+            for (int i = 0; i < 3 && !sep; ++i) {
+                const float* u = U[i];
+                const X p0 = (X(u[2]) * D[2] + X(u[1]) * D[1]) + X(D[0]) * u[0];
+                ez[i][0] = F(X(u[2]) * E1[2]), ey[i][0] = F(X(u[1]) * E1[1]);
+                const X x1 = X(E1[0]) * u[0];
+                ex[i][0] = F(x1);
+                const float a1 = F(((x1 + ey[i][0]) + ez[i][0]) + p0);
+                ey[i][1] = F(X(u[1]) * E2[1]), ez[i][1] = F(X(u[2]) * E2[2]);
+                const X x2 = X(E2[0]) * u[0];
+                ex[i][1] = F(x2);
+                sep = sep_note(beyond3(p0, X(a1), X(F(((x2 + ez[i][1]) + ey[i][1]) + p0)), Ls[i]), 19 + i);
+            }
+            if (sep) continue;
+            auto e1u = [&](int i) { return (X(ex[i][0]) + ey[i][0]) + ez[i][0]; };
+            auto e2u = [&](int i) { return (X(ex[i][1]) + ez[i][1]) + ey[i][1]; };
+            const float ae1u2 = F(fabsx(e1u(2))), ae2u2 = F(fabsx(e2u(2)));
+            X cr[3];
+            // U0 x E1, E2, E3
+            const X nU0 = (X(t5) + t4) + t3;
+            const float nU0f = F(nU0);
+            {
+                const float R1 = F(fabsx(e1u(1)) * L2 + X(ae1u2) * L1);
+                cross_x(U0, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(nU0 + qq)), R1), 22)) continue;
+            }
+            {
+                const float R2 = F(fabsx(e2u(1)) * L2 + X(ae2u2) * L1);
+                cross_x(U0, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0f)), R2), 23)) continue;
+            }
+            const float E3[3] = {F(X(E2[0]) - E1[0]), F(X(E2[1]) - E1[1]), F(X(E2[2]) - E1[2])};
+            const float ae3u2 = F(fabsx((X(U2[2]) * E3[2] + X(U2[1]) * E3[1]) + X(E3[0]) * U2[0]));
+            {
+                const float R3 = F(fabsx((X(U1[2]) * E3[2] + X(U1[1]) * E3[1]) + X(E3[0]) * U1[0]) * L2 + X(ae3u2) * L1);
+                cross_x(U0, E3, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0f)), R3), 24)) continue;
+            }
+            // U1 x E1, E2 inline; U1 x E3 through the helpers
+            const X nU1 = (X(t2) + t1) + t0;
+            const float nU1f = F(nU1);
+            {
+                const float R4 = F(fabsx(e1u(0)) * L2 + X(ae1u2) * L0);
+                cross_x(U1, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(nU1 + qq)), R4), 25)) continue;
+            }
+            {
+                const float R5 = F(fabsx(e2u(0)) * L2 + X(ae2u2) * L0);
+                cross_x(U1, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU1f)), R5), 26)) continue;
+            }
+            {
+                const float R6 = F(fabsx((X(U0[2]) * E3[2] + X(U0[1]) * E3[1]) + X(E3[0]) * U0[0]) * L2 + X(ae3u2) * L0);
+                float C[3];
+                cross(U1, E3, C);
+                const float qf = F(CL::dot(C, D));
+                if (sep_note(beyond2(X(qf), X(qf) - CL::dot(U1, N), R6), 27)) continue;
+            }
+            const float* const E[3] = {E1, E2, E3};
+            for (int j = 0; j < 3 && !sep; ++j) {  // U2 x E1, E2, E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L1);
+                const float R = F(fabsx(CL::dot(U1, E[j])) * L0 + a);
+                float C[3];
+                cross(U2, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                const X n = CL::dot(U2, N);
+                sep = sep_note(beyond2(X(qf), j == 0 ? n + qf : X(qf) - n, R), 28 + j);
+            }
+            if (sep) continue;
+            // the poly, in world space
+            Env::mesh_note(31);
+            CollidedPoly* cp = Env::new_poly(list);
+            float V[3][3];
+            for (int j = 0; j < 3; ++j) mov96(V[j], &q->p[j]->p), point_to_world(V[j], m.rot);
+            float* w = reinterpret_cast<float*>(cp);
+            mov96(w + 5, V[0]);  // +0x14
+            for (int k = 0; k < 3; ++k) w[8 + k] = F(X(V[1][k]) - V[0][k]);   // +0x20
+            for (int k = 0; k < 3; ++k) w[11 + k] = F(X(V[2][k]) - V[0][k]);  // +0x2c
+            cross(w + 8, w + 11, w + 14);                                       // +0x38
+            mov96(w + 17, &q->normal);                                          // +0x44
+            CL::rotate_t(w + 17, m.rot);
+            CL::normalize_xyz(w + 17);
+            mov96(w + 20, &q->u);  // +0x50
+            mov96(w + 23, &q->v);  // +0x5c
+            CL::rotate_t(w + 20, m.rot);
+            CL::rotate_t(w + 23, m.rot);
+        }
+    }
+
+    // 0x1002b3d0 PhWorld::GetCollision(CcSRT&): 1 at the first mesh the box overlaps.
+    static int world_box(WorldView& w, const CcSRT& s) {
+        for (MeshView* m = w.meshes; m; m = m->next)
+            if (mesh_box(*m, s)) return 1;
+        return 0;
+    }
+
+    // 0x1002c840 PhWorld::GetCollisionList(CcSRT&): a new list with every
+    // mesh's overlapping polys; deleted (and 0 returned) if it stays empty.
+    static CollidedPolyList* world_box_list(WorldView& w, const CcSRT& s) {
+        CollidedPolyList* l = Env::new_poly_list();
+        for (MeshView* m = w.meshes; m; m = m->next) mesh_box_list(*m, s, l);
+        if (l->head) return l;
+        vdelete(l);
+        return nullptr;
     }
 
     // 0x1002a200 PhWorld::GetCollision(p, r): every mesh whose sphere (radius

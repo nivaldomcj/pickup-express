@@ -150,6 +150,14 @@ int PhMesh::GetCollision(CcCoord3d& p, float r) {
     CC_PROBE(MeshSphere);
     return M::mesh_sphere(view(this), p, r);
 }
+int PhMesh::GetCollision(CcSRT& box) {
+    CC_PROBE(MeshBox);
+    return M::mesh_box(view(this), box);
+}
+void PhMesh::GetCollisionList(CcSRT& box, PhCollidedPolyList* l) {
+    CC_PROBE(MeshBoxList);
+    M::mesh_box_list(view(this), box, reinterpret_cast<CollidedPolyList*>(l));
+}
 
 // ---- PhWorld (0x20) ---------------------------------------------------------
 
@@ -179,6 +187,14 @@ int PhWorld::GetCollision(CcCoord3d& p, float r) {
 int PhWorld::GetCollision(CcCoord3d a, CcCoord3d d) {
     CC_PROBE(WorldSegment);
     return M::world_segment(view(this), a, d);
+}
+int PhWorld::GetCollision(CcSRT& box) {
+    CC_PROBE(WorldBox);
+    return M::world_box(view(this), box);
+}
+PhCollidedPolyList* PhWorld::GetCollisionList(CcSRT& box) {
+    CC_PROBE(WorldBoxList);
+    return reinterpret_cast<PhCollidedPolyList*>(M::world_box_list(view(this), box));
 }
 
 // ---- CreatePhysMesh ---------------------------------------------------------

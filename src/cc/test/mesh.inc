@@ -131,10 +131,12 @@ struct MeshTestEnv : TestEnv {
     static MeshView* new_mesh();
     static void mesh_note(int what);
 };
-static u32 g_mesh_notes[4];  // PhMesh::GetCollision(p, r): front face, back face, edge, point
+// PhMesh::GetCollision(p, r): front face, back face, edge, point (0-3); the box
+// queries: the separating axis (4-16, 18-30) or an overlap (17, 31).
+static u32 g_mesh_notes[32];
 static bool g_count_notes;
 void MeshTestEnv::mesh_note(int what) {
-    if (g_count_notes) ++g_mesh_notes[what & 3];
+    if (g_count_notes) ++g_mesh_notes[what & 31];
 }
 MeshView* MeshTestEnv::new_mesh() {
     auto m = (MeshView*)obj(MC_MESH);
@@ -231,7 +233,7 @@ static void load_scenario(const MeshScenario& sc) {
 enum MeshOp {
     // per class (5 x 4): constructor, copy constructor, operator=, destructor
     MS_INIT = 20, MS_ADDPOLY, MS_REFRESH, MS_ADDMESH, MS_CPM_MESH, MS_CPM_OBJ,
-    MS_SEGMENT, MS_SPHERE, MS_W_SEGMENT, MS_W_SPHERE, MS_COUNT
+    MS_SEGMENT, MS_SPHERE, MS_W_SEGMENT, MS_W_SPHERE, MS_BOX, MS_BOX_LIST, MS_W_BOX, MS_W_BOX_LIST, MS_COUNT
 };
 static const char* const kMeshLabels[MS_COUNT] = {
     "PhPoint::PhPoint", "PhPoint::PhPoint(const&)", "PhPoint::operator=", "PhPoint::~PhPoint",
@@ -242,7 +244,9 @@ static const char* const kMeshLabels[MS_COUNT] = {
     "PhPoly::Initialize", "PhMesh::AddPoly", "PhMesh::RefreshSrt", "PhWorld::AddMesh",
     "CcMesh::CreatePhysMesh", "CcObject::CreatePhysMesh",
     "PhMesh::GetCollision(a, d, world)", "PhMesh::GetCollision(p, r)",
-    "PhWorld::GetCollision(a, d)", "PhWorld::GetCollision(p, r)"};
+    "PhWorld::GetCollision(a, d)", "PhWorld::GetCollision(p, r)",
+    "PhMesh::GetCollision(CcSRT&)", "PhMesh::GetCollisionList", "PhWorld::GetCollision(CcSRT&)",
+    "PhWorld::GetCollisionList"};
 static const char* const kMeshNames[MS_COUNT] = {
     "??0PhPoint@@QAE@XZ", "??0PhPoint@@QAE@ABV0@@Z", "??4PhPoint@@QAEAAV0@ABV0@@Z", "??1PhPoint@@UAE@XZ",
     "??0PhEdge@@QAE@XZ", "??0PhEdge@@QAE@ABV0@@Z", "??4PhEdge@@QAEAAV0@ABV0@@Z", "??1PhEdge@@UAE@XZ",
@@ -253,7 +257,9 @@ static const char* const kMeshNames[MS_COUNT] = {
     "?AddMesh@PhWorld@@QAEXPAVPhMesh@@@Z", "?CreatePhysMesh@CcMesh@@QAEPAVPhMesh@@XZ",
     "?CreatePhysMesh@CcObject@@QAEPAVPhMesh@@_N@Z",
     "?GetCollision@PhMesh@@QAEHAAVCcCoord3d@@0PAVPhWorld@@@Z", "?GetCollision@PhMesh@@QAEHAAVCcCoord3d@@M@Z",
-    "?GetCollision@PhWorld@@QAEHVCcCoord3d@@0@Z", "?GetCollision@PhWorld@@QAEHAAVCcCoord3d@@M@Z"};
+    "?GetCollision@PhWorld@@QAEHVCcCoord3d@@0@Z", "?GetCollision@PhWorld@@QAEHAAVCcCoord3d@@M@Z",
+    "?GetCollision@PhMesh@@QAEHAAVCcSRT@@@Z", "?GetCollisionList@PhMesh@@QAEXAAVCcSRT@@PAVPhCollidedPolyList@@@Z",
+    "?GetCollision@PhWorld@@QAEHAAVCcSRT@@@Z", "?GetCollisionList@PhWorld@@QAEPAVPhCollidedPolyList@@AAVCcSRT@@@Z"};
 static bool mesh_op_fp(int op) { return op >= MS_INIT && op != MS_REFRESH && op != MS_ADDMESH; }
 
 struct MeshCase {
@@ -265,7 +271,8 @@ struct MeshCase {
     int follow;
     int scen, mesh;  // queries
     CcCoord3d p, d;
-    u32 r;  // radius / world t (bits)
+    u32 r;          // radius / world t (bits)
+    float srt[14];  // box queries: rows (half axes), scale, 1/scale^2, centre
 };
 static MeshCase g_mc;
 
@@ -345,7 +352,11 @@ static void gen_mesh_case(int op, MeshCase& mc) {
     case MS_SEGMENT:
     case MS_SPHERE:
     case MS_W_SEGMENT:
-    case MS_W_SPHERE: {
+    case MS_W_SPHERE:
+    case MS_BOX:
+    case MS_BOX_LIST:
+    case MS_W_BOX:
+    case MS_W_BOX_LIST: {
         mc.scen = (int)(rnd() % kMeshScenarios);
         const MeshScenario& sc = g_scen[mc.scen];
         mc.mesh = (int)(rnd() % (u32)sc.n);
@@ -373,6 +384,37 @@ static void gen_mesh_case(int op, MeshCase& mc) {
         }
         ext += 0.1;
         double l[3], t[3];
+        if (op >= MS_BOX) {
+            // A box near the poly (mesh space), three in four touching its
+            // plane within 5% of the box's reach along the normal.
+            poly_point(&qq, a, b, 0, t);
+            if (where == 3) {
+                double d[3];
+                rand_dir(d);
+                for (int k = 0; k < 3; ++k) t[k] += d[k] * ext * unit();
+            }
+            float rot[9];
+            gen_rotation(rot, 1);
+            double rows[3][3], reach = 0;
+            for (int i = 0; i < 3; ++i) {
+                const double e = ext * (0.03 + 0.6 * unit());
+                for (int k = 0; k < 3; ++k) rows[i][k] = rot[3 * i + k] * e;
+                reach += __builtin_fabs(rows[i][0] * qq.normal.x + rows[i][1] * qq.normal.y + rows[i][2] * qq.normal.z);
+            }
+            const double off = (rnd() % 4) ? reach * (0.95 + 0.1 * unit()) : reach * 2 * unit();
+            const double sgn = (rnd() & 1) ? 1 : -1;
+            const double n3[3] = {qq.normal.x, qq.normal.y, qq.normal.z};
+            for (int k = 0; k < 3; ++k) l[k] = t[k] + n3[k] * off * sgn;
+            const CcCoord3d c = to_world(m, l);
+            for (int i = 0; i < 3; ++i) {
+                const CcCoord3d r = dir_to_world(m, rows[i]);
+                mc.srt[3 * i] = r.x, mc.srt[3 * i + 1] = r.y, mc.srt[3 * i + 2] = r.z;
+            }
+            mc.srt[9] = bits(rnd()), mc.srt[10] = bits(rnd());
+            mc.srt[11] = c.x, mc.srt[12] = c.y, mc.srt[13] = c.z;
+            if (rnd() % 40 == 0) mc.srt[rnd() % 14] = (rnd() & 1) ? 0.0f : special();
+            break;
+        }
         const bool sphere = op == MS_SPHERE || op == MS_W_SPHERE;
         const double rr = ext * (0.02 + 0.5 * unit());
         poly_point(&qq, a, b, sphere ? (unit() * 2 - 1) * rr * 1.5 : 0, t);
@@ -441,12 +483,15 @@ static MeshView* test_mesh(const float* v, int n) {
     return m;
 }
 
+static u32 g_mesh_ret;  // the last run's result (hit counts)
+
 // One run: api = a DLL (g_mv 0 or 1) or null for the port (g_mv 2).
 template <class X>
 static int mesh_run(const MeshApi* api, int op, const MeshCase& mc, u32* out) {
     using MC = MeshColl<X, MeshTestEnv>;
     const void* fn = api ? api->fn[op] : nullptr;
     u32 ret = 0;
+    CollidedPolyList* list = nullptr;
     if (op < MS_INIT) {
         const int cls = op / 4, kind = op % 4;
         const u32 words = kMeshSize[cls] / 4;
@@ -580,6 +625,8 @@ static int mesh_run(const MeshApi* api, int op, const MeshCase& mc, u32* out) {
         load_scenario(sc);
         MeshView* m = sc.mesh[mc.mesh];
         WorldView* w = sc.world;
+        alignas(16) static float srt[14];
+        memcpy(srt, mc.srt, sizeof srt);
         alignas(16) static CcCoord3d p, d;
         p = mc.p, d = mc.d;
         float r;
@@ -620,12 +667,55 @@ static int mesh_run(const MeshApi* api, int op, const MeshCase& mc, u32* out) {
                 ret = (u32)MC::world_sphere(*w, p, r);
             }
             break;
+        case MS_BOX:
+        case MS_W_BOX: {
+            const u32 x = (u32)srt;
+            void* self = op == MS_BOX ? (void*)m : (void*)w;
+            if (fn) ret = call_thiscall(fn, self, &x, 1, nullptr);
+            else if (op == MS_BOX) ret = (u32)MC::mesh_box(*m, *(const CcSRT*)srt);
+            else ret = (u32)MC::world_box(*w, *(const CcSRT*)srt);
+            break;
+        }
+        case MS_BOX_LIST:
+            list = MeshTestEnv::new_poly_list();
+            if (fn) {
+                const u32 x[2] = {(u32)srt, (u32)list};
+                call_thiscall(fn, m, x, 2, nullptr);
+            } else {
+                MC::mesh_box_list(*m, *(const CcSRT*)srt, list);
+            }
+            ret = (u32)list->count;
+            break;
+        case MS_W_BOX_LIST:
+            if (fn) {
+                const u32 x = (u32)srt;
+                list = (CollidedPolyList*)call_thiscall(fn, w, &x, 1, nullptr);
+            } else {
+                list = MC::world_box_list(*w, *(const CcSRT*)srt);
+            }
+            ret = list ? (u32)list->count : 0;
+            break;
         default:
             break;
         }
     }
+    g_mesh_ret = ret;
     int k = mesh_snapshot(out);
     out[k++] = ret;
+    if (op == MS_BOX_LIST || op == MS_W_BOX_LIST) {  // the list and its polys (the fields the call writes)
+        const int k0 = k;
+        out[k++] = (u32)list;
+        if (list) {
+            out[k++] = (u32)list->head;
+            for (CollidedPoly* p = list->head; p && k < (1 << 19) - 64; p = p->next) {
+                memcpy(&out[k], (const u32*)p + 1, 0x64);
+                k += 25;
+                out[k++] = (u32)p->unknown_88;
+            }
+            vdelete(list);
+        }
+        for (int i = k0; i < k; ++i) out[i] = norm_pool(out[i]);
+    }
     return k;
 }
 
@@ -681,7 +771,8 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
             set_cw(cw);
             g_mv = 0;
             const int na = mesh_run<long double>(&api[0], op, g_mc, wa);
-            if (op == MS_SPHERE || op == MS_W_SPHERE) {  // coverage, with the port
+            if (op >= MS_SEGMENT && g_mesh_ret) ++hits;
+            if (op == MS_SPHERE || op == MS_W_SPHERE || op >= MS_BOX) {  // coverage, with the port
                 g_mv = 2, g_count_notes = true;
                 mesh_run<long double>(nullptr, op, g_mc, wx);
                 g_mv = 0, g_count_notes = false;
@@ -702,7 +793,6 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
             }
             set_cw(cw);
             arena_reset();
-            if (op >= MS_SEGMENT && wa[na - 1]) ++hits;
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);
             add(s2, con_diff(wa, na, wx, nx));
@@ -736,11 +826,17 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
             printf(" %22s %22s", s2.exact == s2.n ? "(no floats) port ok" : "port DIFF", "");
         if (op >= MS_SEGMENT) printf("  (%d true)", hits);
         printf("\n");
-        if (op == MS_SPHERE || op == MS_W_SPHERE) {
+        if (op == MS_SPHERE || op == MS_W_SPHERE)
             printf("  deepest contact: front face %u, back face %u, edge %u, point %u (updates)\n", g_mesh_notes[0],
                    g_mesh_notes[1], g_mesh_notes[2], g_mesh_notes[3]);
-            for (u32& c : g_mesh_notes) c = 0;
+        if (op >= MS_BOX) {
+            const int base = (op == MS_BOX || op == MS_W_BOX) ? 4 : 18;
+            printf("  separated by: plane %u, box axes %u %u %u, crosses", g_mesh_notes[base], g_mesh_notes[base + 1],
+                   g_mesh_notes[base + 2], g_mesh_notes[base + 3]);
+            for (int i = 4; i < 13; ++i) printf(" %u", g_mesh_notes[base + i]);
+            printf("; overlaps %u (polys)\n", g_mesh_notes[base + 13]);
         }
+        for (u32& c : g_mesh_notes) c = 0;
         fflush(nullptr);
     }
     return failures;

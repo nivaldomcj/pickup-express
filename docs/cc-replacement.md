@@ -566,8 +566,8 @@ bookkeeping and are ours now (with `GetAvgNormal`); the five queries of
 `PhCollidedPolyList` (`GetCollision` ×2, `GetPlaneCollisionAndFree`,
 `GetCollisionAndFree`, `GetCollisionAndBestFree`) follow below. `Pickup.exe` imports
 only those queries and `GetNextPoly`: it never allocates these objects; `Cc.dll` does
-(`PhSphere`, `PhOBB`, and still the original's `PhMesh` / `PhWorld::GetCollisionList`,
-which inline the pool code).
+(`PhSphere`, `PhOBB`, and `PhMesh` / `PhWorld::GetCollisionList`, which inline the
+pool code; all ours now).
 
 | Class | Size | Fields |
 |---|---|---|
@@ -594,10 +594,11 @@ top one. No bounds check: an overflow of the poly pool runs into the list pool.
 Ours (`src/cc/ph.cpp`) keeps the same layout in one struct (same order, so an overflow
 hits the same neighbour). Our DLL has no CRT, so `DllMainCRTStartup` runs the three
 constructors at `DLL_PROCESS_ATTACH` and the three destructors in reverse at
-`DLL_PROCESS_DETACH`. Until `PhMesh` and `PhWorld` are ours, both pools are in use:
-the original's code allocates from its own, ours from ours. That is safe because
-every delete goes through the object's vftable (slot 0), which leads back to the pool
-the object came from, and lists can hold polys from either.
+`DLL_PROCESS_DETACH`. While `PhMesh` and `PhWorld` were still the original's, both
+pools were in use: the original's code allocated from its own, ours from ours. That is
+safe because every delete goes through the object's vftable (slot 0), which leads back
+to the pool the object came from, and lists can hold polys from either. Since `PhMesh`
+and `PhWorld` are ours too (below), only our pools are used.
 
 | Function | Does |
 |---|---|
@@ -747,6 +748,10 @@ triangle when both are in [0, 1] and w·u ≤ 1 − w·v.
 | `PhMesh::GetCollision(p, r)` (`0x10029b20`) | the sphere at p (mesh space), radius r: `RefreshSrt`, depth = −`FLT_MAX`, every edge active. Faces: with w = p − p0 and d = w·n (w.z unrounded in this product only), if r < \|d\| or either is NaN the poly's three edges become inactive and it is skipped; else with s = w·u, t = w·v: s in [0, 1] deactivates edge p0-p1, t in [0, 1] edge p2-p0, s ≤ 1 − t edge p1-p2 (NaN counts as inside), and inside all three the poly gives depth r − d along n (d ≥ 0) or r + d along −n (d < 0, or NaN), kept if deeper (strictly). Then the active edges whose closest point to p lies within them (\|0.5 − w·dir\| ≤ 0.5): o = w minus its projection on the edge, kept if \|o\|² < r² (r² rounded) and r − \|o\| is deeper, direction o / \|o\|. Then every point, the same with o = p − point. The winning direction is rotated to world space (Mᵀ, its sums grouped differently from the segment query's). Returns 1 if anything was found |
 | `PhWorld::GetCollision(p, r)` (`0x1002a200`) | depth = −`FLT_MAX`. For each mesh, p into mesh space with the SRT the mesh holds (as last refreshed: the mesh refreshes it only inside its own query), l = M(p − pos) / scale²; if \|l\|² < (r + radius)² (strictly), the mesh's sphere query at l with the same r (not scaled); a mesh deeper than the best (strictly) gives the world its depth (+0x14), direction (+0x08) and itself (+0x18). Returns whether a mesh won |
 | `PhWorld::GetCollision(a, d)` (`0x1002a020`, both by value) | t = `FLT_MAX`, \|d\| rounded. For each mesh: `RefreshSrt`, a into mesh space as above and d with the same M / scale² (no translation; sums grouped (d.y·m₁ + d.z·m₂) + d.x·m₀); if \|l\|² < (\|d\| + radius)² (strictly), the mesh's segment query with the world. Returns whether any mesh hit |
+| `PhMesh::GetCollision(CcSRT& box)` (`0x1002a350`) | the box whose centre is the SRT's translation and whose half axes are its three rows (world space). `RefreshSrt`; centre and rows into mesh space (M·r / scale², no translation), the rows' lengths L and unit axes U (the first two rows' z unrounded until divided); 0 if the bounding spheres miss (\|c\| > \|rows\| + radius, NaN goes on). Then per poly, with D = p0 − c, E1, E2 and N = E1 × E2 rounded, the 13 separating axes: the plane (N·D against (\|N·U₂\|L₂ + \|N·U₁\|L₁) + \|N·U₀\|L₀), the three box axes (the three vertices all beyond +L or all beyond −L), the nine crosses Uᵢ × E1, E2, E3 = E2 − E1 (two projections, as N·Uᵢ relates them, against the box's reach on that axis). Every block rounds differently: U₀'s crosses are inline and unrounded, U₁ × E1 has stored components, the other five go through the helpers `0x100200e0` (cross) and `0x10005230` (dot), and their reaches round one of the two terms first. Returns 1 at the first poly no axis separates |
+| `PhMesh::GetCollisionList(box, list)` (`0x1002b410`) | the same test compiled again, with other sum orders in the setup and plane, the box axes' products with E1 and E2 stored (E1·U summed (x + y) + z, E2·U (x + z) + y), the U₀ and U₁ crosses inline (U₁ × E3 through the helpers). Every overlapping poly is added to the list (`PhCollidedPoly(list)`, from the pool) as the BSP walks fill them, in world space: v0 (`0x1002c7e0`: Mᵀv + translation), e1, e2, e1 × e2, the poly's normal rotated (Mᵀ) and normalised (`0x1002c760`, whose returned copy is discarded: it normalises in place), and u, v rotated into +0x50 and +0x5c. The `CcObjPolygon*` (+0x10) stays 0 |
+| `PhWorld::GetCollision(CcSRT&)` (`0x1002b3d0`) | 1 at the first mesh whose box query returns 1, else 0 |
+| `PhWorld::GetCollisionList(CcSRT&)` (`0x1002c840`) | a new list (the pool's `new` and the constructor, inlined) filled by every mesh's `GetCollisionList`; if it stays empty it is deleted through its vftable and 0 is returned |
 
 The deleting destructors (vftable slot 0) differ in one respect, here and for every
 `Ph*` class before: the original's are MSVC's *vector* deleting destructors, which also
@@ -770,11 +775,17 @@ too, vftables replaced by tokens), and every delete is logged in order. Cases:
 - the queries on 24 worlds of one to three of those meshes (built once with the port,
   copied into the arena before each run): points and segments near a random poly
   (inside it, on an edge, at a vertex, or anywhere around it), half the segments along
-  the normal, radii up to half the poly's size, and special values now and then.
+  the normal, radii up to half the poly's size, and special values now and then;
+- for the box queries, boxes of random orientation with half axes of 3-63% of the
+  poly's size, three in four placed so that they reach the poly's plane within ±5% of
+  their reach along the normal (grazing); the lists' polys (every field the call
+  writes) are compared and the lists deleted, so the pools end empty.
 
 For the sphere query the test counts which kind of contact wins (a hook that is a
 no-op in the DLL): per mode and 20,000 cases, front face, back face and edge 3,800-5,700
-times each, a point 800-1,600 times.
+times each, a point 800-1,600 times. For the box queries it counts which axis separates:
+per mode and 4,000 cases every one of the 13 does, the rarest cross about 60 times
+(`GetCollision`) or 100 times (`GetCollisionList`), and 1,700-7,800 polys overlap.
 
 Two traps the test caught (both fixed):
 
@@ -786,19 +797,23 @@ Two traps the test caught (both fixed):
   the original takes the "out of reach" and "behind" branches. My first reading had them
   as plain `<`.
 
-**Result: 35 exports bit-identical** in all three precision modes (20,000 cases for each
-query, of which 7,100-8,400 segments and 11,400-11,800 spheres hit; 2,000 for each of
-the other functions; 400 for each builder on the town's meshes). The SSE port matches at
-the matching precision (`double` at pc53, `float` at pc24: 100%, one sphere case short;
-`double` at pc64: 99.6-100%) and 0-86% at the other; for `Initialize` and `AddPoly`,
-where one stray bit anywhere in the mesh counts, it is 0-96%. With them **192 of 1,125
-exports are ours**; the full regression stays exact.
+**Result: all 39 exports bit-identical** in all three precision modes (20,000 cases for
+each query, of which 7,100-8,400 segments, 11,400-11,800 spheres and 8,500-8,800 boxes
+hit; 2,000 for each of the other functions; 400 for each builder on the town's meshes).
+The SSE port matches at the matching precision (`double` at pc53, `float` at pc24:
+99.9-100%; `double` at pc64: 99.6-100%) and 0-100% at the other (the yes/no box tests
+match almost everywhere); for `Initialize` and `AddPoly`, where one stray bit anywhere
+in the mesh counts, it is 0-96%. With them **196 of 1,125 exports are ours**, and the
+full regression stays exact.
+
+Every function of the original that touches the `PhCollided*` pools (their `new` and
+`delete`, the `PhSphere` and `PhOBB` BSP walks and the two `GetCollisionList`) is now
+replaced, so the original's pools are used only by its own load and unload code.
 
 ## Next steps
 
-1. Rest of step 3c: the four box queries of `PhMesh` and `PhWorld`
-   (`GetCollision(CcSRT&)`, `GetCollisionList`), after which the original's
-   `PhCollided*` pools are unused.
+1. Step 3c is complete. Left open from it: which objects `Pickup.exe` gives dynamic
+   BSPs, and two small SSE-port questions (TODO).
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and
