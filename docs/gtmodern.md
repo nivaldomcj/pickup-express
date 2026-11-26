@@ -213,6 +213,25 @@ Launchers in `c:\tools` (desktop session, Run box): `gtmodern.bat` (frame dumps 
 crash log on), `gtd3d.bat`, and `shot.bat <driver> <seconds> [game options]`, which
 starts `printkey.exe <seconds>` and then `Pickup.exe -driver <driver>`.
 
+## Testing on a real Windows PC
+
+`src/gtmodern/package.sh <disc>` builds `build-gtmodern/PickupExpress-gtModern-test.zip`
+(about 51 MB, git-ignored because it holds game files: never commit or share it): the
+disc tree without the DirectX redistributable and installer, plus `gtModern.dll`,
+`printkey.exe`, numbered batch files and a README. Nothing is installed; the game
+writes only its settings file `%LOCALAPPDATA%\PickupExpress.cfg` outside the folder.
+
+| Batch file | What it does |
+|---|---|
+| `1 gtModern fullscreen.bat` | crash log on, frame dumps at frames 60, 300, 900, 1500, 3000, 6000 |
+| `2 gtModern windowed.bat` | `-windowed` |
+| `3 gtModern menu screenshot.bat` | game screenshot of the main menu after 20 s (`printkey.exe`) |
+| `4 gtDirect3D menu screenshot.bat` | the same with the original D3D7 renderer, for comparison |
+| `5 collect results.bat` | `results.zip` with `gtModern.log`, frame dumps and `ScreenShots\` (Windows' built-in `tar`) |
+
+Results go to `captures/win11/` (git-ignored) and are compared with `tools/tga_diff.py`
+against the XP references.
+
 ## Wine on macOS (Apple Silicon)
 
 Setup: Homebrew `wine-stable` 11.0 (new WoW64 mode, 32-bit code through Rosetta 2),

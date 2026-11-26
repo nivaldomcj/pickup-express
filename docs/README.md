@@ -76,6 +76,8 @@ docs/sources/             the XP tools' download manifest
   `Cc.dll` vftable with names, and a PE's dialog controls. Needs mingw-w64 objdump.
 - `tools/re/gtmodern_check.py <gtModern.dll> <map> <gtDirect3D.dll>` — compares our
   plugin's 49 vtable slots with the original's (same Cc.dll imports, same `ret N`).
+- `src/gtmodern/package.sh <disc>` — portable test ZIP of the game + `gtModern.dll` for a
+  real Windows PC (git-ignored output; contains game files).
 - `tools/tga_diff.py <a.tga> <b.tga> [--png diff.png]` — pixel-by-pixel comparison of
   two frames (game screenshots, `gtModern` frame dumps): identical share, histogram,
   bounding box, per-channel bias.
