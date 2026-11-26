@@ -27,7 +27,7 @@ and the absence of alpha-test render states in `gtDirect3D.dll`.
 | Rooms | no point-in-room query: the camera and each car carry `{position, room}` and trace moves through the room's portal BSP | [Overview](#overview) |
 | BSP | stored in the `.ccf`, used for collision and line of sight only, never for drawing; one-sided line test | [BSP](#bsp) |
 | Projectors | car shadow: a multiply projector with `General\Shadow.gti` per vehicle; skid marks: painted, persistent texture layers | [Projectors](#projectors) |
-| Not used on the disc | lens flares (no light has one), light maps, dynamic lights, fog, sprites, custom objects, mirrors (inferred) | [Lights](#lights), [Lens flares](#lens-flares) |
+| Not used on the disc | lens flares (no light has one), light maps, dynamic lights, fog, sprites, custom objects, mirrors (checked: no portal of type 1 and no non-zero mirror mode `0xF0A0` in any of the 166 `.ccf` files on the five extracted discs; 3,262 portals, all type 0) | [Lights](#lights), [Lens flares](#lens-flares) |
 
 Corrections this brought to [formats/ccf.md](formats/ccf.md): the BSP's first child is
 the negative side; the 3-float rotation is an axis rotation; `0x2140`/`0x2150`/`0x2153`,
@@ -533,8 +533,9 @@ the next table's start):
 
 - `material+4 == 4`: `CcObjPolygon::Render` calls the colour source's slot 1 instead of
   slot 0 (0x10017dea), but the plugin only knows blend modes 0–3. (See the objects section.)
-- Does any `.ccf` contain type-1 (mirror) portals, and what other values does portal
-  `+0x130` take? (See the world section.)
+- ~~Does any `.ccf` contain type-1 (mirror) portals?~~ No: on all five extracted discs
+  (166 files) objects have portal type −1 (16,051) or 0 (3,262), and every mesh has
+  mirror mode `0xF0A0` = 0 (19,313).
 - The portal-visibility fallback reads an uninitialised stack slot when the counter is 0
   (0x1001a6a1); probably harmless, unverified.
 - `AddVisibleObjectsToRenderList(room, …, portal)` walks the list from that portal on
