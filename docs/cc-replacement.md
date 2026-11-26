@@ -810,11 +810,77 @@ Every function of the original that touches the `PhCollided*` pools (their `new`
 `delete`, the `PhSphere` and `PhOBB` BSP walks and the two `GetCollisionList`) is now
 replaced, so the original's pools are used only by its own load and unload code.
 
+## Step 4: the scene classes
+
+929 exports in about 100 classes remain: strings and names, the chunk streams the
+loader reads with, the node hierarchy (`CcSrtNode` and its subclasses), objects, meshes,
+rooms, the world and BSP classes, the camera and the render path (clipping, polygon
+painting, sorting, projectors, lights, sprites, lens flares) and the `Gt*` classes the
+renderer plugins build on. `Pickup.exe` imports only 153 of Cc.dll's exports (24 of
+`CcSrtNode`, 14 of `CcCamera`, 9 of `CcProjector`, 9 of `GtImage`, 9 of `GtFont`, ...);
+the plugins import 46-55 each, nearly all `GtDevice`, `GtImage` and `GtTexture`. Most of
+the rest is only called inside Cc.dll, where the original keeps calling its own copies
+until the callers are ours too.
+
+Order, bottom-up, each class with a differential test as before:
+
+| Step | Classes | Why there |
+|---|---|---|
+| 4a | `CcString`, `CcName` | leaves; every named object uses them |
+| 4b | `CcChunkReadStream`, `CcChunkWriteStream` | the `.ccf` reader the loader uses |
+| 4c | `CcPosition`, `CcOrientation`, `CcPosNode`, `CcSrtNode`, `CcNamedSrtNode`, `CcNull` | the transform hierarchy everything hangs from; the game's most used class |
+| 4d | objects, meshes, materials, rooms, world, BSP, blueprints, loading (`CcLoaded*`) | the scene graph |
+| 4e | camera and render path, then lights, projectors, sprites, lens flares | needs the rest |
+| 4f | `Gt*` (images, fonts, textures, device base) | the plugin interface |
+
+Objects the original creates keep the original's vftables, so their virtual calls go to
+the original's code even after a class is ours; that is fine as long as both agree on
+layouts, which the tests check. Classes with static state (pools, lists, caches) have to
+move together with every function that touches it, as the `PhCollided*` pools did.
+
+### Step 4a: `CcString` and `CcName` (33 exports)
+
+| Class | Size | Fields |
+|---|---|---|
+| `CcString` | 0x10 | hash valid (u8, +0x00), hash (+0x04), length (+0x08), `char*` (+0x0c; global `operator new` / `delete`) |
+| `CcName` | 8 | name (+0x00), prefix (+0x04): `_strdup` copies, freed with `free` (both msvcrt) |
+
+| Function | Does |
+|---|---|
+| `CcString` constructors, `operator=(const char*)`, `Clear` / destructor | Clear deletes the buffer and zeroes all four fields; the others then copy strlen + 1 bytes. The constructors (and the `const char*` one, inlined) call `operator delete(0)` first |
+| `operator=(const CcString&)` | the same with the source's stored length (not strlen) |
+| `operator+(const char*)` | with no argument, a copy of this; else a buffer of strlen(s) + 1 + the stored length gets strcpy(this) and strcat(s), and the result is a copy of it. **The buffer is never freed** (a leak in the original) |
+| `operator+(const CcString& b)` | **assigns b to this** (b's pointer read before this's buffer is freed) and returns a copy of it: as compiled, `a + b` turns a into b |
+| `operator==(const char*)`, `operator==(const CcString&)` | the same pointer is equal, a null on either side is not, else strcmp |
+| `GetHashValue`, `operator int`, `operator==(int)` | cached (+0x00) until `NotifyChange`: from the end of the string, the terminating 0 and up to 15 more characters (indices length down to max(length − 16, 0) + 1, so at most 16), each as a signed char times the next of 3, 5, 7, ..., 59 (the exported `iPrimes`) |
+| `Format(fmt, ...)` | `vsprintf` into a 1,024-byte stack buffer, then as `operator=` |
+| `CcName::SetName`, `SetPrefix` | free the old copy, `_strdup` the new (null: none) |
+| `CcName::operator=` | frees both, then copies the source's name and prefix |
+| `Cmp`, `operator==` | names and prefixes all present, each pair the same pointer or equal by `_stricmp`; a missing prefix makes them unequal |
+| `CmpName`, `CmpPrefix`, `GetName`, `GetPrefix`, `IsVoid`, `Clear`, `Free` / destructor | as named; `Clear` forgets both pointers without freeing them |
+
+Several exports share one body in the original (the destructor and `Clear`,
+`GetString` and `operator const char*`, `GetHashValue` and `operator int`, `Cmp` and
+`operator==`); ours are separate functions with the same behaviour.
+
+Test (`src/cc/test/strings.inc`): the mesh test's arena, with `_strdup` and `free` also
+redirected for both DLLs, so every allocation, copy, leak, free and delete is compared
+byte for byte and in order. Strings from a pool with case variants, characters above
+0x7f (negative in the hash), strings longer than 16 and an empty one; objects with null
+strings, a stored length above strlen, valid, stale and missing hash caches, the same
+pointer on both sides; `Format` with four formats. Self-assignment of a `CcName` and
+`operator+` on a null string with an argument (both crash or read freed memory in the
+original) are left out.
+
+**Result: all 33 bit-identical** (2,000 cases per function and mode; there is no float
+arithmetic, so no SSE variants). With them **229 of 1,125 exports are ours**; the full
+regression stays exact. Of these, `Pickup.exe` imports only `CcName::GetName`; the rest
+is used inside Cc.dll, which still calls its own copies *(not run in the game yet)*.
+
 ## Next steps
 
-1. Step 3c is complete. Left open from it: which objects `Pickup.exe` gives dynamic
-   BSPs, and two small SSE-port questions (TODO).
-2. Then the scene, camera and rendering classes mapped in
-   [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
-   subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and
-   field offsets.
+1. Step 4b: `CcChunkReadStream` and `CcChunkWriteStream`, then 4c (the `CcSrtNode`
+   hierarchy); see [Step 4](#step-4-the-scene-classes) for the order.
+2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
+   SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
+   `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

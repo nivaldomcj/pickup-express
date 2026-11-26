@@ -188,7 +188,39 @@
     X(WorldBox, "PhWorld::GetCollision(CcSRT&)")                                                                  \
     X(WorldBoxList, "PhWorld::GetCollisionList")                                                                  \
     X(CreatePhysMeshMesh, "CcMesh::CreatePhysMesh")                                                               \
-    X(CreatePhysMeshObject, "CcObject::CreatePhysMesh")
+    X(CreatePhysMeshObject, "CcObject::CreatePhysMesh")                                                           \
+    X(StringCtor, "CcString::CcString")                                                                           \
+    X(StringCtorStr, "CcString::CcString(const char*)")                                                           \
+    X(StringCopyCtor, "CcString::CcString(const&)")                                                               \
+    X(StringDtor, "CcString::~CcString")                                                                          \
+    X(StringClear, "CcString::Clear")                                                                             \
+    X(StringAssignStr, "CcString::operator=(const char*)")                                                        \
+    X(StringAssign, "CcString::operator=(const&)")                                                                \
+    X(StringAddStr, "CcString::operator+(const char*)")                                                           \
+    X(StringAdd, "CcString::operator+(const&)")                                                                   \
+    X(StringEqStr, "CcString::operator==(const char*)")                                                           \
+    X(StringEq, "CcString::operator==(const&)")                                                                   \
+    X(StringEqHash, "CcString::operator==(int)")                                                                  \
+    X(StringGetString, "CcString::GetString")                                                                     \
+    X(StringToChars, "CcString::operator const char*")                                                            \
+    X(StringFormat, "CcString::Format")                                                                           \
+    X(StringHash, "CcString::GetHashValue")                                                                       \
+    X(StringToInt, "CcString::operator int")                                                                      \
+    X(StringNotifyChange, "CcString::NotifyChange")                                                               \
+    X(NameCtor, "CcName::CcName")                                                                                 \
+    X(NameDtor, "CcName::~CcName")                                                                                \
+    X(NameFree, "CcName::Free")                                                                                   \
+    X(NameClear, "CcName::Clear")                                                                                 \
+    X(NameSetName, "CcName::SetName")                                                                             \
+    X(NameSetPrefix, "CcName::SetPrefix")                                                                         \
+    X(NameAssign, "CcName::operator=")                                                                            \
+    X(NameCmp, "CcName::Cmp")                                                                                     \
+    X(NameEq, "CcName::operator==")                                                                               \
+    X(NameCmpName, "CcName::CmpName")                                                                             \
+    X(NameCmpPrefix, "CcName::CmpPrefix")                                                                         \
+    X(NameGetName, "CcName::GetName")                                                                             \
+    X(NameGetPrefix, "CcName::GetPrefix")                                                                         \
+    X(NameIsVoid, "CcName::IsVoid")
 
 namespace pux::cc::probe {
 

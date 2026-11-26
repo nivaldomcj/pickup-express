@@ -734,6 +734,7 @@ static void normalize_vft(Call& c) {
 #include "obb.inc"
 #include "polylist.inc"
 #include "mesh.inc"
+#include "strings.inc"
 
 // A crash: the exception code and address (EXCEPTION_POINTERS ->
 // EXCEPTION_RECORD: code at +0, address at +0xc), then the process ends.
@@ -874,6 +875,7 @@ static int run() {
         failures += run_obbs(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_polylists(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_meshes(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_strings(orig, ours, mode.cw, iterations, filter, examples);
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
     return failures ? 1 : 0;

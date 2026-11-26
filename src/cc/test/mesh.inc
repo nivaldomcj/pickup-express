@@ -23,6 +23,8 @@ static u32 g_dels[8192];
 static int g_ndel;
 static void*(__cdecl* g_heap_new)(unsigned);
 static void(__cdecl* g_heap_delete)(void*);
+static char*(__cdecl* g_heap_strdup)(const char*);  // strings.inc
+static void(__cdecl* g_heap_free)(void*);
 
 static void* arena_alloc(unsigned n) {
     n = (n + 7) & ~7u;
