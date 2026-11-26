@@ -6,3 +6,4 @@ EXPORTS
   GetCommandLineA@0
   SetErrorMode@4
   SetUnhandledExceptionFilter@4
+  VirtualProtect@16

@@ -42,6 +42,9 @@ struct Fpu<long double> {
     // fchs: LLVM may fold a negation into a subtraction, which changes the
     // sign of a NaN result; the original negates with fchs.
     static X neg(X v) { __asm__("fchs" : "+t"(v)); return v; }
+    // An opaque copy: keeps LLVM from rewriting a - (b / c) * d as
+    // a + ((-b) / c) * d, which flips the sign of a NaN result.
+    static X keep(X v) { __asm__("" : "+t"(v)); return v; }
     static X sin(X v) { __asm__("fsin" : "+t"(v)); return v; }
     static X cos(X v) { __asm__("fcos" : "+t"(v)); return v; }
     // fpatan: atan2(y, x)
@@ -56,6 +59,7 @@ template <>
 struct Fpu<double> {
     static double sqrt(double v) { return __builtin_sqrt(v); }
     static double neg(double v) { return -v; }
+    static double keep(double v) { return v; }
     static double sin(double v) { return (double)Fpu<long double>::sin(v); }
     static double cos(double v) { return (double)Fpu<long double>::cos(v); }
     static double atan2(double y, double x) { return (double)Fpu<long double>::atan2(y, x); }
@@ -65,6 +69,7 @@ template <>
 struct Fpu<float> {
     static float sqrt(float v) { return __builtin_sqrtf(v); }
     static float neg(float v) { return -v; }
+    static float keep(float v) { return v; }
     static float sin(float v) { return (float)Fpu<long double>::sin(v); }
     static float cos(float v) { return (float)Fpu<long double>::cos(v); }
     static float atan2(float y, float x) { return (float)Fpu<long double>::atan2(y, x); }

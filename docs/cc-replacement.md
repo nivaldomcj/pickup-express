@@ -110,6 +110,7 @@ Pitfalls the differential test caught (all fixed):
 |---|---|---|
 | 7 functions differ, mostly at pc53 | LLVM treats a float rounding of a value kept in an x87 register as a no-op (it relies on the precision control); the original rounds temporaries by storing them (`fstp dword`) | `F()` rounds through a `volatile float` in the x87 build |
 | `Cc3Matrix::operator!` differs only in the **sign of NaN** results | LLVM folds `a + (-b)*c` into `a - b*c`; same value, but a NaN keeps a different sign. The original negates with `fchs` | explicit `fchs` (`Fpu<X>::neg`) wherever the original has one |
+| `PhPoly::Initialize` differs only in the sign of NaN results | the reverse: LLVM rewrites `a - (b/c)*d` as `a + ((-b)/c)*d`, adding an `fchs` the original doesn't have | `Fpu<X>::keep` (empty asm on the x87 value) on the quotient |
 
 ### Differential test: `ccdiff.exe`
 
@@ -353,7 +354,8 @@ from the counts; not traced in `Pickup.exe` yet).
 104 exports in 12 classes, about 8,000 lines of x87 code. They query the scene
 (rooms, BSP trees, objects), which stays the original's for now, so they are ported
 class by class against a real town loaded in the test. Code: `src/cc/ph.h`,
-`ph_impl.h` (`Coll<X, Env>`), `ph.cpp`.
+`ph_impl.h` (`Coll<X, Env>`), `ph.cpp`; `PhMesh` and its classes in `phmesh_impl.h` and
+`phmesh.cpp`.
 
 **Calling the original from ours.** The collision code calls a few functions of
 classes we haven't ported (`CcObjPolygon::GetPortalType`, `GetPortalRoom`,
@@ -700,10 +702,103 @@ fixed it. ccdiff also prints the exception code and address if it crashes. The b
 are yes/no per poly, and random geometry almost never lands within rounding of a
 separating plane (`PhOBB::GetCollision(PhOBB&)` behaves the same).
 
+### `PhPoint`, `PhEdge`, `PhPoly`, `PhMesh`, `PhWorld`
+
+A second, simpler collision system: a triangle mesh in its own space (`PhMesh`, made
+of `PhPoly`, `PhEdge` and `PhPoint` objects) placed by a `CcSRT`, and a list of
+meshes (`PhWorld`), with sphere, segment and box queries. **Nothing uses it.**
+`Pickup.exe` and the gt\*.dll import none of its 39 exports, and inside Cc.dll
+nothing calls the two builders (`CcObject::CreatePhysMesh`, `CcMesh::CreatePhysMesh`),
+`PhWorld`'s constructor or `PhWorld::GetCollisionList` (Ghidra finds no callers; no
+decompiled function names them). It is ported for completeness and tested with ccdiff
+only: there is nothing to see in the game. Code: `src/cc/phmesh_impl.h`
+(`MeshColl<X, Env>`), `src/cc/phmesh.cpp`.
+
+Unlike the `PhCollided*` objects, these live on the msvcrt heap (global `operator
+new` / `delete`, which our DLL imports from msvcrt.dll as the original does).
+
+| Class | Size | Fields |
+|---|---|---|
+| `PhPoint` | 0x14 | vftable, x y z (+0x04), next (+0x10) |
+| `PhEdge` | 0x24 | vftable, points a, b (+0x04, +0x08), dir (+0x0c) = (b − a) / \|b − a\|² (no square root), len (+0x18) = \|dir\|, active (byte +0x1c, not set when created), next (+0x20) |
+| `PhPoly` | 0x44 | vftable, unit normal (+0x04), u (+0x10), v (+0x1c), edges p0-p1, p1-p2, p2-p0 (+0x28), points p0..p2 (+0x34), next (+0x40) |
+| `PhMesh` | 0x68 | vftable, `CcSrtNode*` (+0x04), a `CcSRT` (+0x08: rotation × scale, scale, 1/scale², translation), radius (+0x40), depth (+0x44) and direction (+0x48) found by the sphere query, polys (+0x54), edges (+0x58), points (+0x5c), next mesh (+0x60), poly count (+0x64) |
+| `PhWorld` | 0x20 | vftable, meshes (+0x04), normal (+0x08), t or depth (+0x14), deepest mesh (+0x18), +0x1c (0 when created, never read) |
+
+With e1 = p1 − p0 and e2 = p2 − p0, u is e2 minus its projection on e1 and v is e1
+minus its projection on e2, each divided by its squared length: w·u and w·v are then
+the barycentric coordinates of w = p − p0 along e2 and e1, and p projects inside the
+triangle when both are in [0, 1] and w·u ≤ 1 − w·v.
+
+| Function | Does |
+|---|---|
+| `PhPoint`, `PhEdge`, `PhPoly` constructors | vftable, next = 0, nothing else |
+| `~PhPoint`, `~PhEdge`, `~PhPoly` | delete `next` through its vftable (so the rest of the list, recursively) |
+| copy constructors, `operator=` (all five) | dword copies of everything after the vftable, links included; `PhEdge` copies the byte at +0x1c alone, so +0x1d..+0x1f are not copied |
+| `PhPoly::Initialize(a, b, c)` | u, v (scaled by 1/len², no square root) and the unit normal e2 × e1 / \|e2 × e1\|; e1 and e2.z stay unrounded, e2.x and e2.y are stored |
+| `PhMesh()` | node = 0, `CcMatrixRot::Reset` on +0x08 (identity, scale 1), translation 0, radius 0, no lists, count 0; +0x44..+0x50 are left as they are |
+| `~PhMesh` | deletes the next mesh, then the poly, edge and point lists |
+| `PhMesh::AddPoly(a, b, c)` | each vertex reuses the last point of the list that compares equal (float `==`: −0 matches +0, NaN matches nothing), else a new point is pushed. The radius grows to the farthest of the three (the √ unrounded, compared with the stored radius). Each edge reuses the last edge joining its two points either way round, else a new one is pushed. The new poly gets `Initialize` with the arguments (not the reused points' coordinates) and is pushed; count + 1 |
+| `RefreshSrt` | with a node: `CcSrtNode::GetWorldRelation`, then the node's world `CcSRT` (+0x58, 14 dwords) is copied |
+| `CcObject::CreatePhysMesh(follow)` | a mesh from the object's `CcMesh` (+0x118; 0 without one): the object's world SRT (after `GetWorldRelation`), node = the object if `follow`, and every poly of the `CcMesh` (list at +0x11c; vertex indices at +0x08, +0x0c, +0x10 into the vertex pointers at +0x128) added as (v[+0x08], v[+0x10], v[+0x0c]) |
+| `CcMesh::CreatePhysMesh()` | 0 if the byte at +0x108 is set; else the same with the mesh's own SRT (rotation and scale from +0xa0, translation from +0x94) and no node |
+| `PhWorld()`, `~PhWorld`, `AddMesh(m)` | meshes = 0 and +0x1c = 0; deletes the first mesh (each deletes the next); pushes m at the head |
+| `PhMesh::GetCollision(a, d, world)` (`0x10029910`) | the segment a + t·d (mesh space) against every poly. With w = a − p0 (rounded) and n the normal, the plane must lie between the ends, \|w·n + d·n / 2\| < \|d·n\| / 2 (strictly); t = −(w·n / d·n) (rounded) must be below the world's t, strictly; the hit h = w + t·d (x rounded, y and z not) must project inside: \|0.5 − h·u\| ≤ 0.5, \|0.5 − h·v\| ≤ 0.5 and h·u (rounded) ≤ 1 − h·v (NaN passes all three). Each nearer hit writes t and the poly's normal to the world; at the end, if anything was hit, the world's normal is rotated by the mesh's matrix (Mᵀn, as `0x1001bda0`). Returns 1 if hit |
+| `PhMesh::GetCollision(p, r)` (`0x10029b20`) | the sphere at p (mesh space), radius r: `RefreshSrt`, depth = −`FLT_MAX`, every edge active. Faces: with w = p − p0 and d = w·n (w.z unrounded in this product only), if r < \|d\| or either is NaN the poly's three edges become inactive and it is skipped; else with s = w·u, t = w·v: s in [0, 1] deactivates edge p0-p1, t in [0, 1] edge p2-p0, s ≤ 1 − t edge p1-p2 (NaN counts as inside), and inside all three the poly gives depth r − d along n (d ≥ 0) or r + d along −n (d < 0, or NaN), kept if deeper (strictly). Then the active edges whose closest point to p lies within them (\|0.5 − w·dir\| ≤ 0.5): o = w minus its projection on the edge, kept if \|o\|² < r² (r² rounded) and r − \|o\| is deeper, direction o / \|o\|. Then every point, the same with o = p − point. The winning direction is rotated to world space (Mᵀ, its sums grouped differently from the segment query's). Returns 1 if anything was found |
+| `PhWorld::GetCollision(p, r)` (`0x1002a200`) | depth = −`FLT_MAX`. For each mesh, p into mesh space with the SRT the mesh holds (as last refreshed: the mesh refreshes it only inside its own query), l = M(p − pos) / scale²; if \|l\|² < (r + radius)² (strictly), the mesh's sphere query at l with the same r (not scaled); a mesh deeper than the best (strictly) gives the world its depth (+0x14), direction (+0x08) and itself (+0x18). Returns whether a mesh won |
+| `PhWorld::GetCollision(a, d)` (`0x1002a020`, both by value) | t = `FLT_MAX`, \|d\| rounded. For each mesh: `RefreshSrt`, a into mesh space as above and d with the same M / scale² (no translation; sums grouped (d.y·m₁ + d.z·m₂) + d.x·m₀); if \|l\|² < (\|d\| + radius)² (strictly), the mesh's segment query with the world. Returns whether any mesh hit |
+
+The deleting destructors (vftable slot 0) differ in one respect, here and for every
+`Ph*` class before: the original's are MSVC's *vector* deleting destructors, which also
+handle flag 2 (`delete[]` of an array, element count before the first object); clang
+emits scalar ones. That path is unreachable: neither `Pickup.exe` nor `Cc.dll` contains
+an `eh vector constructor iterator`, so nothing builds arrays of these classes with
+`new[]`.
+
+**Test** (`src/cc/test/mesh.inc`). The test redirects both DLLs' imports of msvcrt's
+`operator new` / `delete` (their IAT slots, patched with `VirtualProtect`) to an arena
+that is filled with a pattern and reset before every run. Each variant then builds at the
+same addresses, so the whole used arena is compared word for word (uninitialised fields
+too, vftables replaced by tokens), and every delete is logged in order. Cases:
+
+- the four per-class functions on random words, destructors on lists of up to four
+  objects (meshes with up to four triangles each, worlds with up to three meshes);
+- `Initialize` and `AddPoly` (up to 48 triangles) on random triangles over 3 to 12
+  shared vertices, with ±0, special values and repeated vertices now and then;
+- both `CreatePhysMesh` on the town's 561 objects with a mesh (1-400 polys; 12,546 polys
+  in all, up to 253 in one);
+- the queries on 24 worlds of one to three of those meshes (built once with the port,
+  copied into the arena before each run): points and segments near a random poly
+  (inside it, on an edge, at a vertex, or anywhere around it), half the segments along
+  the normal, radii up to half the poly's size, and special values now and then.
+
+For the sphere query the test counts which kind of contact wins (a hook that is a
+no-op in the DLL): per mode and 20,000 cases, front face, back face and edge 3,800-5,700
+times each, a point 800-1,600 times.
+
+Two traps the test caught (both fixed):
+
+- `Initialize` and `AddPoly` differed in the sign of NaN results. LLVM rewrites
+  `a − (b / c) · d` as `a + ((−b) / c) · d`, which flips a NaN's sign. `Fpu<X>::keep`
+  (an empty asm on the x87 value) stops it.
+- The sphere query's two tests compiled as `fcomp; fnstsw; and ah, 1` look at C0
+  alone, which an unordered compare also sets: for a NaN radius (or an infinite point)
+  the original takes the "out of reach" and "behind" branches. My first reading had them
+  as plain `<`.
+
+**Result: 35 exports bit-identical** in all three precision modes (20,000 cases for each
+query, of which 7,100-8,400 segments and 11,400-11,800 spheres hit; 2,000 for each of
+the other functions; 400 for each builder on the town's meshes). The SSE port matches at
+the matching precision (`double` at pc53, `float` at pc24: 100%, one sphere case short;
+`double` at pc64: 99.6-100%) and 0-86% at the other; for `Initialize` and `AddPoly`,
+where one stray bit anywhere in the mesh counts, it is 0-96%. With them **192 of 1,125
+exports are ours**; the full regression stays exact.
+
 ## Next steps
 
-1. Rest of step 3c: `PhPoint`, `PhEdge`,
-   `PhPoly`, `PhMesh`, `PhWorld` (after which the original's pools are unused).
+1. Rest of step 3c: the four box queries of `PhMesh` and `PhWorld`
+   (`GetCollision(CcSRT&)`, `GetCollisionList`), after which the original's
+   `PhCollided*` pools are unused.
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
    subclasses (e.g. `CcCamera`, `new(0x9e4)`) must keep the original's sizes and

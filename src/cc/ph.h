@@ -12,6 +12,7 @@
 class CcRoom;
 class CcObjPolygon;
 class CcBspNode;
+class CcSrtNode;
 class PhCollidedPolyList;
 class PhOBB;
 class PhLine;
@@ -306,6 +307,175 @@ public:
     CcCoord3d normal;    // +0x3c  hit node's plane normal (world space)
     CcObjPolygon* poly;  // +0x48  hit polygon
 };
+
+// ---- PhMesh and PhWorld ----------------------------------------------------
+//
+// A mesh of triangles in its own space (PhPoly, sharing PhEdge and PhPoint
+// objects), placed by a CcSRT copied from a CcSrtNode, and a list of meshes
+// (PhWorld). Built by CcObject::CreatePhysMesh / CcMesh::CreatePhysMesh and
+// PhMesh::AddPoly; all of it on the msvcrt heap (global operator new). Nothing
+// in Pickup.exe or the rest of Cc.dll calls any of it (docs/cc-replacement.md).
+
+namespace pux::cc {
+struct MeshPoint {  // PhPoint (0x14)
+    void* vftable;
+    CcCoord3d p;      // +0x04
+    MeshPoint* next;  // +0x10  the mesh's point list
+};
+struct MeshEdge {  // PhEdge (0x24)
+    void* vftable;
+    MeshPoint* a;    // +0x04
+    MeshPoint* b;    // +0x08
+    CcCoord3d dir;   // +0x0c  (b - a) / |b - a|^2
+    float len;       // +0x18  |dir|
+    bool active;     // +0x1c  GetCollision(p, r): still to test (not set when created)
+    MeshEdge* next;  // +0x20  the mesh's edge list
+};
+struct MeshPoly {  // PhPoly (0x44)
+    void* vftable;
+    CcCoord3d normal;  // +0x04  unit normal
+    CcCoord3d u;       // +0x10  in-plane axes: (w . u, w . v) are the barycentric
+    CcCoord3d v;       // +0x1c  coordinates of w = p - p0 along p0->p2, p0->p1
+    MeshEdge* e[3];    // +0x28  p0-p1, p1-p2, p2-p0
+    MeshPoint* p[3];   // +0x34
+    MeshPoly* next;    // +0x40  the mesh's poly list
+};
+struct MeshView {  // PhMesh (0x68)
+    void* vftable;
+    char* node;          // +0x04  CcSrtNode the SRT is refreshed from, or 0
+    float rot[9];        // +0x08  a CcSRT: rotation x scale rows,
+    float scale;         // +0x2c
+    float inv_scale2;    // +0x30
+    CcCoord3d pos;       // +0x34  translation
+    float radius;        // +0x40  largest vertex distance from the mesh origin
+    float pen;           // +0x44  GetCollision(p, r): penetration depth
+    CcCoord3d dir;       // +0x48  and direction (world space)
+    MeshPoly* polys;     // +0x54
+    MeshEdge* edges;     // +0x58
+    MeshPoint* points;   // +0x5c
+    MeshView* next;      // +0x60  the world's mesh list
+    int count;           // +0x64  polys
+};
+struct WorldView {  // PhWorld (0x20)
+    void* vftable;
+    MeshView* meshes;  // +0x04
+    CcCoord3d normal;  // +0x08  hit normal / push direction
+    float t;           // +0x14  hit parameter / penetration depth
+    MeshView* hit;     // +0x18  GetCollision(p, r): the mesh
+    int unknown_1c;    // +0x1c  0 when created
+};
+}  // namespace pux::cc
+
+class PhWorld;
+
+class PhPoint {
+public:
+    PhPoint();                     // next = 0
+    PhPoint(const PhPoint& b);     // copies everything (the link too)
+    virtual ~PhPoint();            // deletes next (so the rest of the list)
+    PhPoint& operator=(const PhPoint& b);
+
+    CcCoord3d p;    // +0x04
+    PhPoint* next;  // +0x10
+};
+
+class PhEdge {
+public:
+    PhEdge();                    // next = 0
+    PhEdge(const PhEdge& b);     // copies everything but +0x1d..+0x1f
+    virtual ~PhEdge();           // deletes next
+    PhEdge& operator=(const PhEdge& b);
+
+    PhPoint* pa;     // +0x04
+    PhPoint* pb;     // +0x08
+    CcCoord3d dir;   // +0x0c
+    float len;       // +0x18
+    bool active;     // +0x1c
+    PhEdge* next;    // +0x20
+};
+
+class PhPoly {
+public:
+    PhPoly();                    // next = 0
+    PhPoly(const PhPoly& b);
+    virtual ~PhPoly();           // deletes next
+    PhPoly& operator=(const PhPoly& b);
+    void Initialize(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz);
+
+    CcCoord3d normal;  // +0x04
+    CcCoord3d u, v;    // +0x10, +0x1c
+    PhEdge* e[3];      // +0x28
+    PhPoint* p[3];     // +0x34
+    PhPoly* next;      // +0x40
+};
+
+class PhMesh {
+public:
+    PhMesh();  // node = 0, identity SRT, no polys
+    PhMesh(const PhMesh& b);
+    virtual ~PhMesh();  // deletes next, then the poly, edge and point lists
+    PhMesh& operator=(const PhMesh& b);
+    void AddPoly(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz);
+    int GetCollision(CcCoord3d& a, CcCoord3d& d, PhWorld* w);  // segment a + t d (mesh space), nearest t < w->t
+    int GetCollision(CcCoord3d& p, float r);                   // sphere (mesh space): deepest penetration
+    int GetCollision(CcSRT& box);                              // unit box placed by the SRT (world space)
+    void GetCollisionList(CcSRT& box, PhCollidedPolyList* l);  // the polys the box touches, into l
+
+protected:
+    void RefreshSrt();  // the SRT from the node, if any
+
+public:
+    CcSrtNode* node;   // +0x04
+    float rot[9];      // +0x08
+    float scale;       // +0x2c
+    float inv_scale2;  // +0x30
+    CcCoord3d pos;     // +0x34
+    float radius;      // +0x40
+    float pen;         // +0x44
+    CcCoord3d dir;     // +0x48
+    PhPoly* polys;     // +0x54
+    PhEdge* edges;     // +0x58
+    PhPoint* points;   // +0x5c
+    PhMesh* next;      // +0x60
+    int count;         // +0x64
+};
+
+class PhWorld {
+public:
+    PhWorld();  // no meshes, +0x1c = 0
+    PhWorld(const PhWorld& b);
+    virtual ~PhWorld();  // deletes the meshes
+    PhWorld& operator=(const PhWorld& b);
+    void AddMesh(PhMesh* m);  // pushed at the head
+    int GetCollision(CcCoord3d& p, float r);
+    int GetCollision(CcSRT& box);
+    int GetCollision(CcCoord3d a, CcCoord3d d);
+    PhCollidedPolyList* GetCollisionList(CcSRT& box);  // 0 when nothing is touched
+
+    PhMesh* meshes;    // +0x04
+    CcCoord3d normal;  // +0x08
+    float t;           // +0x14
+    PhMesh* hit;       // +0x18
+    int unknown_1c;    // +0x1c
+};
+
+// The two exported members of scene classes that build a PhMesh.
+class CcMesh {
+public:
+    PhMesh* CreatePhysMesh();  // 0 if +0x108 is set
+};
+class CcObject {
+public:
+    PhMesh* CreatePhysMesh(bool follow);  // from the object's CcMesh (+0x118), 0 without one
+};
+
+static_assert(sizeof(pux::cc::MeshPoint) == 0x14 && sizeof(PhPoint) == 0x14);
+static_assert(sizeof(pux::cc::MeshEdge) == 0x24 && sizeof(PhEdge) == 0x24);
+static_assert(__builtin_offsetof(pux::cc::MeshEdge, active) == 0x1c && __builtin_offsetof(PhEdge, next) == 0x20);
+static_assert(sizeof(pux::cc::MeshPoly) == 0x44 && sizeof(PhPoly) == 0x44);
+static_assert(sizeof(pux::cc::MeshView) == 0x68 && sizeof(PhMesh) == 0x68);
+static_assert(__builtin_offsetof(pux::cc::MeshView, pen) == 0x44 && __builtin_offsetof(PhMesh, count) == 0x64);
+static_assert(sizeof(pux::cc::WorldView) == 0x20 && sizeof(PhWorld) == 0x20);
 
 static_assert(sizeof(PhLine) == 0x4c);
 static_assert(__builtin_offsetof(PhLine, room) == 0x2c);

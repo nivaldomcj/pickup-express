@@ -154,7 +154,41 @@
     X(RoomNew, "PhCollidedRoom::operator new")                                                                    \
     X(RoomDelete, "PhCollidedRoom::operator delete")                                                              \
     X(RoomFromList, "PhCollidedRoom::GetRoomFromList")                                                            \
-    X(RoomUnprocessed, "PhCollidedRoom::GetUnprocessedRoom")
+    X(RoomUnprocessed, "PhCollidedRoom::GetUnprocessedRoom")                                                      \
+    X(PointCtor, "PhPoint::PhPoint")                                                                              \
+    X(PointCopyCtor, "PhPoint::PhPoint(const&)")                                                                  \
+    X(PointDtor, "PhPoint::~PhPoint")                                                                             \
+    X(PointAssign, "PhPoint::operator=")                                                                          \
+    X(EdgeCtor, "PhEdge::PhEdge")                                                                                 \
+    X(EdgeCopyCtor, "PhEdge::PhEdge(const&)")                                                                     \
+    X(EdgeDtor, "PhEdge::~PhEdge")                                                                                \
+    X(EdgeAssign, "PhEdge::operator=")                                                                            \
+    X(PolyCtorMesh, "PhPoly::PhPoly")                                                                             \
+    X(PolyCopyCtorMesh, "PhPoly::PhPoly(const&)")                                                                 \
+    X(PolyDtorMesh, "PhPoly::~PhPoly")                                                                            \
+    X(PolyAssignMesh, "PhPoly::operator=")                                                                        \
+    X(PolyInitialize, "PhPoly::Initialize")                                                                       \
+    X(MeshCtor, "PhMesh::PhMesh")                                                                                 \
+    X(MeshCopyCtor, "PhMesh::PhMesh(const&)")                                                                     \
+    X(MeshDtor, "PhMesh::~PhMesh")                                                                                \
+    X(MeshAssign, "PhMesh::operator=")                                                                            \
+    X(MeshAddPoly, "PhMesh::AddPoly")                                                                             \
+    X(MeshRefreshSrt, "PhMesh::RefreshSrt")                                                                       \
+    X(MeshSegment, "PhMesh::GetCollision(a, d, world)")                                                           \
+    X(MeshSphere, "PhMesh::GetCollision(p, r)")                                                                   \
+    X(MeshBox, "PhMesh::GetCollision(CcSRT&)")                                                                    \
+    X(MeshBoxList, "PhMesh::GetCollisionList")                                                                    \
+    X(WorldCtor, "PhWorld::PhWorld")                                                                              \
+    X(WorldCopyCtor, "PhWorld::PhWorld(const&)")                                                                  \
+    X(WorldDtor, "PhWorld::~PhWorld")                                                                             \
+    X(WorldAssign, "PhWorld::operator=")                                                                          \
+    X(WorldAddMesh, "PhWorld::AddMesh")                                                                           \
+    X(WorldSegment, "PhWorld::GetCollision(a, d)")                                                                \
+    X(WorldSphere, "PhWorld::GetCollision(p, r)")                                                                 \
+    X(WorldBox, "PhWorld::GetCollision(CcSRT&)")                                                                  \
+    X(WorldBoxList, "PhWorld::GetCollisionList")                                                                  \
+    X(CreatePhysMeshMesh, "CcMesh::CreatePhysMesh")                                                               \
+    X(CreatePhysMeshObject, "CcObject::CreatePhysMesh")
 
 namespace pux::cc::probe {
 
