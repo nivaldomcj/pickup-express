@@ -877,10 +877,52 @@ arithmetic, so no SSE variants). With them **229 of 1,125 exports are ours**; th
 regression stays exact. Of these, `Pickup.exe` imports only `CcName::GetName`; the rest
 is used inside Cc.dll, which still calls its own copies *(not run in the game yet)*.
 
+### Step 4b: the chunk streams (30 exports)
+
+The `.ccf` reader and writer ([formats/ccf.md](formats/ccf.md)): a chunk is a u16 id, a
+u32 length that counts the id and length too, then data and sub-chunks.
+
+| Class | Size | Fields |
+|---|---|---|
+| `CcChunkReadStream` | 0x1c | open-chunk stack (+0x00), buffer (+0x04, the whole file, `operator new`), bytes read so far (+0x08), position (+0x0c), `FILE*` (+0x10), byte-swap flag (+0x14), file size (+0x18) |
+| `CcReadHeaderData` | 0xc | chunk start (offset of its id), length, next (inner) chunk |
+| `CcChunkWriteStream` | 0x18 | open-chunk stack (+0x00), buffer (+0x04, `realloc`), position (+0x08), bytes to write (+0x0c), capacity (+0x10), `FILE*` (+0x14) |
+| `CcWriteHeaderData` | 8 | chunk start, next |
+
+| Function | Does |
+|---|---|
+| `CcChunkReadStream(path)` | `fopen(path, "rb")`; if the file opens and is not empty, a buffer of its size (nothing read yet), position 0; an empty file is closed again (`FILE*` 0). Swap flag 0 |
+| `CcChunkReadStream(path, int)` | the same, but the int is ignored and **the swap flag is left as it was** (whatever the memory held) |
+| reads (`ReadChar`, `ReadShort`, `ReadInt`, `ReadFloat`, `ReadBlock`, and `OpenChunk`) | first read the file in 64 KB blocks until position + n bytes are in (reading past the end never returns); shorts and ints swapped if the flag is set; `ReadFloat` loads the int's bits with `fld` (a signalling NaN comes back quiet); `ReadBlock` copies byte by byte |
+| `OpenChunk` | 0 without a file; else pushes a header {start = position}, reads the id and the length into it, returns the id |
+| `ChunkLen`, `ChunksLeft`, `CloseChunk` | on the innermost header (0 / nothing without a file or headers): length − 6; position < start + length; position = start + length and the header deleted |
+| `Skip`, `SeekPos`, `GetOffset` | position += n, = n, returned |
+| `~CcChunkReadStream` | closes the file and deletes the buffer; **the header stack is not freed** |
+| `CcChunkWriteStream(path)` | fields 0, `fopen(path, "wb")` |
+| writes | if position + n is over the capacity, it grows once by 64 KB (`WriteBlock`: by n rounded down to 64 KB, plus 64 KB) with `realloc`; bytes to write = max(itself, position + n). They write even without a file. `WriteFloat` goes through `fld`/`fstp` (signalling NaNs written quiet). No byte swapping |
+| `OpenHeader(id)`, `CloseHeader` | with a file: push {start}, write the id and a 0 length; then at close, the length (position − start) after the id, position unchanged, header deleted |
+| `~CcChunkWriteStream` | with a file: writes the bytes and frees the buffer, closes the file; **without one the buffer leaks** |
+| `operator=` (all four) | dword copies of the whole object |
+
+Test (`src/cc/test/streams.inc`): per case a random file of nested chunks (up to five
+levels; chars, shorts, ints, floats with signalling NaNs and other specials, blocks of up
+to 80,000 bytes, so files up to about 250 KB cross the 64 KB read steps), written
+big-endian when the reader's swap flag will be set. Both DLLs read it following the same
+plan, through either constructor (the second with a swap flag of 0, 1 or random garbage
+already in the object), sometimes closing a chunk early, skipping a block instead of
+reading it, and asking positions and lengths; then both write the same plan to their own
+file. A missing file (for both streams) and an empty one now and then. Compared: every
+returned value (`ReadFloat`'s whole ST(0)), the objects, the arena (the read buffer and
+the header records) with the deletes in order, the write buffers and the written files.
+
+**Result: all 30 bit-identical** (1,200 cases per precision mode, about 9-11 MB of files,
+every function called hundreds to thousands of times). With them **259 of 1,125 exports
+are ours**. `Pickup.exe` imports none of them; Cc.dll's loader still uses its own copies.
+
 ## Next steps
 
-1. Step 4b: `CcChunkReadStream` and `CcChunkWriteStream`, then 4c (the `CcSrtNode`
-   hierarchy); see [Step 4](#step-4-the-scene-classes) for the order.
+1. Step 4c: the `CcSrtNode` hierarchy (`CcPosition`, `CcOrientation`, `CcPosNode`,
+   `CcSrtNode`, `CcNamedSrtNode`, `CcNull`); see [Step 4](#step-4-the-scene-classes).
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

@@ -220,7 +220,35 @@
     X(NameCmpPrefix, "CcName::CmpPrefix")                                                                         \
     X(NameGetName, "CcName::GetName")                                                                             \
     X(NameGetPrefix, "CcName::GetPrefix")                                                                         \
-    X(NameIsVoid, "CcName::IsVoid")
+    X(NameIsVoid, "CcName::IsVoid")                                                                               \
+    X(ReadHeaderAssign, "CcReadHeaderData::operator=")                                                            \
+    X(ReadStreamCtor, "CcChunkReadStream::CcChunkReadStream(path)")                                               \
+    X(ReadStreamCtorBig, "CcChunkReadStream::CcChunkReadStream(path, int)")                                       \
+    X(ReadStreamDtor, "CcChunkReadStream::~CcChunkReadStream")                                                    \
+    X(ReadStreamAssign, "CcChunkReadStream::operator=")                                                           \
+    X(ReadStreamOpenChunk, "CcChunkReadStream::OpenChunk")                                                        \
+    X(ReadStreamChunkLen, "CcChunkReadStream::ChunkLen")                                                          \
+    X(ReadStreamCloseChunk, "CcChunkReadStream::CloseChunk")                                                      \
+    X(ReadStreamChunksLeft, "CcChunkReadStream::ChunksLeft")                                                      \
+    X(ReadStreamSkip, "CcChunkReadStream::Skip")                                                                  \
+    X(ReadStreamSeekPos, "CcChunkReadStream::SeekPos")                                                            \
+    X(ReadStreamGetOffset, "CcChunkReadStream::GetOffset")                                                        \
+    X(ReadStreamReadChar, "CcChunkReadStream::ReadChar")                                                          \
+    X(ReadStreamReadShort, "CcChunkReadStream::ReadShort")                                                        \
+    X(ReadStreamReadInt, "CcChunkReadStream::ReadInt")                                                            \
+    X(ReadStreamReadFloat, "CcChunkReadStream::ReadFloat")                                                        \
+    X(ReadStreamReadBlock, "CcChunkReadStream::ReadBlock")                                                        \
+    X(WriteHeaderAssign, "CcWriteHeaderData::operator=")                                                          \
+    X(WriteStreamCtor, "CcChunkWriteStream::CcChunkWriteStream")                                                  \
+    X(WriteStreamDtor, "CcChunkWriteStream::~CcChunkWriteStream")                                                 \
+    X(WriteStreamAssign, "CcChunkWriteStream::operator=")                                                         \
+    X(WriteStreamOpenHeader, "CcChunkWriteStream::OpenHeader")                                                    \
+    X(WriteStreamCloseHeader, "CcChunkWriteStream::CloseHeader")                                                  \
+    X(WriteStreamWriteChar, "CcChunkWriteStream::WriteChar")                                                      \
+    X(WriteStreamWriteShort, "CcChunkWriteStream::WriteShort")                                                    \
+    X(WriteStreamWriteInt, "CcChunkWriteStream::WriteInt")                                                        \
+    X(WriteStreamWriteFloat, "CcChunkWriteStream::WriteFloat")                                                    \
+    X(WriteStreamWriteBlock, "CcChunkWriteStream::WriteBlock")
 
 namespace pux::cc::probe {
 
