@@ -655,6 +655,7 @@ The list fields they write (+0x0c..+0x44) and the poly's +0x80 / +0x84:
 | `GetCollision(a, b)` (`0x10032bb0`) | the nearest poly the segment a → b enters from its front side. d = b − a and, per poly, w = a − v0 are rounded to float. A poly counts if w·n ≥ 0 (n: the poly's +0x44; NaN passes), the segment crosses its plane (\|d·n\| × 0.5 > \|0.5 × d·n + w·n\|, w·n stored to float first), t = −(w·n / d·n) is below the best so far (from 1.0, strictly) and three edge tests pass: for m = e1 × d against e1 + e2, m = (e1 + e2) × d against e1, and m = e2 × d (as (e1 + e2) − e1, each component rounded) against e1: with q = m·w (unrounded) and s = m·edge (rounded), the poly is rejected if q > 0 and q > s, or q < 0 and q < s (NaN passes). The third uses the helper at `0x10005230` (dot product of two `CcCoord3d`). Each poly that becomes the nearest gets +0x80 = 1 (all are cleared first); the list gets its normal (+0x10) and, at the end, t (+0x1c). Returns whether anything was hit |
 | `GetCollision(box, all)` (`0x1002cdd0`) | box against every poly by separating axes, compiled differently from `PhOBB::TraceBspNode`'s: the poly's plane first (area normal n through v0; d = v0 − centre rounded; reach (\|n·A₀\|e_x + \|n·A₁\|e_y) + \|n·A₂\|e_z + 1e-6 with n·A₀ unrounded and the other two rounded), then the three box axes (same min/max code as `TraceBspNode`), then the nine crosses Aⱼ × edge (edges e1, e1 + e2, and e2 = (e1 + e2) − e1 rounded), whose box reaches use the edges' dot products with the axes as stored floats (one, \|e2·A₀\|, unrounded) and whose offset is the rounded n·Aⱼ (added for e1, subtracted for the others). Without `all`, returns 1 at the first poly that collides. With it, every colliding poly gets +0x80 and counts in +0x0c, and if any did, the others are deleted from the list; returns +0x0c > 0 |
 | `GetCollisionAndFree(box, all, v)` (`0x1002daf0`) | the same 13 axes as `GetCollision(box, all)` (with d rounded and the plane's reach rounded too), and on each axis the distance along v that separates box and poly, as in `GetPlaneCollisionAndFree`: (reach − min) / vn towards the axis, (−reach − max) / vn away from it, if \|vn\| > 1e-5. The smallest over the axes (from `FLT_MAX`) goes to the poly's +0x84 and its direction (axis × side, or whatever the list's +0x10 last held: it is not cleared between polys) to the list's +0x10 and the poly's +0x68; largest and smallest over the polys as `GetPlaneCollisionAndFree`. Rounding differs per axis: on a box axis v·axis is rounded and the projections' minimum can stay unrounded; on a cross, v·axis and the cross's z component (for the offset) stay unrounded, except A₀ × e2 whose z is rounded, and A₀ × e1 sums v·axis in its own order. With `all` and any poly colliding, the others are deleted; there is no early return. Returns +0x0c > 0 |
+| `GetCollisionAndBestFree(box)` (`0x1002f840`, 13 KB, imported by `Pickup.exe`) | for each poly the box overlaps (the same 13 separating axes, each block with its own rounding: products with the axes stored as floats and summed in four different orders), the shortest way out: the plane gives (reach − dist) / \|n\| along n; each box axis the overlap E − min (towards the axis) or max + E (away), the smaller of the two; each cross Aⱼ × edge the same with the cross's reach, divided by the cross's length. The smallest over the axes becomes the poly's direction (+0x68) and the list's largest / smallest records (smallest first, the reverse of the other queries); the poly also gets a contact point (+0x74), +0x80 and counts in +0x0c. The contact point depends on the winning axis: the plane, the box corner deepest along n (signs of n·Aⱼ); a box axis, the triangle vertex with the smallest projection (largest when the way out is along −axis); a cross, the point of the triangle edge (from v0) nearest the box edge along Aⱼ through the corner picked by the other two axes. Nothing is deleted and there is no "all" flag. Returns +0x0c > 0 |
 | `GetPlaneCollisionAndFree(box, v)` (`0x1002f560`) | for each poly whose plane (area normal +0x38 through v0) is within the box's reach (\|n·A₂\|e_z + \|n·A₁\|e_y + \|n·A₀\|e_x + 1e-6, rounded, as in `PhOBB::TraceBspNode`) on either side: with vn = −(n·v) and \|vn\| > 1e-5, the distance along v that puts the box past the plane, (reach − dist) / vn (vn > 0, direction n) or (−reach − dist) / vn (direction −n), if below `FLT_MAX`; else `FLT_MAX`. The distance goes to the poly's +0x84 and +0x80 = 1; the direction to the list's +0x10 only when computed, so a poly without one leaves the previous poly's (or the previous call's) there, and that is what the largest / smallest records copy. Returns +0x0c > 0 |
 
 Test (`src/cc/test/polylist.inc`): lists of up to 47 random triangles (with the fields
@@ -663,20 +664,45 @@ with special values) around a random segment or a random box (`gen_obb`), the re
 every poly and of the list random. Each variant builds the list in its own DLL's pools,
 and the result, every list word and every poly word +0x10..+0x88 are compared.
 
-For the box query, three in four triangles graze the box: small ones around a face
-centre pushed slightly in or out.
+For the box queries, three in four triangles graze the box: small ones around a face
+centre pushed slightly in or out. For `GetCollisionAndBestFree` the test also counts which
+axis wins (through a hook that is a no-op in the DLL): per mode, the plane about 3,300
+times, each box axis about 26,000 times per side and each cross 2,700-4,300 times per side,
+so every contact-point case runs.
 
-**Result: all four bit-identical** in all three precision modes (20,000 cases each;
+**Result: all five bit-identical** in all three precision modes (20,000 cases each;
 about 14,000 segments hit something, 18,500 lists had polys in reach, 18,000 box cases
-touched a poly, for both box queries). The SSE port is exact at the matching precision (`double` at pc53 and
-pc64, `float` at pc24); with the other type only 25-50% of the segment and free-distance
-calls match. The box query's ports match everywhere, even at the wrong precision: its results
+touched a poly, for each of the three box queries). The SSE port is exact at the matching precision (`double` at pc53 and
+pc64, `float` at pc24), except `GetCollisionAndBestFree` at pc24, where the SSE `float`
+port matches 98.3% (*why: not examined*); with the other type only 17-50% of the segment
+and free-distance calls match.
+
+In the game (gtDirect3D at `007f`, a Delivery Express race of 15,843 `EulerODE`, clean
+exit; allocations and deletes equal in all three pools), all on our code:
+
+| Export | Calls |
+|---|---|
+| `PhCollidedPolyList::GetNextPoly` | 281,637 |
+| `PhCollidedPolyList::GetCollision(a, b)` | 63,212 |
+| `PhCollidedPolyList::GetCollision(PhOBB&, bool)` | 16,051 |
+| `PhOBB::GetCollisionAndFree` | 283 |
+| `PhCollidedPolyList::GetCollisionAndBestFree` | 257 |
+
+`GetPlaneCollisionAndFree` and `GetCollisionAndFree` are not imported by `Pickup.exe` and
+nothing called them.
+
+A trap in the test program, not in the DLL: the long double port compiled into ccdiff
+(SSE2) crashed on a `movaps` to a misaligned stack slot right after a call to a lambda that
+took an 80-bit `long double` by value *(mechanism inferred: caller and callee disagree on
+the argument bytes popped)*. In our DLL the same lambdas get an internal calling
+convention and run fine. The helpers now take `long double` by const reference, which
+fixed it. ccdiff also prints the exception code and address if it crashes. The box query's ports match everywhere, even at the wrong precision: its results
 are yes/no per poly, and random geometry almost never lands within rounding of a
 separating plane (`PhOBB::GetCollision(PhOBB&)` behaves the same).
 
 ## Next steps
 
-1. Rest of step 3c: `PhCollidedPolyList::GetCollisionAndBestFree`, then `PhPoint`, `PhEdge`,
+1. Rest of step 3c: `PhPoint`, `PhEdge`,
    `PhPoly`, `PhMesh`, `PhWorld` (after which the original's pools are unused).
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or

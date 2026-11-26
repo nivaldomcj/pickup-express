@@ -34,6 +34,7 @@ __declspec(dllimport) void* __stdcall LoadLibraryA(const char*);
 __declspec(dllimport) void* __stdcall GetProcAddress(void*, const char*);
 __declspec(dllimport) char* __stdcall GetCommandLineA();
 __declspec(dllimport) u32 __stdcall SetErrorMode(u32);
+__declspec(dllimport) void* __stdcall SetUnhandledExceptionFilter(void*);
 __declspec(dllimport) int __cdecl printf(const char*, ...);
 __declspec(dllimport) int __cdecl fflush(void*);
 __declspec(dllimport) void __cdecl exit(int);
@@ -733,8 +734,18 @@ static void normalize_vft(Call& c) {
 #include "obb.inc"
 #include "polylist.inc"
 
+// A crash: the exception code and address (EXCEPTION_POINTERS ->
+// EXCEPTION_RECORD: code at +0, address at +0xc), then the process ends.
+static long __stdcall crash_report(void* info) {
+    const u32* rec = *(const u32* const*)info;
+    printf("\ncrash: exception %08x at %08x\n", rec[0], rec[3]);
+    fflush(nullptr);
+    return 1;  // EXCEPTION_EXECUTE_HANDLER
+}
+
 static int run() {
     SetErrorMode(0x0003);  // SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX: a crash ends the process
+    SetUnhandledExceptionFilter((void*)&crash_report);   // after printing where
     int iterations = 20000, examples = 0;
     const char* filter = nullptr;
     static char filter_buf[256];

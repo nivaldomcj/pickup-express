@@ -134,6 +134,7 @@
     X(PolyListSegment, "PhCollidedPolyList::GetCollision(a, b)")                                                  \
     X(PolyListObb, "PhCollidedPolyList::GetCollision(PhOBB&, bool)")                                              \
     X(PolyListObbFree, "PhCollidedPolyList::GetCollisionAndFree")                                                 \
+    X(PolyListBestFree, "PhCollidedPolyList::GetCollisionAndBestFree")                                            \
     X(PolyListPlaneFree, "PhCollidedPolyList::GetPlaneCollisionAndFree")                                          \
     X(PolyCtor, "PhCollidedPoly::PhCollidedPoly")                                                                 \
     X(PolyCtorList, "PhCollidedPoly::PhCollidedPoly(list)")                                                       \

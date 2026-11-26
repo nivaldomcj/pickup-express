@@ -5,3 +5,4 @@ EXPORTS
   GetProcAddress@8
   GetCommandLineA@0
   SetErrorMode@4
+  SetUnhandledExceptionFilter@4

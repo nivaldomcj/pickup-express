@@ -32,6 +32,7 @@ struct OrigEnv {
         return reinterpret_cast<pux::cc::CollidedRoom*>(
             new PhCollidedRoom(r, *reinterpret_cast<PhCollidedRoom**>(head)));
     }
+    static void best_axis(int, bool) {}
     static pux::cc::CollidedPoly* new_poly(pux::cc::CollidedPolyList* l) {
         return reinterpret_cast<pux::cc::CollidedPoly*>(new PhCollidedPoly(reinterpret_cast<PhCollidedPolyList*>(l)));
     }
@@ -319,6 +320,10 @@ int PhCollidedPolyList::GetCollision(PhOBB& b, bool all) {
 int PhCollidedPolyList::GetCollisionAndFree(PhOBB& b, bool all, CcCoord3d& v) {
     CC_PROBE(PolyListObbFree);
     return C::list_free(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b), all, v);
+}
+int PhCollidedPolyList::GetCollisionAndBestFree(PhOBB& b) {
+    CC_PROBE(PolyListBestFree);
+    return C::list_best_free(*reinterpret_cast<pux::cc::CollidedPolyList*>(this), view(&b));
 }
 int PhCollidedPolyList::GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v) {
     CC_PROBE(PolyListPlaneFree);

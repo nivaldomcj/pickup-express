@@ -7,16 +7,18 @@
 // and records the result, every list word after the links and every poly's
 // words +0x10..+0x88; the list is then freed.
 
-enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_OBB, Q_FREE, Q_COUNT };
+enum ListOp { Q_SEGMENT, Q_PLANE_FREE, Q_OBB, Q_FREE, Q_BEST, Q_COUNT };
 static const char* const kListLabels[Q_COUNT] = {"PhCollidedPolyList::GetCollision(a, b)",
                                                   "PhCollidedPolyList::GetPlaneCollisionAndFree",
                                                   "PhCollidedPolyList::GetCollision(PhOBB&, bool)",
-                                                  "PhCollidedPolyList::GetCollisionAndFree"};
+                                                  "PhCollidedPolyList::GetCollisionAndFree",
+                                                  "PhCollidedPolyList::GetCollisionAndBestFree"};
 static const char* const kListNames[Q_COUNT] = {
     "?GetCollision@PhCollidedPolyList@@QAE_NAAVCcCoord3d@@0@Z",
     "?GetPlaneCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@AAVCcCoord3d@@@Z",
     "?GetCollision@PhCollidedPolyList@@QAEHAAVPhOBB@@_N@Z",
-    "?GetCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@_NAAVCcCoord3d@@@Z"};
+    "?GetCollisionAndFree@PhCollidedPolyList@@QAEHAAVPhOBB@@_NAAVCcCoord3d@@@Z",
+    "?GetCollisionAndBestFree@PhCollidedPolyList@@QAEHAAVPhOBB@@@Z"};
 
 static const int kListPolys = 48;
 struct ListCase {
@@ -97,7 +99,7 @@ static void gen_list_case(ListOp op, ListCase& lc) {
         }
         hd = __builtin_sqrt(hd);
         for (int i = 0; i < lc.n; ++i) {
-            if ((op == Q_OBB || op == Q_FREE) && rnd() % 4) {
+            if ((op == Q_OBB || op == Q_FREE || op == Q_BEST) && rnd() % 4) {
                 // grazing: a small triangle around a point near the box's
                 // surface (a face centre pushed out or in a little)
                 const int k = (int)(rnd() % 3);
@@ -152,15 +154,19 @@ static int list_run(int d, const void* fn, ListOp op, const ListCase& lc, u32* o
         } else if (op == Q_OBB) {
             const u32 args[2] = {(u32)box, (u32)lc.flag};
             ret = call_thiscall(fn, l, args, 2, nullptr);
-        } else {
+        } else if (op == Q_FREE) {
             const u32 args[3] = {(u32)box, (u32)lc.flag, (u32)&v};
             ret = call_thiscall(fn, l, args, 3, nullptr);
+        } else {
+            const u32 arg = (u32)box;
+            ret = call_thiscall(fn, l, &arg, 1, nullptr);
         }
     } else {
         if (op == Q_SEGMENT) ret = CL::list_segment(*l, a, b);
         else if (op == Q_PLANE_FREE) ret = (u32)CL::list_plane_free(*l, *reinterpret_cast<ObbView*>(box), v);
         else if (op == Q_OBB) ret = (u32)CL::list_obb(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0);
-        else ret = (u32)CL::list_free(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0, v);
+        else if (op == Q_FREE) ret = (u32)CL::list_free(*l, *reinterpret_cast<ObbView*>(box), lc.flag != 0, v);
+        else ret = (u32)CL::list_best_free(*l, *reinterpret_cast<ObbView*>(box));
     }
     int k = 0;
     out[k++] = ret;
@@ -195,6 +201,7 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
         printf("%-42s ", kListLabels[op]);
         fflush(nullptr);
         g_rng = 0x1157u ^ cw ^ ((u64)op << 40);
+        memset(g_best_axis, 0, sizeof g_best_axis);
         Stat sd = {}, s2 = {}, s1 = {};
         int shown = 0, hits = 0;
         for (int it = 0; it < iterations; ++it) {
@@ -206,6 +213,11 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
             const int nb = list_run<long double>(1, fn, (ListOp)op, lc, wb);
             if (fpu_tags() != 0xffff) ++sd.leaks, fpu_reset(cw);
+            if (op == Q_BEST) {  // coverage: the long double port, counting the winning axes
+                g_count_axes = true;
+                list_run<long double>(0, nullptr, (ListOp)op, lc, wx);
+                g_count_axes = false;
+            }
             const int nx = list_run<double>(0, nullptr, (ListOp)op, lc, wx);
             const int ny = list_run<float>(0, nullptr, (ListOp)op, lc, wy);
             set_cw(cw);
@@ -228,6 +240,11 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
         if (!ok) ++failures;
         printf("%8u %12s %9.4f%% %6u %6I64d %9.4f%% %6u %6I64d  (%d true)\n", sd.n, ok ? "exact" : sd.leaks ? "LEAK" : "DIFF",
                100.0 * s2.exact / s2.n, s2.over1, s2.max_ulp, 100.0 * s1.exact / s1.n, s1.over1, s1.max_ulp, hits);
+        if (op == Q_BEST) {  // the long double port's winning axes: id (plane 0, axes 1-3, crosses 4-12) +/-
+            printf("  axes:");
+            for (int a = 0; a < 13; ++a) printf(" %d:%u/%u", a, g_best_axis[a][0], g_best_axis[a][1]);
+            printf("\n");
+        }
         fflush(nullptr);
     }
     return failures;

@@ -37,6 +37,8 @@ static void*(__cdecl* g_new_poly)(unsigned);
 static void*(__thiscall* g_poly_list_ctor)(void*);
 static void*(__thiscall* g_room_ctor)(void*, CcRoom*, void**);
 static void*(__thiscall* g_poly_ctor)(void*, void*);
+static u32 g_best_axis[16][2];  // GetCollisionAndBestFree's winning axes (coverage runs)
+static bool g_count_axes;
 struct TestEnv {
     static int portal_type(CcObjPolygon* p) { return g_portal_type(p); }
     static CcRoom* portal_room(CcObjPolygon* p) { return g_portal_room(p); }
@@ -48,6 +50,9 @@ struct TestEnv {
         return (CollidedRoom*)g_room_ctor(g_new_room(0x10), r, (void**)head);
     }
     static CollidedPoly* new_poly(CollidedPolyList* l) { return (CollidedPoly*)g_poly_ctor(g_new_poly(0x8c), l); }
+    static void best_axis(int id, bool flip) {
+        if (g_count_axes) ++g_best_axis[id & 15][flip];
+    }
 };
 
 static void grow(SceneRoom& r, const CcCoord3d& v) {
