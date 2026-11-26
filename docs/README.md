@@ -44,10 +44,11 @@ tools/                    helper scripts (bin2iso, audio rip, audio compare)
 tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
 tools/xp/                 small Win32 helpers built for the XP VM
 src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
+src/engine/               engine logic ported from Cc.dll / Pickup.exe (BSP line test, AI graph)
 src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/gtmodern.md)
 build-gtmodern/           its build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)
-tests/                    pux-formats-check (parses every .gti/.ccf of a disc)
+tests/                    pux-formats-check (parses every .gti/.ccf of a disc), pux-engine-check
 build/                    CMake build tree (git-ignored)
 tools/re/                 static-analysis helpers (read game binaries by path, print only)
 .vm/                      VM access state: askpass, known_hosts (git-ignored)

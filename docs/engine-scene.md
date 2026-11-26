@@ -787,6 +787,19 @@ clears `room+4` and rebuilds the static BSP.
   physics report.
 - `PhLine::GetPortalBspCollision`: portal BSP only (room tracking, above).
 
+**`TraceBspNode` in detail** (0x10035380; ported literally in `src/engine/line_test.cpp`).
+For the segment S → E (D = E − S) and the part `[ta, tb]` a node covers: `d0`, `d1` = the
+signed distances of S and E to the node plane, `tm = d0 / (d0 − d1)` from the **whole**
+segment. If `ta ≤ tm`, recurse into the child on S's side (negative if `d0 < 0`) over
+`[ta, min(tm, tb)]`. If the segment crosses or touches the plane (`|d| < 1e-6`) and `tm` is
+nearer than the best hit: test the node's polygons in order: `N·D ≥ 0`, S at most 1e-6 in
+front and E more than −1e-6 behind (distances from the **node** point along the polygon's
+normal), and three edge tests on the infinite line (`c = edge × D`, signs of `c·(v0 − S)`
+against the opposite vertex). The first polygon that passes sets the hit at `t = tm` with
+the node's normal. Then, if `tm < tb`, recurse into the child on E's side over
+`[max(tm, ta), tb]`. Because node polygons are whole source triangles, this differs from a
+brute-force test over all polygons on a few segments (0–8 of 4,970–96,410 per town).
+
 ### Scene graph
 
 `CcSrtNode` (0xf8, vftable 0x1004a1c0) is the base of every placed thing:

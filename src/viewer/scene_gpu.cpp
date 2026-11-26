@@ -1,12 +1,16 @@
 #include "viewer/scene_gpu.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "formats/files.h"
 #include "formats/gti.h"
 #include "formats/reader.h"
+#include "engine/ai_graph.h"
 #include "viewer/gl.h"
+
+#include <chrono>
 
 namespace viewer {
 namespace fs = std::filesystem;
@@ -89,6 +93,19 @@ uint8_t to_byte(float v) { return uint8_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0
 
 float dot(const Vec3& a, const Vec3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 Vec3 sub(const Vec3& a, const Vec3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+Vec3 cross(const Vec3& a, const Vec3& b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
+std::string latin1_to_utf8(const std::string& s) {
+    std::string out;
+    for (unsigned char c : s) {
+        if (c < 0x80) { out += char(c); continue; }
+        out += char(0xC0 | (c >> 6));
+        out += char(0x80 | (c & 0x3F));
+    }
+    return out;
+}
 
 // The renderer's blend modes (docs/renderer-plugin.md, "Blend mode").
 void blend_func(uint8_t mode) {
@@ -114,6 +131,10 @@ SceneGpu::SceneGpu(const fs::path& disc_root, const fs::path& scene_path) {
     max_ = {-1e30f, -1e30f, -1e30f};
     const auto data = pux::read_file(scene_path);
     const pux::ccf::Scene scene = pux::ccf::parse(data, scene_path.filename().string());
+    // Rooms in file order; the first one becomes the world room (docs/engine-scene.md,
+    // "Overview"). Objects with an unknown room go to the world.
+    for (const auto& r : scene.rooms) rooms_.push_back({r.name.name, {}, {}, {}});
+    if (rooms_.empty()) rooms_.push_back({"world", {}, {}, {}});
     add_scene(scene, verts, false);
 
     // The town's sky: Towns\<t>\backdrop.ccf, one mesh with flag A, which the
@@ -167,6 +188,30 @@ SceneGpu::SceneGpu(const fs::path& disc_root, const fs::path& scene_path) {
     }
     ai_markers_.count = uint32_t(verts.size()) - ai_markers_.first;
 
+    // AI graph links as lines between the AI diamonds' centres
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        const pux::engine::LineTest lines(scene);
+        const auto graph = pux::engine::build_ai_graph(scene, lines);
+        ai_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        ai_links_ = graph.links.size();
+        ai_edges_.first = uint32_t(verts.size());
+        for (const auto& [i, j] : graph.links)
+            for (uint32_t k : {i, j}) {
+                GpuVertex gv{};
+                const auto& p = graph.points[k].pos;
+                gv.pos[0] = p[0];
+                gv.pos[1] = p[1] + 1.55f;  // the AI diamonds' centre height (r = 0.7)
+                gv.pos[2] = -p[2];
+                gv.colour[0] = 60;
+                gv.colour[1] = 200;
+                gv.colour[2] = 255;
+                gv.colour[3] = 255;
+                verts.push_back(gv);
+            }
+        ai_edges_.count = uint32_t(verts.size()) - ai_edges_.first;
+    }
+
     program_ = link_program();
     u_mvp_ = gl::glGetUniformLocation(program_, "u_mvp");
     u_tex_ = gl::glGetUniformLocation(program_, "u_tex");
@@ -219,6 +264,12 @@ void SceneGpu::add_scene(const pux::ccf::Scene& scene, std::vector<GpuVertex>& v
         od.scale = obj.srt.scale > 0 ? obj.srt.scale : 1;
         od.origin = {obj.srt.t[0], obj.srt.t[1], -obj.srt.t[2]};
         const uint32_t object_index = uint32_t(objects_.size());
+        auto room_index = [&](uint32_t ref) -> int {
+            for (size_t i = 0; i < scene.rooms.size(); ++i)
+                if (scene.rooms[i].ref == ref) return int(i);
+            return -1;
+        };
+        if (!backdrop) od.room = uint32_t(std::max(0, room_index(obj.room)));
 
         // world positions; z negated: the engine is left-handed (D3D), GL right-handed.
         // The backdrop is placed at the origin and moved to the camera when drawn.
@@ -229,6 +280,21 @@ void SceneGpu::add_scene(const pux::ccf::Scene& scene, std::vector<GpuVertex>& v
         for (const auto& v : mesh->vertices) {
             auto w = srt.apply(v.pos);
             world.push_back({w[0], w[1], -w[2]});
+        }
+        if (!backdrop && od.portal) {  // a portal: triangles leading into portal_room
+            const int dest = room_index(obj.portal_room);
+            if (dest >= 0 && uint32_t(dest) != od.room) {
+                Portal p;
+                p.room = od.room;
+                p.dest = uint32_t(dest);
+                p.object = object_index;
+                for (const auto& t : mesh->triangles) p.tris.push_back({world[t.v[0]], world[t.v[1]], world[t.v[2]]});
+                rooms_[od.room].portals.push_back(uint32_t(portals_.size()));
+                portals_.push_back(std::move(p));
+            }
+        } else if (!backdrop) {
+            for (const auto& t : mesh->triangles)
+                pick_.push_back({world[t.v[0]], world[t.v[1]], world[t.v[2]], object_index});
         }
         std::map<uint32_t, std::vector<const pux::ccf::Triangle*>> by_mat;
         for (const auto& t : mesh->triangles) by_mat[t.material].push_back(&t);
@@ -270,6 +336,7 @@ void SceneGpu::add_scene(const pux::ccf::Scene& scene, std::vector<GpuVertex>& v
                     b.mode = mode;
                     for (int i = 0; i < 3; ++i)
                         b.centre[i] = (world[t->v[0]][i] + world[t->v[1]][i] + world[t->v[2]][i]) / 3;
+                    rooms_[od.room].blend.push_back(uint32_t(blend_.size()));
                     blend_.push_back(b);
                 }
             }
@@ -280,7 +347,10 @@ void SceneGpu::add_scene(const pux::ccf::Scene& scene, std::vector<GpuVertex>& v
                 od.ranges.push_back(r);
             tri_count_ += r.count / 3;
         }
-        if (!backdrop) objects_.push_back(std::move(od));
+        if (!backdrop) {
+            rooms_[od.room].objects.push_back(object_index);
+            objects_.push_back(std::move(od));
+        }
     }
 }
 
@@ -344,10 +414,182 @@ bool SceneGpu::visible(const ObjectDraw& o, const Vec3& eye, const Vec3& fwd, co
     return true;
 }
 
-// Order of one room level in CcCamera::RenderRoom (docs/engine-scene.md,
-// "Per-frame flow"): backdrop, opaque polygons, then the blended ones sorted
-// back to front, each with depth test and no depth write.
-void SceneGpu::draw(const float* view_proj, const Vec3& eye, const Vec3& fwd, const DrawFlags& f) const {
+std::string SceneGpu::last_room() const {
+    return room_ >= 0 ? latin1_to_utf8(rooms_[size_t(room_)].name) : std::string();
+}
+
+// The camera's room. Cc.dll has no point-in-room query (the game traces moves
+// through portals); for a free camera: the room of the first surface straight
+// below the eye. -1 above or outside the town, or over the world room.
+int SceneGpu::room_at(const Vec3& eye, const DrawFlags& f) const {
+    const Vec3 dir{0, -1, 0};
+    float best = 1e30f;
+    int obj = -1;
+    for (const auto& t : pick_) {
+        const ObjectDraw& o = objects_[t.object];
+        if (o.hidden && !f.hidden) continue;
+        const Vec3 e1 = sub(t.b, t.a), e2 = sub(t.c, t.a);
+        const Vec3 p = cross(dir, e2);
+        const float det = dot(e1, p);
+        if (std::fabs(det) < 1e-9f) continue;
+        const float inv = 1 / det;
+        const Vec3 s = sub(eye, t.a);
+        const float u = dot(s, p) * inv;
+        if (u < 0 || u > 1) continue;
+        const Vec3 q = cross(s, e1);
+        const float v = dot(dir, q) * inv;
+        if (v < 0 || u + v > 1) continue;
+        const float d = dot(e2, q) * inv;
+        if (d > 1e-4f && d < best) { best = d; obj = int(t.object); }
+    }
+    if (obj < 0) return -1;
+    const uint32_t room = objects_[size_t(obj)].room;
+    return room == 0 ? -1 : int(room);
+}
+
+// Screen rectangle of a portal as CcRectBuilder makes it: the bounding box of
+// its front-facing triangles after near clipping, cut down to the parent clip.
+SceneGpu::Rect SceneGpu::portal_rect(const Portal& p, const float* m, const Vec3& eye, const Rect& clip) const {
+    struct C { float x, y, w; };
+    constexpr float kNearW = 0.25f;  // the viewer's near plane
+    Rect r{1e30f, 1e30f, -1e30f, -1e30f};
+    for (const auto& t : p.tris) {
+        // front-facing in GL space (counter-clockwise seen from the eye)
+        if (dot(sub(t[0], eye), cross(sub(t[1], t[0]), sub(t[2], t[0]))) > 0) continue;
+        C in[3], out[4];
+        for (int k = 0; k < 3; ++k) {
+            const Vec3& v = t[k];
+            in[k] = {m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13],
+                     m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15]};
+        }
+        int n = 0;  // Sutherland-Hodgman against w >= near
+        for (int k = 0; k < 3; ++k) {
+            const C& a = in[k];
+            const C& b = in[(k + 1) % 3];
+            const bool ain = a.w >= kNearW, bin = b.w >= kNearW;
+            if (ain) out[n++] = a;
+            if (ain != bin) {
+                const float s = (kNearW - a.w) / (b.w - a.w);
+                out[n++] = {a.x + s * (b.x - a.x), a.y + s * (b.y - a.y), kNearW};
+            }
+        }
+        for (int k = 0; k < n; ++k) {
+            const float x = out[k].x / out[k].w, y = out[k].y / out[k].w;
+            r.x0 = std::min(r.x0, x);
+            r.y0 = std::min(r.y0, y);
+            r.x1 = std::max(r.x1, x);
+            r.y1 = std::max(r.y1, y);
+        }
+    }
+    return {std::max(r.x0, clip.x0), std::max(r.y0, clip.y0), std::min(r.x1, clip.x1), std::min(r.y1, clip.y1)};
+}
+
+void SceneGpu::scissor(const Rect& r) const {
+    const int x0 = int(std::floor((r.x0 * 0.5f + 0.5f) * float(vw_)));
+    const int y0 = int(std::floor((r.y0 * 0.5f + 0.5f) * float(vh_)));
+    const int x1 = int(std::ceil((r.x1 * 0.5f + 0.5f) * float(vw_)));
+    const int y1 = int(std::ceil((r.y1 * 0.5f + 0.5f) * float(vh_)));
+    gl::glScissor(x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0));
+}
+
+void SceneGpu::draw_objects(const std::vector<uint32_t>& objects, const Vec3& eye, const Vec3& fwd,
+                            const DrawFlags& f) const {
+    for (uint32_t i : objects) {
+        const ObjectDraw& o = objects_[i];
+        if (!visible(o, eye, fwd, f)) continue;
+        for (const auto& r : o.ranges) {
+            if (r.texture != bound_) {
+                gl::glBindTexture(GL_TEXTURE_2D, r.texture ? r.texture : white_);
+                gl::glUniform1i(u_has_tex_, r.texture ? 1 : 0);
+                bound_ = r.texture;
+            }
+            gl::glDrawArrays(GL_TRIANGLES, GLint(r.first), GLsizei(r.count));
+            drawn_ += r.count / 3;
+        }
+    }
+}
+
+// Blended triangles back to front by the camera-space depth of their centre,
+// depth test on, depth write off; runs of the same texture and mode share a draw.
+void SceneGpu::draw_blended(const std::vector<uint32_t>& candidates, const Vec3& eye, const Vec3& fwd,
+                            const DrawFlags& f) const {
+    order_.clear();
+    for (uint32_t i : candidates)
+        if (visible(objects_[blend_[i].object], eye, fwd, f)) order_.push_back(i);
+    if (order_.empty()) return;
+    std::sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
+        return dot(sub(blend_[a].centre, eye), fwd) > dot(sub(blend_[b].centre, eye), fwd);
+    });
+    indices_.clear();
+    for (uint32_t i : order_)
+        for (uint32_t k = 0; k < 3; ++k) indices_.push_back(blend_[i].first + k);
+    gl::glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices_.size() * sizeof(uint32_t)), indices_.data(),
+                     GL_STREAM_DRAW);
+    gl::glEnable(GL_BLEND);
+    gl::glDepthMask(GL_FALSE);
+    gl::glUniform1i(u_blend_, 1);
+    size_t start = 0;
+    while (start < order_.size()) {
+        const BlendTri& b = blend_[order_[start]];
+        size_t end = start + 1;
+        while (end < order_.size() && blend_[order_[end]].texture == b.texture && blend_[order_[end]].mode == b.mode)
+            ++end;
+        if (b.texture != bound_) {
+            gl::glBindTexture(GL_TEXTURE_2D, b.texture ? b.texture : white_);
+            gl::glUniform1i(u_has_tex_, b.texture ? 1 : 0);
+            bound_ = b.texture;
+        }
+        blend_func(b.mode);
+        gl::glDrawElements(GL_TRIANGLES, GLsizei((end - start) * 3), GL_UNSIGNED_INT,
+                           reinterpret_cast<void*>(start * 3 * sizeof(uint32_t)));
+        start = end;
+    }
+    drawn_ += order_.size();
+    gl::glUniform1i(u_blend_, 0);
+    gl::glDepthMask(GL_TRUE);
+    gl::glDisable(GL_BLEND);
+}
+
+// CcCamera::RenderRoom (docs/engine-scene.md, "Per-frame flow"): the room, plus
+// the world room at the top level; first the rooms behind its portals (portals
+// facing the camera, not back into this room, at most 5 levels, each clipped to
+// the portal's screen rectangle), then its opaque objects, then its blended
+// triangles, all inside `clip`.
+void SceneGpu::draw_room(uint32_t room, const Rect& clip, int depth, const float* view_proj, const Vec3& eye,
+                         const Vec3& fwd, const DrawFlags& f) const {
+    ++room_visits_;
+    uint32_t chain[2] = {room, 0};
+    const int n = (depth == 0 && room != 0) ? 2 : 1;
+    if (depth < 5)
+        for (int c = 0; c < n; ++c)
+            for (uint32_t pi : rooms_[chain[c]].portals) {
+                const Portal& p = portals_[pi];
+                if (p.dest == room) continue;
+                const ObjectDraw& po = objects_[p.object];
+                if (f.lod && po.lod.enabled) {
+                    const float d = dot(sub(po.origin, eye), fwd) / po.scale;
+                    if (d < po.lod.min_dist || d > po.lod.max_dist) continue;
+                }
+                const Rect r = portal_rect(p, view_proj, eye, clip);
+                if (r.empty()) continue;
+                draw_room(p.dest, r, depth + 1, view_proj, eye, fwd, f);
+            }
+    scissor(clip);
+    std::vector<uint32_t> blend;
+    for (int c = 0; c < n; ++c) {
+        draw_objects(rooms_[chain[c]].objects, eye, fwd, f);
+        blend.insert(blend.end(), rooms_[chain[c]].blend.begin(), rooms_[chain[c]].blend.end());
+    }
+    draw_blended(blend, eye, fwd, f);
+}
+
+// One frame: backdrop around the camera, markers, then either the camera's
+// room and what it sees through portals, or (outside every room, or R off)
+// everything: opaque pass, then all blended triangles sorted.
+void SceneGpu::draw(const float* view_proj, const Vec3& eye, const Vec3& fwd, int width, int height,
+                    const DrawFlags& f) const {
+    vw_ = std::max(1, width);
+    vh_ = std::max(1, height);
     gl::glUseProgram(program_);
     gl::glUniform1i(u_tex_, 0);
     gl::glUniform1i(u_light_, f.vertex_light ? 1 : 0);
@@ -360,12 +602,13 @@ void SceneGpu::draw(const float* view_proj, const Vec3& eye, const Vec3& fwd, co
     // negated that is GL's counter-clockwise front face.
     if (f.cull) gl::glEnable(GL_CULL_FACE); else gl::glDisable(GL_CULL_FACE);
     drawn_ = 0;
-    uint32_t bound = ~0u;
+    room_visits_ = 0;
+    bound_ = ~0u;
     auto bind = [&](uint32_t tex) {
-        if (tex == bound) return;
+        if (tex == bound_) return;
         gl::glBindTexture(GL_TEXTURE_2D, tex ? tex : white_);
         gl::glUniform1i(u_has_tex_, tex ? 1 : 0);
-        bound = tex;
+        bound_ = tex;
     };
 
     // 1. backdrop around the camera, behind everything
@@ -388,53 +631,26 @@ void SceneGpu::draw(const float* view_proj, const Vec3& eye, const Vec3& fwd, co
     gl::glDepthFunc(GL_LEQUAL);
     gl::glDepthMask(GL_TRUE);
 
-    // 2. opaque geometry
-    for (const auto& o : objects_) {
-        if (!visible(o, eye, fwd, f)) continue;
-        for (const auto& r : o.ranges) {
-            bind(r.texture);
-            gl::glDrawArrays(GL_TRIANGLES, GLint(r.first), GLsizei(r.count));
-            drawn_ += r.count / 3;
-        }
-    }
+    // 2. markers (opaque, ours)
     bind(0);
     if (f.markers && markers_.count) gl::glDrawArrays(GL_TRIANGLES, GLint(markers_.first), GLsizei(markers_.count));
     if (f.ai_points && ai_markers_.count)
         gl::glDrawArrays(GL_TRIANGLES, GLint(ai_markers_.first), GLsizei(ai_markers_.count));
+    if (f.ai_points && ai_edges_.count)
+        gl::glDrawArrays(GL_LINES, GLint(ai_edges_.first), GLsizei(ai_edges_.count));
 
-    // 3. blended triangles, back to front by camera-space depth of their centre
-    order_.clear();
-    for (uint32_t i = 0; i < blend_.size(); ++i)
-        if (visible(objects_[blend_[i].object], eye, fwd, f)) order_.push_back(i);
-    std::sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
-        return dot(sub(blend_[a].centre, eye), fwd) > dot(sub(blend_[b].centre, eye), fwd);
-    });
-    if (!order_.empty()) {
-        indices_.clear();
-        for (uint32_t i : order_)
-            for (uint32_t k = 0; k < 3; ++k) indices_.push_back(blend_[i].first + k);
-        gl::glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices_.size() * sizeof(uint32_t)),
-                         indices_.data(), GL_STREAM_DRAW);
-        gl::glEnable(GL_BLEND);
-        gl::glDepthMask(GL_FALSE);
-        gl::glUniform1i(u_blend_, 1);
-        size_t start = 0;
-        while (start < order_.size()) {  // runs of the same texture and blend mode
-            const BlendTri& b = blend_[order_[start]];
-            size_t end = start + 1;
-            while (end < order_.size() && blend_[order_[end]].texture == b.texture &&
-                   blend_[order_[end]].mode == b.mode)
-                ++end;
-            bind(b.texture);
-            blend_func(b.mode);
-            gl::glDrawElements(GL_TRIANGLES, GLsizei((end - start) * 3), GL_UNSIGNED_INT,
-                               reinterpret_cast<void*>(start * 3 * sizeof(uint32_t)));
-            start = end;
-        }
-        drawn_ += order_.size();
-        gl::glUniform1i(u_blend_, 0);
-        gl::glDepthMask(GL_TRUE);
-        gl::glDisable(GL_BLEND);
+    // 3. the scene
+    room_ = f.rooms ? room_at(eye, f) : -1;
+    if (room_ >= 0) {
+        gl::glEnable(GL_SCISSOR_TEST);
+        draw_room(uint32_t(room_), Rect{-1, -1, 1, 1}, 0, view_proj, eye, fwd, f);
+        gl::glDisable(GL_SCISSOR_TEST);
+    } else {
+        std::vector<uint32_t> all(objects_.size()), blend(blend_.size());
+        for (uint32_t i = 0; i < all.size(); ++i) all[i] = i;
+        for (uint32_t i = 0; i < blend.size(); ++i) blend[i] = i;
+        draw_objects(all, eye, fwd, f);
+        draw_blended(blend, eye, fwd, f);
     }
     gl::glDisable(GL_CULL_FACE);
     gl::glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

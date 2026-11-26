@@ -88,29 +88,47 @@ Srt srt(Reader& r) {
     return s;
 }
 
-void bsp(Chunk c, Stats& st) {  // 0xF0C0
+// Returns the node's index in `tree` (children are read first, as in the file).
+int32_t bsp(Chunk c, Stats& st, BspTree& tree) {  // 0xF0C0
     ++st.bsp_nodes;
+    const auto self = int32_t(tree.nodes.size());
+    tree.nodes.emplace_back();
+    int32_t child[2] = {-1, -1};
     for (int side = 0; side < 2; ++side)
-        if (c.r.u32()) bsp(open(c.r, 0xF0C0), st);
-    vec3(open(c.r, 0xF040));
-    vec3(open(c.r, 0xF040));
+        if (c.r.u32()) child[side] = bsp(open(c.r, 0xF0C0), st, tree);
+    BspNode& n = tree.nodes[size_t(self)];
+    n.negative = child[0];
+    n.positive = child[1];
+    n.normal = vec3(open(c.r, 0xF040));
+    n.point = vec3(open(c.r, 0xF040));
     while (!c.r.empty()) {
         Chunk p = open(c.r, 0xF0C1);
-        for (int i = 0; i < 5; ++i) vec3(open(p.r, 0xF040));
-        p.r.u32();  // polygon index
-        p.r.u32();  // object ref
+        BspPoly bp;
+        bp.area_normal = vec3(open(p.r, 0xF040));
+        bp.normal = vec3(open(p.r, 0xF040));
+        bp.v0 = vec3(open(p.r, 0xF040));
+        bp.e1 = vec3(open(p.r, 0xF040));
+        bp.e2 = vec3(open(p.r, 0xF040));
+        bp.polygon = p.r.u32();
+        bp.object = p.r.u32();
         p.done();
+        tree.nodes[size_t(self)].polys.push_back(bp);
         ++st.bsp_polys;
     }
+    return self;
 }
 
-uint32_t bsp_list(Chunk c, Stats& st) {
-    uint32_t n = 0;
+std::vector<BspTree> bsp_list(Chunk c, Stats& st) {
+    std::vector<BspTree> out;
     while (!c.r.empty()) {
-        bsp(open(c.r, 0xF0C0), st);
-        ++n;
+        out.emplace_back();
+        bsp(open(c.r, 0xF0C0), st, out.back());
     }
-    return n;
+    return out;
+}
+
+void append(std::vector<BspTree>& to, std::vector<BspTree> from) {
+    for (auto& t : from) to.push_back(std::move(t));
 }
 
 Room room(Chunk& c, Stats& st) {  // 0x1100
@@ -119,9 +137,9 @@ Room room(Chunk& c, Stats& st) {  // 0x1100
     rm.ref = c.r.u32();
     while (!c.r.empty()) {
         Chunk k = open(c.r);
-        if (k.tag == 0x1200) rm.bsp_trees += bsp_list(std::move(k), st);
-        else if (k.tag == 0x1201) rm.bsp2_trees += bsp_list(std::move(k), st);
-        else if (k.tag == 0xF0C0) { bsp(std::move(k), st); ++rm.bsp_trees; }
+        if (k.tag == 0x1200) append(rm.bsp, bsp_list(std::move(k), st));
+        else if (k.tag == 0x1201) append(rm.bsp2, bsp_list(std::move(k), st));
+        else if (k.tag == 0xF0C0) { rm.bsp.emplace_back(); bsp(std::move(k), st, rm.bsp.back()); }
         else k.r.fail("unknown tag in room");
     }
     return rm;
@@ -338,7 +356,7 @@ Scene parse(std::span<const uint8_t> data, const std::string& where) {
                 o.srt = srt(c.r);
                 while (!c.r.empty()) {
                     Chunk k = open(c.r);
-                    if (k.tag == 0x4101) bsp_list(std::move(k), s.stats);
+                    if (k.tag == 0x4101) bsp_list(std::move(k), s.stats);  // dynamic BSP: not kept
                     else if (k.tag == 0xF0B0 || k.tag == 0xF0B1) { k.r.u32(); k.done(); }
                     else k.r.fail("unknown tag in object");
                 }

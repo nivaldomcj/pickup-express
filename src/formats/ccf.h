@@ -32,10 +32,28 @@ struct Srt {
     }
 };
 
+// BSP (docs/engine-scene.md, "BSP"): node-stored polygon trees, built by the
+// exporter and stored in the file.
+struct BspPoly {  // 0xF0C1: one whole source triangle (CcBspNodePoly)
+    Vec3 area_normal{}, normal{};  // e1 x (v2 - v0), and that normalised
+    Vec3 v0{}, e1{}, e2{};         // v1 = v0 + e1, v2 = v1 + e2
+    uint32_t polygon = 0;          // index in the object's mesh
+    uint32_t object = 0;           // ref of the object it came from
+};
+struct BspNode {  // 0xF0C0
+    int32_t negative = -1, positive = -1;  // child node indices (first / second in the file)
+    Vec3 normal{}, point{};                // plane: (p - point) . normal
+    std::vector<BspPoly> polys;
+};
+struct BspTree {
+    std::vector<BspNode> nodes;  // nodes[0] is the root
+};
+
 struct Room {
     Name name;
     uint32_t ref = 0;
-    uint32_t bsp_trees = 0, bsp2_trees = 0;
+    std::vector<BspTree> bsp;   // 0x1200 / 0xF0C0: the static BSP chain (room+0x3c)
+    std::vector<BspTree> bsp2;  // 0x1201: the portal BSP chain (room+0x40)
 };
 
 struct Material {

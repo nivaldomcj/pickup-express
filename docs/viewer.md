@@ -44,7 +44,8 @@ out of the repo.
 | O | LOD by distance on/off (off = most detailed level only) |
 | F | wireframe |
 | M | gameplay markers: pickup green, drop red, spawn white, fuel yellow ([formats/markers.md](formats/markers.md)) |
-| N | AI navigation points (blue) |
+| N | AI navigation points (blue) and the AI graph's links (light blue lines, built at load like the game) |
+| R | room/portal culling on/off (the HUD shows the camera's room and the room visits drawn) |
 | I | also draw hidden objects (`0x4100` flag 0: fences, railings, race arrows…) |
 | C | back-face culling on/off |
 | B | backdrop (the town's `backdrop.ccf` sky) on/off |
@@ -62,8 +63,11 @@ The window title shows the scene, drawn/total triangles and the frame rate.
 | `src/formats/fnt.*` | `.fnt` reader and `GtFont::Print`-style layout ([formats/fnt.md](formats/fnt.md)) |
 | `src/formats/files.*` | file reading; case- and accent-insensitive lookup (Latin-1 names in `.ccf`, NFD names on macOS, `textures` vs `Textures`) |
 | `tests/formats_check.cpp` | `pux-formats-check`: the C++ counterpart of `tools/gti.py verify` + `tools/ccf.py verify` |
+| `src/engine/line_test.*` | `PhLine::GetBspCollision`: one-sided segment test against a room's stored static BSP, `TraceBspNode` ported literally, following portals |
+| `src/engine/ai_graph.*` | the AI navigation graph `Pickup.exe` builds at load ([formats/markers.md](formats/markers.md#ai-navigation-graph-built-at-load-time)) |
+| `tests/engine_check.cpp` | `pux-engine-check <disc>`: AI graph per town; walk vs. brute-force BSP test (information) |
 | `src/viewer/gl.*` | OpenGL 3.3 loader through `SDL_GL_GetProcAddress` (no vendored loader) |
-| `src/viewer/scene_gpu.*` | scene → one vertex buffer, draw ranges per object and texture, textures with mipmaps |
+| `src/viewer/scene_gpu.*` | scene → one vertex buffer, draw ranges per object and material, textures with mipmaps; rooms, portals, backdrop, blended pass |
 | `src/viewer/hud.*` | HUD text: alpha-blended glyph quads, scaled by whole steps of the original 640×480 |
 | `src/viewer/main.cpp` | window, camera, input, `--shot` |
 
@@ -83,11 +87,17 @@ with them (it does: 830 `.gti`, 827/1/2 `CRC0`; 60 `.ccf`; 1,561 textures found;
 | Hidden objects | not drawn (I shows them) | `0x4100` flag 0 = hidden |
 | Alpha | only `GT_ALPHA` 3 blends (1/2 supported), sorted back to front per triangle by camera-space depth of the centre, depth test on, depth write off, after the opaque pass; `GT_ALPHA` 0 is opaque even with an alpha texture | same; no alpha test anywhere |
 | LOD | camera-space depth of the object's origin ÷ scale, `0xF0D0` ranges | same |
-| Portals | hidden (P shows them); everything drawn every frame | rooms behind portals clipped to the portal's screen rectangle (`CcCamera::RenderRoom`) |
+| Rooms and portals | from the camera's room (plus the world room): rooms behind front-facing portals first, each clipped (scissor) to the portal's screen rectangle (bounding box of its near-clipped triangles ∩ the parent's), at most 5 levels; then the room's opaque objects and its sorted blended triangles. Camera room: the room of the first surface straight below the camera; outside the town (or over the world room) everything is drawn | `CcCamera::RenderRoom`; the game tracks the camera's room by tracing its moves through portals instead |
 | Sky | `backdrop.ccf` (one mesh, flag A) centred on the camera, drawn first without depth test | backdrop drawn first, moved to the camera every frame |
 
 Performance: a town (12–15k triangles, ~1,000 draw ranges) loads in 0.1–0.25 s
 and renders at the display rate on an M3 Max.
+
+Viewer v2 (2026-11-26): room/portal culling and the AI graph. From a street in Country
+the camera's room and what its portals reach draw 5,412 of 14,728 triangles (2 room
+visits) with the same picture except objects of rooms no portal reaches (a tree top
+behind a roof: the original's rule too); in Downtown 2,131 of 14,576 (10 visits). The AI
+graph takes 14–60 ms per town at load.
 
 ## Known differences / next steps
 
@@ -106,8 +116,9 @@ for unpainted triangles, hidden objects, back-face culling, blending only for `G
 
 Still to do:
 
-- Room/portal culling (`CcCamera::RenderRoom`); performance is fine without it.
 - Projectors (car shadow, skid marks) need cars and a game loop; lights and lens flares are
   not used on the disc.
-- AI graph edges (needs the BSP line test, [formats/markers.md](formats/markers.md#ai-navigation-graph-built-at-load-time)).
-- Windows/Linux builds (code is portable; only macOS has been built so far).
+- (optional) Windows/Linux builds (code is portable; only macOS has been built so far).
+- The camera's room comes from a downward ray; flying over a wall into a neighbouring
+  room's area switches rooms at once, while the game would only change room by crossing a
+  portal.

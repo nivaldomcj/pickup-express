@@ -83,11 +83,30 @@ look like the deliberate fix.
 ## AI navigation graph (built at load time)
 
 AI, pickup, drop and fuel points all join one graph (`game+0x11c`, `FUN_0040dfb0`).
-The files store **no edges**: after loading, every pair of points is linked
-(`FUN_0040e060`) when a line between them hits no BSP polygon **in both directions**
-(`PhLine::GetBspCollision`) and the slope is gentle: `|dy| / distance < 0.5`
-(otherwise "warning: angle too high from %s to %s"). The graph is then finalized by
-`FUN_0040e1d0` (shortest paths, presumably).
+The files store **no edges**: after loading (`Town_LoadMarkers_Delivery`, `0x42fc30`),
+every pair of points is linked (`AiGraph_Link`, `FUN_0040e060`, which appends an edge
+with the distance) when:
+
+- a `PhLine` from A to B, starting in A's room, with portals followed (`line+0x30 = 1`)
+  and dynamic objects off (`+0x31 = 0`), hits nothing (`PhLine::GetBspCollision`,
+  `0x4307e0`); **and** the same from B to A in B's room (`0x43078c`);
+- the slope is gentle: `−0.5 < dy / distance < 0.5` (constants `0x43d6c4`, `0x43d52c`);
+  otherwise "warning: angle too high from %s to: %s" (when the two names differ).
+
+The line test hits only the visible side of a surface and continues through portals
+([engine-scene.md](../engine-scene.md#bsp)); `src/engine/line_test.cpp` ports
+`PhLine::TraceBspNode` literally and `src/engine/ai_graph.cpp` builds the graph. The
+graph is then finalized by `FUN_0040e1d0` (shortest paths, presumably).
+
+Links per scene (PT-BR, `pux-engine-check`):
+
+| Scene | Points | Links | Too steep |
+|---|---|---|---|
+| Country express / bomb | 194 / 71 | 1,181 / 372 | 0 / 0 |
+| Downtown express / bomb / stunt | 198 / 115 / 61 | 890 / 628 / 252 | 0 |
+| Chinatown express / bomb | 193 / 145 | 1,220 / 699 | 0 |
+| Docks express / bomb | 311 / 311 | 1,948 / 1,948 | 0 |
+| UpnDownTown express / bomb | 283 / 132 | 1,962 / 590 | 5 / 2 |
 
 ## What the PT-BR towns contain
 

@@ -240,9 +240,9 @@ int main(int argc, char** argv) {
             return false;
         }
         for (const auto& w : scene->warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
-        std::printf("%s: %zu triangles, %zu markers, loaded in %llu ms\n", scenes[i].string().c_str(),
-                    scene->triangles(), scene->marker_count(),
-                    static_cast<unsigned long long>(SDL_GetTicks() - t0));
+        std::printf("%s: %zu triangles, %zu markers, %zu AI links (%.0f ms), loaded in %llu ms\n",
+                    scenes[i].string().c_str(), scene->triangles(), scene->marker_count(), scene->ai_links(),
+                    scene->ai_graph_ms(), static_cast<unsigned long long>(SDL_GetTicks() - t0));
         cam = overview(*scene);
         current = i;
         return true;
@@ -262,6 +262,7 @@ int main(int argc, char** argv) {
             if (*c == 'i') flags.hidden = !flags.hidden;
             if (*c == 'c') flags.cull = !flags.cull;
             if (*c == 'b') flags.backdrop = !flags.backdrop;
+            if (*c == 'r') flags.rooms = !flags.rooms;
         }
     if (shot_cam.size() == 5) {
         cam.eye = {shot_cam[0], shot_cam[1], -shot_cam[2]};  // game coordinates in, GL space here
@@ -302,6 +303,7 @@ int main(int argc, char** argv) {
                         case SDLK_I: flags.hidden = !flags.hidden; break;
                         case SDLK_C: flags.cull = !flags.cull; break;
                         case SDLK_B: flags.backdrop = !flags.backdrop; break;
+                        case SDLK_R: flags.rooms = !flags.rooms; break;
                         case SDLK_HOME: cam = overview(*scene); break;
                         case SDLK_PAGEDOWN: load((current + 1) % scenes.size()); break;
                         case SDLK_PAGEUP: load((current + scenes.size() - 1) % scenes.size()); break;
@@ -339,17 +341,23 @@ int main(int argc, char** argv) {
         gl::glEnable(GL_DEPTH_TEST);
         const Mat4 vp = mul(perspective(60.0f, float(w) / float(std::max(h, 1)), 0.25f, 4000.0f),
                             view_matrix(cam.eye, cam.yaw, cam.pitch));
-        scene->draw(vp.m, cam.eye, fwd, flags);
+        scene->draw(vp.m, cam.eye, fwd, w, h, flags);
         if (hud && show_hud) {
             // the original UI is 640x480: scale the game font by whole steps of that
             const float s = std::max(1.0f, std::floor(float(h) / 480.0f));
             char line[512];
-            std::snprintf(line, sizeof line, "%s\n\x07%zu / %zu triangles   %.0f fps\n%s%s%s%s%s%s%s",
+            const std::string room = scene->last_room();
+            char room_line[160] = "";
+            if (!room.empty())
+                std::snprintf(room_line, sizeof room_line, "   room %s, %zu visits", room.c_str(),
+                              scene->last_room_visits());
+            std::snprintf(line, sizeof line, "%s\n\x07%zu / %zu triangles   %.0f fps%s\n%s%s%s%s%s%s%s%s",
                           scenes[current].filename().string().c_str(), scene->last_drawn_triangles(),
-                          scene->triangles(), double(fps), flags.markers ? "\x02Markers  " : "",
+                          scene->triangles(), double(fps), room_line, flags.markers ? "\x02Markers  " : "",
                           flags.ai_points ? "\x03" "AI  " : "", flags.vertex_light ? "" : "\x04No light  ",
                           flags.lod ? "" : "\x06LOD off  ", flags.hidden ? "\x05Hidden shown  " : "",
-                          flags.cull ? "" : "\x05No culling  ", flags.backdrop ? "" : "\x05No backdrop");
+                          flags.cull ? "" : "\x05No culling  ", flags.backdrop ? "" : "\x05No backdrop  ",
+                          flags.rooms ? "" : "\x05No rooms");
             hud->draw(viewer::to_latin1(line), 8 * s, 6 * s, s, w, h);
         }
         if (!shot.empty()) {

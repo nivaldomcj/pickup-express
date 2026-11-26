@@ -40,6 +40,7 @@
     X(PFNGLDRAWARRAYSPROC, glDrawArrays)                                      \
     X(PFNGLDRAWELEMENTSPROC, glDrawElements)                                  \
     X(PFNGLDEPTHFUNCPROC, glDepthFunc)                                        \
+    X(PFNGLSCISSORPROC, glScissor)                                            \
     X(PFNGLCREATESHADERPROC, glCreateShader)                                  \
     X(PFNGLSHADERSOURCEPROC, glShaderSource)                                  \
     X(PFNGLCOMPILESHADERPROC, glCompileShader)                                \

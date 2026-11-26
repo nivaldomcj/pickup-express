@@ -25,6 +25,16 @@ add_library(pux_formats STATIC
   src/formats/files.cpp)
 target_include_directories(pux_formats PUBLIC src)
 
+# Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine-scene.md
+add_library(pux_engine STATIC
+  src/engine/line_test.cpp
+  src/engine/ai_graph.cpp)
+target_link_libraries(pux_engine PUBLIC pux_formats)
+
+# Checks src/engine against brute-force references on a disc
+add_executable(pux-engine-check tests/engine_check.cpp)
+target_link_libraries(pux-engine-check PRIVATE pux_engine)
+
 # Parses every .gti/.ccf of a disc (the C++ counterpart of tools/*.py verify)
 add_executable(pux-formats-check tests/formats_check.cpp)
 target_link_libraries(pux-formats-check PRIVATE pux_formats)
@@ -36,4 +46,4 @@ add_executable(pux-viewer
   src/viewer/gl.cpp
   src/viewer/scene_gpu.cpp
   src/viewer/hud.cpp)
-target_link_libraries(pux-viewer PRIVATE pux_formats SDL3::SDL3)
+target_link_libraries(pux-viewer PRIVATE pux_engine pux_formats SDL3::SDL3)
