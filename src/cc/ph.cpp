@@ -14,6 +14,13 @@ CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPo
 bool __thiscall cc_object_visible(CcObjPolygon*) __asm__("?GetObjectVisible@CcObjPolygon@@QAE_NXZ");
 long double __thiscall cc_current_radius(char*) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
 bool __thiscall cc_world_relation(char*) __asm__("?GetWorldRelation@CcSrtNode@@QAE_NXZ");
+// The PhCollided* pools (class operator new) and constructors.
+void* __cdecl cc_new_poly_list(unsigned) __asm__("??2PhCollidedPolyList@@SAPAXI@Z");
+void* __cdecl cc_new_room(unsigned) __asm__("??2PhCollidedRoom@@SAPAXI@Z");
+void* __cdecl cc_new_poly(unsigned) __asm__("??2PhCollidedPoly@@SAPAXI@Z");
+void* __thiscall cc_poly_list_ctor(void*) __asm__("??0PhCollidedPolyList@@QAE@XZ");
+void* __thiscall cc_room_ctor(void*, CcRoom*, void**) __asm__("??0PhCollidedRoom@@QAE@PAVCcRoom@@AAPAV0@@Z");
+void* __thiscall cc_poly_ctor(void*, void*) __asm__("??0PhCollidedPoly@@QAE@PAVPhCollidedPolyList@@@Z");
 }
 
 namespace {
@@ -23,6 +30,16 @@ struct OrigEnv {
     static bool object_visible(CcObjPolygon* p) { return cc_object_visible(p); }
     static void world_relation(char* o) { cc_world_relation(o); }
     static long double current_radius(char* o) { return cc_current_radius(o); }
+    // The original's inlined `new` checks for null; its pools never return it.
+    static pux::cc::CollidedPolyList* new_poly_list() {
+        return static_cast<pux::cc::CollidedPolyList*>(cc_poly_list_ctor(cc_new_poly_list(0x48)));
+    }
+    static pux::cc::CollidedRoom* new_room(CcRoom* r, pux::cc::CollidedRoom** head) {
+        return static_cast<pux::cc::CollidedRoom*>(cc_room_ctor(cc_new_room(0x10), r, reinterpret_cast<void**>(head)));
+    }
+    static pux::cc::CollidedPoly* new_poly(pux::cc::CollidedPolyList* l) {
+        return static_cast<pux::cc::CollidedPoly*>(cc_poly_ctor(cc_new_poly(0x8c), l));
+    }
 };
 using C = pux::cc::Coll<long double, OrigEnv>;
 }  // namespace
@@ -45,4 +62,72 @@ CcRoom* PhLine::GetPortalBspCollision() {
 bool PhLine::TraceBspNode(CcBspNode* node, float t0, float t1) {
     CC_PROBE(LineTraceBspNode);
     return C::trace(*this, C::node(node), t0, t1);
+}
+
+// ---- PhSphere -------------------------------------------------------------
+
+PhSphere::PhSphere() : polys(nullptr), rooms(nullptr), room(nullptr), follow(true), dynamic(true) {
+    CC_PROBE(SphereCtor);
+}
+// Fields are moved as integers (pux::cc::mov32), as the original does; a
+// float assignment would go through the x87 and quieten signalling NaNs.
+PhSphere::PhSphere(const PhSphere& b) : polys(b.polys), rooms(b.rooms), srt(b.srt), room(b.room) {
+    CC_PROBE(SphereCopyCtor);
+    pux::cc::mov32(&pen, &b.pen);
+    pux::cc::mov96(&dir, &b.dir);
+    pux::cc::mov96(&center, &b.center);
+    pux::cc::mov32(&radius, &b.radius);
+    follow = b.follow;
+    dynamic = b.dynamic;
+}
+// The stores after the deletes are kept with volatile writes: the compiler
+// may drop stores into an object whose lifetime ends.
+PhSphere::~PhSphere() {
+    CC_PROBE(SphereDtor);
+    PhSphere* volatile self = this;
+    if (polys) pux::cc::vdelete(polys), self->polys = nullptr;
+    if (rooms) pux::cc::vdelete(rooms), self->rooms = nullptr;
+}
+PhSphere& PhSphere::operator=(PhSphere& b) {
+    CC_PROBE(SphereAssign);
+    polys = nullptr;
+    rooms = nullptr;
+    pux::cc::mov96(&center, &b.center);
+    pux::cc::mov32(&radius, &b.radius);
+    room = b.room;
+    follow = b.follow;
+    dynamic = b.dynamic;
+    return *this;
+}
+bool PhSphere::GetCollision(PhSphere& b) {
+    CC_PROBE(SphereSphere);
+    return C::sphere_sphere(*this, b);
+}
+bool PhSphere::GetCollision(CcCoord3d& v0, CcCoord3d& v1, CcCoord3d& v2, CcCoord3d& n) {
+    CC_PROBE(SphereTriangle);
+    return C::sphere_tri(*this, v0, v1, v2, n);
+}
+bool PhSphere::GetCollision(PhLine& l) {
+    CC_PROBE(SphereLine);
+    return C::sphere_line(*this, l);
+}
+bool PhSphere::GetCollision(PhOBB& b) {
+    CC_PROBE(SphereObb);
+    return C::sphere_obb(*this, reinterpret_cast<pux::cc::ObbView&>(b));
+}
+bool PhSphere::GetCollisionAndFree(PhOBB& b, CcCoord3d& v) {
+    CC_PROBE(SphereObbFree);
+    return C::sphere_obb_free(*this, reinterpret_cast<pux::cc::ObbView&>(b), v);
+}
+bool PhSphere::GetBspCollision() {
+    CC_PROBE(SphereBspCollision);
+    return C::sphere_bsp(*this);
+}
+PhCollidedPolyList* PhSphere::GetPolyList() {
+    CC_PROBE(SpherePolyList);
+    return reinterpret_cast<PhCollidedPolyList*>(polys);
+}
+bool PhSphere::TraceBspNode(CcBspNode* node) {
+    CC_PROBE(SphereTraceBspNode);
+    return C::sphere_trace(*this, C::node(node));
 }

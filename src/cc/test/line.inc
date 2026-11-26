@@ -31,12 +31,23 @@ static CcRoom*(__thiscall* g_portal_room)(CcObjPolygon*);
 static bool(__thiscall* g_object_visible)(CcObjPolygon*);
 static bool(__thiscall* g_world_relation)(char*);
 static long double(__thiscall* g_current_radius)(char*);
+static void*(__cdecl* g_new_poly_list)(unsigned);
+static void*(__cdecl* g_new_room)(unsigned);
+static void*(__cdecl* g_new_poly)(unsigned);
+static void*(__thiscall* g_poly_list_ctor)(void*);
+static void*(__thiscall* g_room_ctor)(void*, CcRoom*, void**);
+static void*(__thiscall* g_poly_ctor)(void*, void*);
 struct TestEnv {
     static int portal_type(CcObjPolygon* p) { return g_portal_type(p); }
     static CcRoom* portal_room(CcObjPolygon* p) { return g_portal_room(p); }
     static bool object_visible(CcObjPolygon* p) { return g_object_visible(p); }
     static void world_relation(char* o) { g_world_relation(o); }
     static long double current_radius(char* o) { return g_current_radius(o); }
+    static CollidedPolyList* new_poly_list() { return (CollidedPolyList*)g_poly_list_ctor(g_new_poly_list(0x48)); }
+    static CollidedRoom* new_room(CcRoom* r, CollidedRoom** head) {
+        return (CollidedRoom*)g_room_ctor(g_new_room(0x10), r, (void**)head);
+    }
+    static CollidedPoly* new_poly(CollidedPolyList* l) { return (CollidedPoly*)g_poly_ctor(g_new_poly(0x8c), l); }
 };
 
 static void grow(SceneRoom& r, const CcCoord3d& v) {
@@ -93,6 +104,13 @@ static bool load_scene(void* orig) {
     *(const void**)&g_object_visible = GetProcAddress(orig, "?GetObjectVisible@CcObjPolygon@@QAE_NXZ");
     *(const void**)&g_world_relation = GetProcAddress(orig, "?GetWorldRelation@CcSrtNode@@QAE_NXZ");
     *(const void**)&g_current_radius = GetProcAddress(orig, "?GetCurrentRadius@CcObject@@QAEMXZ");
+    *(const void**)&g_new_poly_list = GetProcAddress(orig, "??2PhCollidedPolyList@@SAPAXI@Z");
+    *(const void**)&g_new_room = GetProcAddress(orig, "??2PhCollidedRoom@@SAPAXI@Z");
+    *(const void**)&g_new_poly = GetProcAddress(orig, "??2PhCollidedPoly@@SAPAXI@Z");
+    *(const void**)&g_poly_list_ctor = GetProcAddress(orig, "??0PhCollidedPolyList@@QAE@XZ");
+    *(const void**)&g_room_ctor = GetProcAddress(orig, "??0PhCollidedRoom@@QAE@PAVCcRoom@@AAPAV0@@Z");
+    *(const void**)&g_poly_ctor = GetProcAddress(orig, "??0PhCollidedPoly@@QAE@PAVPhCollidedPolyList@@@Z");
+    if (!g_new_poly_list || !g_new_room || !g_new_poly || !g_poly_list_ctor || !g_room_ctor || !g_poly_ctor) return false;
     if (!world_ctor || !group_ctor || !load || !first || !next || !g_portal_type || !g_portal_room ||
         !g_object_visible || !g_world_relation || !g_current_radius)
         return false;

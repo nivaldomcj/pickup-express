@@ -7,3 +7,9 @@ EXPORTS
   ?GetObjectVisible@CcObjPolygon@@QAE_NXZ
   ?GetCurrentRadius@CcObject@@QAEMXZ
   ?GetWorldRelation@CcSrtNode@@QAE_NXZ
+  ??2PhCollidedPolyList@@SAPAXI@Z
+  ??2PhCollidedRoom@@SAPAXI@Z
+  ??2PhCollidedPoly@@SAPAXI@Z
+  ??0PhCollidedPolyList@@QAE@XZ
+  ??0PhCollidedRoom@@QAE@PAVCcRoom@@AAPAV0@@Z
+  ??0PhCollidedPoly@@QAE@PAVPhCollidedPolyList@@@Z

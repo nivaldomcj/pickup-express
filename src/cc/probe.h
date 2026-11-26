@@ -98,7 +98,19 @@
     X(LineAssign, "PhLine::operator=")                                                                            \
     X(LineBspCollision, "PhLine::GetBspCollision")                                                                \
     X(LinePortalBspCollision, "PhLine::GetPortalBspCollision")                                                    \
-    X(LineTraceBspNode, "PhLine::TraceBspNode")
+    X(LineTraceBspNode, "PhLine::TraceBspNode")                                                                   \
+    X(SphereCtor, "PhSphere::PhSphere")                                                                           \
+    X(SphereCopyCtor, "PhSphere::PhSphere(const PhSphere&)")                                                      \
+    X(SphereDtor, "PhSphere::~PhSphere")                                                                          \
+    X(SphereAssign, "PhSphere::operator=")                                                                        \
+    X(SphereSphere, "PhSphere::GetCollision(PhSphere&)")                                                          \
+    X(SphereTriangle, "PhSphere::GetCollision(v0, v1, v2, n)")                                                    \
+    X(SphereLine, "PhSphere::GetCollision(PhLine&)")                                                              \
+    X(SphereObb, "PhSphere::GetCollision(PhOBB&)")                                                                \
+    X(SphereObbFree, "PhSphere::GetCollisionAndFree")                                                             \
+    X(SphereBspCollision, "PhSphere::GetBspCollision")                                                            \
+    X(SpherePolyList, "PhSphere::GetPolyList")                                                                    \
+    X(SphereTraceBspNode, "PhSphere::TraceBspNode")
 
 namespace pux::cc::probe {
 

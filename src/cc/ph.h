@@ -12,6 +12,9 @@
 class CcRoom;
 class CcObjPolygon;
 class CcBspNode;
+class PhCollidedPolyList;
+class PhOBB;
+class PhLine;
 
 namespace pux::cc {
 
@@ -59,12 +62,101 @@ struct ObjectView {
     static const float* rot(char* o) { return reinterpret_cast<const float*>(o + 0x58); }
     static float inv_scale2(char* o) { return *reinterpret_cast<const float*>(o + 0x80); }
     static const CcCoord3d& pos(char* o) { return *reinterpret_cast<const CcCoord3d*>(o + 0x84); }
+    static float scale(char* o) { return *reinterpret_cast<const float*>(o + 0x7c); }
     static char* next_dynamic(char* o) { return *reinterpret_cast<char**>(o + 0x10c); }
     static BspTree* dynamic_bsp(char* o) { return *reinterpret_cast<BspTree**>(o + 0x144); }
     static bool dynamic_bsp_enabled(char* o) { return o[0x164] != 0; }
 };
 
+// PhCollidedRoom (0x10, the original's pool): rooms a PhSphere / PhOBB BSP
+// query reaches through portals.
+struct CollidedRoom {
+    void* vftable;
+    CollidedRoom* next;  // +0x04
+    CcRoom* room;        // +0x08
+    bool processed;      // +0x0c
+};
+
+// PhCollidedPoly (0x8c, the original's pool): a BSP triangle a query touched,
+// in world space.
+struct CollidedPoly {
+    void* vftable;
+    CollidedPoly* next;      // +0x04
+    CollidedPoly* prev;      // +0x08
+    void* list;              // +0x0c  PhCollidedPolyList
+    CcObjPolygon* poly;      // +0x10
+    CcCoord3d v0;            // +0x14
+    CcCoord3d e1;            // +0x20  v1 - v0
+    CcCoord3d e12;           // +0x2c  v2 - v0
+    CcCoord3d area_normal;   // +0x38
+    CcCoord3d normal;        // +0x44  the unit normal, negated (points to the visible side)
+    unsigned char rest[0x38];  // +0x50  filled by PhCollidedPolyList's queries
+    int unknown_88;          // +0x88  0 when created
+};
+
+// PhCollidedPolyList (0x48, the original's pool).
+struct CollidedPolyList {
+    void* vftable;
+    CollidedPoly* head;  // +0x04
+    int count;           // +0x08
+};
+
+// The PhOBB layout (0x6c) as the sphere tests read it.
+struct ObbView {
+    void* vftable;
+    void* polys;          // +0x04
+    void* rooms;          // +0x08
+    const float* srt;     // +0x0c
+    float pen;            // +0x10
+    CcCoord3d dir;        // +0x14
+    float rows[9];        // +0x20  axes (rotation x scale rows)
+    float scale, inv_scale2;  // +0x44, +0x48
+    CcCoord3d ext;        // +0x4c  half extents
+    CcCoord3d center;     // +0x58  (a CcPosition with the room at +0x64)
+    CcRoom* room;         // +0x64
+    bool follow, dynamic; // +0x68, +0x69
+};
+
+// Deletes one of the original's objects through its vftable (slot 0, the
+// deleting destructor), as the original does.
+inline void vdelete(void* p) {
+    using Fn = void(__thiscall*)(void*, int);
+    (*reinterpret_cast<Fn*>(*reinterpret_cast<void**>(p)))(p, 1);
+}
+
 }  // namespace pux::cc
+
+// PhSphere (0x38): a sphere tested against triangles, lines, other spheres,
+// OBBs and the BSPs of the rooms it reaches.
+class PhSphere {
+public:
+    PhSphere();  // vftable, polys = rooms = room = 0, follow = dynamic = 1
+    PhSphere(const PhSphere& b);  // copies everything (the lists too: shallow)
+    virtual ~PhSphere();          // deletes the poly and room lists
+    PhSphere& operator=(PhSphere& b);  // lists = 0 (not deleted), copies centre..flags
+    bool GetCollision(PhSphere& b);
+    bool GetCollision(CcCoord3d& v0, CcCoord3d& v1, CcCoord3d& v2, CcCoord3d& n);
+    bool GetCollision(PhLine& l);
+    bool GetCollision(PhOBB& b);
+    bool GetCollisionAndFree(PhOBB& b, CcCoord3d& v);
+    bool GetBspCollision();
+    PhCollidedPolyList* GetPolyList();
+
+protected:
+    bool TraceBspNode(CcBspNode* node);
+
+public:
+    pux::cc::CollidedPolyList* polys;  // +0x04
+    pux::cc::CollidedRoom* rooms;      // +0x08  work list during GetBspCollision
+    const float* srt;                  // +0x0c  CcSRT of the object whose dynamic BSP is traced
+    float pen;                         // +0x10  penetration depth / ratio
+    CcCoord3d dir;                     // +0x14  separation direction
+    CcCoord3d center;                  // +0x20
+    float radius;                      // +0x2c
+    CcRoom* room;                      // +0x30
+    bool follow;                       // +0x34  follow room portals
+    bool dynamic;                      // +0x35  also test the objects' dynamic BSPs
+};
 
 // PhLine (0x4c): a segment start -> end tested against a room's BSPs.
 // GetBspCollision: first hit in the room's static BSPs (and, with `dynamic`,
@@ -102,3 +194,9 @@ static_assert(__builtin_offsetof(PhLine, t) == 0x34);
 static_assert(__builtin_offsetof(PhLine, poly) == 0x48);
 static_assert(sizeof(pux::cc::BspNodePoly) == 0x4c);
 static_assert(sizeof(pux::cc::BspNode) == 0x28);
+static_assert(sizeof(PhSphere) == 0x38);
+static_assert(__builtin_offsetof(PhSphere, center) == 0x20);
+static_assert(__builtin_offsetof(PhSphere, dynamic) == 0x35);
+static_assert(sizeof(pux::cc::CollidedPoly) == 0x8c);
+static_assert(sizeof(pux::cc::ObbView) == 0x6c);
+static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58);

@@ -449,9 +449,63 @@ In the game (gtDirect3D at `007f`, a short Delivery Express race, clean exit; 4,
 `GetPortalBspCollision`, exactly one per car and physics step *(inferred: room
 tracking of each car)*. `TraceBspNode` and `operator=` are not called from outside.
 
+### `PhSphere` (13 exports)
+
+| Offset | Field |
+|---|---|
+| +0x00 | vftable (one slot: the deleting destructor; exported, `Pickup.exe` imports it) |
+| +0x04 | `PhCollidedPolyList*`: the polygons the last `GetBspCollision` touched |
+| +0x08 | `PhCollidedRoom*`: room work list during `GetBspCollision` |
+| +0x0c | `CcSRT*` of the object whose dynamic BSP is being traced, else 0 |
+| +0x10 | penetration: overlap / radius (`GetCollision(PhSphere&)`), distance to free (`GetCollisionAndFree`) |
+| +0x14 | direction: to the other sphere, or the box face normal to free along |
+| +0x20, +0x2c | centre, radius |
+| +0x30 | room |
+| +0x34, +0x35 | follow portals, test dynamic BSPs (u8, constructor: 1) |
+
+Size 0x38. The constructor sets the vftable, both lists, the room and the flags; the
+copy constructor copies everything (the list pointers too); `operator=` zeroes both
+list pointers *without deleting them* and copies centre, radius, room and flags; the
+destructor deletes both lists.
+
+| Function | Does |
+|---|---|
+| `GetCollision(v0, v1, v2, n)` | sphere vs. triangle with plane normal n, by separating axes: n (\|(v0 − c)·n\| > r), the directions from the centre to each vertex (all three vertices tested), and the perpendicular from the centre to each edge (tested with that edge's vertex and the opposite one). An axis separates if all its vertices lie beyond +r or all beyond −r |
+| `GetCollision(PhLine&)` | segment vs. sphere: quadratic in t with 1e-6 added to its denominator; the nearer root goes to the line's t (+0x34) if it is in [0, 1]. Writes line +0x34 = 0 and **+0x38 = 1.0** first |
+| `GetCollision(PhSphere&)` | overlap = r₁ + r₂ − distance; if ≥ 0, each sphere gets the direction to the other (+0x14, unnormalised) and overlap / own radius (+0x10, clamped at 0). The other's +0x10 is cleared first |
+| `GetCollision(PhOBB&)` | true if the sphere **crosses the box's surface**: false when apart (distance > box diagonal + r, or outside the slab of one box axis) and also when the sphere is entirely inside the box |
+| `GetCollisionAndFree(PhOBB&, v)` | the same test, and, for each box axis that the movement v is not parallel to (\|v·axis\| > 1e-5), the distance along v that frees the sphere from that slab; the smallest goes to +0x10 (from `FLT_MAX`), its face normal (the axis or its negative, by the side of the centre) to +0x14, normalised at the end |
+| `TraceBspNode(node)` | down every side of the node plane the sphere reaches; each node polygon the sphere touches (`GetCollision(v0, v1, v2, node normal)`) becomes a `PhCollidedPoly` in the list at +4: object polygon, v0, e1, e1 + e2, area normal and the negated unit normal, moved to world space through +0xc (Mᵀv + t) and renormalised. A visible room portal adds its room to the work list instead (with +0x34, if not already listed); a portal to no room is recorded like a wall |
+| `GetBspCollision()` | deletes the old lists; with a room, a new poly list and a work list holding the room; for each room not yet processed: its static BSP trees, and with +0x35 every enabled dynamic BSP whose object's bounding sphere it touches (the centre moved to object space, the radius × the object's scale +0x7c). Deletes the work list; the poly list stays for the caller (`GetPolyList`) |
+| `GetPolyList()` | +4 (the same code as `PhOBB::GetPolyList` and `CcName::GetPrefix`) |
+
+**The collision lists live in the original's pools.** `PhCollidedPolyList` (0x48),
+`PhCollidedRoom` (0x10) and `PhCollidedPoly` (0x8c) have class `operator new`/`delete`
+over static arrays of 32, 32 and 2,048 entries, used as stacks (delete pops only the
+top entry; the pool resets when its live count reaches 0) with no bounds check. Our code
+allocates through those exported operators and constructors in `CcOrig.dll`, so the
+lists stay the original's objects, deleted through their own vftables.
+
+Two compiler traps the test caught: a float field copied with a C++ assignment goes
+through the x87 and turns a signalling-NaN bit pattern into a quiet one (the original
+moves such fields as integers; ours now too, `mov32`), and clang drops stores to the
+object at the end of a destructor (the original's `~PhSphere` does clear both
+pointers; ours writes them through a volatile pointer).
+
+Test (`src/cc/test/sphere.inc`): random spheres with triangles, segments, spheres and
+boxes around them; for the BSP walks, spheres near the town's polygons (on either side,
+or near a dynamic-BSP object), sized so that the polygons in reach stay under 1,500 (the
+pool has no bounds check). Each variant's lists are snapshot (every polygon's address
+and fields) and freed before the next variant runs, so every variant gets the same pool
+addresses.
+
+**Result: all 13 `PhSphere` exports bit-identical** in all three precision modes
+(2,000 cases per shape test and 500 per BSP walk in each mode; BSP walks collected up to
+about 250 polygons).
+
 ## Next steps
 
-1. Rest of step 3c: `PhSphere`, `PhOBB`, then `PhCollidedRoom` / `PhCollidedPoly` /
+1. Rest of step 3c: `PhOBB`, then `PhCollidedRoom` / `PhCollidedPoly` /
    `PhCollidedPolyList`, then `PhPoint`, `PhEdge`, `PhPoly`, `PhMesh`, `PhWorld`.
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
