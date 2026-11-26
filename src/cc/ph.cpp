@@ -131,3 +131,71 @@ bool PhSphere::TraceBspNode(CcBspNode* node) {
     CC_PROBE(SphereTraceBspNode);
     return C::sphere_trace(*this, C::node(node));
 }
+
+// ---- PhOBB ----------------------------------------------------------------
+
+namespace {
+pux::cc::ObbView& view(PhOBB* b) { return *reinterpret_cast<pux::cc::ObbView*>(b); }
+}  // namespace
+
+PhOBB::PhOBB() : polys(nullptr), rooms(nullptr), room(nullptr), follow(true), dynamic(true) { CC_PROBE(ObbCtor); }
+PhOBB::PhOBB(const PhOBB& b) : polys(b.polys), rooms(b.rooms), srt(b.srt), room(b.room) {
+    CC_PROBE(ObbCopyCtor);
+    pux::cc::mov32(&pen, &b.pen);
+    pux::cc::mov96(&dir, &b.dir);
+    for (int i = 0; i < 11; ++i) pux::cc::mov32(rows + i, b.rows + i);
+    pux::cc::mov96(&ext, &b.ext);
+    pux::cc::mov96(&center, &b.center);
+    follow = b.follow;
+    dynamic = b.dynamic;
+}
+PhOBB::~PhOBB() {
+    CC_PROBE(ObbDtor);
+    PhOBB* volatile self = this;
+    if (polys) pux::cc::vdelete(polys), self->polys = nullptr;
+    if (rooms) pux::cc::vdelete(rooms), self->rooms = nullptr;
+}
+PhOBB& PhOBB::operator=(PhOBB& b) {
+    CC_PROBE(ObbAssign);
+    polys = nullptr;
+    rooms = nullptr;
+    dynamic = b.dynamic;
+    follow = b.follow;
+    pux::cc::mov96(&center, &b.center);
+    room = b.room;
+    for (int i = 0; i < 11; ++i) pux::cc::mov32(rows + i, b.rows + i);
+    pux::cc::mov96(&ext, &b.ext);
+    return *this;
+}
+void PhOBB::ClearPolyList() {
+    CC_PROBE(ObbClearPolyList);
+    if (polys) pux::cc::vdelete(polys), polys = nullptr;
+}
+bool PhOBB::GetBspCollision() {
+    CC_PROBE(ObbBspCollision);
+    return C::obb_bsp(view(this));
+}
+bool PhOBB::GetCollision(PhLine& l, bool clip) {
+    CC_PROBE(ObbLine);
+    return C::obb_line(view(this), l, clip);
+}
+bool PhOBB::GetCollision(PhOBB& b) {
+    CC_PROBE(ObbObb);
+    return C::obb_obb(view(this), view(&b));
+}
+bool PhOBB::GetRoughCollision(PhOBB& b) {
+    CC_PROBE(ObbRough);
+    return C::obb_rough(view(this), view(&b));
+}
+bool PhOBB::GetCollisionAndFree(PhOBB& b, CcCoord3d& v) {
+    CC_PROBE(ObbObbFree);
+    return C::obb_obb_free(view(this), view(&b), v);
+}
+PhCollidedPolyList* PhOBB::GetPolyList() {
+    CC_PROBE(ObbPolyList);
+    return reinterpret_cast<PhCollidedPolyList*>(polys);
+}
+bool PhOBB::TraceBspNode(CcBspNode* node) {
+    CC_PROBE(ObbTraceBspNode);
+    return C::obb_trace(view(this), C::node(node));
+}

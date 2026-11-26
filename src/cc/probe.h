@@ -110,7 +110,19 @@
     X(SphereObbFree, "PhSphere::GetCollisionAndFree")                                                             \
     X(SphereBspCollision, "PhSphere::GetBspCollision")                                                            \
     X(SpherePolyList, "PhSphere::GetPolyList")                                                                    \
-    X(SphereTraceBspNode, "PhSphere::TraceBspNode")
+    X(SphereTraceBspNode, "PhSphere::TraceBspNode")                                                               \
+    X(ObbCtor, "PhOBB::PhOBB")                                                                                    \
+    X(ObbCopyCtor, "PhOBB::PhOBB(const PhOBB&)")                                                                  \
+    X(ObbDtor, "PhOBB::~PhOBB")                                                                                   \
+    X(ObbAssign, "PhOBB::operator=")                                                                              \
+    X(ObbClearPolyList, "PhOBB::ClearPolyList")                                                                   \
+    X(ObbBspCollision, "PhOBB::GetBspCollision")                                                                  \
+    X(ObbLine, "PhOBB::GetCollision(PhLine&, bool)")                                                              \
+    X(ObbObb, "PhOBB::GetCollision(PhOBB&)")                                                                      \
+    X(ObbRough, "PhOBB::GetRoughCollision")                                                                       \
+    X(ObbObbFree, "PhOBB::GetCollisionAndFree")                                                                   \
+    X(ObbPolyList, "PhOBB::GetPolyList")                                                                          \
+    X(ObbTraceBspNode, "PhOBB::TraceBspNode")
 
 namespace pux::cc::probe {
 

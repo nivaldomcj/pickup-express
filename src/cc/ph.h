@@ -104,8 +104,8 @@ struct CollidedPolyList {
 // The PhOBB layout (0x6c) as the sphere tests read it.
 struct ObbView {
     void* vftable;
-    void* polys;          // +0x04
-    void* rooms;          // +0x08
+    CollidedPolyList* polys;  // +0x04
+    CollidedRoom* rooms;      // +0x08
     const float* srt;     // +0x0c
     float pen;            // +0x10
     CcCoord3d dir;        // +0x14
@@ -158,6 +158,41 @@ public:
     bool dynamic;                      // +0x35  also test the objects' dynamic BSPs
 };
 
+// PhOBB (0x6c): an oriented box (rows = axes x scale at +0x20, half extents
+// at +0x4c, centre at +0x58 in a CcPosition with its room at +0x64), tested
+// against lines, other boxes and the BSPs of the rooms it reaches. Same list
+// fields as PhSphere.
+class PhOBB {
+public:
+    PhOBB();                     // vftable, lists = room = 0, follow = dynamic = 1
+    PhOBB(const PhOBB& b);       // copies everything (lists too: shallow)
+    virtual ~PhOBB();            // deletes the poly list, then the room list
+    PhOBB& operator=(PhOBB& b);  // lists = 0, copies flags, centre + room, axes, extents
+    void ClearPolyList();
+    bool GetBspCollision();
+    bool GetCollision(PhLine& l, bool clip);
+    bool GetCollision(PhOBB& b);
+    bool GetRoughCollision(PhOBB& b);
+    bool GetCollisionAndFree(PhOBB& b, CcCoord3d& v);
+    PhCollidedPolyList* GetPolyList();
+
+protected:
+    bool TraceBspNode(CcBspNode* node);
+
+public:
+    pux::cc::CollidedPolyList* polys;  // +0x04
+    pux::cc::CollidedRoom* rooms;      // +0x08
+    const float* srt;                  // +0x0c
+    float pen;                         // +0x10
+    CcCoord3d dir;                     // +0x14
+    float rows[9];                     // +0x20
+    float scale, inv_scale2;           // +0x44, +0x48
+    CcCoord3d ext;                     // +0x4c
+    CcCoord3d center;                  // +0x58
+    CcRoom* room;                      // +0x64
+    bool follow, dynamic;              // +0x68, +0x69
+};
+
 // PhLine (0x4c): a segment start -> end tested against a room's BSPs.
 // GetBspCollision: first hit in the room's static BSPs (and, with `dynamic`,
 // the dynamic BSPs of its objects), following visible room portals when
@@ -199,4 +234,8 @@ static_assert(__builtin_offsetof(PhSphere, center) == 0x20);
 static_assert(__builtin_offsetof(PhSphere, dynamic) == 0x35);
 static_assert(sizeof(pux::cc::CollidedPoly) == 0x8c);
 static_assert(sizeof(pux::cc::ObbView) == 0x6c);
+static_assert(sizeof(PhOBB) == 0x6c);
+static_assert(__builtin_offsetof(PhOBB, rows) == 0x20);
+static_assert(__builtin_offsetof(PhOBB, center) == 0x58);
+static_assert(__builtin_offsetof(PhOBB, dynamic) == 0x69);
 static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58);

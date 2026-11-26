@@ -31,6 +31,7 @@ inline void mov96(void* dst, const void* src) {
 template <class X, class Env>
 struct Coll {
     using Fp = Fpu<X>;
+    using M = Math<X>;
 
     static constexpr float kEps = 1e-6f;  // 0x1004a5fc, -0x1004a610, and the double at 0x1004a618
     static constexpr float kFltMax = 3.40282347e38f;
@@ -556,6 +557,519 @@ struct Coll {
         }
         if (inside) return false;
         normalize_xyz(f3(s.dir));
+        return true;
+    }
+
+    // ---- PhOBB ------------------------------------------------------------
+
+    static X fabsx(X v) {
+        if constexpr (sizeof(X) > 8)
+            return __builtin_fabsl(v);
+        else if constexpr (sizeof(X) == 8)
+            return __builtin_fabs(v);
+        else
+            return __builtin_fabsf(v);
+    }
+    static bool above(X a, double limit) {  // a against a double constant
+        if constexpr (sizeof(X) == 4)
+            return double(a) > limit;
+        else
+            return a > X(limit);
+    }
+    // (E.z r.z + E.y r.y) + E.x r.x
+    static X dotr(const float* E, const float* r) { return (X(E[2]) * r[2] + X(E[1]) * r[1]) + X(E[0]) * r[0]; }
+    // The box's extent along a direction: |N.r2| ez + |N.r1| ey + |N.r0| ex + 1e-6.
+    static X box_reach(const float* N, const ObbView& o) {
+        const X a = fabsx(dotr(N, o.rows + 6)) * o.ext.z + fabsx(dotr(N, o.rows + 3)) * o.ext.y;
+        return (a + fabsx(dotr(N, o.rows)) * o.ext.x) + kEps;
+    }
+    // The triangle's projections pv0 (v0), pv1 (v0 + e1), pv2 (v0 + e1 + e2)
+    // on a box axis against [-e, e], with the original's min/max branches.
+    static bool tri_overlaps(float pv0, const float* e1, const float* e12, const float* r, float e) {
+        const float pv1 = F(dotr(e1, r) + pv0);
+        const float pv2 = F(dotr(e12, r) + pv0);
+        float mn, mx;
+        if (pv0 > pv1) {
+            if (pv0 > pv2)
+                mx = pv0, mn = pv1 < pv2 ? pv1 : pv2;
+            else
+                mx = pv2, mn = pv1;
+        } else {
+            if (pv1 > pv2)
+                mx = pv1, mn = pv2 < pv0 ? pv2 : pv0;
+            else
+                mx = pv2, mn = pv0;
+        }
+        if (mn > e) return false;
+        if (X(mx) < Fp::neg(X(e))) return false;
+        return true;
+    }
+    // Back to world space for a recorded polygon (+ t for the point): the
+    // three summation orders below are the compiled ones.
+    static void obb_to_world(CollidedPoly* q, const float* m) {
+        float* v = f3(q->v0);
+        {
+            const X y = (X(m[4]) * v[1] + X(m[1]) * v[0]) + X(m[7]) * v[2];
+            const X z = (X(m[5]) * v[1] + X(m[2]) * v[0]) + X(m[8]) * v[2];
+            const X x = (X(m[3]) * v[1] + X(m[6]) * v[2]) + X(v[0]) * m[0];
+            v[0] = F(x + m[11]), v[1] = F(y + m[12]), v[2] = F(z + m[13]);
+        }
+        float* const edges[2] = {f3(q->e1), f3(q->e12)};
+        for (float* w : edges) {
+            const X y = (X(m[4]) * w[1] + X(m[7]) * w[2]) + X(m[1]) * w[0];
+            const X z = (X(m[5]) * w[1] + X(m[8]) * w[2]) + X(m[2]) * w[0];
+            const X x = (X(m[3]) * w[1] + X(m[6]) * w[2]) + X(m[0]) * w[0];
+            w[0] = F(x), w[1] = F(y), w[2] = F(z);
+        }
+        float* const normals[2] = {f3(q->area_normal), f3(q->normal)};
+        for (float* w : normals) {
+            const X y = (X(m[4]) * w[1] + X(m[1]) * w[0]) + X(m[7]) * w[2];
+            const X z = (X(m[5]) * w[1] + X(m[2]) * w[0]) + X(m[8]) * w[2];
+            const X x = (X(m[3]) * w[1] + X(m[6]) * w[2]) + X(m[0]) * w[0];
+            w[0] = F(x), w[1] = F(y), w[2] = F(z);
+        }
+        normalize_xyz(f3(q->normal));
+    }
+
+    // 0x10035d80 PhOBB::TraceBspNode: the box against each node polygon by
+    // separating axes (the three box axes, the triangle normal, the nine
+    // edge x axis crosses); a touched polygon is recorded as in PhSphere, a
+    // visible room portal queues its room (with +0x68).
+    static bool obb_trace(ObbView& o, BspNode* n) {
+        if (!n) return false;
+        const float* r[3] = {o.rows, o.rows + 3, o.rows + 6};
+        const float e[3] = {o.ext.x, o.ext.y, o.ext.z};
+        const float* N = f3(n->normal);
+        const float rb = F(box_reach(N, o));
+        const X dx = X(n->point.x) - o.center.x, dy = X(n->point.y) - o.center.y, dz = X(n->point.z) - o.center.z;
+        const float d = F((X(N[2]) * dz + X(N[1]) * dy) + dx * N[0]);
+        bool hit = false;
+        if (Fp::neg(X(rb)) < X(d)) hit = obb_trace(o, n->neg);
+        if (d < rb) hit |= obb_trace(o, n->pos);
+        for (BspNodePoly* p = n->polys; p; p = p->next) {
+            CcRoom* room = nullptr;
+            const X dzu = X(p->v0.z) - o.center.z;
+            const float D[3] = {F(X(p->v0.x) - o.center.x), F(X(p->v0.y) - o.center.y), F(dzu)};
+            const float* e1 = f3(p->e1);
+            const float* e2 = f3(p->e2);
+            const float e12[3] = {F(X(e1[0]) + e2[0]), F(X(e1[1]) + e2[1]), F(X(e1[2]) + e2[2])};
+            if (!tri_overlaps(F((dzu * r[0][2] + X(D[1]) * r[0][1]) + X(D[0]) * r[0][0]), e1, e12, r[0], e[0])) continue;
+            if (!tri_overlaps(F(dotr(D, r[1])), e1, e12, r[1], e[1])) continue;
+            CcObjPolygon* op = p->poly;
+            if (op && Env::portal_type(op) == 0) {
+                if (!o.follow || !Env::object_visible(op)) continue;
+                room = Env::portal_room(op);
+                if (room == o.rooms->room || in_room_list(o.rooms->next, room)) continue;
+            }
+            if (!tri_overlaps(F(dotr(D, r[2])), e1, e12, r[2], e[2])) continue;
+            const float* A = f3(p->area_normal);
+            const X pd = dotr(A, D);
+            const X rn = box_reach(A, o);
+            if (pd > rn || pd < Fp::neg(rn)) continue;
+            // The nine crosses: E x r[j], E in (e1, e1 + e2, e2); the box's
+            // reach uses the two other axes.
+            static constexpr int ka[3] = {1, 0, 0}, kb[3] = {2, 2, 1};
+            static constexpr int xa[3] = {2, 2, 1}, xb[3] = {1, 0, 0};
+            bool apart = false;
+            for (int j = 0; j < 3 && !apart; ++j) {
+                const float* rj = r[j];
+                const float* edges[3] = {e1, e12, e2};
+                for (int k = 0; k < 3 && !apart; ++k) {
+                    const float* E = edges[k];
+                    const float R = F((fabsx(dotr(E, r[ka[j]])) * e[xa[j]] + fabsx(dotr(E, r[kb[j]])) * e[xb[j]]) + kEps);
+                    const X cx = X(E[2]) * rj[1] - X(E[1]) * rj[2];
+                    const X cy = X(E[0]) * rj[2] - X(E[2]) * rj[0];
+                    const X cz = X(E[1]) * rj[0] - X(E[0]) * rj[1];
+                    const X pp = (cz * D[2] + cy * D[1]) + cx * D[0];
+                    const X an = dotr(A, rj);
+                    const float q = F(k == 0 ? an + pp : pp - an);
+                    if (pp > X(R) && q > R) apart = true;
+                    const float nR = F(Fp::neg(X(R)));
+                    if (pp < X(nR) && q < nR) apart = true;
+                }
+            }
+            if (apart) continue;
+            if (room) {
+                Env::new_room(room, &o.rooms);
+                continue;
+            }
+            CollidedPoly* q = Env::new_poly(o.polys);
+            q->poly = p->poly;
+            q->v0 = p->v0;
+            q->e1 = p->e1;
+            q->e12 = {e12[0], e12[1], e12[2]};
+            q->area_normal = p->area_normal;
+            q->normal = {F(Fp::neg(X(p->normal.x))), F(Fp::neg(X(p->normal.y))), F(Fp::neg(X(p->normal.z)))};
+            if (o.srt) obb_to_world(q, o.srt);
+            hit = true;
+        }
+        return hit;
+    }
+
+    // 0x10035a00 PhOBB::GetBspCollision: as PhSphere's, the box moved into
+    // a dynamic BSP's object space with CcMatrixRot::ConvertToBase and
+    // ScaleBy (its extents times the object's +0x7c).
+    static bool obb_bsp(ObbView& o) {
+        if (o.rooms) vdelete(o.rooms), o.rooms = nullptr;
+        if (o.polys) vdelete(o.polys), o.polys = nullptr;
+        if (!o.room) return false;
+        bool hit = false;
+        o.polys = Env::new_poly_list();
+        Env::new_room(o.room, &o.rooms);
+        float elen = 0;
+        if (o.dynamic)
+            elen = F(Fp::sqrt((X(o.ext.x) * o.ext.x + X(o.ext.y) * o.ext.y) + X(o.ext.z) * o.ext.z));
+        CcMatrixRot& rot = *reinterpret_cast<CcMatrixRot*>(o.rows);
+        for (;;) {
+            CollidedRoom* r = o.rooms;
+            if (r->processed) {
+                if (!r->next) break;
+                r = unprocessed(r->next);
+            }
+            if (!r) break;
+            r->processed = true;
+            o.srt = nullptr;
+            for (BspTree* tr = RoomView::static_bsp(r->room); tr; tr = tr->next) hit |= obb_trace(o, tr->root);
+            if (!o.dynamic) continue;
+            for (char* ob = RoomView::dynamic_objects(r->room); ob; ob = ObjectView::next_dynamic(ob)) {
+                if (!ObjectView::dynamic_bsp_enabled(ob)) continue;
+                BspTree* tr = ObjectView::dynamic_bsp(ob);
+                if (!tr) continue;
+                Env::world_relation(ob);
+                const X R = X(Env::current_radius(ob)) + elen;
+                const CcCoord3d& c = ObjectView::pos(ob);
+                const X dx = X(o.center.x) - c.x, dy = X(o.center.y) - c.y, dz = X(o.center.z) - c.z;
+                if (R * R < (dz * dz + dy * dy) + dx * dx) continue;
+                unsigned center[3], rows[11], ext[3];
+                mov96(center, &o.center);
+                for (int i = 0; i < 11; ++i) mov32(&rows[i], o.rows + i);
+                mov96(ext, &o.ext);
+                o.center = to_local(o.center, ob);
+                M::rot_convert_to_base(rot, *reinterpret_cast<const CcMatrixRot*>(ObjectView::rot(ob)));
+                const float f = F(X(o.inv_scale2) * o.scale);
+                const X sc = ObjectView::scale(ob);
+                o.ext = {F(sc * o.ext.x), F(sc * o.ext.y), F(sc * o.ext.z)};
+                M::rot_scale_by(rot, f);
+                o.srt = ObjectView::rot(ob);
+                hit |= obb_trace(o, tr->root);
+                for (int i = 0; i < 11; ++i) mov32(o.rows + i, &rows[i]);
+                mov96(&o.ext, ext);
+                mov96(&o.center, center);
+            }
+        }
+        if (o.rooms) vdelete(o.rooms), o.rooms = nullptr;
+        return hit;
+    }
+
+    // 0x10037660 PhOBB::GetRoughCollision: bounding spheres (half diagonals).
+    static bool obb_rough(const ObbView& a, const ObbView& b) {
+        const X dx = X(b.center.x) - a.center.x, dy = X(b.center.y) - a.center.y, dz = X(b.center.z) - a.center.z;
+        const X dist = Fp::sqrt((dz * dz + dy * dy) + dx * dx);
+        const X lb = Fp::sqrt((X(b.ext.x) * b.ext.x + X(b.ext.y) * b.ext.y) + X(b.ext.z) * b.ext.z);
+        const X la = Fp::sqrt((X(a.ext.x) * a.ext.x + X(a.ext.y) * a.ext.y) + X(a.ext.z) * a.ext.z);
+        return !(lb + la < dist);
+    }
+
+    // 0x10036f90 PhOBB::GetCollision(PhLine&, clip): the segment against the
+    // box: three slabs, then the three segment x axis crosses. With clip,
+    // the entry and exit parameters go to the line's +0x34 and +0x38 (set to
+    // 0 and 1 first).
+    static bool obb_line(const ObbView& o, PhLine& L, bool clip) {
+        const float S[3] = {F(X(L.start.x) - o.center.x), F(X(L.start.y) - o.center.y), F(X(L.start.z) - o.center.z)};
+        float& t0 = L.t;
+        float& t1 = *reinterpret_cast<float*>(&L.unknown_38);
+        t0 = 0;
+        t1 = 1.0f;
+        const float D[3] = {F(X(L.end.x) - L.start.x), F(X(L.end.y) - L.start.y), F(X(L.end.z) - L.start.z)};
+        const float e[3] = {o.ext.x, o.ext.y, o.ext.z};
+        for (int i = 0; i < 3; ++i) {
+            const float* r = o.rows + 3 * i;
+            const float s0 = F(dotr(S, r));
+            const float e0 = F(dotr(D, r) + s0);
+            if (s0 > e[i] && e0 > e[i]) return false;
+            const float ne = F(Fp::neg(X(e[i])));
+            if (s0 < ne && e0 < ne) return false;
+            if (!clip) continue;
+            const X dd = X(e0) - s0;
+            if (!above(fabsx(dd), double(kEps))) continue;
+            const X inv = X(1.0f) / dd;
+            const float hi = F((X(e[i]) - s0) * inv);
+            if (i == 0) {  // the low-side parameter kept unrounded, compared with 0 and 1
+                const X lo = (X(ne) - s0) * inv;
+                if (s0 > e[i]) {
+                    if (hi > 0) t0 = hi;
+                } else if (s0 < ne) {
+                    if (lo > X(0.0f)) t0 = F(lo);
+                }
+                if (e0 > e[i]) {
+                    if (hi < 1.0f) t1 = hi;
+                } else if (Fp::neg(X(e[i])) > X(e0)) {
+                    if (lo < X(1.0f)) t1 = F(lo);
+                }
+            } else {
+                const float lo = F((X(ne) - s0) * inv);
+                float in = 0.0f, out = 1.0f;
+                if (s0 > e[i])
+                    in = hi;
+                else if (s0 < ne)
+                    in = lo;
+                if (in > t0) t0 = in;
+                if (e0 > e[i])
+                    out = hi;
+                else if (Fp::neg(X(e[i])) > X(e0))
+                    out = lo;
+                if (out < t1) t1 = out;
+            }
+        }
+        static constexpr int ka[3] = {1, 0, 0}, kb[3] = {2, 2, 1};
+        static constexpr int xa[3] = {2, 2, 1}, xb[3] = {1, 0, 0};
+        for (int j = 0; j < 3; ++j) {
+            const float* rj = o.rows + 3 * j;
+            const X R = (fabsx(dotr(D, o.rows + 3 * ka[j])) * e[xa[j]] + fabsx(dotr(D, o.rows + 3 * kb[j])) * e[xb[j]]) + kEps;
+            const X cx = X(D[2]) * rj[1] - X(D[1]) * rj[2];
+            const X cy = X(D[0]) * rj[2] - X(D[2]) * rj[0];
+            const X cz = X(D[1]) * rj[0] - X(D[0]) * rj[1];
+            const X p = (cz * S[2] + cy * S[1]) + cx * S[0];
+            if (p > R) return false;
+            if (p < Fp::neg(R)) return false;
+        }
+        return true;
+    }
+
+    // The two boxes' axis products c_ij = A_i . B_j, rounded.
+    struct BoxPair {
+        float T[3], c[3][3], ac[3][3];
+        const float *A[3], *B[3];
+        const float *ea, *eb;
+        X ta(int i) const { return dotr(T, A[i]); }
+        X tb(int j) const { return dotr(T, B[j]); }
+    };
+    static void box_pair(const ObbView& a, const ObbView& b, BoxPair& k) {
+        for (int i = 0; i < 3; ++i) k.A[i] = a.rows + 3 * i, k.B[i] = b.rows + 3 * i;
+        k.ea = f3(a.ext), k.eb = f3(b.ext);
+        k.T[0] = F(X(b.center.x) - a.center.x);
+        k.T[1] = F(X(b.center.y) - a.center.y);
+        k.T[2] = F(X(b.center.z) - a.center.z);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) {
+                k.c[i][j] = F(dotr(k.B[j], k.A[i]));
+                k.ac[i][j] = F(fabsx(X(k.c[i][j])));
+            }
+    }
+
+    // 0x10037720 PhOBB::GetCollision(PhOBB&): the 15 separating axes.
+    static bool obb_obb(const ObbView& a, const ObbView& b) {
+        BoxPair k;
+        box_pair(a, b, k);
+        const float* ea = k.ea;
+        const float* eb = k.eb;
+        const auto& ac = k.ac;
+        const auto& c = k.c;
+        // Face axes: the reach sums in the compiled order.
+        if (X(((X(ac[0][0]) * eb[0] + X(ac[0][1]) * eb[1]) + X(ac[0][2]) * eb[2]) + ea[0]) < fabsx(k.ta(0))) return false;
+        if (X(((X(ac[1][0]) * eb[0] + X(ac[1][1]) * eb[1]) + X(ac[1][2]) * eb[2]) + ea[1]) < fabsx(k.ta(1))) return false;
+        if (X(((X(ac[2][2]) * eb[2] + X(ac[2][0]) * eb[0]) + X(ac[2][1]) * eb[1]) + ea[2]) < fabsx(k.ta(2))) return false;
+        if (X(((X(ac[0][0]) * ea[0] + X(ac[1][0]) * ea[1]) + X(ac[2][0]) * ea[2]) + eb[0]) < fabsx(k.tb(0))) return false;
+        if (X(((X(ac[0][1]) * ea[0] + X(ac[1][1]) * ea[1]) + X(ac[2][1]) * ea[2]) + eb[1]) < fabsx(k.tb(1))) return false;
+        if (X(((X(ac[0][2]) * ea[0] + X(ac[1][2]) * ea[1]) + X(ac[2][2]) * ea[2]) + eb[2]) < fabsx(k.tb(2))) return false;
+        // Edge crosses A_i x B_j: |(T.A_p) c_qj - (T.A_q) c_pj| against two
+        // pairs of terms, each sum in the compiled order.
+        auto apart = [&](int p, int pc, int q, int qc, X r) {
+            return r < fabsx(k.ta(p) * c[pc / 3][pc % 3] - k.ta(q) * c[qc / 3][qc % 3]);
+        };
+        auto t = [&](int ij, int e, const float* ext) { return X(ac[ij / 3][ij % 3]) * ext[e]; };
+        if (apart(2, 3, 1, 6, (t(2, 1, eb) + t(1, 2, eb)) + (t(6, 1, ea) + t(3, 2, ea)))) return false;
+        if (apart(2, 4, 1, 7, (t(2, 0, eb) + t(0, 2, eb)) + (t(7, 1, ea) + t(4, 2, ea)))) return false;
+        if (apart(2, 5, 1, 8, (t(8, 1, ea) + t(5, 2, ea)) + (t(0, 1, eb) + t(1, 0, eb)))) return false;
+        if (apart(0, 6, 2, 0, (t(0, 2, ea) + t(6, 0, ea)) + (t(5, 1, eb) + t(4, 2, eb)))) return false;
+        if (apart(0, 7, 2, 1, (t(1, 2, ea) + t(7, 0, ea)) + (t(5, 0, eb) + t(3, 2, eb)))) return false;
+        if (apart(0, 8, 2, 2, (t(3, 1, eb) + t(4, 0, eb)) + (t(2, 2, ea) + t(8, 0, ea)))) return false;
+        if (apart(1, 0, 0, 3, (t(0, 1, ea) + t(3, 0, ea)) + (t(7, 2, eb) + t(8, 1, eb)))) return false;
+        if (apart(1, 1, 0, 4, (t(1, 1, ea) + t(4, 0, ea)) + (t(6, 2, eb) + t(8, 0, eb)))) return false;
+        if (apart(1, 2, 0, 5, (t(2, 1, ea) + t(5, 0, ea)) + (t(6, 1, eb) + t(7, 0, eb)))) return false;
+        return true;
+    }
+
+    // One axis of GetCollisionAndFree: overlap s = |pT| - R must be <= 0;
+    // if the move v has a component vn along the axis, the distance along v
+    // that separates the boxes on it: -s / |vn| when v moves the boxes apart
+    // on it, (2R + s) / |vn| otherwise; the smallest goes to +0x10 with the
+    // axis (sign by side) as the direction. `odd`: the compiled code of one
+    // axis (A2 x B1) tests |pT vn| > 1e-5 and the sign of vn alone, with vn
+    // unrounded.
+    template <class DirFn>
+    static bool free_axis(ObbView& a, float pT, float R, X vn, DirFn dir, bool odd = false) {
+        const X s = fabsx(X(pT)) - R;
+        const float fs = F(s);
+        if (s > X(0.0f)) return false;
+        const float fvn = F(vn);
+        const X avn = fabsx(vn);
+        X t;
+        if (!odd) {
+            if (!above(avn, 1e-5)) return true;
+            if (X(fvn) * pT > X(0.0f))
+                t = Fp::neg(X(fs) / avn);
+            else
+                t = ((X(R) + R) + fs) / avn;
+        } else {
+            if (!above(fabsx(X(pT) * vn), 1e-5)) return true;
+            if (vn > X(0.0f))
+                t = Fp::neg(X(fs) / avn);
+            else
+                t = ((X(R) + R) + fs) / avn;
+        }
+        if (t < X(a.pen)) {
+            a.pen = F(t);
+            dir(pT > 0);
+        }
+        return true;
+    }
+    // A face axis's free direction: the axis, or its negation (rounded).
+    static void face_dir(ObbView& a, const float* u, bool positive) {
+        if (positive)
+            mov96(&a.dir, u);
+        else
+            a.dir = {F(Fp::neg(X(u[0]))), F(Fp::neg(X(u[1]))), F(Fp::neg(X(u[2])))};
+    }
+    // v . (-u): ((-u.z) v.z + (-u.y) v.y) + (-u.x) v.x
+    static X neg_dot(const float* u, const CcCoord3d& v) {
+        return (Fp::neg(X(u[2])) * v.z + Fp::neg(X(u[1])) * v.y) + Fp::neg(X(u[0])) * v.x;
+    }
+    static X vdot(const float* u, const CcCoord3d& v) { return (X(u[2]) * v.z + X(u[1]) * v.y) + X(u[0]) * v.x; }
+    static void set_dir(ObbView& a, X x, X y, X z) { a.dir = {F(x), F(y), F(z)}; }
+
+    // 0x10037e30 PhOBB::GetCollisionAndFree(PhOBB&, v).
+    static bool obb_obb_free(ObbView& a, const ObbView& b, const CcCoord3d& v) {
+        BoxPair k;
+        k.T[0] = F(X(b.center.x) - a.center.x);
+        k.T[1] = F(X(b.center.y) - a.center.y);
+        k.T[2] = F(X(b.center.z) - a.center.z);
+        {
+            const X dist = Fp::sqrt((X(k.T[2]) * k.T[2] + X(k.T[1]) * k.T[1]) + X(k.T[0]) * k.T[0]);
+            const X la = Fp::sqrt((X(a.ext.x) * a.ext.x + X(a.ext.y) * a.ext.y) + X(a.ext.z) * a.ext.z);
+            const X lb = Fp::sqrt((X(b.ext.x) * b.ext.x + X(b.ext.y) * b.ext.y) + X(b.ext.z) * b.ext.z);
+            if (la + lb < dist) return false;
+        }
+        a.pen = kFltMax;
+        for (int i = 0; i < 3; ++i) k.A[i] = a.rows + 3 * i, k.B[i] = b.rows + 3 * i;
+        const float* ea = f3(a.ext);
+        const float* eb = f3(b.ext);
+        float c[3][3], ac[3][3];
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) c[i][j] = F(dotr(k.B[j], k.A[i])), ac[i][j] = F(fabsx(X(c[i][j])));
+        const float* A0 = k.A[0];
+        const float* A1 = k.A[1];
+        const float* A2 = k.A[2];
+        const float* B0 = k.B[0];
+        const float* B1 = k.B[1];
+        const float* B2 = k.B[2];
+        auto t = [&](int i, int j, const float* ext, int e) { return X(ac[i][j]) * ext[e]; };
+        // Face axes.
+        {
+            const X r[6] = {(t(0, 0, eb, 0) + t(0, 2, eb, 2)) + t(0, 1, eb, 1), (t(1, 0, eb, 0) + t(1, 2, eb, 2)) + t(1, 1, eb, 1),
+                            (t(2, 2, eb, 2) + t(2, 1, eb, 1)) + t(2, 0, eb, 0), (t(1, 0, ea, 1) + t(0, 0, ea, 0)) + t(2, 0, ea, 2),
+                            (t(1, 1, ea, 1) + t(0, 1, ea, 0)) + t(2, 1, ea, 2), (t(1, 2, ea, 1) + t(0, 2, ea, 0)) + t(2, 2, ea, 2)};
+            const float* u[6] = {A0, A1, A2, B0, B1, B2};
+            const float own[6] = {ea[0], ea[1], ea[2], eb[0], eb[1], eb[2]};
+            for (int f = 0; f < 6; ++f) {
+                const float pT = F(dotr(k.T, u[f]));
+                const float R = F(r[f] + own[f]);
+                if (!free_axis(a, pT, R, neg_dot(u[f], v), [&](bool pos) { face_dir(a, u[f], pos); })) return false;
+            }
+        }
+        // Edge crosses, each written out in the compiled operand order.
+        auto ta = [&](const float* u) { return dotr(k.T, u); };
+        {  // A0 x B0
+            const float pT = F(ta(A2) * c[1][0] - ta(A1) * c[2][0]);
+            const float R = F((t(0, 1, eb, 2) + t(0, 2, eb, 1)) + (t(1, 0, ea, 2) + t(2, 0, ea, 1)));
+            const X vn = vdot(A1, v) * c[2][0] - vdot(A2, v) * c[1][0];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A0[1]) * B0[2] - X(A0[2]) * B0[1], X(B0[0]) * A0[2] - X(A0[0]) * B0[2], X(A0[0]) * B0[1] - X(B0[0]) * A0[1]);
+                    else set_dir(a, X(B0[1]) * A0[2] - X(A0[1]) * B0[2], X(A0[0]) * B0[2] - X(B0[0]) * A0[2], X(B0[0]) * A0[1] - X(A0[0]) * B0[1]);
+                }))
+                return false;
+        }
+        {  // A0 x B1
+            const float pT = F(ta(A2) * c[1][1] - ta(A1) * c[2][1]);
+            const float R = F((t(0, 2, eb, 0) + t(0, 0, eb, 2)) + (t(1, 1, ea, 2) + t(2, 1, ea, 1)));
+            const X vn = vdot(A1, v) * c[2][1] - vdot(A2, v) * c[1][1];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(B1[2]) * A0[1] - X(A0[2]) * B1[1], X(A0[2]) * B1[0] - X(B1[2]) * A0[0], X(B1[1]) * A0[0] - X(B1[0]) * A0[1]);
+                    else set_dir(a, X(B1[1]) * A0[2] - X(B1[2]) * A0[1], X(A0[0]) * B1[2] - X(B1[0]) * A0[2], X(B1[0]) * A0[1] - X(B1[1]) * A0[0]);
+                }))
+                return false;
+        }
+        {  // A0 x B2
+            const float pT = F(ta(A2) * c[1][2] - ta(A1) * c[2][2]);
+            const float R = F((t(0, 1, eb, 0) + t(0, 0, eb, 1)) + (t(1, 2, ea, 2) + t(2, 2, ea, 1)));
+            const X vn = vdot(A1, v) * c[2][2] - vdot(A2, v) * c[1][2];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A0[1]) * B2[2] - X(B2[1]) * A0[2], X(B2[0]) * A0[2] - X(A0[0]) * B2[2], X(B2[1]) * A0[0] - X(B2[0]) * A0[1]);
+                    else set_dir(a, X(B2[1]) * A0[2] - X(B2[2]) * A0[1], X(A0[0]) * B2[2] - X(B2[0]) * A0[2], X(B2[0]) * A0[1] - X(A0[0]) * B2[1]);
+                }))
+                return false;
+        }
+        {  // A1 x B0
+            const float pT = F(ta(A0) * c[2][0] - ta(A2) * c[0][0]);
+            const float R = F((t(1, 1, eb, 2) + t(1, 2, eb, 1)) + (t(0, 0, ea, 2) + t(2, 0, ea, 0)));
+            const X vn = vdot(A2, v) * c[0][0] - vdot(A0, v) * c[2][0];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A1[1]) * B0[2] - X(A1[2]) * B0[1], X(B0[0]) * A1[2] - X(B0[2]) * A1[0], X(A1[0]) * B0[1] - X(A1[1]) * B0[0]);
+                    else set_dir(a, X(A1[2]) * B0[1] - X(B0[2]) * A1[1], X(B0[2]) * A1[0] - X(A1[2]) * B0[0], X(A1[1]) * B0[0] - X(A1[0]) * B0[1]);
+                }))
+                return false;
+        }
+        {  // A1 x B1
+            const float pT = F(ta(A0) * c[2][1] - ta(A2) * c[0][1]);
+            const float R = F((t(1, 2, eb, 0) + t(1, 0, eb, 2)) + (t(0, 1, ea, 2) + t(2, 1, ea, 0)));
+            const X vn = vdot(A2, v) * c[0][1] - vdot(A0, v) * c[2][1];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A1[1]) * B1[2] - X(A1[2]) * B1[1], X(B1[0]) * A1[2] - X(A1[0]) * B1[2], X(A1[0]) * B1[1] - X(B1[0]) * A1[1]);
+                    else set_dir(a, X(B1[1]) * A1[2] - X(A1[1]) * B1[2], X(A1[0]) * B1[2] - X(B1[0]) * A1[2], X(B1[0]) * A1[1] - X(A1[0]) * B1[1]);
+                }))
+                return false;
+        }
+        {  // A1 x B2
+            const float pT = F(ta(A0) * c[2][2] - ta(A2) * c[0][2]);
+            const float R = F((t(1, 1, eb, 0) + t(1, 0, eb, 1)) + (t(0, 2, ea, 2) + t(2, 2, ea, 0)));
+            const X vn = vdot(A2, v) * c[0][2] - vdot(A0, v) * c[2][2];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(B2[2]) * A1[1] - X(A1[2]) * B2[1], X(A1[2]) * B2[0] - X(B2[2]) * A1[0], X(B2[1]) * A1[0] - X(B2[0]) * A1[1]);
+                    else set_dir(a, X(B2[1]) * A1[2] - X(B2[2]) * A1[1], X(A1[0]) * B2[2] - X(B2[0]) * A1[2], X(B2[0]) * A1[1] - X(B2[1]) * A1[0]);
+                }))
+                return false;
+        }
+        {  // A2 x B0
+            const float pT = F(ta(A1) * c[0][0] - ta(A0) * c[1][0]);
+            const float R = F((t(2, 1, eb, 2) + t(2, 2, eb, 1)) + (t(1, 0, ea, 0) + t(0, 0, ea, 1)));
+            const X vn = vdot(A0, v) * c[1][0] - vdot(A1, v) * c[0][0];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A2[1]) * B0[2] - X(B0[1]) * A2[2], X(B0[0]) * A2[2] - X(A2[0]) * B0[2], X(B0[1]) * A2[0] - X(B0[0]) * A2[1]);
+                    else set_dir(a, X(B0[1]) * A2[2] - X(B0[2]) * A2[1], X(A2[0]) * B0[2] - X(B0[0]) * A2[2], X(B0[0]) * A2[1] - X(A2[0]) * B0[1]);
+                }))
+                return false;
+        }
+        {  // A2 x B1 (the odd one)
+            const float pT = F(ta(A1) * c[0][1] - ta(A0) * c[1][1]);
+            const float R = F((t(2, 0, eb, 2) + t(2, 2, eb, 0)) + (t(1, 1, ea, 0) + t(0, 1, ea, 1)));
+            const X vn = vdot(A0, v) * c[1][1] - vdot(A1, v) * c[0][1];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A2[1]) * B1[2] - X(A2[2]) * B1[1], X(B1[0]) * A2[2] - X(B1[2]) * A2[0], X(A2[0]) * B1[1] - X(A2[1]) * B1[0]);
+                    else set_dir(a, X(A2[2]) * B1[1] - X(B1[2]) * A2[1], X(B1[2]) * A2[0] - X(A2[2]) * B1[0], X(A2[1]) * B1[0] - X(A2[0]) * B1[1]);
+                }, true))
+                return false;
+        }
+        {  // A2 x B2
+            const float pT = F(ta(A1) * c[0][2] - ta(A0) * c[1][2]);
+            const float R = F((t(2, 0, eb, 1) + t(2, 1, eb, 0)) + (t(1, 2, ea, 0) + t(0, 2, ea, 1)));
+            const X vn = vdot(A0, v) * c[1][2] - vdot(A1, v) * c[0][2];
+            if (!free_axis(a, pT, R, vn, [&](bool pos) {
+                    if (pos) set_dir(a, X(A2[1]) * B2[2] - X(A2[2]) * B2[1], X(B2[0]) * A2[2] - X(A2[0]) * B2[2], X(A2[0]) * B2[1] - X(B2[0]) * A2[1]);
+                    else set_dir(a, X(B2[1]) * A2[2] - X(A2[1]) * B2[2], X(A2[0]) * B2[2] - X(B2[0]) * A2[2], X(B2[0]) * A2[1] - X(A2[0]) * B2[1]);
+                }))
+                return false;
+        }
+        normalize_xyz(f3(a.dir));
         return true;
     }
 };

@@ -503,9 +503,60 @@ addresses.
 (2,000 cases per shape test and 500 per BSP walk in each mode; BSP walks collected up to
 about 250 polygons).
 
+### `PhOBB` (13 exports)
+
+| Offset | Field |
+|---|---|
+| +0x00 | vftable (one slot, deleting destructor; exported, `Pickup.exe` imports it) |
+| +0x04, +0x08, +0x0c | poly list, room work list, `CcSRT*` of a dynamic BSP's object (as `PhSphere`) |
+| +0x10, +0x14 | distance to free and its direction (`GetCollisionAndFree`) |
+| +0x20 | the axes: a `CcMatrixRot` (rows = axis × scale, then scale and 1/scale²) |
+| +0x4c | half extents |
+| +0x58 | a `CcPosition`: centre, room at +0x64 |
+| +0x68, +0x69 | follow portals, test dynamic BSPs (u8, constructor: 1) |
+
+Size 0x6c. Constructor: vftable, both lists, room, flags. Copy constructor: everything.
+`operator=`: zeroes both list pointers (not deleted), copies flags, centre and room, axes
+and extents. Destructor: deletes the poly list, then the room list; `ClearPolyList`
+deletes only the poly list; `GetPolyList` returns it.
+
+| Function | Does |
+|---|---|
+| `GetRoughCollision(b)` | half diagonals: true unless \|ext_b\| + \|ext_a\| < centre distance |
+| `GetCollision(PhLine&, clip)` | segment vs. box: each axis's slab must hold part of the segment, then the three (segment × axis) separating axes. With `clip`, the entry and exit parameters are kept in the line's +0x34 and +0x38 (0 and 1 to start; set first thing whatever `clip`) |
+| `GetCollision(PhOBB&)` | box vs. box, the 15 separating axes (3 + 3 faces, 9 edge crosses), each reach summed in its own compiled order |
+| `GetCollisionAndFree(PhOBB&, v)` | the same 15 axes, each also giving the distance along the movement v that separates the boxes on it: −s / \|v·n\| if v already moves them apart on that axis, (2R + s) / \|v·n\| otherwise (s = overlap, R = combined reach); the smallest goes to +0x10 (from `FLT_MAX`) with its axis (face axis or edge cross, signed by side) to +0x14, normalised at the end. **One axis (A₂ × B₁) is compiled differently**: it tests \|pT · v·n\| > 1e-5 instead of \|v·n\| and picks the formula by the sign of v·n alone, unrounded (a slip in the original source, *inferred*); reproduced as is |
+| `TraceBspNode(node)` | as `PhSphere`'s, with a box-triangle separating-axis test (3 box axes, the triangle normal, 9 edge crosses); the polygon world-space transform uses three different summation orders (point, edges, normals) |
+| `GetBspCollision()` | as `PhSphere`'s (deletes the room list first, then the poly list). For a dynamic BSP the box goes into object space with `CcMatrixRot::ConvertToBase` and `ScaleBy(1/scale² × scale)` (our own maths), its extents × the object's +0x7c; the bounding test uses the box's half diagonal |
+
+Test (`src/cc/test/obb.inc`): random boxes (axes from random rotations, scale 0.5-2,
+sometimes parallel to the other box), segments through them, moving pairs, and the town
+BSP walks with the pool guard of `sphere.inc`. **Result: all 13 `PhOBB` exports
+bit-identical** in all three precision modes (20,000 cases per shape test, 5,000 per BSP
+walk; up to about 270 polygons per walk). With PhLine and PhSphere, **122 of 1,125
+exports are ours**, and the full regression is exact.
+
+### In the game: `PhSphere` and `PhOBB` (2026-11-26)
+
+gtDirect3D at `007f`, a short Delivery Express race (5,013 `EulerODE`, three cars),
+clean exit:
+
+| Export | Calls |
+|---|---|
+| `PhSphere::PhSphere` / `~PhSphere` | 37,367 / 74,734 |
+| `PhSphere::GetCollision(PhSphere&)` | 32,354 |
+| `PhSphere::GetBspCollision` | 5,013 (one per car and physics step) |
+| `PhSphere::GetPolyList` | 4,976 |
+| `PhOBB::PhOBB` / `~PhOBB` | 11,196 / 22,383 |
+
+Twice as many destructor as constructor calls: `Pickup.exe` also destroys objects it built
+without our constructor *(inferred: copies made with the inlined copy constructor, which
+it does not import)*. `PhOBB::GetCollisionAndFree` (imported) was not called in this race;
+the boxes feed `PhCollidedPolyList`'s queries, which are still the original's.
+
 ## Next steps
 
-1. Rest of step 3c: `PhOBB`, then `PhCollidedRoom` / `PhCollidedPoly` /
+1. Rest of step 3c: `PhCollidedRoom` / `PhCollidedPoly` /
    `PhCollidedPolyList`, then `PhPoint`, `PhEdge`, `PhPoly`, `PhMesh`, `PhWorld`.
 2. Then the scene, camera and rendering classes mapped in
    [engine-scene.md](engine-scene.md). Classes that `Pickup.exe` allocates or
