@@ -372,7 +372,7 @@ CcWorld::CcWorld() {
     blueprints = nullptr;
     materials = nullptr;
     lens_flares = nullptr;
-    mat_links = nullptr;
+    sprite_templates = nullptr;
     list_vertices = nullptr;
     temp_vertices = nullptr;
     world = this;
@@ -415,7 +415,8 @@ CcWorld::~CcWorld() {
         cc_lens_flare_dtor(f);
         ::operator delete(f);
     }
-    while (void** n = *reinterpret_cast<void** volatile*>(&mat_links)) {
+    // ~CcSpriteTemplate, inlined (sprite.h)
+    while (void** n = *reinterpret_cast<void** volatile*>(&sprite_templates)) {
         void** const nx = static_cast<void**>(n[0]);
         void** const pv = static_cast<void**>(n[1]);
         if (nx) nx[1] = pv;

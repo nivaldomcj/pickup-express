@@ -36,7 +36,9 @@ src/cc/build.sh extracted/Pickup-Express_Win_PT-BR_CD/disc
 ```
 
 - Same toolchain as [gtModern.dll](gtmodern.md#build): `clang-cl --target=i686-pc-windows-msvc`
-  + `lld-link`, no Windows SDK, no MSVC runtime, own entry point.
+  + `lld-link`, no Windows SDK, no MSVC runtime, own entry point. Linked with `/OPT:NOICF`
+  since step 4.5.6: identical functions and read-only data (vftables) stay apart, as in the
+  original.
 - `tools/re/cc_def.py def` writes `Cc.def` from the **player's own** `Cc.dll` (the export
   list is not in the repo): every export as `name=CcOrig.name @ordinal`, except the names
   our objects define (`llvm-nm --defined-only --extern-only` → `implemented.txt`), which are
@@ -1380,7 +1382,7 @@ functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
 | 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 48 |
 | 4.5.5.1 | projectors and lens flares: `CcProjector`, `CcLensFlare` | 24 |
 | 4.5.5.2 | lights: `CcLight` | 24 |
-| 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 25 |
+| 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 27 |
 | 4.5.7 | the camera: `CcCamera` (with `RenderLayerPolys` and the two `CreateTempSprite`, which take the render list), `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 43 |
 
 The chain ends in the device (`GtDevice` derives from `CcPolyProcess`): the tests put a
@@ -1688,9 +1690,50 @@ regression (2,427 lines, the 316 scene loads and 71 saves included) stays exact 
 with 0. With them **867 of 1,125 exports are ours**; what is left outside `Gt*` is the
 sprites (4.5.6) and the camera (4.5.7).
 
+### Step 4.5.6: sprites (27 exports)
+
+`src/cc/sprite.h`, `sprite.cpp`: `CcSprite` (a sort object and a position node), `CcTempSprite`
+(a sprite of one frame, on the render list's list) and `CcSpriteTemplate` (the sprite's
+material, in the world's list at `+0x68`, which `room.h` now names); what they do is in
+[engine-scene.md](engine-scene.md#sprites). `CcRoom::AddVisibleSpritesToRenderList` joins
+its sibling functions in `renderlist.cpp`. With these, `~CcRenderList` frees the temporary
+sprites with our code and the object container's inlined `~CcSprite` (step 4.4) writes our
+vftable. The game itself makes no sprites.
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcSprite` | 15 | the vftable (`PostSort`), constructors, destructor (`DestroyMembers` then `ResetMembers`, both out of line), the room links, `SetSize` (the radius from the unrounded halves), `AddToRoom` (a copy, only of a detached sprite), `PostSort` |
+| `CcSpriteTemplate` | 6 | the material "SpriteTemplate" built as the projectors' (`matbuild.h`) |
+| `CcTempSprite` | 5 | the vftable, the constructor pushes on a list and attaches, the destructor deletes the rest of the list |
+| `CcRoom` | 1 | `AddVisibleSpritesToRenderList` |
+
+Details the port keeps:
+
+- `PostSort` rounds where the original stores: the screen centre, the half sizes kept
+  unrounded through the one-pixel clamp, `sin` unrounded and `cos` and `−sin` rounded (the
+  negation with `fchs`), each corner's sums in the original's order; the colours go
+  through the x87.
+- **Our Cc.dll is now linked with `/OPT:NOICF`**: lld folded `CcSprite`'s and
+  `CcTempSprite`'s vftables (one identical slot each) into one, which the original keeps
+  apart (a temporary sprite read back as a plain one). The original's compiler folds
+  nothing of the kind, so neither does ours now.
+
+Test (`src/cc/test/sprite.inc`): fake rooms and worlds; sprites and templates made by the
+original's constructors for both runs (in a room or detached, their fields random); the
+temporary sprites in lists of one to four; `PostSort` with a recording device and polygon
+chain (the corners' screen position, uv × rhw, rhw, colour and flags); the render pass with
+a camera node and a recording clip. Compared: the arena (the vftables as tokens), the
+deletes and frees, the records, the result; the object-container and render-list tests take
+the sprite vftables as tokens too (those destructors now write ours). In the full run
+(20,000 cases per precision), `PostSort` drew about 33,400 triangles and the render pass
+sorted about 31,800 sprites (27,200 clip calls). **All 27 exports
+are bit-identical at the three precisions**; the full regression (2,502 lines, the 316 scene
+loads and 71 saves included) stays exact and exits with 0. With them **894 of 1,125 exports
+are ours**; what is left outside `Gt*` is the camera (step 4.5.7).
+
 ## Next steps
 
-1. Step 4.5.6: the sprites (`CcSprite`, `CcSpriteTemplate`, `CcTempSprite`); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.7: the camera (`CcCamera`, `CcCameraData`, `CcSplineData`, `CcLensEffect`), then the game run; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

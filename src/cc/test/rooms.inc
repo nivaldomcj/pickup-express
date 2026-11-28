@@ -315,15 +315,15 @@ static void build_scene(int v, RoomScene& s) {
         call1(g_build[B_PROJ_ATTACH], p, (u32)any_room(s, true));
     }
     if (rnd() % 3 == 0) call1(g_build[B_FLARE], arena_alloc(0x18), (u32)s.world);
-    for (int i = 0, n = (int)(rnd() % 3); i < n; ++i) {  // material links
+    for (int i = 0, n = (int)(rnd() % 3); i < n; ++i) {  // sprite templates
         u32* node = srt_test::arena_zero(0x10);
         CcMaterial* m = (CcMaterial*)arena_alloc(0x60);
         call0(g_build[B_MAT], m);
         node[3] = (u32)m;
         node[2] = (u32)s.world;
-        node[0] = (u32)s.world->mat_links;
+        node[0] = (u32)s.world->sprite_templates;
         if (node[0]) ((u32*)node[0])[1] = (u32)node;
-        s.world->mat_links = node;
+        s.world->sprite_templates = (CcSpriteTemplate*)node;
     }
     s.nlvs = (int)(rnd() % 4);
     for (int i = 0; i < s.nlvs; ++i) {

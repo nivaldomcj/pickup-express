@@ -613,7 +613,7 @@ CcWorld  (is-a CcRoom, room id 0, size 0x7c)
  │                  ├─ +0x3c static BSP  = chain of CcBspTree (tree+4 = next tree)
  │                  └─ +0x40 portal BSP  = chain of CcBspTree
  ├─ +0x5c blueprints (CcBlueprint, links +8/+0xc)   templates, not in any room
- ├─ +0x60 materials, +0x64 lens flares, +0x68 material wrappers, +0x70 CcListVertex, +0x74 ?
+ ├─ +0x60 materials, +0x64 lens flares, +0x68 sprite templates, +0x70 CcListVertex, +0x74 ?
  └─ +0x78 loaded scenes (CcLoadedScene, one per LoadScene call): name/ref lookup tables
 
 CcObjectContainer (at room+4), every list is intrusive and head-inserted:
@@ -1086,7 +1086,7 @@ objects are also on `+0x04`).
 | 0x5c | CcBlueprint* | blueprints | `GetNextBlueprint` 0x10011ae0 |
 | 0x60 | CcMaterial* | materials (next at `mat+0x14`) | `GetNextMaterial` 0x10011ac0 |
 | 0x64 | CcLensFlare* | lens flares | dtor |
-| 0x68 | node* | list of `{next, prev, owner, CcMaterial*}`; the destructor deletes each node's material (`FUN_100119f0` is `CcMaterial`'s deleting destructor) *(purpose unknown)* | dtor |
+| 0x68 | CcSpriteTemplate* | sprite templates `{next, prev, world, CcMaterial*}`; the destructor deletes each with its material (`FUN_100119f0` is `CcMaterial`'s deleting destructor) | dtor, `CcSpriteTemplate` ctor 0x10014790 |
 | 0x6c | int | next room id (starts at 1) | ctor, `CcRoom` ctor |
 | 0x70 | CcListVertex* | general list of smoothing vertices (`CcListVertex` 0x20: x, y, z, next +0xc, prev +0x10, world +0x14, +0x18, +0x1c) | ctor 0x10013c10, `LinktoGeneral` 0x10013ca0 |
 | 0x74 | CcListVertex* | temporary list of the same | `LinktoTemp` 0x10013d00 |
@@ -1201,8 +1201,8 @@ Full layout and exact behaviour (ported bit for bit): [cc-replacement.md](cc-rep
 
 - Mirror portals (type 1) and render modes 1/2 are unused on the disc; their exact
   semantics are inferred from `RenderRoom` only.
-- What `world+0x68` and `world+0x74` hold, and who fills them (`OptimizeMaterials`
-  0x1001cea0, `CcListVertex`?).
+- What `world+0x74` holds, and who fills it (`OptimizeMaterials` 0x1001cea0,
+  `CcListVertex`?). (`world+0x68` is the list of sprite templates: step 4.5.6.)
 - `CcBspNodePoly+0x48` and `CcBspPoly+0x14` are never non-zero in the paths read; purpose unknown.
 - Scale handling: `CcMatrixRot+0x24/+0x28` are named scale/inverse scale here from `Reset`
   and their use as multipliers; with non-unit scale the parent translation path looks
@@ -1505,16 +1505,24 @@ marks; which effect it is belongs to the lights section):
   `CcLensFlare::SetFlareTexture`, 0x10002820) and `SetAlphaMode` (0x10014a50) write that
   material's +8 / +4; `GetTexture` 0x10014a40.
 - `CcSprite` (0x80, `new(0x80)` in `AddToRoom` 0x10015190): a `CcSortObject` (vftable
-  0x1004a4c8, single slot `PostSort`). World position +0x24…+0x2c, camera-space position
-  +0x18…+0x20 (inferred), room list +0x30/+0x34/+0x38 (room+0x14 = head), template +0x3c,
-  bounding radius +0x40, half width/height +0x44/+0x48 (`SetSize(w, h)` stores halves;
-  default 5 × 5), colour r, g, b, a +0x6c…+0x78, rotation angle +0x7c.
+  0x1004a4c8, single slot `PostSort`) and a **`CcPosNode` at +0xc** (parent node +0xc,
+  hashes +0x10/+0x14, result +0x18…+0x20, local position +0x24…+0x2c):
+  `AddVisibleSpritesToRenderList` calls that node's `GetNodeRelation(camera)`, so +0x18 is
+  the camera-space position. Room list +0x30/+0x34/+0x38 (room+0x14 = head), template
+  +0x3c, bounding radius +0x40, half width/height +0x44/+0x48 (`SetSize(w, h)` stores
+  halves; default 5 × 5), a "detached" byte +0x4c (1 until the sprite is in a room's list;
+  `AddToRoom` copies only a detached sprite), a visible byte +0x5d (the render pass skips
+  the others), (0, 1, 0) at +0x60 (unused by the drawing), colour r, g, b, a +0x6c…+0x78,
+  rotation angle +0x7c. Full layout: `src/cc/sprite.h`.
 - **Drawing** (`CcSprite::PostSort` 0x100153f0): a **screen-aligned billboard**. Scale
   `s = camera+0x928 / z`; half size `= half extents × camera+0x810 × s`, clamped to at least one
   pixel; rotated by camera +0x82c plus the sprite's angle; the same rgba on the four corners;
   one rhw for all corners; `Begin(template material, 3, 3)`, two triangles through the
-  camera's clip chain, `End`. No texture animation. The function writes **no UVs** (they stay
-  as the `CcPolyVertex` stack left them; open).
+  camera's clip chain (corners 0, 1, 2 and 0, 2, 3), `End`. No texture animation. The UVs
+  go in pre-multiplied by rhw (`uw`, `vw` = 0 or rhw: corners (0, 0), (1, 0), (1, 1),
+  (0, 1)), with the has-uv, rhw-valid and projected flags set; the plain `u`, `v` and the
+  camera z are not written. The pixel clamp scales both half sizes by the same factor
+  (1 / the smaller one), so the aspect is kept.
 - `CcTempSprite` (0x84 = sprite + next pointer in the render list +0x24): made per frame by
   the two `CcCamera::CreateTempSprite` overloads (0x10019a40, 0x10019e50), which subdivide a
   segment or spline into overlapping sprites with interpolated size and colour. Their only

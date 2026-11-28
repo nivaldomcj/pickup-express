@@ -11,6 +11,7 @@
 #include "pool.h"
 #include "probe.h"
 #include "room.h"
+#include "sprite.h"
 #include "runtime.h"
 
 extern "C" {
@@ -18,7 +19,7 @@ extern "C" {
 extern void* const cc_imp_ftol __asm__("__imp___ftol");
 // Ours (projector.cpp, protected).
 void __thiscall cc_projector_camera_relation(void* p, CcCamera* c) __asm__("?GetCameraRelation@CcProjector@@IAEXPAVCcCamera@@@Z");
-// CcOrig.dll's (step 4.5.6).
+// Ours (sprite.cpp).
 void __thiscall cc_temp_sprite_dtor(CcTempSprite* s) __asm__("??1CcTempSprite@@QAE@XZ");
 }
 
@@ -410,6 +411,24 @@ void CcRoom::AddVisibleCusObjectsToRenderList(CcCamera* c, CcRenderList& l, CcCu
         set_key(s, X(o->relative.t.z) * f(c, cam::kSortScale) * 268435456.0f);
         s->sort_next = l.sorted;
         l.sorted = s;
+    }
+}
+
+// 0x1001ba10: each visible sprite (+0x5d) in camera space (its position
+// node's relation); kept when 0 <= z <= far (a NaN passes) and the clip
+// sees its sphere, into the sorted list by its z.
+void CcRoom::AddVisibleSpritesToRenderList(CcCamera* c, CcRenderList& l, CcSprite* s) {
+    CC_PROBE(RoomAddVisibleSprites);
+    for (; s; s = s->room_next) {
+        if (!byte_of(&s->visible)) continue;
+        s->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c));
+        if (s->result.z < 0.0f) continue;
+        if (s->result.z > f(c, cam::kFar)) continue;
+        if (!l.clip->IsObjectVisible(s->result, s->radius)) continue;
+        CcSortObject* const o = s;
+        set_key(o, X(s->result.z) * f(c, cam::kSortScale) * 268435456.0f);
+        o->sort_next = l.sorted;
+        l.sorted = o;
     }
 }
 

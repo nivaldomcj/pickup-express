@@ -45,8 +45,10 @@ done
 "$LLVM/llvm-nm" --defined-only --extern-only -j $OBJS | grep -v ":$" | sort -u > "$OUT/implemented.txt"
 python3 -I "$ROOT/tools/re/cc_def.py" def "$ORIG" "$OUT/Cc.def" "$OUT/implemented.txt"
 
+# /OPT:NOICF: identical read-only data stays apart, as in the original (lld
+# would fold CcSprite's and CcTempSprite's one-slot vftables into one).
 # shellcheck disable=SC2086
-"$LLD/lld-link" /nologo /dll /nodefaultlib /entry:DllMainCRTStartup /machine:x86 \
+"$LLD/lld-link" /nologo /dll /nodefaultlib /entry:DllMainCRTStartup /machine:x86 /OPT:NOICF \
   /subsystem:windows "/def:$OUT/Cc.def" "/out:$OUT/Cc.dll" "/map:$OUT/Cc.map" $OBJS \
   "$OUT/lib/msvcrt.lib" "$OUT/lib/ccorig.lib"
 python3 -I "$ROOT/tools/re/cc_def.py" check "$ORIG" "$OUT/Cc.dll" "$OUT/implemented.txt"

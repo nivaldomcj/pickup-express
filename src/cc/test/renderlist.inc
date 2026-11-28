@@ -132,11 +132,15 @@ static bool find_pools(void* orig, void* ours) {
     g_known = true;
     return true;
 }
+static u32 g_sprite_vft[2][2];  // CcSprite, CcTempSprite (orig, ours): ~CcRenderList's temporary sprites
 static u32 token(u32 x) {
     for (int d = 0; d < 2; ++d) {
         const u32 off = x - (u32)g_base[d];
         if (off < kPoolsBytes) return 0x7e000000u + off;
     }
+    for (int d = 0; d < 2; ++d)
+        for (int c = 0; c < 2; ++c)
+            if (x == g_sprite_vft[d][c]) return 0x7ff7e000u + (u32)c;
     return x;
 }
 
@@ -569,7 +573,7 @@ static int rl_run(int v, int op, u32* out, unsigned short cw) {
                 q[0] = (u32)g_polys_vft;
                 l[8] = (u32)q;
             }
-            if (rnd() % 3 == 0) {  // temporary sprites (CcOrig.dll's destructor: no room, the rest zero)
+            if (rnd() % 3 == 0) {  // temporary sprites (no room, the rest zero)
                 u32* t2 = rnd() & 1 ? fresh(0x90) : nullptr;
                 u32* t = fresh(0x90);
                 memset(t, 0, 0x90);
@@ -642,6 +646,10 @@ static int run_renderlist(void* orig, void* ours, unsigned short cw, int iterati
         void (Polys::*p1)() = &Polys::delete_all;
         memcpy(&g_polys_vft[0], &p0, 4);
         memcpy(&g_polys_vft[1], &p1, 4);
+    }
+    for (int d = 0; d < 2; ++d) {
+        g_sprite_vft[d][0] = (u32)GetProcAddress(d ? ours : orig, "??_7CcSprite@@6B@");
+        g_sprite_vft[d][1] = (u32)GetProcAddress(d ? ours : orig, "??_7CcTempSprite@@6B@");
     }
     if (!find_pools(orig, ours)) return 1;
     if (!hook_heap(orig, ours)) {

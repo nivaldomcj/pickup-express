@@ -23,8 +23,8 @@ void* __thiscall cc_object_add_to_room(void* self, CcRoom* r) __asm__("?AddToRoo
 void* __thiscall cc_light_clone(CcLight* self, CcRoom* r) __asm__("?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z");
 bool __thiscall cc_material_eq(CcMaterial* self, CcMaterial* b) __asm__("??8CcMaterial@@QAE_NAAV0@@Z");
 void __thiscall cc_material_dtor(CcMaterial* self) __asm__("??1CcMaterial@@QAE@XZ");
-// CcOrig.dll's (step 4.5.6).
-extern void* const cc_sprite_vftable __asm__("__imp_??_7CcSprite@@6B@");
+// Ours (sprite.cpp).
+extern const void* const cc_sprite_vftable[] __asm__("??_7CcSprite@@6B@");
 }
 
 namespace {
@@ -486,7 +486,7 @@ CcObjectContainer::CcObjectContainer() {  // 0x1000da70
     for (void*& l : list) l = nullptr;
 }
 // 0x1000da90. Each object deleted through its vftable leaves its list on its
-// own; the sprites (list 4) get the original's ~CcSprite inlined: out of
+// own; the sprites (list 4) get ~CcSprite inlined (sprite.cpp): out of
 // their room's list (room + 0x14) unless flagged, fields reset, freed.
 CcObjectContainer::~CcObjectContainer() {
     CC_PROBE(ObjectContainerDtor);

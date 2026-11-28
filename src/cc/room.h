@@ -17,6 +17,8 @@ class CcBspTree;
 class CcLight;
 class CcProjector;
 class CcLensFlare;
+class CcSprite;
+class CcSpriteTemplate;
 class CcNull;
 class CcObject;
 class CcCamera;
@@ -92,6 +94,7 @@ protected:
     // lights' and projectors' per-frame values).
     void AddVisibleObjectsToRenderList(CcCamera* c, CcRenderList& l, CcObject* first);
     void AddVisibleCusObjectsToRenderList(CcCamera* c, CcRenderList& l, CcCustomObject* first);
+    void AddVisibleSpritesToRenderList(CcCamera* c, CcRenderList& l, CcSprite* first);
     void InitializeForRendering();
     CcRoom();
     ~CcRoom();
@@ -152,7 +155,7 @@ public:
     CcBlueprint* blueprints;   // +0x5c
     CcMaterial* materials;     // +0x60
     CcLensFlare* lens_flares;  // +0x64
-    void* mat_links;           // +0x68  nodes {next, prev, world, CcMaterial*} (purpose unknown)
+    CcSpriteTemplate* sprite_templates;  // +0x68  {next, prev, world, CcMaterial*} (sprite.h)
     int next_room_id;          // +0x6c  1 at first
     CcListVertex* list_vertices;  // +0x70
     CcListVertex* temp_vertices;  // +0x74

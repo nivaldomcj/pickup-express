@@ -643,7 +643,28 @@
     X(LightClone, "CcLight::Clone")                                                                                \
     X(LightGetCameraRelation, "CcLight::GetCameraRelation")                                                        \
     X(LightPaintRoom, "CcLight::PaintRoom")                                                                        \
-    X(LightPaintObject, "CcLight::PaintObject")
+    X(LightPaintObject, "CcLight::PaintObject") \
+    X(SpriteTemplateCtor, "CcSpriteTemplate::CcSpriteTemplate")                                                    \
+    X(SpriteTemplateDtor, "CcSpriteTemplate::~CcSpriteTemplate")                                                   \
+    X(SpriteCtor, "CcSprite::CcSprite")                                                                            \
+    X(SpriteCopyCtor, "CcSprite::CcSprite(const&)")                                                                \
+    X(SpriteDtor, "CcSprite::~CcSprite")                                                                           \
+    X(SpriteAssign, "CcSprite::operator=")                                                                         \
+    X(SpriteResetMembers, "CcSprite::ResetMembers")                                                                \
+    X(SpriteDestroyMembers, "CcSprite::DestroyMembers")                                                            \
+    X(SpriteDetachFromRoom, "CcSprite::DetachFromRoom")                                                            \
+    X(SpriteGetRoom, "CcSprite::GetRoom")                                                                          \
+    X(SpriteSetRoom, "CcSprite::SetRoom")                                                                          \
+    X(SpriteSetTemplate, "CcSprite::SetTemplate")                                                                  \
+    X(SpriteSetSize, "CcSprite::SetSize")                                                                          \
+    X(SpriteAddToRoom, "CcSprite::AddToRoom")                                                                      \
+    X(SpriteAttachToRoom, "CcSprite::AttachToRoom")                                                                \
+    X(SpritePostSort, "CcSprite::PostSort")                                                                        \
+    X(TempSpriteCtor, "CcTempSprite::CcTempSprite")                                                                \
+    X(TempSpriteCopyCtor, "CcTempSprite::CcTempSprite(const&)")                                                    \
+    X(TempSpriteDtor, "CcTempSprite::~CcTempSprite")                                                               \
+    X(TempSpriteAssign, "CcTempSprite::operator=")                                                                 \
+    X(RoomAddVisibleSprites, "CcRoom::AddVisibleSpritesToRenderList")
 
 namespace pux::cc::probe {
 
