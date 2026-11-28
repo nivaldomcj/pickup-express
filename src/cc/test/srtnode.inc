@@ -133,6 +133,7 @@ static const char* const kNodeCtor[3] = {"??0CcSrtNode@@QAE@XZ", "??0CcNamedSrtN
 static const char* const kNodeVft[3] = {"??_7CcSrtNode@@6B@", "??_7CcNamedSrtNode@@6B@", "??_7CcNull@@6B@"};
 static const void* g_node_ctor[2][3];
 static u32 g_node_vft[2][3];
+static u32 g_bp_vft[2];  // CcBlueprint (the blueprints Duplicate and MakeBlueprint make)
 static const void* g_blueprint_ctor;     // the original's CcBlueprint(CcNull*, CcWorld*)
 static const void* g_orig_world_rel;     // the original's CcSrtNode::GetWorldRelation
 static const int kMaxSrtNodes = 12;
@@ -493,6 +494,7 @@ static int srt_run(int v, const void* fn, int op, u32* out, unsigned short cw) {
         for (int d = 0; d < 2; ++d)
             for (int c = 0; c < 3; ++c)
                 if (x == g_node_vft[d][c]) x = 0x7ff7f000u + (u32)c;
+        if (x == g_bp_vft[0] || x == g_bp_vft[1]) x = 0x7ff7f010u;
         out[k++] = x;
     }
     out[k++] = (u32)g_ndel;
@@ -520,6 +522,7 @@ static int run_srtnodes(void* orig, void* ours, unsigned short cw, int iteration
             g_node_ctor[d][c] = GetProcAddress(d ? ours : orig, kNodeCtor[c]);
             g_node_vft[d][c] = (u32)GetProcAddress(d ? ours : orig, kNodeVft[c]);
         }
+    for (int d = 0; d < 2; ++d) g_bp_vft[d] = (u32)GetProcAddress(d ? ours : orig, "??_7CcBlueprint@@6B@");
     memcpy(g_box_vft, (const void*)g_node_vft[0][NC_SRT], sizeof g_box_vft);
     {
         void (BoxNode::*f)(CcCoord3d&, CcCoord3d&, bool) = &BoxNode::calc;

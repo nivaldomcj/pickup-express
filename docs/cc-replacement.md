@@ -1080,9 +1080,60 @@ cases per function and mode). `Split` outcomes per 2,000 cases: about 270 in the
 with both pieces too small. The full regression (1,017 lines) stays exact. With them
 **373 of 1,125 exports are ours**.
 
+### Step 4d2: loaded scenes and blueprints (88 exports)
+
+`src/cc/loaded.h`, `loaded.cpp`.
+
+| Class | Size | Fields |
+|---|---|---|
+| `CcLoadableEntity` | 4 | the entity's record, or 0. A base of every loadable entity, at +0x100 in nodes, meshes, objects and lights, +0x20 in rooms, +0x10 in materials, +4 in blueprints |
+| `CcLoadedEntity` (and `CcLoadedMaterial`, `Mesh`, `Object`, `Room`, `Null`, `Light`, `Blueprint`) | 0x18 | previous (+0), the list head it is in (+4), the entity's `CcLoadableEntity` (+8), the entity's name (+0xc: +0xf8 of nodes, +0x48 of rooms, +0x2c of materials, the node's for blueprints), the `.ccf` reference (+0x10), next (+0x14) |
+| `CcLoadedScene` | 0x2c | next / previous in the world's list (head at world + 0x78), the world, one record list per kind (meshes +0xc, objects +0x10, materials +0x14, rooms +0x18, nulls +0x1c, lights +0x20, blueprints +0x24), its name (`_strdup`) |
+| `CcBlueprint` | 0x20 | vftable (one slot), `CcLoadableEntity` (+4), next / previous in the world's list (+8 / +0xc, head at world + 0x5c), world (+0x10), template mesh (+0x14), null (+0x18) or light (+0x1c) |
+| `CcObjectContainer` | 0x1c | seven object lists (it sits at room + 4: dynamic objects, objects, ..., sprites at +0x10, nulls at +0x18) |
+
+| Function | Does |
+|---|---|
+| record constructors | the entity's previous record is unlinked and deleted (**not for materials**), the new one is put in its place and at the head of its scene's list. `CcLoadedMaterial` computes the name address even for a null material; `CcLoadedBlueprint` asks `CcBlueprint::GetName` after deleting the old record |
+| record destructors, `~CcLoadedEntity` | unlink from the list (if in one) and clear the entity's pointer; `~CcLoadableEntity` does the same and deletes the record |
+| `GetNext*` | the entity after p through p's own record (p's `CcLoadableEntity` must have one), or the list's first |
+| `Get*ByName`, `ByReference`, `GetEntityBy*` | the first record whose name matches (`CcName::CmpName`, and `CmpPrefix` for the two-string forms; a record without a name crashes) or whose reference is equal; 0 if its entity pointer is 0 |
+| `GetSrtNodeBy*` | nulls, then objects, lights and meshes: the first list with a match decides (a match without an entity gives 0, the other lists are not searched) |
+| `~CcLoadedScene` | out of the world's list, the name freed, then the records of objects, meshes, lights, nulls, materials, rooms and blueprints deleted (the entities stay) |
+| `OptimizeMaterials` | **frees every material's name** (`CcName::Free`), then for each material deletes every later one that is `operator==` to it, after pointing the meshes' polygons (`mesh + 0x11c` list, polygon + 0x14) and the lights (+0x130) at the kept one. Two walks over the list do nothing (a leftover loop and a `GetNextMaterial` loop) |
+| `CcBlueprint` constructors / destructor | head of the world's list / out of it, then the record deleted (`~CcLoadableEntity`) |
+| `CcBlueprint::Delete` | deletes the template node through its vftable (not the blueprint) |
+| `MakeInstance(room, recurse)` | a mesh: a temporary `CcObject` on the stack (the original's) gets the mesh and `AddToRoom(room)` (the export the original calls is also `AddToWorld`: one body), then is destroyed; a null or light: `Clone(room)`. With recurse, for each child of the template: the instance's +0xf0 byte is cleared, and a child with a blueprint (slot 18) is instanced and `SetParent` under the instance |
+| `~CcObjectContainer` | deletes the objects of six lists through their vftables (each removes itself), the sprites with the original's `~CcSprite` inlined (out of the room's sprite list unless flagged, fields reset, freed); list 0 is left alone |
+
+Our `CcBlueprint` constructor replaces the original's in `CcNull::Duplicate` and
+`MakeBlueprint` (srtnode.cpp called the original's before).
+
+Test (`src/cc/test/loadscene.inc`): per case a fake world and a loaded scene (either DLL's
+constructor) with 0-4 entities of each kind: the original's `CcMaterial`s (some equal to
+others in every field `operator==` compares), rooms, meshes with polygon lists pointing at
+the materials, objects, nulls (real `CcNull`s of either DLL in fake rooms for `Delete` and
+`MakeInstance`), lights pointing at a material, and blueprints of either DLL; names from
+the string pool; records from either DLL's constructors, some entities with a second
+record that replaces the first. Lookups use names and references that exist about two
+thirds of the time. `MakeInstance` runs on null blueprints whose template has child nulls,
+some with blueprints of their own; the mesh and light paths need the original's `CcObject`
+and `CcLight` machinery with a real room and are left to the in-game run.
+`~CcObjectContainer` runs on a fake room's lists with test objects that unlink themselves
+and fake sprites. The mesh and node tests now also treat the `CcBlueprint` vftables as
+tokens.
+
+**Result: all 85 functions bit-identical** at pc24, pc53 and pc64 (2,000 cases per
+function and mode; `OptimizeMaterials` merges materials in about 700 of them,
+`MakeInstance` returns an instance with instanced children in about 210). The full
+regression (1,278 lines) stays exact. With them **461 of 1,125 exports are ours**.
+`Pickup.exe` imports `MakeInstance`, `CcLoadedScene`'s destructor and its `GetNext*` and
+`Get*ByName` lookups for nulls, objects, rooms and blueprints; the loader that fills the
+scenes is still the original's (`CcRoom::LoadScene`, 4d5).
+
 ## Next steps
 
-1. Step 4d2: loaded entities and blueprints; see
+1. Step 4d3: materials, polygons, vertices and meshes; see
    [Step 4d](#step-4d-the-scene-graph-in-five-parts).
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.

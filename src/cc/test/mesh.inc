@@ -107,6 +107,11 @@ static const u32 kMeshSize[5] = {0x14, 0x24, 0x44, 0x68, 0x20};
 static const char* const kMeshVft[5] = {"??_7PhPoint@@6B@", "??_7PhEdge@@6B@", "??_7PhPoly@@6B@", "??_7PhMesh@@6B@",
                                         "??_7PhWorld@@6B@"};
 static u32 g_mesh_vft[3][5];  // the original's, ours, tokens
+// Other classes' vftables that end up in the arena (the copies' blueprints
+// and nodes made by CcNull::Duplicate and the like), as tokens too.
+static const char* const kMeshOtherVft[4] = {"??_7CcBlueprint@@6B@", "??_7CcSrtNode@@6B@", "??_7CcNamedSrtNode@@6B@",
+                                             "??_7CcNull@@6B@"};
+static u32 g_mesh_other_vft[2][4];
 static int g_mv;              // whose vftables the test's objects get
 
 struct MeshTestEnv : TestEnv {
@@ -156,6 +161,9 @@ static int mesh_snapshot(u32* out) {
         for (int d = 0; d < 2; ++d)
             for (int c = 0; c < 5; ++c)
                 if (x == g_mesh_vft[d][c]) x = g_mesh_vft[2][c];
+        for (int d = 0; d < 2; ++d)
+            for (int c = 0; c < 4; ++c)
+                if (x == g_mesh_other_vft[d][c]) x = 0xe0000010u | (u32)c;
         out[k++] = norm_pool(x);
     }
     out[k++] = (u32)g_ndel;
@@ -745,6 +753,8 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
     void* const dll[2] = {orig, ours};
     for (int d = 0; d < 2; ++d)
         for (int c = 0; c < 5; ++c) g_mesh_vft[d][c] = (u32)GetProcAddress(dll[d], kMeshVft[c]);
+    for (int d = 0; d < 2; ++d)
+        for (int c = 0; c < 4; ++c) g_mesh_other_vft[d][c] = (u32)GetProcAddress(dll[d], kMeshOtherVft[c]);
     for (int c = 0; c < 5; ++c) g_mesh_vft[2][c] = 0xe0000000u | (u32)c;
     find_mesh_objects();
     if (!g_nmesh_objs) return 1;

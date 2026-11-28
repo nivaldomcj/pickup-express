@@ -352,7 +352,94 @@
     X(BspPolyListCopyCtor, "CcBspPolyList::CcBspPolyList(const&)")                                                \
     X(BspPolyListDtor, "CcBspPolyList::~CcBspPolyList")                                                           \
     X(BspPolyListAssign, "CcBspPolyList::operator=")                                                              \
-    X(BspPolyListCreateBspTree, "CcBspPolyList::CreateBspTree")
+    X(BspPolyListCreateBspTree, "CcBspPolyList::CreateBspTree")                                                   \
+    X(LoadableCtor, "CcLoadableEntity::CcLoadableEntity")                                                         \
+    X(LoadableDtor, "CcLoadableEntity::~CcLoadableEntity")                                                        \
+    X(LoadableAssign, "CcLoadableEntity::operator=")                                                              \
+    X(LoadedEntityCtor, "CcLoadedEntity::CcLoadedEntity")                                                         \
+    X(LoadedEntityDtor, "CcLoadedEntity::~CcLoadedEntity")                                                        \
+    X(LoadedEntityAssign, "CcLoadedEntity::operator=")                                                            \
+    X(LoadedEntityLink, "CcLoadedEntity::Link")                                                                   \
+    X(LoadedMaterialCtor, "CcLoadedMaterial::CcLoadedMaterial")                                                   \
+    X(LoadedMeshCtor, "CcLoadedMesh::CcLoadedMesh")                                                               \
+    X(LoadedObjectCtor, "CcLoadedObject::CcLoadedObject")                                                         \
+    X(LoadedRoomCtor, "CcLoadedRoom::CcLoadedRoom")                                                               \
+    X(LoadedNullCtor, "CcLoadedNull::CcLoadedNull")                                                               \
+    X(LoadedLightCtor, "CcLoadedLight::CcLoadedLight")                                                            \
+    X(LoadedBlueprintCtor, "CcLoadedBlueprint::CcLoadedBlueprint")                                                \
+    X(LoadedMaterialDtor, "CcLoadedMaterial::~CcLoadedMaterial")                                                  \
+    X(LoadedMeshDtor, "CcLoadedMesh::~CcLoadedMesh")                                                              \
+    X(LoadedObjectDtor, "CcLoadedObject::~CcLoadedObject")                                                        \
+    X(LoadedRoomDtor, "CcLoadedRoom::~CcLoadedRoom")                                                              \
+    X(LoadedNullDtor, "CcLoadedNull::~CcLoadedNull")                                                              \
+    X(LoadedLightDtor, "CcLoadedLight::~CcLoadedLight")                                                           \
+    X(LoadedBlueprintDtor, "CcLoadedBlueprint::~CcLoadedBlueprint")                                               \
+    X(LoadedSceneCtor, "CcLoadedScene::CcLoadedScene")                                                            \
+    X(LoadedSceneDtor, "CcLoadedScene::~CcLoadedScene")                                                           \
+    X(LoadedSceneAssign, "CcLoadedScene::operator=")                                                              \
+    X(LoadedSceneOptimizeMaterials, "CcLoadedScene::OptimizeMaterials")                                           \
+    X(LoadedSceneGetSrtNodeByNamePrefix, "CcLoadedScene::GetSrtNodeByName(name, prefix)")                         \
+    X(LoadedSceneGetSrtNodeByName, "CcLoadedScene::GetSrtNodeByName")                                             \
+    X(LoadedSceneGetSrtNodeByReference, "CcLoadedScene::GetSrtNodeByReference")                                   \
+    X(LoadedSceneGetEntityByName, "CcLoadedScene::GetEntityByName")                                               \
+    X(LoadedSceneGetEntityByNamePrefix, "CcLoadedScene::GetEntityByName(e, name, prefix)")                        \
+    X(LoadedSceneGetEntityByReference, "CcLoadedScene::GetEntityByReference")                                     \
+    X(BlueprintCtorMesh, "CcBlueprint::CcBlueprint(CcMesh*)")                                                     \
+    X(BlueprintCtorNull, "CcBlueprint::CcBlueprint(CcNull*)")                                                     \
+    X(BlueprintCtorLight, "CcBlueprint::CcBlueprint(CcLight*)")                                                   \
+    X(BlueprintCopyCtor, "CcBlueprint::CcBlueprint(const&)")                                                      \
+    X(BlueprintAssign, "CcBlueprint::operator=")                                                                  \
+    X(BlueprintDtor, "CcBlueprint::~CcBlueprint")                                                                 \
+    X(BlueprintLink, "CcBlueprint::Link")                                                                         \
+    X(BlueprintUnLink, "CcBlueprint::UnLink")                                                                     \
+    X(BlueprintDelete, "CcBlueprint::Delete")                                                                     \
+    X(BlueprintGetFirst, "CcBlueprint::GetFirst")                                                                 \
+    X(BlueprintGetNext, "CcBlueprint::GetNext")                                                                   \
+    X(BlueprintGetPrev, "CcBlueprint::GetPrev")                                                                   \
+    X(BlueprintGetMesh, "CcBlueprint::GetMesh")                                                                   \
+    X(BlueprintGetNull, "CcBlueprint::GetNull")                                                                   \
+    X(BlueprintGetLight, "CcBlueprint::GetLight")                                                                 \
+    X(BlueprintGetNode, "CcBlueprint::GetNode")                                                                   \
+    X(BlueprintGetName, "CcBlueprint::GetName")                                                                   \
+    X(BlueprintMakeInstance, "CcBlueprint::MakeInstance")                                                         \
+    X(ObjectContainerCtor, "CcObjectContainer::CcObjectContainer")                                                \
+    X(ObjectContainerDtor, "CcObjectContainer::~CcObjectContainer")                                               \
+    X(ObjectContainerAssign, "CcObjectContainer::operator=")                                                      \
+    X(LoadedMaterialAssign, "CcLoadedMaterial::operator=")                                                        \
+    X(LoadedMeshAssign, "CcLoadedMesh::operator=")                                                                \
+    X(LoadedObjectAssign, "CcLoadedObject::operator=")                                                            \
+    X(LoadedRoomAssign, "CcLoadedRoom::operator=")                                                                \
+    X(LoadedNullAssign, "CcLoadedNull::operator=")                                                                \
+    X(LoadedLightAssign, "CcLoadedLight::operator=")                                                              \
+    X(LoadedBlueprintAssign, "CcLoadedBlueprint::operator=")                                                      \
+    X(LoadedSceneGetNextMesh, "CcLoadedScene::GetNextMesh")                                                       \
+    X(LoadedSceneGetNextObject, "CcLoadedScene::GetNextObject")                                                   \
+    X(LoadedSceneGetNextMaterial, "CcLoadedScene::GetNextMaterial")                                               \
+    X(LoadedSceneGetNextRoom, "CcLoadedScene::GetNextRoom")                                                       \
+    X(LoadedSceneGetNextNull, "CcLoadedScene::GetNextNull")                                                       \
+    X(LoadedSceneGetNextLight, "CcLoadedScene::GetNextLight")                                                     \
+    X(LoadedSceneGetNextBlueprint, "CcLoadedScene::GetNextBlueprint")                                             \
+    X(LoadedSceneGetMeshByName, "CcLoadedScene::GetMeshByName")                                                   \
+    X(LoadedSceneGetMeshByNamePrefix, "CcLoadedScene::GetMeshByName(name, prefix)")                               \
+    X(LoadedSceneGetMeshByReference, "CcLoadedScene::GetMeshByReference")                                         \
+    X(LoadedSceneGetObjectByName, "CcLoadedScene::GetObjectByName")                                               \
+    X(LoadedSceneGetObjectByNamePrefix, "CcLoadedScene::GetObjectByName(name, prefix)")                           \
+    X(LoadedSceneGetObjectByReference, "CcLoadedScene::GetObjectByReference")                                     \
+    X(LoadedSceneGetMaterialByName, "CcLoadedScene::GetMaterialByName")                                           \
+    X(LoadedSceneGetMaterialByNamePrefix, "CcLoadedScene::GetMaterialByName(name, prefix)")                       \
+    X(LoadedSceneGetMaterialByReference, "CcLoadedScene::GetMaterialByReference")                                 \
+    X(LoadedSceneGetRoomByName, "CcLoadedScene::GetRoomByName")                                                   \
+    X(LoadedSceneGetRoomByNamePrefix, "CcLoadedScene::GetRoomByName(name, prefix)")                               \
+    X(LoadedSceneGetRoomByReference, "CcLoadedScene::GetRoomByReference")                                         \
+    X(LoadedSceneGetNullByName, "CcLoadedScene::GetNullByName")                                                   \
+    X(LoadedSceneGetNullByNamePrefix, "CcLoadedScene::GetNullByName(name, prefix)")                               \
+    X(LoadedSceneGetNullByReference, "CcLoadedScene::GetNullByReference")                                         \
+    X(LoadedSceneGetLightByName, "CcLoadedScene::GetLightByName")                                                 \
+    X(LoadedSceneGetLightByNamePrefix, "CcLoadedScene::GetLightByName(name, prefix)")                             \
+    X(LoadedSceneGetLightByReference, "CcLoadedScene::GetLightByReference")                                       \
+    X(LoadedSceneGetBlueprintByName, "CcLoadedScene::GetBlueprintByName")                                         \
+    X(LoadedSceneGetBlueprintByNamePrefix, "CcLoadedScene::GetBlueprintByName(name, prefix)")                     \
+    X(LoadedSceneGetBlueprintByReference, "CcLoadedScene::GetBlueprintByReference")
 
 namespace pux::cc::probe {
 
