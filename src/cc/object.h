@@ -102,6 +102,7 @@ public:
     CcBspTree* GetDynamicBsp();        // 0 while disabled
     void AddToBspList(CcBspPolyList* l);
     PhMesh* CreatePhysMesh(bool follow);  // phmesh.cpp
+    void ListVertices(CcWorld* w);        // paint.cpp
     // float GetCurrentRadius(): object.cpp, returned unrounded in ST(0).
 
 protected:

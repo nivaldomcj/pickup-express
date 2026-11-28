@@ -72,7 +72,12 @@ namespace room_test {
     X(W_ALLDYN, "CcWorld::CreateAllDynamicBsp", "?CreateAllDynamicBsp@CcWorld@@QAEXXZ")                             \
     X(W_RMSTATIC, "CcWorld::RemoveAllStaticBsp", "?RemoveAllStaticBsp@CcWorld@@QAEXXZ")                             \
     X(W_FREEZE, "CcWorld::FreezeAll", "?FreezeAll@CcWorld@@QAEXXZ")                                                 \
-    X(W_BOX, "CcWorld::CreateBox", "?CreateBox@CcWorld@@QAEPAVCcBlueprint@@MMM@Z")
+    X(W_BOX, "CcWorld::CreateBox", "?CreateBox@CcWorld@@QAEPAVCcBlueprint@@MMM@Z")                                 \
+    X(O_LISTV, "CcObject::ListVertices", "?ListVertices@CcObject@@QAEXPAVCcWorld@@@Z")                              \
+    X(R_LISTV, "CcRoom::ListVertices", "?ListVertices@CcRoom@@QAEXPAVCcWorld@@@Z")                                  \
+    X(R_CLEARPAINT, "CcRoom::ClearPaint", "?ClearPaint@CcRoom@@QAEXXZ")                                             \
+    X(W_SMOOTH, "CcWorld::SmoothAll", "?SmoothAll@CcWorld@@QAEXPAVCcCallback@@@Z")                                  \
+    X(W_VPAINT, "CcWorld::VertexPaint", "?VertexPaint@CcWorld@@QAEX_NPAVCcCallback@@@Z")
 enum RoomOpId {
 #define ROOM_ID(id, label, name) id,
     ROOM_OPS(ROOM_ID)
@@ -144,6 +149,14 @@ void FakeCallback::report(float f, char* s) {
     for (; *s; ++s) g_cb_hash = g_cb_hash * 31 + (unsigned char)*s;
 }
 static u32 g_cb_vft[1], g_cb_obj[1];
+
+// Paint objects for the smooth polygons: slot 2 answers the type at +0x30
+// (4 textured: rgb floats at +4, +0x14, +0x24; 3 Gouraud: colours at +4..+0xc).
+struct FakePaint {
+    int type();
+};
+int FakePaint::type() { return ((int*)this)[12]; }
+static u32 g_paint_vft[3];
 
 static u32 g_cov[2];  // ClearPosFromPortals that moved the point; TracePortals into another room
 
@@ -325,6 +338,23 @@ static void build_scene(int v, RoomScene& s) {
         for (int i = 0; i < s.nobjs; ++i)
             if (rnd() % 3 == 0) call2(g_build[B_LOADED], s.objs[i], (u32)sc, rnd() % 20);
     }
+    // paints on the polygons of smooth (+0x50) materials, as the lights leave them
+    for (int i = 0; i < s.nmeshes; ++i) {
+        CcMesh* m = s.meshes[i];
+        for (int j = 0; j < m->npolygons; ++j) {
+            CcPolygon* p = ((CcPolygon**)m->poly_end)[j];
+            if (!p->material->unknown_50) continue;
+            u32* q = (u32*)arena_alloc(0x34);
+            q[0] = (u32)g_paint_vft;
+            const u32 r = rnd() % 8;
+            q[12] = r < 4 ? 4 : r < 7 ? 3 : 1;
+            for (int k = 1; k < 12; ++k) {
+                const float f = (rnd() % 16) ? uniform(0, 1) : special();
+                q[k] = q[12] == 4 ? bits_of(f) : rnd() & ((rnd() % 4) ? 0xffffffu : 0xffffffffu);
+            }
+            p->paint = q;
+        }
+    }
     if (rnd() % 2) call0(g_build[B_ALLPORTAL], s.world);
     if (rnd() % 3 == 0) call1(g_build[B_ALLSTATIC], s.world, 0);
 }
@@ -340,6 +370,10 @@ static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) 
     arena_reset();
     g_arena_on = true;
     set_cw(cw);
+    {
+        int (FakePaint::*t)() = &FakePaint::type;
+        memcpy(&g_paint_vft[2], &t, 4);
+    }
     srt_test::paint_stack();  // the setup copies stack bytes (padding) too
     static RoomScene s;
     build_scene(v, s);
@@ -355,6 +389,8 @@ static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) 
         void (FakeCallback::*f)(float, char*) = &FakeCallback::report;
         memcpy(&g_cb_vft[0], &f, 4);
         g_cb_obj[0] = (u32)g_cb_vft;
+        int (FakePaint::*t)() = &FakePaint::type;
+        memcpy(&g_paint_vft[2], &t, 4);
     }
     g_cb_calls = g_cb_hash = 0;
     const u32 cb = (rnd() % 3 == 0) ? (u32)g_cb_obj : 0;
@@ -453,12 +489,28 @@ static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) 
         break;
     }
     case W_MKSTATIC: case W_ALLSTATIC: self = s.world, a[0] = cb, na = 1; break;
+    case O_LISTV: self = s.objs[rnd() % (u32)s.nobjs], a[0] = (u32)s.world, na = 1; break;
+    case R_LISTV: a[0] = (u32)s.world, na = 1; break;
+    case R_CLEARPAINT: break;
+    case W_SMOOTH: self = s.world, a[0] = cb, na = 1; break;
+    case W_VPAINT: self = s.world, a[0] = rnd() & 1, a[1] = cb, na = 2; break;
     case W_BOX:
         self = s.world, na = 3, ret_val = true;
         for (int k = 0; k < 3; ++k) a[k] = bits_of((rnd() % 10) ? uniform(0.1f, 8) : special());
         break;
     default: break;
     }
+    auto paint_hash = [&]() {  // the fake paints' colours
+        u32 h = 0;
+        for (int i = 0; i < s.nmeshes; ++i)
+            for (int j = 0; j < s.meshes[i]->npolygons; ++j) {
+                const u32* q = (const u32*)((CcPolygon**)s.meshes[i]->poly_end)[j]->paint;
+                if (q && q[0] == (u32)g_paint_vft)
+                    for (int k = 1; k < 12; ++k) h = h * 31 + q[k];
+            }
+        return h;
+    };
+    const u32 paints_before = op == W_SMOOTH ? paint_hash() : 0;
     auto phash = [&]() { return point ? bits_of(point[0]) ^ bits_of(point[1]) * 3 ^ bits_of(point[2]) * 7 : 0u; };
     const u32 before = phash();
     set_cw(cw);
@@ -470,6 +522,7 @@ static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) 
     g_arena_on = false;
     if (v == 0 && point && phash() != before) ++g_cov[0];
     if (v == 0 && op == R_TRACE && ret) ++g_cov[1];
+    if (v == 0 && op == W_SMOOTH && paint_hash() != paints_before) ++g_cov[1];
     auto token = [](u32 x) {
         for (int d = 0; d < 2; ++d)
             for (int c = 0; c < kVft; ++c)
@@ -589,6 +642,7 @@ static int run_rooms(void* orig, void* ours, unsigned short cw, int iterations, 
         if (cbs) printf("; %u with callbacks", cbs);
         if (op == R_CLEAR) printf("; %u points moved", g_cov[0]);
         if (op == R_TRACE) printf("; %u into another room", g_cov[1]);
+        if (op == W_SMOOTH) printf("; %u changed colours", g_cov[1]);
         printf(")\n");
         fflush(nullptr);
     }

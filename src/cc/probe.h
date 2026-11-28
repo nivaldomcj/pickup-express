@@ -584,7 +584,12 @@
     X(CcWorldCreateAllDynamicBsp, "CcWorld::CreateAllDynamicBsp")                                                   \
     X(CcWorldRemoveAllStaticBsp, "CcWorld::RemoveAllStaticBsp")                                                     \
     X(CcWorldFreezeAll, "CcWorld::FreezeAll")                                                                       \
-    X(CcWorldCreateBox, "CcWorld::CreateBox")                                                                                                                              
+    X(CcWorldCreateBox, "CcWorld::CreateBox")                                                                     \
+    X(ObjectListVertices, "CcObject::ListVertices")                                                               \
+    X(CcRoomListVertices, "CcRoom::ListVertices")                                                                 \
+    X(CcRoomClearPaint, "CcRoom::ClearPaint")                                                                     \
+    X(CcWorldSmoothAll, "CcWorld::SmoothAll")                                                                     \
+    X(CcWorldVertexPaint, "CcWorld::VertexPaint")                                                                                                                                                                                               
 
 namespace pux::cc::probe {
 

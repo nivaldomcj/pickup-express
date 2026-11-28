@@ -94,8 +94,8 @@ CcListVertex::CcListVertex(CcWorld* w) {  // 0x10013c10
     if (next) next->prev = this;
     prev = nullptr;
     world->list_vertices = this;
-    unknown_18 = 0;
-    unknown_1c = 0;
+    rgb = nullptr;
+    packed = nullptr;
 }
 CcListVertex::~CcListVertex() {  // 0x10013c60
     CC_PROBE(ListVertexDtor);

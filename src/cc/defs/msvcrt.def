@@ -29,3 +29,4 @@ EXPORTS
   realloc
   remove
   sprintf
+  _ftol

@@ -33,15 +33,16 @@ public:
     void LinktoTemp();
 
 protected:
+    friend class CcWorld;
     void Unlink();
 
 public:
-    float x, y, z;          // +0x00
+    float x, y, z;          // +0x00  world position
     CcListVertex* next;     // +0x0c
     CcListVertex* prev;     // +0x10
     CcWorld* world;         // +0x14
-    int unknown_18;         // +0x18
-    int unknown_1c;         // +0x1c
+    float* rgb;             // +0x18  the vertex's colour in a textured paint (3 floats), or 0
+    unsigned* packed;       // +0x1c  else its colour in a Gouraud paint (0x00rrggbb)
 };
 
 // CcRoom (0x50): the object lists (CcObjectContainer at +4), its record
@@ -71,6 +72,8 @@ public:
     void CreatePortalBsp();
     void RemoveStaticBsp();
     void Freeze();
+    void ListVertices(CcWorld* w);  // paint.cpp
+    void ClearPaint();              // paint.cpp
 
 protected:
     friend class CcWorld;
@@ -119,6 +122,8 @@ public:
     void RemoveAllStaticBsp();
     void FreezeAll();
     CcBlueprint* CreateBox(float sx, float sy, float sz);
+    void SmoothAll(CcCallback* cb);               // paint.cpp
+    void VertexPaint(bool rebuild, CcCallback* cb);  // paint.cpp
 
 protected:
     // One tree of the static, collidable objects of the world and every room.

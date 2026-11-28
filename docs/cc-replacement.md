@@ -1275,11 +1275,36 @@ reaching another room in about 27, the BSP builders reporting through the callba
 about 70); the full regression (1,713 lines) stays exact. With them **613 of 1,125 exports
 are ours**.
 
+### Step 4.4.5.2: vertex smoothing and painting (5 exports)
+
+`src/cc/paint.cpp`. These run when a scene is lit at load time: `VertexPaint` has the
+lights paint the static objects (the paint objects are the render path's `CcPolyPaint*`;
+`CcLight::PaintRoom` stays the original's until 4.5), `SmoothAll` averages the colours of
+coincident corners.
+
+| Function | Does |
+|---|---|
+| `CcObject::ListVertices(w)` | for each polygon with a smooth material (flag set, +0x50 = 1), three `CcListVertex` in w's general list at the corners in world space, pointing at the corner's colour in the polygon's paint: rgb floats at paint + 4 / + 0x14 / + 0x24 for a textured paint (type 4, vftable slot 2), a packed colour at paint + 4 / + 8 / + 0xc for a Gouraud one (type 3); other paints are skipped. A smooth polygon without a paint crashes the original. The corners use two groupings: textured first corner and Gouraud second and third `(m6·z + m3·y) + x·m0`, the others `(m3·y + m6·z) + m0·x` (and likewise for y and z) |
+| `CcRoom::ListVertices(w)` | prints `Room: <name>` (msvcrt `printf`), then the static objects' `ListVertices` |
+| `CcRoom::ClearPaint` | the static objects' polygons with a smooth (+0x50) material lose their paints (deleted) |
+| `CcWorld::SmoothAll(cb)` | deletes both list-vertex lists, lists the static objects of the world and every room (printing each room's name), then welds: the head of the general list and every vertex within 0.01 of it (`sqrt((dz² + dy²) + dx²) < 0.01`, unrounded) move to the temporary list, all get the average colour, and are deleted. The red and green sums stay in x87 registers (unrounded) through the loop, blue is rounded when it ends; the average is the sum times `F(1 / count)`. Packed colours are summed as `byte × 1/255` (red unrounded, green and blue rounded) and written back as `ftol(b·255) − ((ftol(r·−255) << 8) + ftol(g·−255)) << 8` with msvcrt's `_ftol` (the original's negative constants). Progress: `"Welding vertices"` at `100 − ((n − done) × 100) / n` |
+| `CcWorld::VertexPaint(rebuild, cb)` | the static objects' smooth polygons lose their paints (world, then each room: `"Clearing Room '%s'"` at `((k + 1) × 100) / (rooms + 1)`, k from 1), the world's static tree is rebuilt through the vftable when `rebuild` is set, every light (the world's, then each room's) paints the world, then each room in turn is painted by every light (progress over lights × (rooms + 1)); the rebuilt tree is deleted at the end |
+
+`_ftol` is called through msvcrt's import from inline assembly that pops ST(0) (`"t"` input,
+`"st"` clobber); the compiled code keeps the x87 stack straight.
+
+Test: the room test's scenes get paint objects on every polygon of a smooth material
+(textured, Gouraud or another type, colours random with special values now and then),
+built before the lights so that `VertexPaint`'s clearing removes them all. `SmoothAll`
+changes colours in about 45 of 200 cases (the others have no static smooth objects or only
+other paint types). **All 5 functions bit-identical** at pc24, pc53 and pc64 on the first
+run; the full regression (1,734 lines) stays exact. With them **618 of 1,125 exports are
+ours**.
+
 ## Next steps
 
-1. Step 4.4.5.2: the vertex smoothing and painting (`CcWorld::SmoothAll`, `VertexPaint`,
-   `CcRoom::ListVertices`, `CcObject::ListVertices`, `CcRoom::ClearPaint`), then 4.4.5.3,
-   the loader and the in-game run; see [Step 4.4](#step-44-the-scene-graph-in-five-parts).
+1. Step 4.4.5.3: `CcRoom::LoadScene` and `SaveScene`, then the in-game run; see
+   [Step 4.4](#step-44-the-scene-graph-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
