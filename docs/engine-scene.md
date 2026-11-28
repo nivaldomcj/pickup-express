@@ -279,6 +279,17 @@ in stack `CcPolyVertex`es, so clipped vertices never touch the mesh.
   from the material).
 - `CcObjPolygon::Render(cam, mode)` enters `DistClip` with state `mode != 0` (0x10017fe6):
   mode 1 (backdrop pass) **skips the far plane**.
+- **`CcProjectorPoly::ClipPolygon`** (0x10002b10, projector and texture-layer polygons) has
+  six states on the extra dword of `CcPolyVertexClipD` (`+0x54`, w: the alpha the render
+  functions put there) and on u, v: `w > 1`, `w < 0`, `u > 1`, `u < 0`, `v > 1`, `v < 0`;
+  any other state (compared unsigned) passes the triangle to the camera's chain
+  (`cam+0x954`) with state 0. The parts go on in the split order above, but the cuts are
+  always made along v1→v2, v2→v3, v3→v1, whichever corner is out. `ClipLine`
+  (0x100030a0) sets the state's coordinate to 1 or 0 and interpolates the other one, with
+  a slip: it adds the start corner's **x** where its u or v belongs
+  (`u' = (u2 − u1)·t + x1`, 0x100030ed, 0x10003201). `GtVertex::ClipFrom`, called next,
+  overwrites both when the start corner has uv, and every corner the render functions
+  make has, so it never shows. Only the w cuts (states 0, 1) set the new corner's w.
 - The far "plane" is the plane `z_cam = far`, not a sphere. There are no frustum side
   planes for triangles: x/y clipping happens after projection, against the rectangle.
 - Chains in use: top level `DistClip → windowRect → device`; inside a portal
@@ -470,7 +481,10 @@ Vertex values filled by `CcObjPolygon::Render` (0x100174f0): position and rhw fr
 `material (+0x38, +0x3c, +0x40 = rgb, +0x34 = a)` or, if the polygon has a colour source,
 its per-vertex output (alpha 1); rgb then multiplied by the object tint
 (`obj+0x154/+0x158/+0x15c`). `material+0xc` is added to `GtVertex.z`, but `Project`
-overwrites z afterwards, so it has no effect (0x10017fa4).
+overwrites z afterwards, so it has no effect (0x10017fa4). The interpolate-rgb and
+interpolate-alpha flags both come from the material's byte 0 (0x10017e72). The corners go
+in mesh order (a, b, c) in a mirror too: only `RenderToShape` (0x10017340) swaps b and c
+when `cam+0x91c` is set. Each `Render` adds 1 to `cam+0x968` (polygons drawn).
 
 **Clip chain classes** (vftables from `tools/re/gtdevice.py vftable`; slot counts from
 the next table's start):
@@ -1463,7 +1477,15 @@ marks; which effect it is belongs to the lights section):
   `PTR_DAT_1005808c`, render list +0x20): camera-space corners, the layer's (u, v, w), colour,
   intensity. `CcTexLayerPoly::Render` (0x10003630) **scales the corners by 0.99 toward the
   camera** (cheap polygon offset), alpha per corner = `(1 − w) × intensity`, then
-  `Begin(layer material, 3, 3)` and `CcProjectorPoly::ClipPolygon`.
+  `Begin(layer material, 3, 3)` and `CcProjectorPoly::ClipPolygon`. The base's intensity
+  (`+0x50`) is never set: the layer's own is at `+0x64`.
+- Both polygon kinds come from fixed pools of 0x1000 slots in `.bss` (projector
+  polygons 0x10059250, texture-layer polygons 0x100b8650; next slot 0x10058088 /
+  0x1005808c; live, in use and high-water counters at 0x10120654 / 0x10120660). Each
+  class's `operator new` hands out the next slot with no bounds check; `operator delete`
+  pops the top slot, and the last one out resets the pool. The slots are constructed at
+  load (vftable, next 0). The polygons are freed with `DeleteAll` (each through its
+  deleting destructor, slot 0).
 
 ### Sprites
 
@@ -1865,14 +1887,16 @@ There are two ways to apply a projector.
    (`+0x50` flag) and puts origin and axes in camera space (`+0x1c`, `+0x28/+0x34/+0x40`),
    plus `1/sx` `+0x10`, `1/sy` `+0xc`, `1/depth` `+0x14`. Nodes: `CcAffectingProjector`
    (8 bytes) in `obj+0x128`.
-2. `CcObjPolygon::Render` (0x100174f0), for each affecting projector: if the face normal ·
-   projection direction ≤ 0 (the face looks at the projector; normal sign flipped when the
-   camera mirror flag `cam+0x91c` is set), compute per vertex
+2. `CcObjPolygon::Render` (0x100174f0), for each affecting projector: unless the face
+   normal · projection direction is above 0 (the face looks at the projector; a NaN normal
+   passes; normal sign flipped when the camera mirror flag `cam+0x91c` is set; the normal
+   is `e2 × e1` with e1 = b − a, e2 = c − a, e2.x and e2.y rounded to floats), compute per vertex
    `u = (p−o)·U / sx`, `v = (p−o)·V / sy`, `w = (p−o)·D / depth` (camera space).
    Reject when all three vertices are outside the same side of u∈[−1,1], v∈[−1,1],
    w∈[0,1]. Otherwise append a **`CcProjectorPoly`**: a copy of the receiving triangle's
    three camera-space vertices plus the three (u,v,w), linked into `projector+0x4c`.
-   So projector polygons are copies of the receiving polygons, clipped later.
+   So projector polygons are copies of the receiving polygons, clipped later. Their
+   intensity (`+0x50`) is the projector's `+0xc4`.
 3. `CcCamera::RenderLayerPolys` (0x1001aef0), for each projector of the camera's room and
    of the world room with polygons: `Begin(projector material, zmode 3, triangles)`,
    `CcProjectorPoly::Render` each, `End`, free the list.

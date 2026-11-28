@@ -3,6 +3,7 @@
 // below; docs/cc-replacement.md, "Step 4.5.2").
 #include "ccmath_impl.h"
 #include "clip_impl.h"
+#include "pool.h"
 #include "probe.h"
 #include "runtime.h"
 
@@ -24,12 +25,11 @@ inline void copy_words(void* dst, const void* src, unsigned from, unsigned to) {
 // The original's pools: plain arrays in its .bss in this order (edges
 // 0x101680d8, points 0x101690d8, corners 0x1016e0d8, shapes 0x1016f0d8,
 // counters 0x1016f958), so that an overflow (there is no bounds check) runs
-// into the same neighbour. Nothing is constructed in them at load.
-struct Counter {
-    int live;  // objects alive; at 0 the pool starts over
-    int top;   // slots in use below the next one
-    int max;   // high-water mark (never read)
-};
+// into the same neighbour. The original constructs the edge, corner and point
+// slots at load (next 0) and destroys them at exit (each deletes the rest of
+// its list); ours do neither: nothing reads a slot before its operator new and
+// constructor, and nothing runs after the exit.
+using pux::cc::pool::Counter;
 struct Pools {
     alignas(4) unsigned char edges[256][0x10];
     unsigned char points[512][0x28];
@@ -47,21 +47,8 @@ struct Next {
 };
 Next g_next = {g_pools.shapes[0], g_pools.edges[0], g_pools.verts[0], g_pools.points[0]};
 
-inline void* pool_new(unsigned char*& next, unsigned size, Counter& c) {
-    ++c.live;
-    if (++c.top > c.max) c.max = c.top;
-    unsigned char* p = next;
-    next += size;
-    return p;
-}
-inline void pool_delete(void* p, unsigned char*& next, unsigned char* base, unsigned size, Counter& c) {
-    if (--c.live == 0) {
-        next = base;
-        c.top = 0;
-        return;
-    }
-    if (p == next - size) next -= size, --c.top;
-}
+using pux::cc::pool::take;
+using pux::cc::pool::give;
 
 // Squared distance of a corner to p, the two ways the original computes it:
 // the differences kept unrounded (GetVertex, AddTri's first corner) or
@@ -141,14 +128,14 @@ CcCSPoint& CcCSPoint::operator=(const CcCSPoint& o) {
     return *this;
 }
 // 0x10048500, 0x10048540
-void* CcCSVertex::operator new(unsigned) { return pool_new(g_next.vert, 0x10, g_pools.vert); }
-void CcCSVertex::operator delete(void* p) { pool_delete(p, g_next.vert, g_pools.verts[0], 0x10, g_pools.vert); }
+void* CcCSVertex::operator new(unsigned) { return take(g_next.vert, 0x10, g_pools.vert); }
+void CcCSVertex::operator delete(void* p) { give(p, g_next.vert, g_pools.verts[0], 0x10, g_pools.vert); }
 // 0x10048320, 0x10048360
-void* CcCSEdge::operator new(unsigned) { return pool_new(g_next.edge, 0x10, g_pools.edge); }
-void CcCSEdge::operator delete(void* p) { pool_delete(p, g_next.edge, g_pools.edges[0], 0x10, g_pools.edge); }
+void* CcCSEdge::operator new(unsigned) { return take(g_next.edge, 0x10, g_pools.edge); }
+void CcCSEdge::operator delete(void* p) { give(p, g_next.edge, g_pools.edges[0], 0x10, g_pools.edge); }
 // 0x100486d0, 0x10048710
-void* CcCSPoint::operator new(unsigned) { return pool_new(g_next.point, 0x28, g_pools.point); }
-void CcCSPoint::operator delete(void* p) { pool_delete(p, g_next.point, g_pools.points[0], 0x28, g_pools.point); }
+void* CcCSPoint::operator new(unsigned) { return take(g_next.point, 0x28, g_pools.point); }
+void CcCSPoint::operator delete(void* p) { give(p, g_next.point, g_pools.points[0], 0x28, g_pools.point); }
 
 // ---- the shape ---------------------------------------------------------------------
 
@@ -179,8 +166,8 @@ CcClippingShape::~CcClippingShape() {
     self->edges = nullptr;
 }
 // 0x10047410, 0x10047450
-void* CcClippingShape::operator new(unsigned) { return pool_new(g_next.shape, 0x44, g_pools.shape); }
-void CcClippingShape::operator delete(void* p) { pool_delete(p, g_next.shape, g_pools.shapes[0], 0x44, g_pools.shape); }
+void* CcClippingShape::operator new(unsigned) { return take(g_next.shape, 0x44, g_pools.shape); }
+void CcClippingShape::operator delete(void* p) { give(p, g_next.shape, g_pools.shapes[0], 0x44, g_pools.shape); }
 
 namespace {
 // A corner at p (the pool slot is assumed, as in the original).

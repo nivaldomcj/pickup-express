@@ -1430,7 +1430,7 @@ parameter itself, `t = d_out / (d_out − d_in)` from the stored distances.
 
 | Part | Notes |
 |---|---|
-| pools | four bump pools (corners 256 × 0x10, edges 256 × 0x10, points 512 × 0x28, shapes 32 × 0x44) with live, top and high-water counters; one static struct in the original's `.bss` order (edges, points, corners, shapes, counters), so an overflow (no bounds check) lands in the same neighbour; nothing is constructed in them at load |
+| pools | four bump pools (corners 256 × 0x10, edges 256 × 0x10, points 512 × 0x28, shapes 32 × 0x44) with live, top and high-water counters; one static struct in the original's `.bss` order (edges, points, corners, shapes, counters), so an overflow (no bounds check) lands in the same neighbour; the original constructs the edge, corner and point slots at load (next 0) and destroys them at exit, ours do neither (nothing reads a slot before its `operator new` and constructor) |
 | `AddTri`, `CcShapeBuilder::ProcessPoly` | corners welded within 1e-5 (squared distance): `AddTri`'s first corner with unrounded differences (as `GetVertex`), the other two and all the builder's with differences rounded to floats; the builder takes the corners in the order v1, v3, v2 and makes the edges the other way round |
 | `Finish` | normalises the camera plane (skipped when its squared length is exactly 1), walks the outline over the edges used once (at most `nverts + 1` steps), frees the corners and edges, gives each point its 2D edge line and its camera-space plane, picks the (sx, sy, rhw) plane as the largest cross product from the first point, and drops the points if the outline does not close or its area (an unrounded sum of rounded terms) is below 100 |
 | `ProcessPoly` | the plane first (unless `no_plane` and there are points), then one edge per stage; the first corner's distance is tested unrounded, the others rounded |
@@ -1476,9 +1476,74 @@ device vertices in the arena; one function per case, the arena and the result co
 lines, the 316 scene loads included) stays exact. With them **746 of 1,125
 exports are ours**.
 
+### Step 4.5.4.1: polygons and decals (46 exports)
+
+`src/cc/objpoly.h`, `objpoly.cpp`: an object's vertices and polygons, the projector
+polygons (dynamic projectors such as the car shadow) and the texture layers (painted
+marks), with the two pools; what they do is in
+[engine-scene.md](engine-scene.md#projectors) ("Projectors", "Texture layers",
+"Clipping"). `src/cc/pool.h` now holds the pool helpers (shared with the clipping shapes)
+and the render path's pools in the original's `.bss` order: projector polygons, then the
+slots of step 4.5.4.2 (affecting lights and projectors) and 4.5.7 (lens effects), then the
+texture-layer polygons and the counters. The original constructs every projector and
+texture-layer slot at load; nothing reads a slot before its `operator new` and constructor,
+so ours are not.
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcObjVertex` | 5 | `GetOow`: rhw = near / z unless `z <= near` (1); `PrepAsVisible` copies the mesh vertex's colour (or white) |
+| `CcObjPolygon` | 13 | `Render`, `RenderToShape`, `PostSort` (device `Begin` / `End` around `Render`), the owner's mesh type and portal fields |
+| `CcProjectorPoly` | 11 | pool, `ClipPolygon` (six states), `ClipLine`, `Render`, `AddToRenderer`, `DeleteAll` |
+| `CcTexLayerPoly` | 8 | pool, `Render`, `AddToRenderList`; its destructor is the base's code |
+| `CcTexLayer`, `CcTexLayerReference` | 9 | a polygon's layer list with reference counts; the reference list |
+
+Details the port keeps:
+
+- `CcObjPolygon::Render` moves floats as integers except where the original goes through
+  the x87: the projector's intensity, the material's alpha and the second corner's v
+  (`fld` early, `fstp` after the layers, 0x10017bfd / 0x10017d64), all of which quieten a
+  signalling NaN. The face normal keeps e1 and e2.z unrounded and e2.x, e2.y as floats, and
+  the facing test lets a NaN normal through (`and 0x4100`). The z bias is added to the
+  device z the corners do not have yet: the stack's contents.
+- `ClipLine` keeps the original's slip (u or v offset by the start corner's x; masked by
+  `ClipFrom`) and leaves w unset after the u and v cuts.
+- `GetMeshType` and `GetPortalType` test the mesh's portal and backdrop bytes whole (our
+  `CcMesh` declares them `bool`, which the compiler tests by its low bit; caught by the
+  test).
+- `DeleteAll` keeps the original's test of `this` for 0; the deleting destructors free into
+  the right pool (clang's ignore the array flag, which nothing passes).
+- `CcObject` (step 4.4.4) builds and destroys its polygons inline, as the original does: it
+  now uses our vftable, so the object, room, geometry, mesh and scene-file tests tokenise
+  it. Until step 4.5.4.2 the original's render list calls its own `Render` directly, so
+  both DLLs fill the projector and render lists from their own pools; each polygon is
+  freed through its own vftable into its own pool.
+
+Test (`src/cc/test/objpoly.inc`): each case builds what the function reads: an object with
+camera-space vertices (around the near and far planes, special values now and then), the
+mesh polygon with its uv, material and maybe a paint (the test's, which records the slot and
+writes colours), projectors framing the polygon (facing it or not), texture layers, a
+camera whose chain is the test's sink and whose device is the test's (it records `Begin`
+and `End`), a render list. Both DLLs' pools are emptied first. Compared: the arena, the
+first 24 slots of each pool, the counters and next slots (pool addresses as offsets), the
+deletes, the result, and what the sink, the device and the paint got. The sink records
+only fields that are set: a corner cut on the stack has no screen position, device z or
+rhw, and the stack below the first frame holds each DLL's own leftovers. About 90 % of
+the clip and render cases reach the sink (thousands of cut corners), and 41 % of the
+`CcObjPolygon::Render` cases make projector polygons. **All 46 functions are bit-identical
+at the three precisions**; the full regression (2,214 lines, not counting
+`CcRoom::ListVertices`' own printouts; the 316 scene loads and 71 saves included) stays
+exact.
+
+`ccdiff` had been ending with an access violation at exit since step 4.5.2 (exit code 5,
+after the OK; the reports were not affected): the original constructs the slots of its
+clipping-shape and `PhCollided*` pools at load and destroys them at exit, and the tests
+left their pattern (shapes) or the scripts' leftovers (collided) there for it to follow.
+Both tests now put the pools back as the static constructors left them, and the run exits
+with 0. With them **795 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.4: render lists and polygons; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.4.2: the render list; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

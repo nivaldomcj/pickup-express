@@ -96,6 +96,15 @@ static bool g_pools_known;
 // The next-slot order (shape, edge, corner, point) as pool indices.
 static const int kNextPool[4] = {3, 0, 2, 1};
 
+// At exit the original destroys every edge, corner and point slot (each
+// deletes the rest of its list from slot + 0, constructed 0 at load): the
+// pools go back to zeros after the tests, or it follows the pattern.
+static void clear_pools() {
+    for (int d = 0; d < 2; ++d) {
+        memset(g_pool[d], 0, kPoolBytes + 12 * 4);
+        for (int k = 0; k < 4; ++k) g_next[d][k] = g_pool[d] + kPoolOff[kNextPool[k]];
+    }
+}
 static void reset_pools() {
     for (int d = 0; d < 2; ++d) {
         memset(g_pool[d], 0xcd, kPoolBytes);
@@ -508,7 +517,7 @@ static int run_shapes(void* orig, void* ours, unsigned short cw, int iterations,
                     if (wa[i] != wb[i]) printf("    word %d (+0x%x): %08x vs %08x\n", i, i * 4, wa[i], wb[i]), ++mm;
             }
         }
-        reset_pools();
+        clear_pools();
         const bool ok = sd.exact == sd.n;
         if (!ok) ++failures;
         printf("%8u %12s %22s %22s  (%u outlines kept; %u cases reached the sink)\n", sd.n, ok ? "exact" : "DIFF", "(arena, pools)",

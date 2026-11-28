@@ -460,6 +460,15 @@ static int run_collided(void* orig, void* ours, unsigned short cw, int iteration
         for (int k = 0; k < 3; ++k)
             if (!na || ea[na - 1].op != K_COUNT || ea[na - 1].res[k] != (0xc0000000u | (u32)k << 24)) ++bad[K_COUNT];
     }
+    // Every slot back to the state the static constructors left (the last
+    // slot's, never used): at exit the original destroys the slots, and the
+    // scripts' leftovers there point at freed objects.
+    for (int d = 0; d < 2; ++d)
+        for (int k = 0; k < 3; ++k) {
+            unsigned char* const base = (unsigned char*)g_pool_base[d][k];
+            const unsigned char* const last = base + (kPoolCount[k] - 1) * kPoolSlot[k];
+            for (u32 i = 0; i + 1 < kPoolCount[k]; ++i) memcpy(base + i * kPoolSlot[k], last, kPoolSlot[k]);
+        }
     // GetAvgNormal against the ports: lists of random polys built in the test.
     {
         static CollidedPoly polys[64];

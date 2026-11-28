@@ -8,7 +8,7 @@
 // room's objects with a dynamic BSP (room + 4, singly linked through +0x10c),
 // and its mesh's instances (mesh + 0x104, through +0x110 / +0x114). It keeps
 // one CcObjVertex per mesh vertex and one CcObjPolygon per mesh polygon (the
-// render path's classes, still the original's: built inline here).
+// render path's classes, objpoly.h; built inline here, as in the original).
 #pragma once
 
 #include "loaded.h"

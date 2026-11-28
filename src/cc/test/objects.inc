@@ -98,13 +98,13 @@ static const char* const kBuildFn[B_COUNT] = {
 };
 static const void* g_build[B_COUNT];
 
-static const int kVft = 14;
+static const int kVft = 15;
 static const char* const kObjVft[kVft] = {
     "??_7CcObject@@6B@",        "??_7CcMesh@@6B@",       "??_7CcBlueprint@@6B@",
     "??_7CcSrtNode@@6B@",       "??_7CcNamedSrtNode@@6B@", "??_7CcCustomObject@@6BCcSrtNode@@@",
     "??_7CcCustomObject@@6BCcSortObject@@@", "??_7CcSortObject@@6B@", "??_7CcBspTree@@6B@",
     "??_7CcBspNode@@6B@",       "??_7CcBspNodePoly@@6B@", "??_7CcBspPoly@@6B@",
-    "??_7CcBspPolyList@@6B@",   "??_7CcNull@@6B@"};
+    "??_7CcBspPolyList@@6B@",   "??_7CcNull@@6B@",        "??_7CcObjPolygon@@6B@"};
 static u32 g_vft[2][kVft];
 
 static u32 g_cov[3];  // Duplicate with children; CreateDynamicBsp that built a tree; links freed

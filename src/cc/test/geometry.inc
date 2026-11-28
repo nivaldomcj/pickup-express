@@ -81,11 +81,11 @@ static const struct {
 #undef GEO_DEF
 };
 static const void* g_fn[2][GEO_COUNT];
-static const int kGeoVfts = 7;
-static u32 g_vft[2][kGeoVfts];  // CcMesh, CcBlueprint, CcSrtNode, CcNamedSrtNode, the paints (Clone's copies)
+static const int kGeoVfts = 8;
+static u32 g_vft[2][kGeoVfts];  // CcMesh, CcBlueprint, CcSrtNode, CcNamedSrtNode, the paints (Clone's copies), CcObjPolygon
 static const char* const kGeoVft[kGeoVfts] = {"??_7CcMesh@@6B@",          "??_7CcBlueprint@@6B@",   "??_7CcSrtNode@@6B@",
                                               "??_7CcNamedSrtNode@@6B@",  "??_7CcPolyPaintFlat@@6B@", "??_7CcPolyPaintTri@@6B@",
-                                              "??_7CcPolyPaintTriF@@6B@"};
+                                              "??_7CcPolyPaintTriF@@6B@", "??_7CcObjPolygon@@6B@"};
 static const void* g_bp_mesh_ctor;  // the original's CcBlueprint(CcMesh*, CcWorld*)
 
 // Paint objects: slot 2 gives the type (the original's Clone rebuilds them).

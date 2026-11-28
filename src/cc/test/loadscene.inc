@@ -129,9 +129,9 @@ static const int kRecordCtor[K_N] = {R_MAT, R_ROOM, R_MESH, R_OBJ, R_NULL, R_LIG
 static const void* g_fn[2][LD_COUNT];
 static const void* g_mat_ctor;  // the original's CcMaterial()
 static const void* g_null_ctor[2];
-static u32 g_vft[2][4];         // CcBlueprint, CcSrtNode, CcNamedSrtNode, CcNull
-static const char* const kLdVft[4] = {"??_7CcBlueprint@@6B@", "??_7CcSrtNode@@6B@", "??_7CcNamedSrtNode@@6B@",
-                                      "??_7CcNull@@6B@"};
+static u32 g_vft[2][5];         // CcBlueprint, CcSrtNode, CcNamedSrtNode, CcNull, CcObjPolygon
+static const char* const kLdVft[5] = {"??_7CcBlueprint@@6B@", "??_7CcSrtNode@@6B@", "??_7CcNamedSrtNode@@6B@",
+                                      "??_7CcNull@@6B@", "??_7CcObjPolygon@@6B@"};
 
 // Objects of a fake room's lists, deleted through slot 0: they unlink
 // themselves from their list (head given at +8), as the real objects do.
@@ -465,7 +465,7 @@ static int ld_run(int v, const void* fn, int op, u32* out, unsigned short cw) {
     for (u32 i = 0; i < g_arena_used / 4; ++i) {
         u32 x = w[i];
         for (int d = 0; d < 2; ++d)
-            for (int c = 0; c < 4; ++c)
+            for (int c = 0; c < 5; ++c)
                 if (x == g_vft[d][c]) x = 0x7ff7d000u + (u32)c;
         out[k++] = x;
     }
@@ -489,7 +489,7 @@ static int run_loaded(void* orig, void* ours, unsigned short cw, int iterations,
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d) {
-        for (int c = 0; c < 4; ++c) g_vft[d][c] = (u32)GetProcAddress(d ? ours : orig, kLdVft[c]);
+        for (int c = 0; c < 5; ++c) g_vft[d][c] = (u32)GetProcAddress(d ? ours : orig, kLdVft[c]);
         g_null_ctor[d] = GetProcAddress(d ? ours : orig, "??0CcNull@@QAE@XZ");
     }
     g_mat_ctor = GetProcAddress(orig, "??0CcMaterial@@QAE@XZ");

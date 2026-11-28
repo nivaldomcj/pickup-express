@@ -1,0 +1,59 @@
+// The original's fixed pools: arrays of slots in its .bss, handed out in
+// order by a class operator new and given back by its operator delete (no
+// bounds check, no free list). Shared by the clipping shapes (shape.cpp) and
+// the render path (objpoly.cpp; docs/cc-replacement.md, "Step 4.5").
+#pragma once
+
+namespace pux::cc::pool {
+
+struct Counter {
+    int live;  // objects alive; at 0 the pool starts over
+    int top;   // slots in use below the next one
+    int max;   // high-water mark (never read)
+};
+
+// operator new: the next slot.
+inline void* take(unsigned char*& next, unsigned size, Counter& c) {
+    ++c.live;
+    if (++c.top > c.max) c.max = c.top;
+    unsigned char* p = next;
+    next += size;
+    return p;
+}
+// operator delete: the last one out resets the pool; the top slot is popped.
+inline void give(void* p, unsigned char*& next, unsigned char* base, unsigned size, Counter& c) {
+    if (--c.live == 0) {
+        next = base;
+        c.top = 0;
+        return;
+    }
+    if (p == next - size) next -= size, --c.top;
+}
+
+// The render path's pools, in the original's .bss order, so that an overflow
+// runs into the same neighbour. The original constructs every projector and
+// texture-layer polygon slot at load (vftable, next 0) and resets the
+// vftables at exit; nothing reads a slot before its operator new and
+// constructor, so ours are left as they are.
+struct RenderPools {
+    alignas(4) unsigned char projector_polys[0x1000][0x54];  // 0x10059250  CcProjectorPoly
+    unsigned char affecting_lights[0x1000][8];               // 0x100ad250  CcAffectingLight (step 4.5.4.2)
+    unsigned char affecting_projectors[0x100][8];            // 0x100b5250  CcAffectingProjector (step 4.5.4.2)
+    unsigned char lens_effects[0x100][0x2c];                 // 0x100b5a50  CcLensEffect (step 4.5.7)
+    unsigned char texlayer_polys[0x1000][0x68];              // 0x100b8650  CcTexLayerPoly
+    unsigned world_list;  // 0x10120650: the original's list of worlds (ours is g_worlds, room.cpp)
+    Counter projector_poly;  // 0x10120654
+    Counter texlayer_poly;   // 0x10120660
+    // 0x1012066c on: the lens effects' counter (step 4.5.7)
+};
+extern RenderPools g_render;
+
+// The next slots (the original's .data 0x10058088..0x10058090, same order).
+struct RenderNext {
+    unsigned char* projector_poly;
+    unsigned char* texlayer_poly;
+    unsigned char* lens_effect;  // step 4.5.7
+};
+extern RenderNext g_render_next;
+
+}  // namespace pux::cc::pool

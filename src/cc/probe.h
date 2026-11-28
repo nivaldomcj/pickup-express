@@ -597,7 +597,12 @@
     X(CcClippingRectSetRect, "CcClippingRect::SetRect")                                                           \
     X(CcClippingRectProcessPoly, "CcClippingRect::ProcessPoly")                                                   \
     X(CcClippingShapeFinish, "CcClippingShape::Finish")                                                           \
-    X(CcClippingShapeProcessPoly, "CcClippingShape::ProcessPoly")
+    X(CcClippingShapeProcessPoly, "CcClippingShape::ProcessPoly")                                                 \
+    X(ObjPolygonRender, "CcObjPolygon::Render")                                                                   \
+    X(ObjPolygonRenderToShape, "CcObjPolygon::RenderToShape")                                                     \
+    X(ProjectorPolyClipPolygon, "CcProjectorPoly::ClipPolygon")                                                   \
+    X(ProjectorPolyRender, "CcProjectorPoly::Render")                                                             \
+    X(TexLayerPolyRender, "CcTexLayerPoly::Render")
 
 namespace pux::cc::probe {
 

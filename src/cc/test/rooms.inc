@@ -127,12 +127,13 @@ static const char* const kBuildFn[B_COUNT] = {
 };
 static const void* g_build[B_COUNT];
 
-static const int kVft = 15;
+static const int kVft = 16;
 static const char* const kRoomVft[kVft] = {
     "??_7CcRoom@@6B@",        "??_7CcWorld@@6B@",       "??_7CcObject@@6B@",     "??_7CcMesh@@6B@",
     "??_7CcBlueprint@@6B@",   "??_7CcSrtNode@@6B@",     "??_7CcNamedSrtNode@@6B@", "??_7CcNull@@6B@",
     "??_7CcBspTree@@6B@",     "??_7CcBspNode@@6B@",     "??_7CcBspNodePoly@@6B@", "??_7CcBspPoly@@6B@",
-    "??_7CcBspPolyList@@6B@", "??_7CcLight@@6B@",       "??_7CcCustomObject@@6BCcSrtNode@@@"};
+    "??_7CcBspPolyList@@6B@", "??_7CcLight@@6B@",       "??_7CcCustomObject@@6BCcSrtNode@@@",
+    "??_7CcObjPolygon@@6B@"};
 static u32 g_vft[2][kVft];
 
 // The world lists' globals of both DLLs.

@@ -5,9 +5,9 @@
 #include "ph_impl.h"
 #include "probe.h"
 
-// The original's functions we call (imported from CcOrig.dll, defs/ccorig.def).
-// Declared as free thiscall functions under their mangled names, so that
-// GetCurrentRadius can return its unrounded ST(0) as long double.
+// Functions declared as free thiscall functions under their mangled names:
+// GetCurrentRadius (CcOrig.dll's, defs/ccorig.def) so that it can return its
+// unrounded ST(0) as long double, the others ours (objpoly.cpp, srtnode.cpp).
 extern "C" {
 int __thiscall cc_portal_type(CcObjPolygon*) __asm__("?GetPortalType@CcObjPolygon@@QAE?AW4CC_PORTALTYPE@@XZ");
 CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPolygon@@QAEPAVCcRoom@@XZ");

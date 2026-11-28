@@ -14,8 +14,8 @@
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
-// CcOrig.dll's (the render path's class).
-extern void* const cc_objpolygon_vftable __asm__("__imp_??_7CcObjPolygon@@6B@");
+// Ours (objpoly.cpp; the constructor and destructor are inlined here, as in the original).
+extern const void* const cc_objpolygon_vftable[] __asm__("??_7CcObjPolygon@@6B@");
 // Ours (protected).
 void* __thiscall cc_blueprint_mesh_ctor2(void* self, CcMesh* m, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
 }

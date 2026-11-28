@@ -132,13 +132,13 @@ static bool hook_malloc_family(void* orig, void* ours) {
 
 // ---- the runs ------------------------------------------------------------------
 
-static const int kVft = 17;
+static const int kVft = 18;
 static const char* const kLoadVft[kVft] = {
     "??_7CcPolyPaintFlat@@6B@", "??_7CcPolyPaintTri@@6B@", "??_7CcPolyPaintTriF@@6B@",
     "??_7CcMesh@@6B@",      "??_7CcObject@@6B@",      "??_7CcNull@@6B@",         "??_7CcBlueprint@@6B@",
     "??_7CcRoom@@6B@",      "??_7CcWorld@@6B@",       "??_7CcBspTree@@6B@",      "??_7CcBspNode@@6B@",
     "??_7CcBspNodePoly@@6B@", "??_7CcSrtNode@@6B@",   "??_7CcNamedSrtNode@@6B@", "??_7CcBspPoly@@6B@",
-    "??_7CcBspPolyList@@6B@", "??_7CcCustomObject@@6BCcSrtNode@@@"};
+    "??_7CcBspPolyList@@6B@", "??_7CcCustomObject@@6BCcSrtNode@@@", "??_7CcObjPolygon@@6B@"};
 static u32 g_vft[2][kVft];
 static const void* g_load[2];
 static const void* g_save[2];
