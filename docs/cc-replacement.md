@@ -1025,10 +1025,65 @@ None of the destructors or virtual functions was counted: the nodes the game del
 were made by the original's loader, so `DeleteHierarchy` reaches the original's
 destructors through their vftables; and `Pickup.exe` does not import `SetParent`.
 
+### Step 4d: the scene graph, in five parts
+
+About 280 exports. The functions that feed the renderer (`CcObject::AddAffectingLights`,
+`AddAffectingProjectors`, `CcRoom::InitializeForRendering`, `AddVisible*`) share global
+pools and lists with the render path and move with it in step 4e; so do `CcObjPolygon`,
+`CcObjVertex`, `CcLight` and `CcSprite`. The rest, bottom-up:
+
+| Part | Classes | Exports |
+|---|---|---|
+| 4d1 | BSP: `CcBspTree`, `CcBspNode`, `CcBspNodePoly`, `CcBspPoly`, `CcBspPolyList` | 32 |
+| 4d2 | loaded entities and blueprints: `CcLoadableEntity`, `CcLoadedEntity`, the `CcLoaded*` records, `CcLoadedScene`, `CcBlueprint`, `CcObjectContainer` | about 80 |
+| 4d3 | geometry: `CcMaterial`, `CcPolygon`, `CcVertex`, `CcMesh` | about 50 |
+| 4d4 | `CcObject`, `CcCustomObject` (without the render functions) | about 45 |
+| 4d5 | `CcRoom`, `CcWorld`, with `LoadScene` (without the render functions) | about 50 |
+
+`Pickup.exe` creates the world and the rooms itself (`CcWorld`, `CcRoom(CcWorld*)`,
+`LoadScene`), so after 4d5 the whole scene is built by our code.
+
+### Step 4d1: the BSP classes (32 exports)
+
+`src/cc/bsp.h`, `bsp.cpp`; layouts in [engine-scene.md](engine-scene.md#bsp). Each class
+has a one-slot vftable (the deleting destructor), through which the destructors delete
+their subtrees, node polygons and list polygons.
+
+| Function | Does |
+|---|---|
+| `CcBspPoly(poly, a, b, c)` (both) | v0 = a, e1 = b − a, e2 = c − b (rounded), normal = e1 × e2 normalised unless its length² is exactly 1 (`(x² + y²) + z²`, then `1/√` times each), a copy of the three vertices (`operator new(0x24)`) |
+| `GetSplitSide(normal, point)` | per vertex `(dx·nx + dz·nz) + dy·ny`: 2 when every vertex is within 1e-6 (or there are none), −1 / 1 when all are on one side, 0 when on both |
+| `Split(normal, point, &neg, &pos)` | distances `(dz·nz + dy·ny) + dx·nx`; false when every vertex is within 1e-6. A vertex goes to `pos` when its distance is ≥ 0 (a NaN counts as negative), else to `neg`; a polygon wholly on one side is copied there. Each edge that changes sides adds the crossing point to both pieces, **computed twice with different roundings**: t = −d₁ / (d₂ − d₁) with both distances rounded; the `pos` point uses t unrounded, the `neg` point t rounded (and e.g. `pos.z = v.z + Δz·t` unrounded where `neg.z = v.z + t·round(Δz)`). A piece whose fan area (Σ ½√(…) of the triangles from its first vertex, with some products rounded) is below 0.0001 is deleted and its pointer set to 0 |
+| `CreateBspTree(callback)` | for every candidate (the callback, if given, gets "Creating BSP: Finding best split" each time), the other polygons are classified with 1e-6 margins (differences to the candidate's v0 rounded first): the best (2 − \|back − front\| / n) · (2 − (back + front) / n) wins (polygons on both sides count in both; a strictly greater score replaces). The node takes the winner's plane; the winner and every polygon in its plane become node polygons (area normal e1 × (e1 + e2) with the sums rounded); the others are split into a negative and a positive list, built recursively (negative first), then both lists are deleted. **Without a winner (one polygon, or n = 0 makes the score NaN), the node holds only the list's first polygon** |
+| `AddToNode` | a node polygon at the head of the node's list; here the sums e1 + e2 stay unrounded |
+| `AddToList` | at the head of the list, count + 1 |
+
+Nothing in `Pickup.exe` calls them, and inside Cc.dll only the BSP builders of objects and
+rooms (`CreateDynamicBsp`, `CreateStaticBsp`, `CreatePortalBsp`), which stay the
+original's until 4d4-4d5. The game does build dynamic BSPs at run time, so these become
+used in the game then.
+
+Test (`src/cc/test/bspbuild.inc`): triangles from a coarse half-unit grid (lots of
+coplanar polygons and vertices exactly on the splitting planes), from random floats
+(special values now and then) and from the town's BSP node polygons. Polygons are made by
+the original's constructor or, in our DLL's run, at random by ours; `Split` and
+`GetSplitSide` also get polygons with 0-7 arbitrary vertices, planes from other polygons,
+through a vertex or the polygon's own; `CreateBspTree` gets lists of 0-24 polygons and now
+and then a progress callback (vftable slot 0 of a test object, through the original's
+`Callbackf`); the destructors get trees built by either DLL's `CreateBspTree`. Compared:
+the whole used arena (vftables as tokens), the deletes in order, the result and the
+callback's calls.
+
+**Result: all 27 functions bit-identical** at pc24, pc53 and pc64 on the first run (2,000
+cases per function and mode). `Split` outcomes per 2,000 cases: about 270 in the plane,
+1,000 on one side (copies, or a split with one piece too small), 700 real splits and 25
+with both pieces too small. The full regression (1,017 lines) stays exact. With them
+**373 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4d: objects, meshes, materials, rooms, the world, BSP, blueprints and loading
-   (`CcLoaded*`); see [Step 4](#step-4-the-scene-classes).
+1. Step 4d2: loaded entities and blueprints; see
+   [Step 4d](#step-4d-the-scene-graph-in-five-parts).
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

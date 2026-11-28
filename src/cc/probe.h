@@ -325,7 +325,34 @@
     X(NullGetBlueprint, "CcNull::GetBlueprint")                                                                   \
     X(NullAddToRoom, "CcNull::AddToRoom")                                                                         \
     X(NullMakeBlueprint, "CcNull::MakeBlueprint")                                                                 \
-    X(NullClone, "CcNull::Clone")
+    X(NullClone, "CcNull::Clone")                                                                                 \
+    X(BspNodePolyCtor, "CcBspNodePoly::CcBspNodePoly")                                                            \
+    X(BspNodePolyCopyCtor, "CcBspNodePoly::CcBspNodePoly(const&)")                                                \
+    X(BspNodePolyDtor, "CcBspNodePoly::~CcBspNodePoly")                                                           \
+    X(BspNodePolyAssign, "CcBspNodePoly::operator=")                                                              \
+    X(BspNodeCtor, "CcBspNode::CcBspNode")                                                                        \
+    X(BspNodeCopyCtor, "CcBspNode::CcBspNode(const&)")                                                            \
+    X(BspNodeDtor, "CcBspNode::~CcBspNode")                                                                       \
+    X(BspNodeAssign, "CcBspNode::operator=")                                                                      \
+    X(BspTreeCtor, "CcBspTree::CcBspTree")                                                                        \
+    X(BspTreeCopyCtor, "CcBspTree::CcBspTree(const&)")                                                            \
+    X(BspTreeDtor, "CcBspTree::~CcBspTree")                                                                       \
+    X(BspTreeAssign, "CcBspTree::operator=")                                                                      \
+    X(BspPolyCtor, "CcBspPoly::CcBspPoly")                                                                        \
+    X(BspPolyCtorObj, "CcBspPoly::CcBspPoly(CcObjPolygon*)")                                                      \
+    X(BspPolyCtorPolygon, "CcBspPoly::CcBspPoly(CcPolygon*)")                                                     \
+    X(BspPolyCopyCtor, "CcBspPoly::CcBspPoly(const&)")                                                            \
+    X(BspPolyDtor, "CcBspPoly::~CcBspPoly")                                                                       \
+    X(BspPolyAssign, "CcBspPoly::operator=")                                                                      \
+    X(BspPolyAddToList, "CcBspPoly::AddToList")                                                                   \
+    X(BspPolyAddToNode, "CcBspPoly::AddToNode")                                                                   \
+    X(BspPolyGetSplitSide, "CcBspPoly::GetSplitSide")                                                             \
+    X(BspPolySplit, "CcBspPoly::Split")                                                                           \
+    X(BspPolyListCtor, "CcBspPolyList::CcBspPolyList")                                                            \
+    X(BspPolyListCopyCtor, "CcBspPolyList::CcBspPolyList(const&)")                                                \
+    X(BspPolyListDtor, "CcBspPolyList::~CcBspPolyList")                                                           \
+    X(BspPolyListAssign, "CcBspPolyList::operator=")                                                              \
+    X(BspPolyListCreateBspTree, "CcBspPolyList::CreateBspTree")
 
 namespace pux::cc::probe {
 
