@@ -1356,9 +1356,72 @@ files), `CcObject` constructor 1,444, `CcMesh::AddToWorld` 771, `CcMaterial::Add
 `CcWorld::CreateRoom` 14, `CcBlueprint::MakeInstance` 97, `CcMesh::AddVertex` 17,540, all at pc24
 (the game's precision).
 
+### Step 4.5: the render path, in seven parts
+
+305 exports outside `Gt*` remain. The split follows the static state, since every function
+that touches a pool has to move with it (writable globals found by grepping the decompiled
+functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
+
+| Pool (pointer) | Functions that touch it |
+|---|---|
+| clipping shapes, edges, vertices, points (0x1005923c-0x10059248) | `CcClippingShape` (`Finish`, `GetEdge`, `GetVertex`, dtor), `CcCS*`, `CcShapeBuilder` |
+| projector polygons, texture-layer polygons (0x10058088, 0x1005808c) | `CcObjPolygon::Render`, `CcProjectorPoly::AddToRenderer`, both classes' `new`/`delete` |
+| affecting lights and projectors (0x1005810c, 0x10058110) | `CcObject::AddAffectingLights` / `AddAffectingProjectors`, `CcRoom::InitializeForRendering`, `~CcRenderList`, both classes |
+| lens effects (0x10058090) | `CcCamera::Render`, `CcRoom::AddVisibleLights`, `CcLensEffect` |
+
+| Part | Classes | Exports |
+|---|---|---|
+| 4.5.1 | the clipping chain: `CcPolyProcess`, `CcPolyVertex`, `CcPolyVertexClipD`, `CcDistClip`, `CcClippingRect`, `CcScreenClip`, `CcClipWnd`, `CcPolyCounter`, `CcRectBuilder`; leftovers `CcCameraStat`, `CcCallback`, `PhPhysEntity::operator=` | 53 |
+| 4.5.2 | clipping shapes: `CcClippingShape`, `CcCSEdge`, `CcCSPoint`, `CcCSVertex`, `CcShapeBuilder` | 43 |
+| 4.5.3 | polygon paints: `CcPolyPaint`, `CcPolyPaintFlat`, `CcPolyPaintTri`, `CcPolyPaintTriF` | 30 |
+| 4.5.4 | render lists and polygons: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, `CcObjVertex`, `CcObjPolygon`, `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference`, the render functions of `CcObject` and `CcRoom` | 73 |
+| 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 41 |
+| 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 25 |
+| 4.5.7 | the camera: `CcCamera`, `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 40 |
+
+The chain ends in the device (`GtDevice` derives from `CcPolyProcess`): the tests put a
+recording fake at the end of each chain and compare what reaches it.
+
+### Step 4.5.1: the clipping chain (53 exports)
+
+`src/cc/clip.h`, `clip.cpp`; how the chain works is in
+[engine-scene.md](engine-scene.md#clipping). Both clippers share one split routine
+(`clip_split`): the original's two `ProcessPoly` make the same cuts and the same
+sub-triangles in the same order, only the plane tests differ. `GtVertex` (its constructor
+and `ClipFrom`) stays CcOrig.dll's until step 4.6. `CcCallback` moved here from `bsp.h`
+with its vftable (one pure slot, the message sink).
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcPolyVertex`, `CcPolyVertexClipD` | 6 | `Project`: rhw = near / z unless `z <= near` (then 1; NaN divides) |
+| `CcPolyProcess`, `CcScreenClip` | 9 | abstract bases (`_purecall` slots) |
+| `CcDistClip` | 7 | far (state 0, only with a next), near (1), project and pass on (2) |
+| `CcClippingRect` | 11 | x0, x1, y0, y1 (states 0-3), then next; `SetRect` builds the four side planes |
+| `CcClipWnd`, `CcPolyCounter`, `CcRectBuilder` | 13 | the builder `new`s its box and its rect |
+| `CcCameraStat`, `CcCallback`, `PhPhysEntity` | 7 | copies; `Callbackf` = `vsprintf` into 256 bytes, then slot 0 |
+
+Plain float copies (`CcClipWnd::operator=`, the box updates, the plane values written to
+cut corners) move the bits as the original does: the first run had `CcClipWnd::operator=`
+copy through `fld`/`fstp`, which quietened a signalling NaN (0x7f96… became 0x7fd6…).
+
+Test (`src/cc/test/clip.inc`): a camera, a window and triangles in the arena; the chain
+objects come from the constructors of the DLL under test (`CcDistClip → [CcClippingRect →
+[CcPolyCounter →]] sink`, or `→ CcRectBuilder`), with no discard, a pure one of the test's
+or a `CcClippingRect` as the discard process. The sink records each triangle with the
+fields the device reads (flags, screen position, z, rhw, colour; the rhw-scaled set and
+uv when their flags are set). Corners straddle the planes and window edges, lie on them,
+or are NaN or infinite. Two inputs are kept out because the original reads stack garbage
+there (see [Clipping](engine-scene.md#clipping)): corners of one triangle with different
+material flags, and stage-0 triangles that cross both the far and the near plane (the
+stale-corner bug). **All 53 functions are bit-identical at the three precisions**: in the
+full run, per precision, some 12,000 `CcDistClip` and 18,400 `CcClippingRect` cases (of
+20,000 each) reach the sink, with 28,000 and 32,000 triangles and 59,000 and 48,000 cut
+corners; the full regression (1,872 lines) stays exact. With them **673 of 1,125 exports
+are ours**.
+
 ## Next steps
 
-1. Step 4.5: the camera and the render path, then lights, projectors, sprites and lens flares.
+1. Step 4.5.2: clipping shapes; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

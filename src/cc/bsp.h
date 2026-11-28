@@ -8,15 +8,10 @@
 #pragma once
 
 #include "ccmath.h"
+#include "clip.h"  // CcCallback
 
 class CcObjPolygon;
 class CcPolygon;
-
-// The original's progress callback (CcOrig.dll).
-class CcCallback {
-public:
-    void __cdecl Callbackf(float progress, char* fmt, ...);
-};
 
 // One whole source triangle stored in a node, for ray tests (0x4c).
 class CcBspNodePoly {

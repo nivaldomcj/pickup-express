@@ -591,7 +591,11 @@
     X(CcWorldSmoothAll, "CcWorld::SmoothAll")                                                                     \
     X(CcWorldVertexPaint, "CcWorld::VertexPaint")                                                                 \
     X(CcRoomLoadScene, "CcRoom::LoadScene")                                                                       \
-    X(CcRoomSaveScene, "CcRoom::SaveScene")                                                                                                                                                                                                                                                                                                                                             
+    X(CcRoomSaveScene, "CcRoom::SaveScene")                                                                       \
+    X(CcPolyVertexProject, "CcPolyVertex::Project")                                                               \
+    X(CcDistClipProcessPoly, "CcDistClip::ProcessPoly")                                                           \
+    X(CcClippingRectSetRect, "CcClippingRect::SetRect")                                                           \
+    X(CcClippingRectProcessPoly, "CcClippingRect::ProcessPoly")
 
 namespace pux::cc::probe {
 

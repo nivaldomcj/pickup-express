@@ -258,6 +258,25 @@ in stack `CcPolyVertex`es, so clipped vertices never touch the mesh.
 | | | 4 | – | pass to `next` with state 0 | |
 | `GtDevice::ProcessPoly` | – | – | – | forwards `&v+0xc` (the `GtVertex`) ×3 to slot 20 `DrawTriangle` | 0x1003d320 |
 
+- Split order (both clippers, 0x100465c0 / 0x10046d60): the cuts are made out-corner first
+  into three stack vertices `p1` (edge v1-v2), `p2` (v2-v3), `p3` (v3-v1); the parts go
+  on as v1 out: `(p1, v2, v3)`, `(p1, v3, p3)`; v2 out: `(v1, p1, p2)`, `(v3, v1, p2)`;
+  v3 out: `(v2, p2, p3)`, `(v1, v2, p3)`; v1+v2 out: `(v3, p3, p2)`; v1+v3 out:
+  `(p1, v2, p2)`; v2+v3 out: `(v1, p1, p3)`.
+- **Stale corners (original bug).** `Project` (state 2) writes into the corners it gets and
+  marks them projected. When the far cut makes two triangles, the second shares corners the
+  first projected; if the near plane then cuts it between two projected corners,
+  `ClipFrom` marks the new corner projected too, state 2 skips `Project`, and the device
+  gets that corner's screen position, z and rhw from whatever the stack held. Only a
+  triangle that crosses both the far and the near plane can hit this. *(The visual effect
+  in the game was not checked.)*
+- `DistClip` state 2, after passing the triangle on, falls into the corner tests with
+  flags it never set (0x10046654 jumps to 0x100466b2): at most two more calls with state 3,
+  which only ask the filter again. Nothing comes of them. It also reads `next` without the
+  null check of state 0.
+- `ClipFrom` blends towards the other corner's fields whatever that corner's flags are, so
+  corners of one triangle must share their Gouraud, alpha and uv flags (they do: they come
+  from the material).
 - `CcObjPolygon::Render(cam, mode)` enters `DistClip` with state `mode != 0` (0x10017fe6):
   mode 1 (backdrop pass) **skips the far plane**.
 - The far "plane" is the plane `z_cam = far`, not a sphere. There are no frustum side
