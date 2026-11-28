@@ -3,6 +3,7 @@
 // phmesh_impl.h with 80-bit x87 values. Objects live on the msvcrt heap
 // (global operator new / delete), as the original's.
 #include "ph.h"
+#include "mesh.h"
 
 #include "phmesh_impl.h"
 #include "probe.h"

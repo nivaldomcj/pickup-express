@@ -1,5 +1,5 @@
 ; Original Cc.dll exports (renamed CcOrig.dll, next to ours) that our code calls
-; directly: functions of classes we haven't ported yet (src/cc/ph.cpp, srtnode.cpp, bsp.cpp, loaded.cpp)
+; directly: functions of classes we haven't ported yet (src/cc/ph.cpp, srtnode.cpp, bsp.cpp, loaded.cpp, mesh.cpp)
 LIBRARY CcOrig.dll
 EXPORTS
   ?GetPortalType@CcObjPolygon@@QAE?AW4CC_PORTALTYPE@@XZ
@@ -12,6 +12,8 @@ EXPORTS
   ?SetMesh@CcObject@@QAEHPAVCcMesh@@@Z
   ?AddToRoom@CcObject@@QAEPAV1@PAVCcRoom@@@Z
   ?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z
-  ??8CcMaterial@@QAE_NAAV0@@Z
-  ??1CcMaterial@@QAE@XZ
   ??_7CcSprite@@6B@ DATA
+  ?DetachFromMesh@CcObject@@IAEXXZ
+  ??_7CcPolyPaintFlat@@6B@ DATA
+  ??_7CcPolyPaintTri@@6B@ DATA
+  ??_7CcPolyPaintTriF@@6B@ DATA

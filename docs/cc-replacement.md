@@ -1131,9 +1131,49 @@ regression (1,278 lines) stays exact. With them **461 of 1,125 exports are ours*
 `Get*ByName` lookups for nulls, objects, rooms and blueprints; the loader that fills the
 scenes is still the original's (`CcRoom::LoadScene`, 4d5).
 
+### Step 4d3: materials, vertices, polygons and meshes (50 exports)
+
+`src/cc/mesh.h`, `mesh.cpp`.
+
+| Class | Size | Fields |
+|---|---|---|
+| `CcMaterial` | 0x60 | flag (u8, +0), +4, +8, +0xc, `CcLoadableEntity` (+0x10, a member: no vftable), next / previous in the world's list (+0x14 / +0x18, head at world + 0x60), world (+0x1c), `CcName` (+0x2c), seven colour floats (+0x34), +0x50 (1: smooth), +0x54, +0x58, +0x5c (0.9) |
+| `CcVertex` | 0x18 | x, y, z, next (+0xc), normal (+0x10, 3 floats, `operator new`), +0x14 (3 floats) |
+| `CcPolygon` | 0x20 | next, `CcMappingCoords*` (+4, three u/v pairs), vertex indices (+8, +0xc, +0x10), material (+0x14), paint object (+0x18, a `CcPolyPaint*`), index (+0x1c) |
+| `CcMesh` | 0x144 | a `CcNamedSrtNode`, a `CcLoadableEntity` base at +0x100 (MSVC puts the base with a vftable first), the objects using it (+0x104), build state (u8, +0x108), backdrop (+0x109), portal (+0x10a), vertex count (+0x10c), next vertex number (+0x110), radius (+0x114), polygon count (+0x118), polygon list (+0x11c), vertex list (+0x120), polygon / vertex tail or index array (+0x124 / +0x128), blueprint (+0x12c), vampire mode (+0x130), +0x134 (u8), LOD distances FLT_MIN / FLT_MAX (+0x138 / +0x13c), +0x140 (u8) |
+
+The `CcMesh` vftable (19 slots) matches the original's: slot 14 `SetVampireMode` and
+slot 18 `GetBlueprint` are overridden.
+
+| Function | Does |
+|---|---|
+| `AddVertex`, `AddPolygon` (and `AddToMesh`) | only in build state (else 0): a new node at the tail of the list takes the vertex's or polygon's fields; the source's pointers (normal, extra / mapping, paint) and indices are cleared. A vertex makes the radius grow to √((z² + y²) + x²) when larger (rounded when stored); `AddVertex` returns the next vertex number, `AddPolygon` the polygon count before it |
+| `SetBuildState(false)` | the tails become index arrays (`operator new`) of the vertices and polygons; nodes past the counts are deleted (and the walk then reads the deleted node's link, as the original does); then `RecalcVertexNormals` |
+| `RecalcVertexNormals` | deletes every vertex normal, updates the world transform (not used), then for each vertex sums the unit normals of the polygons using it whose material is smooth (+0x50 = 1 and flag set): face normal (b − a... from rounded and unrounded differences, `(z² + y²) + x²` normalised unless exactly 1), sums rounded per component; the sum is normalised with `(x² + y²) + z²` |
+| `CalcSphere` | the largest vertex distance: compared unrounded, kept rounded; returned in ST(0) as a float |
+| `Clone` | a new mesh with the transforms, name, flags, radius and LOD fields, then copies of the vertices (normal and extra data reallocated: extra first) and polygons (mapping copied; paint objects rebuilt by the type their slot 2 gives: flat 1, Gouraud 3, textured 4, anything else dropped), then out of build state. Not the record, the instances or the blueprint |
+| `AddToWorld(w)` | a new mesh takes this one's record pointer, node, name and geometry; **this one is reset**; the new one leaves build state and gets a blueprint in w |
+| `DestroyMembers` / destructor | detaches the instances (`CcObject::DetachFromMesh`, the original's), frees the index arrays outside build state but **clears only +0x124 (twice)**, deletes the polygon and vertex lists and the blueprint, destroys the name, resets |
+| `CcMaterial::AddToWorld(w)` | a copy (record pointer, links and world included) at the head of w's list unless it already has a world; this one is reset (its record pointer kept) |
+| `CcMaterial::operator==` | the colours, +0x50, +0x54, +0x58, +0x5c, +0xc, +8, +4 and the flag in that order; floats with `!=` (a NaN differs) |
+| `~CcMaterial` | out of the world's list, **the name destroyed twice**, the record deleted |
+
+Test (`src/cc/test/geometry.inc`): meshes from either DLL's constructor (mixed in our
+run), filled through the original's `AddVertex` / `AddPolygon` with 0-12 vertices (a
+half-unit grid or random floats, special values now and then, some with normal and extra
+data) and 0-16 triangles with the original's materials (smooth or not), mapping
+coordinates and test paint objects whose slot 2 answers types 0-7; two thirds leave build
+state through the original's `SetBuildState`, some get a blueprint. `Clone`, `CalcSphere`
+and the getters also run on the town's meshes (read only). Meshes with instances are not
+built (detaching needs the original's `CcObject`).
+
+**Result: all 49 functions bit-identical** at pc24, pc53 and pc64 on the first full run
+(2,000 cases per function and mode); the full regression (1,422 lines) stays exact. With
+them **510 of 1,125 exports are ours**; the loader that builds meshes is still the original's (4d5).
+
 ## Next steps
 
-1. Step 4d3: materials, polygons, vertices and meshes; see
+1. Step 4d4: `CcObject` and `CcCustomObject`; see
    [Step 4d](#step-4d-the-scene-graph-in-five-parts).
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.

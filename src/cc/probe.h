@@ -439,7 +439,55 @@
     X(LoadedSceneGetLightByReference, "CcLoadedScene::GetLightByReference")                                       \
     X(LoadedSceneGetBlueprintByName, "CcLoadedScene::GetBlueprintByName")                                         \
     X(LoadedSceneGetBlueprintByNamePrefix, "CcLoadedScene::GetBlueprintByName(name, prefix)")                     \
-    X(LoadedSceneGetBlueprintByReference, "CcLoadedScene::GetBlueprintByReference")
+    X(LoadedSceneGetBlueprintByReference, "CcLoadedScene::GetBlueprintByReference")                               \
+    X(MappingCoordsAssign, "CcMappingCoords::operator=")                                                          \
+    X(VertexCtor, "CcVertex::CcVertex")                                                                           \
+    X(VertexDtor, "CcVertex::~CcVertex")                                                                          \
+    X(VertexAssign, "CcVertex::operator=")                                                                        \
+    X(VertexAddToMesh, "CcVertex::AddToMesh")                                                                     \
+    X(PolygonCtor, "CcPolygon::CcPolygon")                                                                        \
+    X(PolygonDtor, "CcPolygon::~CcPolygon")                                                                       \
+    X(PolygonAssign, "CcPolygon::operator=")                                                                      \
+    X(PolygonResetMembers, "CcPolygon::ResetMembers")                                                             \
+    X(PolygonAddToMesh, "CcPolygon::AddToMesh")                                                                   \
+    X(PolygonSetMappingCoord, "CcPolygon::SetMappingCoord")                                                       \
+    X(PolygonSetMappingCoords, "CcPolygon::SetMappingCoords")                                                     \
+    X(PolygonGetMappingCoords, "CcPolygon::GetMappingCoords")                                                     \
+    X(MaterialCtor, "CcMaterial::CcMaterial")                                                                     \
+    X(MaterialDtor, "CcMaterial::~CcMaterial")                                                                    \
+    X(MaterialAssign, "CcMaterial::operator=")                                                                    \
+    X(MaterialEq, "CcMaterial::operator==")                                                                       \
+    X(MaterialResetMembers, "CcMaterial::ResetMembers")                                                           \
+    X(MaterialDeleteMembers, "CcMaterial::DeleteMembers")                                                         \
+    X(MaterialAddToWorld, "CcMaterial::AddToWorld")                                                               \
+    X(MaterialAttachToWorld, "CcMaterial::AttachToWorld")                                                         \
+    X(MeshCtorDefault, "CcMesh::CcMesh")                                                                          \
+    X(MeshCopyCtorScene, "CcMesh::CcMesh(const&)")                                                                \
+    X(MeshAssignScene, "CcMesh::operator=")                                                                       \
+    X(MeshDtorScene, "CcMesh::~CcMesh")                                                                           \
+    X(MeshResetMembers, "CcMesh::ResetMembers")                                                                   \
+    X(MeshDestroyMembers, "CcMesh::DestroyMembers")                                                               \
+    X(MeshGetBlueprint, "CcMesh::GetBlueprint")                                                                   \
+    X(MeshSetVampireMode, "CcMesh::SetVampireMode")                                                               \
+    X(MeshGetVampireMode, "CcMesh::GetVampireMode")                                                               \
+    X(MeshInvertNormals, "CcMesh::InvertNormals")                                                                 \
+    X(MeshSetPortal, "CcMesh::SetPortal")                                                                         \
+    X(MeshSetBackdrop, "CcMesh::SetBackdrop")                                                                     \
+    X(MeshGetType, "CcMesh::GetType")                                                                             \
+    X(MeshAddVertex, "CcMesh::AddVertex")                                                                         \
+    X(MeshAddPolygon, "CcMesh::AddPolygon")                                                                       \
+    X(MeshSetBuildState, "CcMesh::SetBuildState")                                                                 \
+    X(MeshCalcSphere, "CcMesh::CalcSphere")                                                                       \
+    X(MeshRecalcVertexNormals, "CcMesh::RecalcVertexNormals")                                                     \
+    X(MeshGetNbVertices, "CcMesh::GetNbVertices")                                                                 \
+    X(MeshGetNbPolygons, "CcMesh::GetNbPolygons")                                                                 \
+    X(MeshGetNextVertex, "CcMesh::GetNextVertex")                                                                 \
+    X(MeshGetVertex, "CcMesh::GetVertex")                                                                         \
+    X(MeshGetPolygon, "CcMesh::GetPolygon")                                                                       \
+    X(MeshGetRadius, "CcMesh::GetRadius")                                                                         \
+    X(MeshClone, "CcMesh::Clone")                                                                                 \
+    X(MeshAddToWorld, "CcMesh::AddToWorld")                                                                       \
+    X(MeshAttachToWorld, "CcMesh::AttachToWorld")
 
 namespace pux::cc::probe {
 

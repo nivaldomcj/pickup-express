@@ -459,11 +459,8 @@ public:
     int unknown_1c;    // +0x1c
 };
 
-// The two exported members of scene classes that build a PhMesh.
-class CcMesh {
-public:
-    PhMesh* CreatePhysMesh();  // 0 if +0x108 is set
-};
+// CcObject::CreatePhysMesh (CcMesh::CreatePhysMesh is declared in mesh.h).
+class CcMesh;
 class CcObject {
 public:
     PhMesh* CreatePhysMesh(bool follow);  // from the object's CcMesh (+0x118), 0 without one
