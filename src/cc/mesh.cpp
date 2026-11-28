@@ -15,9 +15,9 @@ inline void* operator new(size_t, void* p) noexcept { return p; }
 extern "C" {
 // CcOrig.dll's.
 void __thiscall cc_object_detach_from_mesh(CcObject* o) __asm__("?DetachFromMesh@CcObject@@IAEXXZ");
-extern void* const cc_paint_flat_vftable __asm__("__imp_??_7CcPolyPaintFlat@@6B@");
-extern void* const cc_paint_tri_vftable __asm__("__imp_??_7CcPolyPaintTri@@6B@");
-extern void* const cc_paint_trif_vftable __asm__("__imp_??_7CcPolyPaintTriF@@6B@");
+extern const void* const cc_paint_flat_vftable[] __asm__("??_7CcPolyPaintFlat@@6B@");  // polypaint.cpp
+extern const void* const cc_paint_tri_vftable[] __asm__("??_7CcPolyPaintTri@@6B@");
+extern const void* const cc_paint_trif_vftable[] __asm__("??_7CcPolyPaintTriF@@6B@");
 // Ours (protected).
 void* __thiscall cc_blueprint_mesh_ctor(void* self, CcMesh* m, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
 }

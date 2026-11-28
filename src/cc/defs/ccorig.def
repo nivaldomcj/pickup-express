@@ -8,9 +8,6 @@ EXPORTS
   ?GetCurrentRadius@CcObject@@QAEMXZ
   ?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z
   ??_7CcSprite@@6B@ DATA
-  ??_7CcPolyPaintFlat@@6B@ DATA
-  ??_7CcPolyPaintTri@@6B@ DATA
-  ??_7CcPolyPaintTriF@@6B@ DATA
   ??_7CcObjPolygon@@6B@ DATA
   ??1CcProjector@@QAE@XZ
   ??1CcLensFlare@@QAE@XZ
@@ -23,9 +20,6 @@ EXPORTS
   ?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z
   ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
   ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
-  ??0CcPolyPaintFlat@@QAE@AAVCcColorFlt@@@Z
-  ??0CcPolyPaintTri@@QAE@AAVCcColorFlt@@00@Z
-  ??0CcPolyPaintTriF@@QAE@AAVCcColorFlt@@00@Z
   ?GetName@GtTexture@@QAEPADXZ
   ?GetStarTexture@CcLensFlare@@QAEPAVGtTexture@@XZ
   ?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ

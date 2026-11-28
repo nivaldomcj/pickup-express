@@ -1375,6 +1375,8 @@ functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
 | 4.5.2 | clipping shapes: `CcClippingShape`, `CcCSEdge`, `CcCSPoint`, `CcCSVertex`, `CcShapeBuilder` | 43 |
 | 4.5.3 | polygon paints: `CcPolyPaint`, `CcPolyPaintFlat`, `CcPolyPaintTri`, `CcPolyPaintTriF` | 30 |
 | 4.5.4 | render lists and polygons: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, `CcObjVertex`, `CcObjPolygon`, `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference`, the render functions of `CcObject` and `CcRoom` | 73 |
+| 4.5.4.1 | polygons and decals: `CcObjVertex`, `CcObjPolygon` (`Render`, `RenderToShape`), `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference` (the projector and texture-layer polygon pools) | 46 |
+| 4.5.4.2 | the render list: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, the render functions of `CcObject` and `CcRoom` (the affecting-light and -projector pools) | 27 |
 | 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 41 |
 | 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 25 |
 | 4.5.7 | the camera: `CcCamera`, `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 40 |
@@ -1452,9 +1454,31 @@ camera-space position, which screen-space cuts leave unset (it now uses screen v
 a rectangle or a shape and camera-space ones behind `CcDistClip`). **All 43 functions are
 bit-identical at the three precisions.** With them **716 of 1,125 exports are ours**.
 
+### Step 4.5.3: polygon paints (30 exports)
+
+`src/cc/polypaint.h`, `polypaint.cpp`: the baked corner colours of `.ccf` chunk `0xF090`
+(layouts in [engine-scene.md](engine-scene.md)). `CcPolyPaint` is abstract (three
+`_purecall` slots: `PaintPoly`, `PaintPolyA`, `GetPaintType`); `CcPolyPaintFlat` (8 bytes,
+type 1) and `CcPolyPaintTri` (0x10, type 3) keep b, g, r, a bytes, `CcPolyPaintTriF` (0x34,
+type 4) r, g, b, a floats. From float colours the bytes are `_ftol(c × 255)` (truncated;
+alpha 0 from a `CcColorFlt`, alpha first from a `CcColorFltA`); back to floats a byte is
+`byte × (float)(1/255)` rounded to float. `PaintPoly` writes r, g, b of the three device
+vertices, `PaintPolyA` alpha too; the float paint copies its floats as integers.
+
+`LoadScene` now builds our paints (its constructor calls bind to ours) and `CcMesh::Clone`
+gives its copies our vftables; the geometry and scene-file tests tokenise the paint
+vftables.
+
+Test (`src/cc/test/polypaint.inc`): colours as bytes and as floats (in and around [0, 1],
+on byte steps, NaN, infinities, huge values that `_ftol` turns into 0x80000000), paints and
+device vertices in the arena; one function per case, the arena and the result compared.
+**All 30 functions are bit-identical at the three precisions**; the full regression (2,073
+lines, the 316 scene loads included) stays exact. With them **746 of 1,125
+exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.3: polygon paints; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.4: render lists and polygons; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

@@ -81,9 +81,11 @@ static const struct {
 #undef GEO_DEF
 };
 static const void* g_fn[2][GEO_COUNT];
-static u32 g_vft[2][4];  // CcMesh, CcBlueprint, CcSrtNode, CcNamedSrtNode
-static const char* const kGeoVft[4] = {"??_7CcMesh@@6B@", "??_7CcBlueprint@@6B@", "??_7CcSrtNode@@6B@",
-                                       "??_7CcNamedSrtNode@@6B@"};
+static const int kGeoVfts = 7;
+static u32 g_vft[2][kGeoVfts];  // CcMesh, CcBlueprint, CcSrtNode, CcNamedSrtNode, the paints (Clone's copies)
+static const char* const kGeoVft[kGeoVfts] = {"??_7CcMesh@@6B@",          "??_7CcBlueprint@@6B@",   "??_7CcSrtNode@@6B@",
+                                              "??_7CcNamedSrtNode@@6B@",  "??_7CcPolyPaintFlat@@6B@", "??_7CcPolyPaintTri@@6B@",
+                                              "??_7CcPolyPaintTriF@@6B@"};
 static const void* g_bp_mesh_ctor;  // the original's CcBlueprint(CcMesh*, CcWorld*)
 
 // Paint objects: slot 2 gives the type (the original's Clone rebuilds them).
@@ -296,7 +298,7 @@ static int geo_run(int v, const void* fn, int op, u32* out, unsigned short cw) {
     for (u32 i = 0; i < g_arena_used / 4; ++i) {
         u32 x = w[i];
         for (int d = 0; d < 2; ++d)
-            for (int c = 0; c < 4; ++c)
+            for (int c = 0; c < kGeoVfts; ++c)
                 if (x == g_vft[d][c]) x = 0x7ff7c000u + (u32)c;
         out[k++] = x;
     }
@@ -323,7 +325,7 @@ static int run_geometry(void* orig, void* ours, unsigned short cw, int iteration
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d)
-        for (int c = 0; c < 4; ++c) g_vft[d][c] = (u32)GetProcAddress(d ? ours : orig, kGeoVft[c]);
+        for (int c = 0; c < kGeoVfts; ++c) g_vft[d][c] = (u32)GetProcAddress(d ? ours : orig, kGeoVft[c]);
     g_bp_mesh_ctor = GetProcAddress(orig, "??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
     {
         int (FakePaint::*f)() = &FakePaint::type;
