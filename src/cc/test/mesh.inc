@@ -15,11 +15,14 @@ extern "C" __declspec(dllimport) int __stdcall VirtualProtect(void*, size_t, u32
 
 // ---- the arena ---------------------------------------------------------------
 
-static const u32 kArenaSize = 4u << 20;
-alignas(16) static unsigned char g_arena[kArenaSize];
+static const u32 kArenaSize = 4u << 20;  // the default arena (loadtest.inc switches to a big one)
+alignas(16) static unsigned char g_arena_small[kArenaSize];
+static unsigned char* g_arena = g_arena_small;
+static u32 g_arena_cap = kArenaSize;
 static u32 g_arena_used;
 static bool g_arena_on;
-static u32 g_dels[8192];
+static const int kMaxDels = 1 << 20;
+static u32 g_dels[kMaxDels];
 static int g_ndel;
 static void*(__cdecl* g_heap_new)(unsigned);
 static void(__cdecl* g_heap_delete)(void*);
@@ -28,7 +31,7 @@ static void(__cdecl* g_heap_free)(void*);
 
 static void* arena_alloc(unsigned n) {
     n = (n + 7) & ~7u;
-    if (g_arena_used + n > kArenaSize) {
+    if (g_arena_used + n > g_arena_cap) {
         printf("\narena full\n");
         exit(3);
     }
@@ -39,8 +42,8 @@ static void* arena_alloc(unsigned n) {
 static void* __cdecl hook_new(unsigned n) { return g_arena_on ? arena_alloc(n) : g_heap_new(n); }
 static void __cdecl hook_delete(void* p) {
     const u32 off = (u32)((unsigned char*)p - g_arena);
-    if (off < kArenaSize) {
-        if (g_ndel < 8192) g_dels[g_ndel++] = off;
+    if (off < g_arena_cap) {
+        if (g_ndel < kMaxDels) g_dels[g_ndel++] = off;
         return;
     }
     if (p) g_heap_delete(p);
@@ -95,7 +98,7 @@ static bool hook_heap(void* orig, void* ours) {
             VirtualProtect(slot[d][k], 4, old, &old);
         }
     }
-    memset(g_arena, 0xcd, kArenaSize);
+    memset(g_arena, 0xcd, g_arena_cap);
     done = true;
     return true;
 }

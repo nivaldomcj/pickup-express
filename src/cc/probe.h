@@ -589,7 +589,9 @@
     X(CcRoomListVertices, "CcRoom::ListVertices")                                                                 \
     X(CcRoomClearPaint, "CcRoom::ClearPaint")                                                                     \
     X(CcWorldSmoothAll, "CcWorld::SmoothAll")                                                                     \
-    X(CcWorldVertexPaint, "CcWorld::VertexPaint")                                                                                                                                                                                               
+    X(CcWorldVertexPaint, "CcWorld::VertexPaint")                                                                 \
+    X(CcRoomLoadScene, "CcRoom::LoadScene")                                                                       \
+    X(CcRoomSaveScene, "CcRoom::SaveScene")                                                                                                                                                                                                                                                                                                                                             
 
 namespace pux::cc::probe {
 

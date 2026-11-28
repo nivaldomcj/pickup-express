@@ -16,3 +16,17 @@ EXPORTS
   ??1CcProjector@@QAE@XZ
   ??1CcLensFlare@@QAE@XZ
   ?PaintRoom@CcLight@@QAEXPAVCcRoom@@_N@Z
+  ??0CcLight@@QAE@XZ
+  ??1CcLight@@UAE@XZ
+  ?AddToRoom@CcLight@@QAEPAV1@PAVCcRoom@@@Z
+  ?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z
+  ?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z
+  ?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z
+  ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
+  ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
+  ??0CcPolyPaintFlat@@QAE@AAVCcColorFlt@@@Z
+  ??0CcPolyPaintTri@@QAE@AAVCcColorFlt@@00@Z
+  ??0CcPolyPaintTriF@@QAE@AAVCcColorFlt@@00@Z
+  ?GetName@GtTexture@@QAEPADXZ
+  ?GetStarTexture@CcLensFlare@@QAEPAVGtTexture@@XZ
+  ?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ

@@ -7,3 +7,7 @@ EXPORTS
   SetErrorMode@4
   SetUnhandledExceptionFilter@4
   VirtualProtect@16
+  VirtualAlloc@16
+  FindFirstFileA@8
+  FindNextFileA@8
+  FindClose@4

@@ -1372,7 +1372,8 @@ mesh type, `CcObject::Link` 0x10015e40); u32 parent; **u8 → +0x165 visible**; 
 `SetPortalType` (+0x130); u32 → `SetPortalRoom` (+0x12c); SRT written straight into +0x94
 (translation), +0xcc (scale), +0xa0 (rotation, helper 0x10024b00); then `0x4101` → dynamic BSP
 list +0x144, **`0xF0B0` → +0x166 static**, **`0xF0B1` → +0x167 collidable**. Load flag 0x8000:
-objects left non-static get a virtual `CreateDynamicBsp(true)` call.
+objects left non-static get a virtual `CreateDynamicBsp(true)` call on their **mesh** (see the
+load flags above: it only recurses into the mesh's children).
 
 On the disc the instance flag always equals the mesh's `0xF0B2` byte: 6,056 objects visible,
 **619 objects (2,884 triangles) hidden**: fences `staket01/02/41`, railings `räcke01`, race
@@ -1625,7 +1626,7 @@ copied but never set): see "Sprites".
 | `0xF0B2` | mesh +0x140 | default visible |
 | `0x4100` u8 flag | object +0x165 | **visible** |
 | `0xF0B0` / `0xF0B1` | object +0x166 / +0x167 | static / collidable |
-| load flag 0x8000 | – | non-static objects get `CreateDynamicBsp(true)` |
+| load flag 0x8000 | – | non-static objects' meshes get `CreateDynamicBsp(true)` (no tree for the object) |
 
 ### What the port needs
 

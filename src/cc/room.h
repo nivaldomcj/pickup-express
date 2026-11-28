@@ -21,6 +21,7 @@ class CcNull;
 class CcObject;
 class CcMaterial;
 class CcName;
+class GtTextureGroup;
 
 // A vertex of the world's smoothing lists (0x20): general (world + 0x70)
 // or temporary (world + 0x74).
@@ -74,6 +75,10 @@ public:
     void Freeze();
     void ListVertices(CcWorld* w);  // paint.cpp
     void ClearPaint();              // paint.cpp
+    // loadscene.cpp: the scene file at path (the textures through group),
+    // its rooms and instances into this room's world. Flags in the docs.
+    CcLoadedScene* LoadScene(char* path, GtTextureGroup* group, int flags, CcCallback* cb);
+    int SaveScene(char* path, int unused);  // savescene.cpp; returns 1
 
 protected:
     friend class CcWorld;

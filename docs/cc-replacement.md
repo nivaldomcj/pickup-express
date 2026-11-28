@@ -1045,7 +1045,7 @@ pools and lists with the render path and move with it in step 4.5; so do `CcObjP
 | 4.4.5 | `CcRoom`, `CcWorld`, with `LoadScene` and the vertex smoothing (without the render functions) | about 65 |
 | 4.4.5.1 | room and world structure, lists and lookups, BSP creation, `Freeze`, `TracePortals`, `ClearPosFromPortals`, `CreateBox` | |
 | 4.4.5.2 | vertex smoothing and painting: `SmoothAll`, `ListVertices`, `CcListVertex`, `VertexPaint`, `ClearPaint` | |
-| 4.4.5.3 | `LoadScene` and `SaveScene`, then the in-game run | |
+| 4.4.5.3 | `LoadScene` and `SaveScene`, then the in-game run | 2 |
 
 `Pickup.exe` creates the world and the rooms itself (`CcWorld`, `CcRoom(CcWorld*)`,
 `LoadScene`), so after 4.4.5 the whole scene is built by our code.
@@ -1301,10 +1301,55 @@ other paint types). **All 5 functions bit-identical** at pc24, pc53 and pc64 on 
 run; the full regression (1,734 lines) stays exact. With them **618 of 1,125 exports are
 ours**.
 
+### Step 4.4.5.3: the scene loader and writer (2 exports)
+
+`src/cc/loadscene.cpp` (`CcRoom::LoadScene`, 0x10021d20, about 1,700 decompiled lines, and its
+helpers 0x10024b00 rotation, 0x10024ed0 / 0x10024fe0 BSP nodes and node polygons, 0x10024a00
+fix-up list), `src/cc/savescene.cpp` (`CcRoom::SaveScene`, 0x10020760, and its helpers). The
+chunk format is in [engine-scene.md](engine-scene.md); the lights, lens flares, polygon paints
+and textures the loader creates are still the original's classes (`CcLight` ctor, dtor,
+`AddToRoom`, `MakeBlueprint`, `SetLightMap`; `CcLensFlare::Create`; `CcPolyPaint*` ctors;
+`GtTextureGroup::LoadTexture`, which takes the texture name as a printf format).
+
+Loader details worth knowing:
+
+| Part | Does |
+|---|---|
+| sections | `0x3000` blueprints (meshes `0x3100`, nulls `0x4200`, lights `0x4300`), `0x1000` rooms (the world's part first, then the rooms, found by name or created, each with static `0x1200` and portal `0x1201` trees), `0x2000` materials, `0x4000` instances (objects, nulls, lights); anything else is skipped |
+| flags | `0x40` no blueprints or objects; `0x20` no rooms; `0x80` no plain meshes, `0x100` no portal meshes, `0x200` no backdrop meshes; `0x2400` no objects, `0x3000` no nulls, `0x2800` no lights; `0x4000` the world takes the file's world name; `0x8000` the meshes of non-static objects get `CreateDynamicBsp(true)` (on the **mesh**, through its vftable: the base class's, which only recurses); `8` `OptimizeMaterials` at the end |
+| fix-ups | two global lists: parents by reference (per section: blueprint nodes, then instances; `SetParent`, and the parent's +0xf0 cleared), freed last node first; node polygons' object polygons by (object reference, polygon index), resolved after the last section |
+| temporaries | one stack `CcMesh`, `CcPolygon` and `CcVertex` per mesh blueprint (a vertex without a position chunk keeps the previous one's), one `CcMaterial`, `CcObject`, `CcNull`, `CcLight` and room `CcName` per entity, and the paint colours for the whole call. The objects added to the world are copies of them, **fields they never set included** (padding after a material's flag byte, a mesh's transform caches): our port keeps all of them in one function-wide struct so that, as in the original, each starts with whatever the stack held and nothing else shares its storage |
+| objects | the instance name is replaced by the mesh's (`SetMesh` copies it); a `0x4101` chunk adds dynamic trees and moves the object out of and back into its room (`SetRoom` through the vftable) to link it on the room's dynamic-BSP list |
+| progress | `F(pos × 100 / size)` of the stream for each entity ("Processing Blueprints, Mesh: %s", ...); "Loading %s" at 0, "Post Processing BSP-Tree" and "Done" at 100 |
+
+The rotation reader (0x10024b00) shows a third `CloseChunk` in the matrix branch in the
+decompiler; the code has two (a tail jump).
+
+The writer saves the world (with every room) or one room: rooms and trees, the world's
+materials, blueprints and instances, with references written as the objects' addresses. The
+original's quirks are kept: a textured paint (type 4) is written with type 3; a mesh blueprint
+with instances is written only when its **first** instance is in the room being saved (or in
+one of the world's rooms when saving the world). `Pickup.exe` does not call it.
+
+Test (`src/cc/test/loadtest.inc`): every `.ccf` under the game folder (60 files, found at run
+time: General, Packages, Towns, Vehicles) is loaded by both DLLs into a fresh world in a 448 MB
+arena (`malloc`, `calloc` and `realloc` go to the arena too, for the texture code), with six
+flag sets for files under 1 MB and two for the towns, and the arenas, the deletes, the result
+and the callback's messages are compared word by word (vftables as tokens). Then the world and
+its first room are saved by both DLLs and the files compared byte for byte.
+
+The first run differed in every file: the padding of the stack material and the transform
+caches of the stack mesh, copied into the world's objects, were the painted stack bytes in the
+original and zeros in ours, because our compiler had overlapped the temporaries' stack slots
+(the frame was 0x2a0 bytes). With the temporaries in one struct (and the test painting 33 KB of
+stack), **all 316 loads and all 71 saves are bit-identical**; the full regression (1,734 lines)
+stays exact. With them **620 of 1,125 exports
+are ours**, and the whole scene graph is built by our code.
+
 ## Next steps
 
-1. Step 4.4.5.3: `CcRoom::LoadScene` and `SaveScene`, then the in-game run; see
-   [Step 4.4](#step-44-the-scene-graph-in-five-parts).
+1. The in-game run with the whole scene graph ours (towns loaded by our `LoadScene`).
+2. Step 4.5: the camera and the render path, then lights, projectors, sprites and lens flares.
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

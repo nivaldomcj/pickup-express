@@ -16,8 +16,8 @@ static void* __cdecl hook_strdup(const char* s) {
 }
 static void __cdecl hook_free(void* p) {
     const u32 off = (u32)((unsigned char*)p - g_arena);
-    if (off < kArenaSize) {
-        if (g_ndel < 8192) g_dels[g_ndel++] = off | 0x80000000u;  // free, not delete
+    if (off < g_arena_cap) {
+        if (g_ndel < kMaxDels) g_dels[g_ndel++] = off | 0x80000000u;  // free, not delete
         return;
     }
     if (p) g_heap_free(p);
