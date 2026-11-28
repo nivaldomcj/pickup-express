@@ -72,6 +72,7 @@ public:
 
 // CcObject (0x16c).
 class CcObject : public CcLoadableEntity, public CcNamedSrtNode {
+    friend class CcCamera;
 public:
     CcObject();
     CcObject(const CcObject& b);

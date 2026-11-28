@@ -56,6 +56,7 @@ public:
 // (CcLoadableEntity at +0x20), the next and previous rooms of its world, the
 // lights and projectors, and the static and portal BSPs.
 class CcRoom : public CcObjectContainer, public CcLoadableEntity {
+    friend class CcCamera;
 public:
     CcRoom(CcWorld* w);  // at the head of w's rooms, with w's next id
     CcRoom(const CcRoom& b);

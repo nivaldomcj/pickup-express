@@ -1767,9 +1767,72 @@ next slot, the deletes, the records, the result. In 2,000 cases each, the flares
 regression (2,547 lines, the 316 scene loads and 71 saves included) stays exact and exits
 with 0. With them **909 of 1,125 exports are ours**.
 
+### Step 4.5.7.2: the camera (25 exports)
+
+`src/cc/camera.h`, `camera.cpp`: `CcCamera`, a `CcSrtNode` of 0x9e4 bytes whose
+`+0xf8…+0x967` are the `CcCameraData` the sort objects get; what it does is in
+[engine-scene.md](engine-scene.md#per-frame-flow). With it, every export outside `Gt*` is
+ours.
+
+| Group | Exports | Notes |
+|---|---|---|
+| construction | 5 | the vftable (`CcSrtNode`'s 18 slots, only the destructor its own), constructors, destructor (`operator delete` of both clips), `operator=` |
+| settings | 10 | `Reset`, `SetRoom` = `SetWorld` (only a room of a world), `SetClippingDist`, `SetFov`, `SetCentre`, `SetWindow`, `SetAmbient`, `PointAt`, `SetPosAndTracePortals` (a `PhLine` through the portals), `GetCameraData` |
+| points and lines | 4 | `ScalePoint`, `ClipLineToRect`, `RenderLine`, `RenderPointMB` |
+| temporary sprites | 2 | both `CreateTempSprite` overloads (the halving recursion) |
+| rendering | 4 | `Render`, `RenderRoom` (backdrops, portals and mirrors, the opaque batches, the sorted pass), `RenderLayerPolys` |
+
+Details the port keeps:
+
+- `RenderRoom` inlines a node's camera relation, the custom-object pass and
+  `CcLinkSort::PostSort`; ours calls `GetNodeRelation`, `AddVisibleCusObjectsToRenderList`
+  and `PostSort`, which do the same. The mirror reflection rounds where the original
+  stores (each row's `k·n` products, the position's offset from the plane).
+- `Render`'s far corner takes both offsets from the centre's x, as the original
+  (engine-scene.md).
+- The setters copy their floats as integers: a signalling NaN given to `SetCentre` stays
+  signalling (a first version stored it through the x87 and quietened it).
+- `GetCameraData` keeps the original's test for a null `this` (read through a volatile, so
+  that the compiler cannot assume `this` is never null).
+- Our `Cc.dll` has a probe in the mirror branch (`CcCamera::RenderRoom (a mirror)`) to
+  show that the test reaches it.
+
+Test (`src/cc/test/camera.inc`; `RenderLayerPolys` in `objpoly.inc`, with that test's pooled
+layer and projector polygons):
+
+- **Arena:** cameras made by the original's constructor, given random node, projection,
+  window and SRT blocks, and a recording device (slots 0, 15, 16, 17 and 19; a material
+  on the stack is logged by its contents). For the temporary sprites, render lists, rooms
+  and splines, with the sizes kept above a 40th of the step and the camera at modest
+  coordinates. The original recurses without end when the size reaches 0, the distance is
+  quantised away (a huge camera position), or (the spline overload) for any NaN.
+- **Scene** (the town of line.inc): `SetPosAndTracePortals` between points of the rooms;
+  `Render` and `RenderRoom` from a camera in a room, looking anywhere. RenderRoom first runs
+  a frame through the original's `Render`, at the precision of the call, on a scene cleared
+  as below. Two harness faults showed up as differences before that. With the frame at
+  pc53, the pc24 runs differed in the portals' screen boxes (inferred: a cache in the
+  shared scene, left at one precision by the first run and read by the second). Without the
+  clearing, the second run's frame met material stamps left by the first, skipped those
+  batches, and the camera's polygon counter (`+0x968`) differed in 1 to 2 cases of 500; the
+  device records were the same. The
+  town has neither lens flares nor mirrors, so for these tests one lens flare goes on half
+  of the lights, a third of the portals with a target room become mirrors, and both are
+  undone afterwards. Before each run the nodes' relation hashes and the material and
+  texture stamps are cleared. RenderRoom's lens effects go back to the running DLL's pool.
+- **Compared:** the arena (vftables as tokens, words pointing into the thread's stack as
+  one token), the deletes, the result, the device record (its first 2,048 words, its
+  length and a hash of all of it) and a hash of the scene's nodes, lights and materials.
+
+In the full run (per precision): 20,000 cases for most functions, about 46,500 sprites by
+the straight overload and 44,000 by the spline one, about 1,800 portals crossed, and 500 frames each
+of `Render` (about 330,000 device triangles) and `RenderRoom` (about 570,000); the mirror
+branch ran about 1,300 times. **All 25 exports are bit-identical at the three precisions**;
+the full regression (2,619 lines, the 316 scene loads and 71 saves included) is exact and
+exits with 0. With them **934 of 1,125 exports are ours: every export outside `Gt*`**.
+
 ## Next steps
 
-1. Step 4.5.7.2: the camera (`CcCamera`), then the game run (4.5.7.3); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.7.3: the game run with the camera ours; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

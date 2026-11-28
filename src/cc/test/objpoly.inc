@@ -72,7 +72,8 @@ using clip_test::g_cc;
     X(TL_ADDREF, "CcTexLayer::AddReference", "?AddReference@CcTexLayer@@QAEXXZ")                                        \
     X(TR_CTOR, "CcTexLayerReference::CcTexLayerReference", "??0CcTexLayerReference@@QAE@XZ")                            \
     X(TR_DTOR, "CcTexLayerReference::~CcTexLayerReference", "??1CcTexLayerReference@@QAE@XZ")                           \
-    X(TR_ASSIGN, "CcTexLayerReference::operator=", "??4CcTexLayerReference@@QAEAAV0@ABV0@@Z")
+    X(TR_ASSIGN, "CcTexLayerReference::operator=", "??4CcTexLayerReference@@QAEAAV0@ABV0@@Z")                           \
+    X(C_LAYERS, "CcCamera::RenderLayerPolys", "?RenderLayerPolys@CcCamera@@IAEXAAVCcRenderList@@@Z")
 enum ObjPolyOpId {
 #define OBJPOLY_ID(id, label, name) id,
     OBJPOLY_OPS(OBJPOLY_ID)
@@ -568,6 +569,50 @@ static int objpoly_run(int v, int op, u32* out, unsigned short cw) {
         self = p, a[0] = (u32)cam, na = 1;
         break;
     }
+    case C_LAYERS: {  // step 4.5.7.2: the list's layer polygons, the room's and world's projectors' polygons
+        CcCamera* const cam = new_camera();
+        u32* const list = fresh(0x28);
+        u32* head = nullptr;
+        for (int n = (int)(rnd() % 4); n > 0; --n) {
+            u32* const p = pooled(true);
+            const u32* const src = new_poly(0x68, true);
+            memcpy(p + 2, src + 2, 0x68 - 8);
+            p[0x54 / 4] = (u32)fresh(4);
+            p[1] = (u32)head;
+            head = p;
+        }
+        list[8] = (u32)head;
+        u32* const world = fresh(0x80);
+        u32* const room = rnd() % 3 ? fresh(0x60) : world;
+        room[0x2c / 4] = world[0x2c / 4] = (u32)world;
+        u32* const rooms[2] = {room, world};
+        for (int ri = 0; ri < 2; ++ri) {
+            u32* const r = rooms[ri];
+            if (ri == 1 && room == world) break;
+            u32* prs = nullptr;
+            for (int n = (int)(rnd() % 4); n > 0; --n) {
+                u32* const pr = fresh(0xd0);
+                u32* polys = nullptr;
+                for (int m = (int)(rnd() % 4); m > 0; --m) {
+                    u32* const p = pooled(false);
+                    const u32* const src = new_poly(0x54, false);
+                    memcpy(p + 2, src + 2, 0x54 - 8);
+                    p[1] = (u32)polys;
+                    polys = p;
+                }
+                pr[0x4c / 4] = (u32)polys;
+                u32* const mat = fresh(0x48);
+                for (int k = 0; k < 3; ++k) ((float*)mat)[0x38 / 4 + k] = fs(0, 1.2, 60);
+                pr[0x68 / 4] = (u32)mat;
+                pr[0] = (u32)prs;
+                prs = pr;
+            }
+            r[0x34 / 4] = (u32)prs;
+        }
+        ((u32*)cam)[0xf4 / 4] = (u32)room;
+        self = cam, a[0] = (u32)list, na = 1;
+        break;
+    }
     case TL_CTOR: {
         u32* p = fresh(0x1c);
         p[6] = (rnd() & 1) ? (u32)fresh(0x48) : 0;
@@ -676,7 +721,7 @@ static int run_objpolys(void* orig, void* ours, unsigned short cw, int iteration
         int shown = 0;
         for (u32& c : g_cov) c = 0;
         const bool big = op == OV_OOW || op == OP_RENDER || op == OP_POSTSORT || op == OP_SHAPE || op == PP_CLIPPOLY ||
-                         op == PP_CLIPLINE || op == PP_RENDER || op == TP_RENDER;
+                         op == PP_CLIPLINE || op == PP_RENDER || op == TP_RENDER || op == C_LAYERS;
         const int n = big ? iterations : iterations / 10;
         for (int it = 0; it < n; ++it) {
             static u32 wa[1 << 17], wb[1 << 17];

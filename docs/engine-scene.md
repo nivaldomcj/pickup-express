@@ -129,8 +129,8 @@ lives on its stack (one per recursion level):
       box into a new `CcClippingRect` (`rb+0x10`).
    4. Visibility test: two triangles covering the whole camera window are sent through
       the new rect into a `CcPolyCounter`. If at least one survives and the portal has a
-      target room, recurse (if the count is 0 the code reads an uninitialised stack slot,
-      0x1001a6a1, probably 0 in practice).
+      target room, recurse. (The fallback read at 0x1001a6a1, when the count is 0, is of a
+      slot set to 0 for each portal at 0x1001a515, so the test is just `count > 0`.)
    5. Save the camera matrix/position (14 dwords at `+0x58`) and flags; `+0x91d = 1`.
       - **Type 1 = mirror** (inferred from the maths): plane normal `n` = the portal's
         local Z axis (`obj+0x38..0x40`), normalised, taken to world space; each camera
@@ -200,11 +200,13 @@ fovDeg   = clamp(+0x930, 1, 175)                 // SetFov: HORIZONTAL fov in de
 W        = x1 - x0                                // window width (+0x918)
 focal    = (W/2) / tan(fovDeg * pi/360)           // +0x900 (constant 0.008726646 = pi/360)
 k        = focal / near                           // +0x908
-farCorner = (far/focal) * sqrt(max|x-cx|^2 + max|y-cy|^2 + focal^2)   // +0x8fc
+farCorner = (far/focal) * sqrt(focal^2 + max|y-cx|^2 + max|x-cx|^2)   // +0x8fc
 ```
 
 The same `focal` is used for y (square pixels), so vertical fov =
-`2·atan((y1−y0)/2 / focal)`.
+`2·atan((y1−y0)/2 / focal)`. The far corner's y offsets are taken from the centre's **x**
+too (`y0 − cx`, `y1 − cx`: 0x10019749, 0x1001977a both `fsub [+0x934]`), a slip of the
+original that only changes the radius `ClearPosFromPortals` gets.
 
 **`CcPolyVertex::Project`** (0x1000d700), per vertex after near/far clipping:
 
@@ -399,6 +401,46 @@ Sizes from `operator new` at construction sites unless stated.
 | +0x970 / +0x9a8 | 14 dwords each | previous / current world rotation+scale+pos | `Render`, `RenderPointMB` |
 | +0x9e0 | u8 | LOD ranges enabled (ctor and game set 1) | 0x1001b74c, `Pickup.exe` 0x412b51 |
 
+The constructor (0x10018220) leaves most of it unset: it sets the node part (rotation mode
+1, the axis angles 0), no room or device, near 1, far 100, fov 90, centre (0.5, 0.5),
+window (0, 0, 1, 1), batch stamp 0, ambient (1, 1, 1), `+0x91f = 1`, `+0x9e0 = 1`, the
+three flags at `+0x96c` clear, and `new`s the window clip and the chain head (both are
+plain `operator delete`d by the destructor; the copies share them). `+0xfc…+0x91b`,
+`+0x958`, `+0x968` and the two SRT blocks keep what the memory held. Layout as code:
+`src/cc/camera.h` (step 4.5.7.2).
+
+**Other `CcCamera` functions** (step 4.5.7.2, all bit-exact in our port):
+
+- `RenderLine(a, b, ca, cb, project, transform)` (0x100187b0): copies of `a` and `b`,
+  taken to camera space by this frame's SRT (`+0x9a8`) if `transform`; if `project`,
+  dropped when both are before near or both beyond far, cut at near then far (each end in
+  turn), and projected (`rhw = near/z` written into z, `sx`, `sy` as `Project`);
+  then `ClipLineToRect`. Two `GtVertex` get `sx`, `sy`, `rhw` and the colours (ARGB bytes
+  × 1/255); `Begin` gets a material on the stack (byte `+0` = 1, three dwords 0, the pad
+  bytes unset) with z mode 2 and primitive 2, then device slot 19 (a line) and `End`.
+- `ClipLineToRect(a, b)` (0x10018de0): the window's x0, x1, y0, y1 in turn; 0 when both
+  ends are beyond one side, else the outside end is moved onto the side (x and z too).
+  The four sides round differently (the x sides keep `dx` and `t` rounded, the y sides
+  unrounded, the last case goes through the `CcCoord3d` operators).
+- `RenderPointMB(p, colour)` (0x10018600): only once a frame has been rendered
+  (`+0x96e`). `p` relative to this frame's position and the previous frame's, each by its
+  own rotation transposed, unscaled (so in the camera's local axes, not camera space as
+  `ScalePoint` makes it); `RenderLine(now, before, colour | 0xff000000, colour & 0xffffff,
+  project, no transform)`.
+- `ScalePoint(p, rhw*)` (0x100192d0): `p` into camera space in place; 0 when `z < near`
+  or `z > far`; else the screen position in `p.x`, `p.y` and `near/z` in `*rhw` (if given).
+- `PointAt(p, roll)` (0x10018590): in axis-angle mode (`+0x90 == 1`) only: pitch =
+  `atan2(dy, |(dx, dz)|)`, yaw = `atan2(dx, dz)` from the local position, roll as given.
+- `CreateTempSprite(list, room, template, p, d, colour, dcolour, size, dsize)`
+  (0x10019a40): halves `d`, `dcolour` and `dsize`; one `CcTempSprite` at `p + d` (half
+  size `size + dsize`, colour `colour + dcolour`); then, while `size` is below the distance
+  of `p` from the sight line to the new sprite, the same for both halves (the second from
+  `p + d` with the new size and colour). A size reaching about 0 never stops it.
+- The spline overload (0x10019e50) does the same along `CcSplineData::GetPos(t0 + dt/2)`
+  (`dt` halved), returning false when it stops; its last argument is not read. It goes on
+  while `size² > dist²` is **not** true, so a NaN anywhere recurses without end.
+- `GetCameraData` (0x1001aff0) returns `this + 0xf8`, or 0 for a null `this`.
+
 **`CcCameraData`** (0x870, at camera `+0xf8`): camera offsets `+0xf8…+0x967` minus 0xf8
 (device, `CcLinkSort`, then the projection block above). `CcSprite::PostSort` reads
 `+0x810` (focal/near), `+0x82c` (roll), `+0x830` (near).
@@ -572,8 +614,8 @@ the next table's start):
 - ~~Does any `.ccf` contain type-1 (mirror) portals?~~ No: on all five extracted discs
   (166 files) objects have portal type −1 (16,051) or 0 (3,262), and every mesh has
   mirror mode `0xF0A0` = 0 (19,313).
-- The portal-visibility fallback reads an uninitialised stack slot when the counter is 0
-  (0x1001a6a1); probably harmless, unverified.
+- ~~The portal-visibility fallback reads an uninitialised stack slot when the counter is 0
+  (0x1001a6a1)~~: no, the slot is set to 0 for each portal (0x1001a515; step 4.5.7.2).
 - `AddVisibleObjectsToRenderList(room, …, portal)` walks the list from that portal on
   (link `+0x104`) and stops at the first visible portal, so an invisible portal can make
   the loop use a later portal's visibility while building the earlier portal's rect
@@ -734,10 +776,12 @@ derived from a previous room plus a movement:
   `{CcCoord3d pos; CcRoom* room}`. If `room` is NULL it only stores `pos`; otherwise it
   traces old→new position in `room`, stores `pos`, and if the result differs it stores the
   new room and returns true. The float is unused.
-- `CcCamera::SetPosAndTracePortals(pos, float)` (0x10019400): the same for the camera node:
-  remembers the old world position, writes `pos` into the local translation (`+0x94`),
-  invalidates the hash (`NotifyChange`), recomputes the world position, traces in
-  `cam+0xf4` and stores the new room. The float is unused.
+- `CcCamera::SetPosAndTracePortals(pos, float)` (0x10019400): the same for the camera node.
+  Without a room it only writes `pos` (local translation `+0x94`) and returns false.
+  Otherwise it remembers the old world position, writes `pos`, clears the world and
+  relation hashes (`+0x1c`, `+0x14`), recomputes the world position, and traces a `PhLine`
+  from the old to the new position in `cam+0xf4` (`GetPortalBspCollision`); a different,
+  non-null room is stored and gives true. The float is unused.
 - `CcSrtNode::TraceRoomFromRoot` (0x1000e7b0): a root node returns `+0xf4`; a child asks its
   parent (recursively), then traces from the parent's world position to its own. No caller
   in `Cc.dll`, not imported by `Pickup.exe`.

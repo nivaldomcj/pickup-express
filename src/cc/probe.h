@@ -668,7 +668,17 @@
     X(LensEffectDtor, "CcLensEffect::~CcLensEffect")                                                               \
     X(LensEffectRenderFlare, "CcLensEffect::RenderLensFlare")                                                      \
     X(LensEffectRenderStar, "CcLensEffect::RenderLensStar")                                                        \
-    X(RoomAddVisibleLights, "CcRoom::AddVisibleLights")
+    X(RoomAddVisibleLights, "CcRoom::AddVisibleLights")                                                            \
+    X(CameraCtor, "CcCamera::CcCamera")                                                                            \
+    X(CameraDtor, "CcCamera::~CcCamera")                                                                           \
+    X(CameraSetPosAndTrace, "CcCamera::SetPosAndTracePortals")                                                     \
+    X(CameraRenderLine, "CcCamera::RenderLine")                                                                    \
+    X(CameraCreateTempSprite, "CcCamera::CreateTempSprite")                                                        \
+    X(CameraCreateTempSpriteSpline, "CcCamera::CreateTempSprite(spline)")                                          \
+    X(CameraRenderLayerPolys, "CcCamera::RenderLayerPolys")                                                        \
+    X(CameraRenderRoom, "CcCamera::RenderRoom")                                                                    \
+    X(CameraRenderMirror, "CcCamera::RenderRoom (a mirror)")                                                        \
+    X(CameraRender, "CcCamera::Render")
 
 namespace pux::cc::probe {
 

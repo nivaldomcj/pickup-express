@@ -47,6 +47,7 @@ public:
 
 // The object's polygon (0x1c), sorted by the render list (CcSortObject).
 class CcObjPolygon : public CcSortObject {
+    friend class CcCamera;
 public:
     CcObjPolygon(const CcObjPolygon& b);
     CcObjPolygon& operator=(const CcObjPolygon& b);

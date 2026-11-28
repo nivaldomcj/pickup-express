@@ -1,16 +1,112 @@
-// Cc.dll's camera classes: CcLensEffect (a light's flare and star on screen
+// Cc.dll's camera classes: CcCamera (a scene node that renders its room
+// through the portals), CcLensEffect (a light's flare and star on screen
 // for one frame, from a fixed pool), CcSplineData (a cubic curve for the
 // temporary sprites), CcCameraData (the camera's render state, camera +
 // 0xf8); layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.5.7"; docs/engine-scene.md, "Lens
-// flares"). Definitions in lens.cpp. CcCamera is step 4.5.7.2.
+// (docs/cc-replacement.md, "Step 4.5.7"; docs/engine-scene.md, "Per-frame
+// flow" and "Lens flares"). Definitions in camera.cpp and lens.cpp.
 #pragma once
 
 #include "ccmath.h"
+#include "clip.h"
+#include "polypaint.h"
+#include "renderlist.h"
+#include "srtnode.h"
 
 class CcCamera;
+class CcCameraData;
 class CcLight;
+class CcRenderList;
+class CcRoom;
+class CcSplineData;
+class CcSpriteTemplate;
+class CcWorld;
 class GtDevice;
+
+// The camera (0x9e4): a node (axis-angle rotation, PointAt) with its room,
+// device, projection, window and clip chain (CcDistClip, then the window's
+// CcClippingRect, then the device). The fields from +0xf8 to +0x967 are the
+// CcCameraData the sort objects get.
+class CcCamera : public CcSrtNode {
+public:
+    CcCamera();
+    CcCamera(const CcCamera& b);  // the clips' pointers too
+    ~CcCamera() override;         // deletes both clips
+    CcCamera& operator=(const CcCamera& b);
+    void Reset();                 // no room
+    using CcSrtNode::SetRoom;
+    void SetRoom(CcRoom* r);      // only a room of a world
+    void SetWorld(CcWorld* w);    // the same code
+    void PointAt(CcCoord3d& p, float roll);  // pitch and yaw towards p (axis-angle mode only)
+    // The point and where the previous frame's camera saw it, as a line
+    // fading from colour (opaque) to transparent.
+    void RenderPointMB(CcCoord3d& p, int colour);
+    // A line (world space if transform, by this frame's camera; near and far
+    // clipped and projected if project), clipped to the window, colours
+    // ARGB, through Begin(local material, 2, 2) and the device's slot 19.
+    void RenderLine(CcCoord3d& a, CcCoord3d& b, int ca, int cb, bool project, bool transform);
+    // p to the screen (p written in camera space first); 0 outside near..far.
+    int ScalePoint(CcCoord3d& p, float* rhw);
+    // The local position; the room follows the portals crossed by the move.
+    bool SetPosAndTracePortals(CcCoord3d& p, float unused);
+    void SetClippingDist(float near_z, float far_z);
+    void SetFov(float degrees);
+    int SetCentre(float x, float y);                        // 1
+    int SetWindow(float x0, float y0, float x1, float y1);  // 0 for an empty window
+    void SetAmbient(CcColorFlt& c);
+    void Render(bool with_world);
+    CcCameraData* GetCameraData();  // 0 for a null camera
+
+protected:
+    int ClipLineToRect(CcCoord3d& a, CcCoord3d& b);  // screen space; 0 when outside
+    // Temporary sprites along p .. p + d, halved while a sprite's size does
+    // not cover its sight line's distance to the next.
+    void CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t, CcCoord3d& p, CcCoord3d d, CcColorFltA& c,
+                          CcColorFltA dc, float size, float dsize);
+    // The same along a spline from t0 (dt halved each level); n is not read.
+    bool CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t, CcSplineData& s, CcCoord3d& p, float t0,
+                          float dt, CcColorFltA& c, CcColorFltA dc, float size, float dsize, int n);
+    void RenderRoom(CcRoom* r, CcScreenClip* clip, int backdrops, int depth);
+    void RenderLayerPolys(CcRenderList& l);  // texture layers, then the rooms' projectors
+    void DrawBatches(CcRenderList& l, int z, int mode);  // camera.cpp (inlined in the original)
+    static void InitRooms(CcRoom* r);
+
+public:
+    GtDevice* device;            // +0x0f8 (CcCameraData from here)
+    CcLinkSort sorter;           // +0x0fc
+    float far_corner;            // +0x8fc distance to a far-plane corner
+    float focal;                 // +0x900 pixels
+    float inv_near;              // +0x904
+    float focal_over_near;       // +0x908
+    float far_over_near;         // +0x90c
+    float half_inv_diag;         // +0x910 0.5 / window diagonal
+    float inv_far;               // +0x914
+    float width;                 // +0x918 window width
+    unsigned char mirror;        // +0x91c winding parity
+    unsigned char in_portal;     // +0x91d
+    unsigned char in_mirror;     // +0x91e
+    unsigned char with_world;    // +0x91f the world room joins the chain
+    CcRenderList* render_list;   // +0x920
+    float roll;                  // +0x924
+    float z_near, z_far;         // +0x928
+    float fov;                   // +0x930 degrees
+    float cx, cy;                // +0x934 screen centre
+    float wnd[4];                // +0x93c CcClipWnd x0, y0, x1, y1
+    int frame;                   // +0x94c batch stamp
+    CcClippingRect* rect;        // +0x950 the window's clip
+    CcDistClip* chain;           // +0x954 the chain's head
+    unsigned unknown_958;
+    float ambient[3];            // +0x95c
+    int polys_drawn;             // +0x968
+    unsigned char centre_set;    // +0x96c
+    unsigned char window_set;    // +0x96d
+    unsigned char prev_valid;    // +0x96e
+    unsigned char pad_96f;
+    float prev[14];              // +0x970 the last frame's world SRT
+    float cur[14];               // +0x9a8 this frame's
+    unsigned char lod;           // +0x9e0 the portals' LOD ranges apply
+    unsigned char pad_9e1[3];
+};
 
 // A light's flare and star this frame (0x2c), in its CcLensFlare's list.
 class CcLensEffect {
@@ -61,6 +157,10 @@ public:
     unsigned char rest[0x86c];   // read by offset (step 4.5.7.2)
 };
 
+static_assert(sizeof(CcCamera) == 0x9e4);
+static_assert(__builtin_offsetof(CcCamera, far_corner) == 0x8fc && __builtin_offsetof(CcCamera, render_list) == 0x920 &&
+              __builtin_offsetof(CcCamera, ambient) == 0x95c && __builtin_offsetof(CcCamera, prev) == 0x970 &&
+              __builtin_offsetof(CcCamera, lod) == 0x9e0);
 static_assert(sizeof(CcLensEffect) == 0x2c);
 static_assert(sizeof(CcSplineData) == 0x30);
 static_assert(sizeof(CcCameraData) == 0x870);
