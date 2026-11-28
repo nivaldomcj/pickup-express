@@ -72,6 +72,7 @@ public:
     void AttachToWorld(CcWorld* w);
 
 protected:
+    friend struct MaterialAccess;  // projector.cpp: the projector's and the flares' materials
     void ResetMembers();
     void DeleteMembers();
 

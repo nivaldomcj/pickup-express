@@ -5,21 +5,15 @@ EXPORTS
   ?GetCurrentRadius@CcObject@@QAEMXZ
   ?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z
   ??_7CcSprite@@6B@ DATA
-  ??1CcProjector@@QAE@XZ
-  ??1CcLensFlare@@QAE@XZ
   ?PaintRoom@CcLight@@QAEXPAVCcRoom@@_N@Z
   ??0CcLight@@QAE@XZ
   ??1CcLight@@UAE@XZ
   ?AddToRoom@CcLight@@QAEPAV1@PAVCcRoom@@@Z
   ?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z
   ?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z
-  ?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z
   ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
   ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
   ?GetName@GtTexture@@QAEPADXZ
-  ?GetStarTexture@CcLensFlare@@QAEPAVGtTexture@@XZ
-  ?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ
   ??0GtVertex@@QAE@XZ
   ?ClipFrom@GtVertex@@QAEXAAV1@0M@Z
-  ?GetCameraRelation@CcProjector@@IAEXPAVCcCamera@@@Z
   ??1CcTempSprite@@QAE@XZ

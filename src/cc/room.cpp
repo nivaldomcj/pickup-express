@@ -16,7 +16,7 @@
 inline void* operator new(size_t, void* p) noexcept { return p; }
 
 extern "C" {
-// CcOrig.dll's (render-path classes).
+// Ours (projector.cpp; named so as not to pull in light.h).
 void __thiscall cc_projector_dtor(CcProjector* p) __asm__("??1CcProjector@@QAE@XZ");
 void __thiscall cc_lens_flare_dtor(CcLensFlare* l) __asm__("??1CcLensFlare@@QAE@XZ");
 // Ours (protected).

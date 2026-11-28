@@ -1377,7 +1377,9 @@ functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
 | 4.5.4 | render lists and polygons: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, `CcObjVertex`, `CcObjPolygon`, `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference`, the render functions of `CcObject` and `CcRoom` | 70 |
 | 4.5.4.1 | polygons and decals: `CcObjVertex`, `CcObjPolygon` (`Render`, `RenderToShape`), `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference` (the projector and texture-layer polygon pools) | 46 |
 | 4.5.4.2 | the render list: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, the render functions of `CcObject` and `CcRoom` (the affecting-light and -projector pools) | 24 |
-| 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 41 |
+| 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 48 |
+| 4.5.5.1 | projectors and lens flares: `CcProjector`, `CcLensFlare` | 24 |
+| 4.5.5.2 | lights: `CcLight` | 24 |
 | 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 25 |
 | 4.5.7 | the camera: `CcCamera` (with `RenderLayerPolys` and the two `CreateTempSprite`, which take the render list), `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 43 |
 
@@ -1588,9 +1590,59 @@ bit-identical at the three precisions**; the full regression (2,286 lines, the 3
 scene loads and 71 saves included) stays exact and exits with 0. With them **819 of 1,125
 exports are ours**.
 
+### Step 4.5.5.1: projectors and lens flares (24 exports)
+
+`src/cc/light.h`, `projector.cpp`: `CcProjector` (the car shadow and the skid marks) and
+`CcLensFlare` (the materials a light's flare and star share); what they do is in
+[engine-scene.md](engine-scene.md#projectors). Step 4.5.5 has 48 exports, not 41, and is
+split in two: `CcLight` (24) is step 4.5.5.2. With these, `CcObject::AddAffectingProjectors`
+calls our `GetCameraRelation`, and the world's and rooms' destructors (step 4.4) our
+`~CcLensFlare` and `~CcProjector`.
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcProjector` | 16 | the destructor is `DetachFromRoom`'s code; `AttachToRoom` builds the material "Projector"; `GetCameraRelation`, `PaintProjection` (a `PhOBB` on the BSPs), `PaintObject` (one object, no caller) |
+| `CcLensFlare` | 8 | the constructor builds the materials "LightStar" and "LightFlare"; `Create` finds or makes the world's flare for a texture pair |
+
+Details the port keeps:
+
+- The materials are built the original's way: a material on the stack, its colours from
+  `CcColorFlt(CcColorInt 0xffffff)` (bytes × the float 1/255), a name, then a new material
+  gets a copy (padding bytes included), the stack one is reset (its name string leaks) and
+  the new one is attached to the world.
+- `AddToRoom` copies all 200 bytes into a new projector, so the copy briefly holds the old
+  material pointer; `AttachToRoom` replaces it and the template is reset (its material is
+  forgotten, not freed). `SetRoom` moves the links only.
+- `PaintProjection`'s axes keep their scale until normalised (the box centre uses the
+  scaled direction), the half depth times the direction's x stays unrounded while y and z
+  are rounded, and the box's half sizes go through the x87 (`fld`/`fstp`). In `PaintObject`
+  the transformed axes' z stays unrounded until normalised, and the third corner's w is a
+  dot product of its own grouping.
+- Two compiler effects had to be kept out: our call-counting probe's `fnstcw` scratch
+  shares the stack material's slot (its padding then held 0x03 where the original's has
+  stack garbage), so in `AttachToRoom` and the flare's constructor the probe comes last;
+  and clang dropped the destructor's `room = material = 0` as dead stores (the object's
+  life ends), so `DetachFromRoom` stays out of line.
+
+Test (`src/cc/test/projector.inc`): fake rooms and worlds (projector, material and flare
+lists, empty or with entries), projectors and flares made by the original's own functions
+for both runs (real materials and names, sometimes a loaded-entity record, other projectors
+around the one under test), the setters on projectors with or without a material, cameras
+and objects as parentless nodes with a world transform; `PaintProjection` in the town
+(line.inc), its box on a node polygon or anywhere in a room and small enough for the
+collided-polygon pools, the layers it puts on the town's polygons compared and taken off
+after each run; `PaintObject` on random meshes near the box. The stack is painted before
+every call, the setup's too. Compared: the arena, the deletes and frees, the town polygons'
+new layer heads, the result. A setup with a flare material and no star material is left
+out: the original's `Create` crashes on it. In 2,000 cases each, `PaintProjection` put
+14,500 layers on 1,520 boxes' polygons and `PaintObject` 3,400 on 880 objects; `Create` found
+an existing flare 150 times. **All 24 functions are bit-identical at the three
+precisions**; the full regression (2,358 lines, the 316 scene loads and 71 saves
+included) stays exact and exits with 0. With them **843 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.5: lights, projectors and lens flares; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.5.2: the lights (`CcLight`); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

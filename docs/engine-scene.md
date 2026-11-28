@@ -1870,6 +1870,10 @@ read; no disc light has one. Unused.
 A `CcProjector` (200 bytes, **not** a scene node) is a box: origin `+0x70`, orientation
 matrix `+0x7c` (rows = u axis, v axis, projection direction), half-width `+0xb8`,
 half-length `+0xbc`, depth `+0xc0`, intensity `+0xc4`. The projection is orthographic.
+When `+0x6c` is set (the default) `GetCameraRelation` and `PaintProjection` first rebuild the
+matrix from the axis angles at `+0xa8` (a `CcAxisRot`, `CcMatrixRot::FromAxisRot`); `+0x6d`
+enables it. The full layout is in `src/cc/light.h` (step 4.5.5.1 of
+[cc-replacement.md](cc-replacement.md)).
 `AttachToRoom` (0x10003c80) links it into `room+0x34` and builds a material "Projector"
 (`+0x68`): Gouraud 1, blend = `+0x54`, texture = `+0x58`, colour = `+0x5c..0x64` at
 `mat+0x38`.
@@ -1922,13 +1926,21 @@ CcTexLayerReference**)` (0x10004120):
 
 1. builds a `PhOBB` (centre = origin + D·depth/2, half-extents sx, sy, depth/2, room `+8`)
    and runs `PhOBB::GetBspCollision`;
-2. for every distinct collided polygon (duplicates skipped, polygon pointer at entry
-   `+0x10`; the entry also holds the world-space v0 and the two edges, (inferred)) computes
+2. for every distinct collided polygon (polygon pointer at entry `+0x10`, world-space v0
+   at `+0x14`, v1 − v0 at `+0x20`, v2 − v0 at `+0x2c`; of a polygon listed twice only the
+   last entry counts) computes
    `u = (p−o)·Û·(0.5/sx) + 0.5`, `v = (p−o)·V̂·(0.5/sy) + 0.5`, `w = (p−o)·D̂ / depth`
-   (unit axes, world space), rejects as above, and creates a **`CcTexLayer`** (0x48 bytes)
+   (unit axes, world space), rejects the triangle when all three w < 0, all w > 1, all
+   u > 1, all u < −1, all v > 1 or all v < −1 (the box is u, v ∈ [0, 1] after the + 0.5,
+   so triangles up to one box width beyond its u = 0 and v = 0 sides get a layer too),
+   skips a null polygon, and
+   creates a **`CcTexLayer`** (0x48 bytes)
    on the polygon (`poly+0x18` list) with the three (u,v,w), colour, alpha `+0xc4` and the
-   projector material; a `CcTexLayerReference` (8 bytes) is pushed on the caller's list so
-   the caller can `Release` the layers later.
+   projector material, reference count 0; a `CcTexLayerReference` (8 bytes) is pushed on
+   the caller's list (when the list pointer is not null) so the caller can `Release` the
+   layers later. The box is a `PhOBB` centred half a depth along the direction, with the
+   orthonormalised matrix, half extents (sx, sy, depth / 2), following portals and the
+   objects' dynamic BSPs.
 3. Every frame `CcObjPolygon::Render` turns each layer of a rendered polygon into a
    `CcTexLayerPoly` (0x68 bytes) in the render list (`cam+0x920` → `+0x20`), and
    `RenderLayerPolys` draws each one in its own batch (`CcTexLayerPoly::Render`
@@ -1936,7 +1948,10 @@ CcTexLayerReference**)` (0x10004120):
    alpha `(1−w)·a`, same `ClipPolygon`, `End`).
 
 `CcProjector::PaintObject` (0x100049d0, protected) does the same for one object's polygons
-without the BSP query; nothing calls it.
+without the BSP query, in object space (axes and origin taken into the object's world
+transform), after the same u/v-plane sphere test as `AddAffectingProjectors` (a NaN
+passes); it uses the 1/sizes the last `GetCameraRelation` or `PaintProjection` stored and
+does not test for a null polygon. Nothing calls it.
 
 **When they are drawn** (`CcCamera::RenderRoom` 0x1001a210): opaque material batches
 (`zmode 1`) → `RenderLayerPolys` (texture layers, then projector polygons) → sorted
@@ -1949,6 +1964,9 @@ passes use `zmode 3` (LESSEQUAL, no Z write).
 Data: `CcLensFlare` (0x18 bytes) per (star texture, flare texture) pair, shared by lights,
 linked in `world+0x64`; owns two materials "LightStar" (`+0x10`) and "LightFlare" (`+0xc`),
 both non-Gouraud, blend 1 = screen (ctor 0x100024e0). Light → flare via `light+0x150`.
+`CcLensFlare::Create(world, star, flare)` (0x10002870) returns the world's flare with that
+pair or a new one; it reads the star material unchecked when the flare material is there
+(a flare with a flare material and no star material would crash it).
 
 Per frame (inferred order from `CcCamera::RenderRoom`/`CcCamera::Render` 0x100195d0):
 

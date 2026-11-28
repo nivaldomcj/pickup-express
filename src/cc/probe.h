@@ -607,7 +607,22 @@
     X(LinkSortSort, "CcLinkSort::Sort")                                                                           \
     X(ObjectAddVisiblePolygons, "CcObject::AddVisiblePolygonsToRenderList")                                       \
     X(RoomAddVisibleObjects, "CcRoom::AddVisibleObjectsToRenderList")                                             \
-    X(RoomInitializeForRendering, "CcRoom::InitializeForRendering")
+    X(RoomInitializeForRendering, "CcRoom::InitializeForRendering") \
+    X(ProjectorCtor, "CcProjector::CcProjector")                                                                  \
+    X(ProjectorDtor, "CcProjector::~CcProjector")                                                                 \
+    X(ProjectorSetPartial, "CcProjector::SetPartial")                                                             \
+    X(ProjectorSetDarken, "CcProjector::SetDarken")                                                               \
+    X(ProjectorSetTexture, "CcProjector::SetTexture")                                                             \
+    X(ProjectorSetColor, "CcProjector::SetColor")                                                                 \
+    X(ProjectorAddToRoom, "CcProjector::AddToRoom")                                                               \
+    X(ProjectorAttachToRoom, "CcProjector::AttachToRoom")                                                         \
+    X(ProjectorSetRoom, "CcProjector::SetRoom")                                                                   \
+    X(ProjectorGetCameraRelation, "CcProjector::GetCameraRelation")                                               \
+    X(ProjectorPaintProjection, "CcProjector::PaintProjection")                                                   \
+    X(ProjectorPaintObject, "CcProjector::PaintObject")                                                           \
+    X(LensFlareCtor, "CcLensFlare::CcLensFlare")                                                                  \
+    X(LensFlareDtor, "CcLensFlare::~CcLensFlare")                                                                 \
+    X(LensFlareCreate, "CcLensFlare::Create")
 
 namespace pux::cc::probe {
 

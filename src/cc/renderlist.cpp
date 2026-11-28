@@ -1,7 +1,7 @@
 // Cc.dll's render list (renderlist.h) and the render functions of CcObject
 // and CcRoom that fill it, following the original's code (addresses below;
-// docs/cc-replacement.md, "Step 4.5.4.2"). CcLight and CcProjector are step
-// 4.5.5 and the camera 4.5.7: their fields are read by offset here.
+// docs/cc-replacement.md, "Step 4.5.4.2"). CcLight (step 4.5.5.2), CcProjector
+// (light.h) and the camera (4.5.7): their fields are read by offset here.
 #include "renderlist.h"
 
 #include "ccmath_impl.h"
@@ -16,8 +16,9 @@
 extern "C" {
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
 extern void* const cc_imp_ftol __asm__("__imp___ftol");
-// CcOrig.dll's (steps 4.5.5, 4.5.6).
+// Ours (projector.cpp, protected).
 void __thiscall cc_projector_camera_relation(void* p, CcCamera* c) __asm__("?GetCameraRelation@CcProjector@@IAEXPAVCcCamera@@@Z");
+// CcOrig.dll's (step 4.5.6).
 void __thiscall cc_temp_sprite_dtor(CcTempSprite* s) __asm__("??1CcTempSprite@@QAE@XZ");
 }
 
