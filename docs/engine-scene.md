@@ -342,6 +342,9 @@ in stack `CcPolyVertex`es, so clipped vertices never touch the mesh.
   index `0xff − byte`, compensating for the order reversal of head insertion. Simulated in
   Python: the output (array `+0x400`, buckets 0→255) is in **ascending key = descending
   z = back to front**. The camera inlines `CcLinkSort::PostSort` (0x100181e0) to draw.
+  `Sort` clears both arrays first (and returns there for an empty list); after the last
+  pass the first array's heads are left as the third pass set them (stale). `PostSort`
+  reads each object's next pointer after its slot-0 call.
 - **Scope**: one sorted list per `RenderRoom` level. Rooms behind a portal are completely
   drawn (opaque and sorted) before the nearer room's own passes.
 - **State**: each sorted item is its own `Begin`/`End` batch with **zmode 3 (test, no
@@ -1017,6 +1020,9 @@ base; assignment from which class overrides which slot), 14 `SetVampireMode`, 15
 | 0x110 / 0x114 | CcObject* | next / previous instance of the same mesh (head `mesh+0x104`) | `AttachToRoom` 0x10016440 |
 | 0x118 | CcMesh* | mesh | `SetMesh` 0x10015f90 |
 | 0x11c | CcObject* | render list link | `RenderRoom` |
+| 0x120 / 0x124 | CcAffectingLight* | this frame's lights; `+0x124` those with light `+0x130 != 0` | `AddAffectingLights` 0x1001bbb0 |
+| 0x128 | CcAffectingProjector* | this frame's projectors (static objects only) | `AddAffectingProjectors` 0x1001bab0 |
+| 0x148 | u8 | passed the camera's culling this frame (before the clip's test) | `AddVisibleObjectsToRenderList` 0x1001b640 |
 | 0x12c | CcRoom* | portal destination room | `SetPortalRoom` 0x10015cf0, `CcObjPolygon::GetPortalRoom` 0x10017320 |
 | 0x130 | CC_PORTALTYPE | −1 none, 0 portal, 1 mirror *(inferred)* | `SetPortalType` 0x10015d00, `ResetMembers` 0x10015970 |
 | 0x134 | int | mirror render mode 0/1/2 (from mesh `+0x130`) | `AddVisibleObjectsToRenderList` 0x1001b640 |
@@ -1370,7 +1376,11 @@ import `VertexPaint`, so **the paint in the `.ccf` is final**; this is editor-ti
 (the light maths is in the lights section).
 
 **Runtime lights do not touch vertex colours.** `CcObject::AddAffectingLights` (0x1001bbb0)
-fills per-frame lists at object +0x120 / +0x124, and `SetMesh` allocates light buffers
+fills per-frame lists at object +0x120 / +0x124 (a light counts when it is enabled
+(`+0x14d`), its intensity `+0x140` is not at or below 0, it is not static-only (`+0x14c`)
+for a static object, and its range `+0x148` reaches the object's sphere, an infinite range
+(FLT_MAX) always; its camera relation, and a spot's camera-space direction `+0x118` from
+`+0x164` when the cone `+0x170` is below π, are made once a frame), and `SetMesh` allocates light buffers
 (`CcObjVertex`+0x18, `CcObjPolygon`+0x14), but nothing in the draw path reads them (only
 `CcRoom::InitializeForRendering` and the editor baker touch them; inferred). Projectors and
 texture layers are separate polygons drawn on top.

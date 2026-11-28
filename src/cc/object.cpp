@@ -209,7 +209,8 @@ void CcObject::ResetMembers() {
     scale = 1.0f;
     field<int>(axis_raw, 0) = field<int>(axis_raw, 4) = field<int>(axis_raw, 8) = 0;
     vampire = 0;
-    unknown_120[0] = unknown_120[1] = unknown_120[2] = 0;
+    lights = global_lights = nullptr;
+    projectors = nullptr;
     object_id = 0;
 }
 // 0x10015ac0: the object vertices and polygons (with their normals; the

@@ -602,7 +602,12 @@
     X(ObjPolygonRenderToShape, "CcObjPolygon::RenderToShape")                                                     \
     X(ProjectorPolyClipPolygon, "CcProjectorPoly::ClipPolygon")                                                   \
     X(ProjectorPolyRender, "CcProjectorPoly::Render")                                                             \
-    X(TexLayerPolyRender, "CcTexLayerPoly::Render")
+    X(TexLayerPolyRender, "CcTexLayerPoly::Render")                                                               \
+    X(RenderListDtor, "CcRenderList::~CcRenderList")                                                              \
+    X(LinkSortSort, "CcLinkSort::Sort")                                                                           \
+    X(ObjectAddVisiblePolygons, "CcObject::AddVisiblePolygonsToRenderList")                                       \
+    X(RoomAddVisibleObjects, "CcRoom::AddVisibleObjectsToRenderList")                                             \
+    X(RoomInitializeForRendering, "CcRoom::InitializeForRendering")
 
 namespace pux::cc::probe {
 

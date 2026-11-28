@@ -31,10 +31,11 @@ inline void give(void* p, unsigned char*& next, unsigned char* base, unsigned si
 }
 
 // The render path's pools, in the original's .bss order, so that an overflow
-// runs into the same neighbour. The original constructs every projector and
-// texture-layer polygon slot at load (vftable, next 0) and resets the
-// vftables at exit; nothing reads a slot before its operator new and
-// constructor, so ours are left as they are.
+// runs into the same neighbour. The original constructs every slot at load
+// (the polygons' vftables and next 0, the affecting nodes' zeros) and
+// destroys them at exit (the affecting nodes deleting the rest of their
+// lists); nothing reads a slot before its operator new and constructor, so
+// ours are left as they are.
 struct RenderPools {
     alignas(4) unsigned char projector_polys[0x1000][0x54];  // 0x10059250  CcProjectorPoly
     unsigned char affecting_lights[0x1000][8];               // 0x100ad250  CcAffectingLight (step 4.5.4.2)
@@ -42,9 +43,11 @@ struct RenderPools {
     unsigned char lens_effects[0x100][0x2c];                 // 0x100b5a50  CcLensEffect (step 4.5.7)
     unsigned char texlayer_polys[0x1000][0x68];              // 0x100b8650  CcTexLayerPoly
     unsigned world_list;  // 0x10120650: the original's list of worlds (ours is g_worlds, room.cpp)
-    Counter projector_poly;  // 0x10120654
-    Counter texlayer_poly;   // 0x10120660
-    // 0x1012066c on: the lens effects' counter (step 4.5.7)
+    Counter projector_poly;      // 0x10120654
+    Counter texlayer_poly;       // 0x10120660
+    Counter lens_effect;         // 0x1012066c (step 4.5.7)
+    Counter affecting_light;     // 0x10120678
+    Counter affecting_projector; // 0x10120684
 };
 extern RenderPools g_render;
 
@@ -55,5 +58,11 @@ struct RenderNext {
     unsigned char* lens_effect;  // step 4.5.7
 };
 extern RenderNext g_render_next;
+// The affecting lights' and projectors' next slots (.data 0x1005810c, 0x10058110).
+struct AffectingNext {
+    unsigned char* light;
+    unsigned char* projector;
+};
+extern AffectingNext g_affecting_next;
 
 }  // namespace pux::cc::pool

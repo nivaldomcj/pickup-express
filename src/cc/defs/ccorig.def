@@ -21,3 +21,5 @@ EXPORTS
   ?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ
   ??0GtVertex@@QAE@XZ
   ?ClipFrom@GtVertex@@QAEXAAV1@0M@Z
+  ?GetCameraRelation@CcProjector@@IAEXPAVCcCamera@@@Z
+  ??1CcTempSprite@@QAE@XZ

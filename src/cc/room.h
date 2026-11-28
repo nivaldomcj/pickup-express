@@ -19,6 +19,9 @@ class CcProjector;
 class CcLensFlare;
 class CcNull;
 class CcObject;
+class CcCamera;
+class CcCustomObject;
+class CcRenderList;
 class CcMaterial;
 class CcName;
 class GtTextureGroup;
@@ -82,6 +85,14 @@ public:
 
 protected:
     friend class CcWorld;
+    friend class CcRenderList;
+    // renderlist.cpp: the visible objects of one list (and their lights and
+    // projectors) into l, the visible custom objects into l's sorted list,
+    // and the start of a frame (the objects' lights and projectors freed, the
+    // lights' and projectors' per-frame values).
+    void AddVisibleObjectsToRenderList(CcCamera* c, CcRenderList& l, CcObject* first);
+    void AddVisibleCusObjectsToRenderList(CcCamera* c, CcRenderList& l, CcCustomObject* first);
+    void InitializeForRendering();
     CcRoom();
     ~CcRoom();
     void DeleteMembers();

@@ -19,6 +19,12 @@ class CcBspTree;
 class CcBspPolyList;
 class CcObjPolygon;
 class CcObjVertex;
+class CcAffectingLight;
+class CcAffectingProjector;
+class CcCamera;
+class CcLight;
+class CcProjector;
+class CcRenderList;
 class PhMesh;
 
 enum CC_PORTALTYPE {};
@@ -106,6 +112,12 @@ public:
     // float GetCurrentRadius(): object.cpp, returned unrounded in ST(0).
 
 protected:
+    friend class CcRoom;
+    // renderlist.cpp: the vertices into camera space, the facing polygons
+    // into the list's batches (sorted when transparent or sort_all).
+    void AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool sort_all);
+    void AddAffectingLights(CcLight* first, CcCamera* c);
+    void AddAffectingProjectors(CcProjector* first, CcCamera* c);
     void ResetMembers();
     void DetachFromMesh();
     void DestroyMembers();
@@ -120,7 +132,9 @@ public:
     CcObject* inst_prev;      // +0x114
     CcMesh* mesh;             // +0x118
     CcObject* render_next;    // +0x11c  the render list (render path)
-    int unknown_120[3];       // +0x120
+    CcAffectingLight* lights;          // +0x120  this frame's local lights (render path)
+    CcAffectingLight* global_lights;   // +0x124  the lights with light + 0x130 set
+    CcAffectingProjector* projectors;  // +0x128
     CcRoom* portal_room;      // +0x12c
     int portal_type;          // +0x130  -1 none
     int vampire;              // +0x134  mirror render mode (from the mesh)
@@ -128,7 +142,7 @@ public:
     CcObjVertex** vertices;   // +0x13c  one per mesh vertex (0x1c each)
     CcObjPolygon** polygons;  // +0x140  one per mesh polygon (0x1c each)
     CcBspTree* bsp;           // +0x144
-    unsigned char unknown_148;
+    unsigned char rendered;   // +0x148  passed the culling this frame
     unsigned char lod_enabled;  // +0x149  from the mesh
     unsigned char pad_14a[2];
     float lod_min;            // +0x14c  FLT_MIN

@@ -1374,12 +1374,12 @@ functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
 | 4.5.1 | the clipping chain: `CcPolyProcess`, `CcPolyVertex`, `CcPolyVertexClipD`, `CcDistClip`, `CcClippingRect`, `CcScreenClip`, `CcClipWnd`, `CcPolyCounter`, `CcRectBuilder`; leftovers `CcCameraStat`, `CcCallback`, `PhPhysEntity::operator=` | 53 |
 | 4.5.2 | clipping shapes: `CcClippingShape`, `CcCSEdge`, `CcCSPoint`, `CcCSVertex`, `CcShapeBuilder` | 43 |
 | 4.5.3 | polygon paints: `CcPolyPaint`, `CcPolyPaintFlat`, `CcPolyPaintTri`, `CcPolyPaintTriF` | 30 |
-| 4.5.4 | render lists and polygons: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, `CcObjVertex`, `CcObjPolygon`, `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference`, the render functions of `CcObject` and `CcRoom` | 73 |
+| 4.5.4 | render lists and polygons: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, `CcObjVertex`, `CcObjPolygon`, `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference`, the render functions of `CcObject` and `CcRoom` | 70 |
 | 4.5.4.1 | polygons and decals: `CcObjVertex`, `CcObjPolygon` (`Render`, `RenderToShape`), `CcProjectorPoly`, `CcTexLayer`, `CcTexLayerPoly`, `CcTexLayerReference` (the projector and texture-layer polygon pools) | 46 |
-| 4.5.4.2 | the render list: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, the render functions of `CcObject` and `CcRoom` (the affecting-light and -projector pools) | 27 |
+| 4.5.4.2 | the render list: `CcRenderList`, `CcLinkSort`, `CcAffectingLight`, `CcAffectingProjector`, the render functions of `CcObject` and `CcRoom` (the affecting-light and -projector pools) | 24 |
 | 4.5.5 | lights and projectors: `CcLight`, `CcProjector`, `CcLensFlare` | 41 |
 | 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 25 |
-| 4.5.7 | the camera: `CcCamera`, `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 40 |
+| 4.5.7 | the camera: `CcCamera` (with `RenderLayerPolys` and the two `CreateTempSprite`, which take the render list), `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 43 |
 
 The chain ends in the device (`GtDevice` derives from `CcPolyProcess`): the tests put a
 recording fake at the end of each chain and compare what reaches it.
@@ -1541,9 +1541,56 @@ left their pattern (shapes) or the scripts' leftovers (collided) there for it to
 Both tests now put the pools back as the static constructors left them, and the run exits
 with 0. With them **795 of 1,125 exports are ours**.
 
+### Step 4.5.4.2: the render list (24 exports)
+
+`src/cc/renderlist.h`, `renderlist.cpp`: the render list, the transparent-polygon sort,
+an object's lights and projectors for the frame, and the functions of `CcObject` and
+`CcRoom` that fill them (how they fit in the frame:
+[engine-scene.md](engine-scene.md#per-frame-flow), "Per-frame flow" and "Sorting"). The
+affecting-light and -projector pools join the render pools in `pool.h` (their counters
+after the lens effects', their next slots a pair of their own, as in the original's
+`.data`). `CcLight`, `CcProjector` and `CcCamera` are read by offset; the projectors' camera
+relation (`CcProjector::GetCameraRelation`) and the temporary sprites' destructor stay
+CcOrig.dll's until steps 4.5.5 and 4.5.6.
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcAffectingLight`, `CcAffectingProjector` | 12 | pooled nodes {next, light or projector}; the destructor deletes the rest of the list first |
+| `CcRenderList` | 3 | the destructor frees the rendered rooms' affecting lists, projector polygons (`DeleteAll`), the layer polygons and the temporary sprites |
+| `CcLinkSort` | 3 | four-pass radix sort on the key's bytes, `PostSort` |
+| `CcObject` | 3 | `AddVisiblePolygonsToRenderList`, `AddAffectingLights`, `AddAffectingProjectors` |
+| `CcRoom` | 3 | `AddVisibleObjectsToRenderList`, `AddVisibleCusObjectsToRenderList`, `InitializeForRendering` |
+
+Details the port keeps:
+
+- The camera relations the original inlines (objects, custom objects, lights) are the
+  same code as `CcSrtNode::GetNodeRelation` (same groupings), which ours calls.
+- The face test: e1 = b − a with only x rounded, e2 = c − a with x and y rounded,
+  n = e2 × e1 with x and y rounded and z not; kept when n · a ≤ 0 (a NaN culls). The
+  culling's sphere test lets a NaN through, the lights' and projectors' range tests do
+  not.
+- Flag bytes (the object's visibility, the mesh's portal and backdrop flags) are tested
+  whole, and the custom objects' visibility slot (18) on the whole of `eax`.
+
+Test (`src/cc/test/renderlist.inc`): the camera, objects, lights and custom objects are
+scene nodes without a parent and with a world transform (random rotations, scales and
+positions in front of or behind the camera, their camera relation cached now and then),
+so each DLL's `GetNodeRelation` makes their camera relations; meshes with vertex lists and
+polygons, materials and textures (stamped this frame or not), projectors, rooms (the world
+or another), affecting lists out of the DLL's own pools; the clip, the custom objects, the
+sort objects and the polygon lists the render list frees are the test's (they record their
+calls). Both DLLs' pools are emptied before each case and zeroed after the test (the
+original destroys their slots at exit). Compared: the arena, the first 48 slots of each
+pool, the counters and next slots, the deletes, the result and the records. In 2,000
+cases each: 3,583 sorted and 840 batched polygons, 3,171 light and 2,066 projector nodes,
+998 objects listed (1,225 clip calls), 4,826 custom objects sorted. **All 24 functions are
+bit-identical at the three precisions**; the full regression (2,286 lines, the 316
+scene loads and 71 saves included) stays exact and exits with 0. With them **819 of 1,125
+exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.4.2: the render list; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.5: lights, projectors and lens flares; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
