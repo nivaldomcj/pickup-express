@@ -3,6 +3,7 @@
 #include "clip.h"
 
 #include "ccmath_impl.h"
+#include "clip_impl.h"
 #include "probe.h"
 #include "runtime.h"
 
@@ -86,55 +87,6 @@ CcPolyProcess& CcPolyProcess::operator=(const CcPolyProcess& b) {
 // 0x10046500
 bool CcPolyProcess::DiscardPoly(CcPolyVertex&, CcPolyVertex&, CcPolyVertex&) { return false; }
 
-// What both clippers do once they know which corners are outside the stage's
-// plane (a, b, c): all inside goes to the next stage, all outside is dropped,
-// otherwise the crossing edges are cut (out corner first) into three stack
-// vertices and the inside part goes on as one or two triangles, in the
-// original's order and winding.
-template <class C>
-void clip_split(C* s, CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVertex& v3, int stage, bool a, bool b, bool c) {
-    if (!a) {
-        if (!b && !c) {
-            s->ProcessPoly(v1, v2, v3, stage + 1);
-            return;
-        }
-    } else if (b && c) {
-        return;
-    }
-    CcPolyVertex p1, p2, p3;  // cuts of v1-v2, v2-v3, v3-v1
-    if (a != b) {
-        if (a) s->ClipLine(v1, v2, p1, stage);
-        else s->ClipLine(v2, v1, p1, stage);
-    }
-    if (b != c) {
-        if (b) s->ClipLine(v2, v3, p2, stage);
-        else s->ClipLine(v3, v2, p2, stage);
-    }
-    if (c != a) {
-        if (c) s->ClipLine(v3, v1, p3, stage);
-        else s->ClipLine(v1, v3, p3, stage);
-    }
-    const int n = stage + 1;
-    if (!a) {
-        if (!b) {  // v3 out
-            s->ProcessPoly(v2, p2, p3, n);
-            s->ProcessPoly(v1, v2, p3, n);
-        } else if (!c) {  // v2 out
-            s->ProcessPoly(v1, p1, p2, n);
-            s->ProcessPoly(v3, v1, p2, n);
-        } else {  // v2, v3 out
-            s->ProcessPoly(v1, p1, p3, n);
-        }
-    } else if (b) {  // v1, v2 out
-        s->ProcessPoly(v3, p3, p2, n);
-    } else if (c) {  // v1, v3 out
-        s->ProcessPoly(p1, v2, p2, n);
-    } else {  // v1 out
-        s->ProcessPoly(p1, v2, v3, n);
-        s->ProcessPoly(p1, v3, p3, n);
-    }
-}
-
 // 0x10046510
 CcDistClip::CcDistClip(CcCamera* c) : camera(c) {}
 // 0x100047f0
@@ -177,7 +129,9 @@ void CcDistClip::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVertex& v
     } else {
         return;
     }
-    clip_split(this, v1, v2, v3, stage, a, b, c);
+    clip_split(v1, v2, v3, a, b, c,
+               [&](CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, int, int) { ClipLine(out, in, dst, stage); },
+               [&](CcPolyVertex& x, CcPolyVertex& y, CcPolyVertex& z) { ProcessPoly(x, y, z, stage + 1); });
 }
 // 0x10046990
 void CcDistClip::ClipLine(CcPolyVertex& p1, CcPolyVertex& p2, CcPolyVertex& dst, int stage) {
@@ -287,7 +241,9 @@ void CcClippingRect::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVerte
     case 3: a = v1.gt.sy > w.y1, b = v2.gt.sy > w.y1, c = v3.gt.sy > w.y1; break;
     default: next->ProcessPoly(v1, v2, v3, 0); return;
     }
-    clip_split(this, v1, v2, v3, stage, a, b, c);
+    clip_split(v1, v2, v3, a, b, c,
+               [&](CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, int, int) { ClipLine(out, in, dst, stage); },
+               [&](CcPolyVertex& x, CcPolyVertex& y, CcPolyVertex& z) { ProcessPoly(x, y, z, stage + 1); });
 }
 // 0x10047160
 void CcClippingRect::ClipLine(CcPolyVertex& p1, CcPolyVertex& p2, CcPolyVertex& dst, int stage) {

@@ -111,8 +111,6 @@ protected:
     // The point of out -> in on the stage's plane into dst (position and the
     // device vertex; screen values are left to Project).
     void ClipLine(CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, int stage);
-    template <class C>
-    friend void clip_split(C*, CcPolyVertex&, CcPolyVertex&, CcPolyVertex&, int, bool, bool, bool);
 };
 
 class CcClipWnd {
@@ -157,8 +155,103 @@ public:
 
 protected:
     void ClipLine(CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, int stage);
-    template <class C>
-    friend void clip_split(C*, CcPolyVertex&, CcPolyVertex&, CcPolyVertex&, int, bool, bool, bool);
+};
+
+// Clipping shapes (shape.cpp): a convex screen polygon built from triangles
+// (AddTri welds corners within 1e-5 and counts how many triangles use each
+// edge; Finish walks the outline, the edges used once, into points with
+// their 2D edge lines and camera-space planes), clipped against edge by edge
+// and, unless no_plane, against a plane in (sx, sy, rhw). Every class here
+// comes from a fixed pool with no bounds check (shape.cpp). Nothing in the
+// game builds one (docs/engine-scene.md, "Clipping").
+class CcCSVertex {  // a welded corner (0x10)
+public:
+    CcCSVertex();                    // next = 0
+    CcCSVertex(CcClippingShape* s);  // pushed on the shape's list, which counts it
+    ~CcCSVertex();                   // deletes the rest of the list
+    CcCSVertex& operator=(const CcCSVertex& b);
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+
+    CcCSVertex* next;  // +0x00
+    float x, y, z;     // +0x04 sx, sy, rhw
+};
+class CcCSEdge {  // an edge and how many triangles use it (0x10)
+public:
+    CcCSEdge();                    // next = 0
+    CcCSEdge(CcClippingShape* s);  // pushed on the shape's list, cleared
+    ~CcCSEdge();
+    CcCSEdge& operator=(const CcCSEdge& b);
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+
+    CcCSEdge* next;  // +0x00
+    CcCSVertex* a;   // +0x04
+    CcCSVertex* b;   // +0x08
+    int count;       // +0x0c
+};
+class CcCSPoint {  // an outline point and the edge to the next one (0x28)
+public:
+    CcCSPoint();                    // next = 0
+    CcCSPoint(CcClippingShape* s);  // pushed on the shape's list
+    ~CcCSPoint();
+    CcCSPoint& operator=(const CcCSPoint& b);
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+
+    CcCSPoint* next;   // +0x00
+    float x, y, z;     // +0x04 sx, sy, rhw
+    float a, b, c;     // +0x10 edge line: a sx + b sy - c > 0 is outside
+    float nx, ny, nz;  // +0x1c camera-space plane through the eye
+};
+
+class CcClippingShape : public CcScreenClip {  // 0x44
+public:
+    CcClippingShape(CcCamera* c);
+    CcClippingShape();  // leaves the camera, the count and the flag
+    CcClippingShape(const CcClippingShape& b);
+    ~CcClippingShape();  // frees the points, corners and edges
+    CcClippingShape& operator=(const CcClippingShape& b);
+    static void* operator new(unsigned size);
+    static void operator delete(void* p);
+    // stage 0 = the plane (or the first edge when no_plane), else the point
+    // whose edge comes next; past the last edge on to next (stage 0)
+    void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) override;
+    bool IsObjectVisible(CcCoord3d& centre, float radius) override;
+    bool IsPointVisible(CcCoord3d& p) override;
+    void CopyPlaneClippingTo(CcClippingShape* s) override;  // its flag and both planes
+    void AddTri(CcCoord3d& a, CcCoord3d& b, CcCoord3d& c);   // screen points (sx, sy, rhw)
+    void Finish(CcCoord3d& normal, CcCoord3d& point);       // camera-space plane
+
+protected:
+    CcCSVertex* GetVertex(CcCoord3d& p);  // the nearest within 1e-5, or a new one
+    CcCSEdge* GetEdge(CcCSVertex* a, CcCSVertex* b);  // either way round, or a new one
+    CcCSVertex* GetFirstVertex();         // b of the first outline edge
+    CcCSVertex* GetNextVertex(CcCSVertex* v);  // a of the outline edge ending at v
+    void ClipLine(CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, float t);
+    friend class CcShapeBuilder;
+
+public:
+    CcCamera* camera;      // +0x0c
+    CcCSVertex* verts;     // +0x10
+    CcCSEdge* edges;       // +0x14
+    CcCSPoint* points;     // +0x18
+    float pa, pb, pc, pd;  // +0x1c plane in (sx, sy, rhw): pa sx + pb sy + pc rhw - pd > 0 is outside
+    float na, nb, nc, nd;  // +0x2c camera-space plane: n . p - nd < 0 is outside
+    int nverts;            // +0x3c corners made (never decremented)
+    unsigned char no_plane;  // +0x40 skip the plane (CcClippingRect::CopyPlaneClippingTo sets it)
+};
+
+// Builds a CcClippingShape from the triangles it gets (0x10).
+class CcShapeBuilder : public CcPolyProcess {
+public:
+    CcShapeBuilder(CcCamera* c);  // a new shape from the pool
+    CcShapeBuilder(const CcShapeBuilder& b);
+    CcShapeBuilder& operator=(const CcShapeBuilder& b);
+    ~CcShapeBuilder();  // deletes the shape
+    void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) override;
+
+    CcClippingShape* shape;  // +0x0c
 };
 
 // Counts what reaches it and passes it on (stage 0) if it has a next (0x10).
@@ -224,3 +317,8 @@ static_assert(sizeof(CcClippingRect) == 0x34);
 static_assert(sizeof(CcPolyCounter) == 0x10);
 static_assert(sizeof(CcRectBuilder) == 0x14);
 static_assert(sizeof(CcCallback) == 4);
+static_assert(sizeof(CcCSVertex) == 0x10);
+static_assert(sizeof(CcCSEdge) == 0x10);
+static_assert(sizeof(CcCSPoint) == 0x28);
+static_assert(sizeof(CcClippingShape) == 0x44);
+static_assert(sizeof(CcShapeBuilder) == 0x10);

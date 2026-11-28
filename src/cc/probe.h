@@ -595,7 +595,9 @@
     X(CcPolyVertexProject, "CcPolyVertex::Project")                                                               \
     X(CcDistClipProcessPoly, "CcDistClip::ProcessPoly")                                                           \
     X(CcClippingRectSetRect, "CcClippingRect::SetRect")                                                           \
-    X(CcClippingRectProcessPoly, "CcClippingRect::ProcessPoly")
+    X(CcClippingRectProcessPoly, "CcClippingRect::ProcessPoly")                                                   \
+    X(CcClippingShapeFinish, "CcClippingShape::Finish")                                                           \
+    X(CcClippingShapeProcessPoly, "CcClippingShape::ProcessPoly")
 
 namespace pux::cc::probe {
 

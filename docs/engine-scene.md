@@ -481,7 +481,7 @@ the next table's start):
 | `CcDistClip` | 0x10 (`new` in camera ctor) | `+0xc` `CcCamera*` | `0x1004a0f8`: 0 0x100465c0, 1 0x10046530 (all beyond far or all before near) |
 | `CcScreenClip` | 0xc | abstract base of rect/shape | `0x1004a100`: 0 pure, 1 base, 2 `IsObjectVisible(c, r)`, 3 `IsPointVisible(c)`, 4 `CopyPlaneClippingTo(shape*)`, all pure |
 | `CcClippingRect` | 0x34 (`new` in camera ctor and `CcRectBuilder` ctor) | `+0xc` camera, `+0x10` `CcClipWnd*`, `+0x14/+0x18` left plane (x, z), `+0x1c/+0x20` top (y, z), `+0x24/+0x28` right (x, z), `+0x2c/+0x30` bottom (y, z) | `0x1004a114`: 0x10046d60, 0x10046c80, 0x10046b50, 0x10046be0, 0x10046c70 |
-| `CcClippingShape` | 0x44 (pool stride in 0x10048df0) | `+0xc` camera, `+0x10` vertex list, `+0x14` edge list, `+0x18` clip-edge list, `+0x1c…+0x28` plane in (sx, sy, rhw), `+0x2c…+0x38` camera-space plane, `+0x3c` ?, `+0x40` u8 plane clipping on | `0x1004a128`: 0x10048940, base, 0x100487f0, 0x10048870, 0x100488f0 |
+| `CcClippingShape` | 0x44 (pool stride in 0x10048df0) | `+0xc` camera, `+0x10` vertex list, `+0x14` edge list, `+0x18` clip-edge list (`CcCSPoint`), `+0x1c…+0x28` plane in (sx, sy, rhw), `+0x2c…+0x38` camera-space plane, `+0x3c` corners made, `+0x40` u8 no plane (skip both plane tests; `CcClippingRect::CopyPlaneClippingTo` sets it) | `0x1004a128`: 0x10048940, base, 0x100487f0, 0x10048870, 0x100488f0 |
 | `CcRectBuilder` | 0x14 (stack) | `+0xc` `CcClipWnd*` (`new 0x10`, starts inverted at ±FLT_MAX), `+0x10` result `CcClippingRect*` | `0x1004a144`: 0x10049310, base |
 | `CcShapeBuilder` | 0x10 | `+0xc` `CcClippingShape*` | `0x1004a13c`: 0x10048f80, base |
 | `CcPolyCounter` | 0x10 (stack) | `+0xc` triangle count; forwards to `next` if set | `0x1004a14c`: 0x10049460, base |

@@ -1419,9 +1419,42 @@ full run, per precision, some 12,000 `CcDistClip` and 18,400 `CcClippingRect` ca
 corners; the full regression (1,872 lines) stays exact. With them **673 of 1,125 exports
 are ours**.
 
+### Step 4.5.2: clipping shapes (43 exports)
+
+`src/cc/shape.cpp` (declarations in `clip.h`). The split routine of 4.5.1 moved to
+`clip_impl.h` with a cut callback: the shape clipper makes the same sub-triangles, but its
+stage is a pointer to the next outline point (0 = the plane), and it computes the cut
+parameter itself, `t = d_out / (d_out − d_in)` from the stored distances.
+
+| Part | Notes |
+|---|---|
+| pools | four bump pools (corners 256 × 0x10, edges 256 × 0x10, points 512 × 0x28, shapes 32 × 0x44) with live, top and high-water counters; one static struct in the original's `.bss` order (edges, points, corners, shapes, counters), so an overflow (no bounds check) lands in the same neighbour; nothing is constructed in them at load |
+| `AddTri`, `CcShapeBuilder::ProcessPoly` | corners welded within 1e-5 (squared distance): `AddTri`'s first corner with unrounded differences (as `GetVertex`), the other two and all the builder's with differences rounded to floats; the builder takes the corners in the order v1, v3, v2 and makes the edges the other way round |
+| `Finish` | normalises the camera plane (skipped when its squared length is exactly 1), walks the outline over the edges used once (at most `nverts + 1` steps), frees the corners and edges, gives each point its 2D edge line and its camera-space plane, picks the (sx, sy, rhw) plane as the largest cross product from the first point, and drops the points if the outline does not close or its area (an unrounded sum of rounded terms) is below 100 |
+| `ProcessPoly` | the plane first (unless `no_plane` and there are points), then one edge per stage; the first corner's distance is tested unrounded, the others rounded |
+
+Two original quirks the test keeps clear of: a shape with no points recurses for ever at
+stage 0 (its plane test passes the inside part on with stage 0 again), and the stage
+pointer must be one of the shape's own points.
+
+Test (`src/cc/test/shape.inc`): before each case both DLLs' pools are filled with a pattern
+and emptied (the test finds them: the bases are the slots `operator new` gives from an empty
+pool, the next-slot pointers by scanning the writable sections for those bases). A case
+builds a shape with the functions of the DLL under test (a builder fed screen triangles or
+`AddTri`: convex fans either way round, odd triangles, repeated ones, welded and almost
+welded corners; small, normal and large outlines), maybe closes it with `Finish`, then runs
+one function. Compared: the arena and the used part of every pool (vftables and pool
+addresses as tokens), the counters and next slots, the result, the sink's triangles. The
+first runs differed only by the harness: a random arena word falling inside one DLL's pool
+range was tokenised for that DLL only, the arena had not been filled with its pattern when
+the filter skipped the earlier tests, and the test's discard process hashed the
+camera-space position, which screen-space cuts leave unset (it now uses screen values behind
+a rectangle or a shape and camera-space ones behind `CcDistClip`). **All 43 functions are
+bit-identical at the three precisions.** With them **716 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.2: clipping shapes; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.3: polygon paints; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

@@ -124,6 +124,7 @@ static unsigned char* g_case_hi;
 struct Sink {
     void process(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c, int stage);
     bool discard(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c);
+    bool discard_cam(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c);
     void report(float f, char* s);
 };
 void Sink::process(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c, int stage) {
@@ -139,10 +140,16 @@ void Sink::process(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c, int stage)
         log_vertex(p);
     }
 }
-// Pure: a function of the screen and camera values (no record; the
-// original's CcDistClip asks it once or twice more with stack garbage).
+// Pure (no record; the original's CcDistClip asks it once or twice more
+// with stack garbage), and only of fields the stage keeps set: screen values
+// behind a rectangle or a shape (their cuts leave the camera-space position
+// unset), camera-space ones behind CcDistClip (its cuts are projected later).
 bool Sink::discard(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c) {
-    const u32 h = bits_of(a->gt.sx) * 3 + bits_of(b->z) * 5 + bits_of(c->gt.sy) * 7 + bits_of(c->x);
+    const u32 h = bits_of(a->gt.sx) * 3 + bits_of(b->gt.sy) * 5 + bits_of(c->gt.sy) * 7 + bits_of(c->gt.sx);
+    return (h >> 7) % 11 == 0;
+}
+bool Sink::discard_cam(CcPolyVertex* a, CcPolyVertex* b, CcPolyVertex* c) {
+    const u32 h = bits_of(a->x) * 3 + bits_of(b->z) * 5 + bits_of(c->y) * 7 + bits_of(c->x);
     return (h >> 7) % 11 == 0;
 }
 void Sink::report(float f, char* s) {
@@ -151,7 +158,7 @@ void Sink::report(float f, char* s) {
     log_word(bits_of(f));
     for (; *s; ++s) log_word((unsigned char)*s);
 }
-static u32 g_sink_vft[2];
+static u32 g_sink_vft[2], g_sink_cam_vft[2];
 static u32 g_cb_vft[1];
 
 // ---- inputs --------------------------------------------------------------------
@@ -277,11 +284,16 @@ static u32* new_rect(int v, CcCamera* cam) {
     call1(g_fn[v][CR_SETRECT], r, (u32)new_wnd());
     return r;
 }
-// The discard process for a chain object: none, the test's, or a rectangle.
-static u32 pick_discard(int v, CcCamera* cam) {
+// The discard process for a chain object: none, the test's, or a rectangle
+// (screen values: not for CcDistClip, whose cuts are not projected yet).
+static u32 pick_discard(int v, CcCamera* cam, bool camera_space = false) {
     const u32 r = rnd() % 8;
     if (r < 4) return 0;
-    if (r < 7) return (u32)new_sink();
+    if (r < 7 || camera_space) {
+        u32* p = new_sink();
+        if (camera_space) p[0] = (u32)g_sink_cam_vft;
+        return (u32)p;
+    }
     return (u32)new_rect(v, cam);
 }
 
@@ -374,7 +386,7 @@ static int clip_run(int v, int op, u32* out, unsigned short cw) {
             call1(g_fn[v][RB_CTOR], rb, (u32)cam);
             next = (u32)rb;
         }
-        dc[2] = pick_discard(v, cam);
+        dc[2] = pick_discard(v, cam, true);
         const u32 s = rnd() % 10;
         const int stage = s < 7 ? 0 : s < 8 ? 1 : s < 9 ? 2 : (int)(rnd() % 3) + 3;
         // without a next the original returns at stage 0 and crashes later
@@ -493,8 +505,11 @@ static int run_clip(void* orig, void* ours, unsigned short cw, int iterations, c
         void (Sink::*p)(CcPolyVertex*, CcPolyVertex*, CcPolyVertex*, int) = &Sink::process;
         bool (Sink::*q)(CcPolyVertex*, CcPolyVertex*, CcPolyVertex*) = &Sink::discard;
         void (Sink::*r)(float, char*) = &Sink::report;
+        bool (Sink::*qc)(CcPolyVertex*, CcPolyVertex*, CcPolyVertex*) = &Sink::discard_cam;
         memcpy(&g_sink_vft[0], &p, 4);
         memcpy(&g_sink_vft[1], &q, 4);
+        memcpy(&g_sink_cam_vft[0], &p, 4);
+        memcpy(&g_sink_cam_vft[1], &qc, 4);
         memcpy(&g_cb_vft[0], &r, 4);
     }
     if (!hook_heap(orig, ours)) {
