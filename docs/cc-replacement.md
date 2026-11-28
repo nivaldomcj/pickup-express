@@ -1227,11 +1227,59 @@ nodes in about 105); the full regression (1,560 lines) stays exact. The two test
 vftables, and `GetPolygon(0)` on a mesh without polygons, which reads past the empty array
 into the next object in both DLLs). With them **560 of 1,125 exports are ours**.
 
+### Step 4.4.5.1: rooms and worlds (53 exports)
+
+`src/cc/room.h`, `room.cpp`; layouts in [engine-scene.md](engine-scene.md) (`CcRoom`,
+`CcObjectContainer`, `CcWorld`). `CcRoom` (0x50) is its own vftable (one slot,
+`CreateStaticBsp`), a `CcObjectContainer` base at +4 and a `CcLoadableEntity` base at
++0x20; its destructor is protected and not virtual. `CcWorld` (0x7c) derives from it and
+overrides `CreateStaticBsp`. `CcListVertex` (five functions, the world's two smoothing
+lists) comes along because the world's destructor needs it.
+
+| Function | Does |
+|---|---|
+| `CcRoom(w)` | at the head of w's rooms, id = w's next id (the world is id 0, rooms from 1) |
+| `~CcRoom` | lights (their deleting destructors), projectors (`~CcProjector`, the original's, inlined there), the static and portal BSPs, out of the world's rooms unless it is the world, the name, the record, then `~CcObjectContainer` (the objects) |
+| `CcWorld()` / `~CcWorld` | at the head of / out of a global list of worlds in the DLL (only these two read it, so ours can keep its own); the destructor deletes lights, projectors, BSPs, rooms, loaded scenes, blueprints, lens flares (`~CcLensFlare`, the original's), the material links with their materials, the materials, both list-vertex lists, then the room part |
+| `CreateStaticBsp(cb)` | room: the static (+0x166) and collidable (+0x167) objects and portals in world space, one tree; world: the static, collidable objects (not portals) of the world and every room. The callback gets `"Building Polygon List for Object '%s'"` (or `Portal`) with the progress `(i × 100) / count` (i counts every object, count all objects), then `"Building BSP Tree"` at 100. The polygon list is never freed |
+| `CreatePortalBsp` | the static, collidable portals of type 0 |
+| `Freeze` / `FreezeAll` | every object loses its dynamic BSP and becomes static, the room's dynamic-BSP list is cleared, then the static tree is rebuilt through the vftable (for the world: the world's tree of everything) |
+| `RemoveAllStaticBsp` | the rooms' trees only, not the world's |
+| `ClearPosFromPortals(p, r)` | for each portal of the room: p in the portal's space (`to_local`); when not in front of the plane (z ≤ 0) and not deeper than r / scale, and inside one of its triangles in x, y (three cross-product tests, NaNs pass), p is pushed out along the portal's z axis: `k = −(z + r/scale)` (an `fchs`: a NaN's sign flips), `p.x += k·m6` (unrounded product), `p.y += F(k·m7)`, `p.z += F(k·m8)`, and the next portal is tested with the moved point |
+| `TracePortals(a, b)` | a `PhLine` from a to b in this room: the room `GetPortalBspCollision` ends in, 0 if it is this one. Portals that lead back (a cycle) make the original recurse until the stack overflows; the test builds acyclic portal graphs |
+| `GetNextGlobalNull/Object(n)` | the world's list, then each room's. After an element of a room, the loop keeps asking for that element's successor in every following room, so the walk ends with that room (as the original) |
+| `GetRoomByName(n)` | the world if `CcName::Cmp` matches, else the first room whose name matches n's name |
+| `GetLightByName` | the rooms' lights only, not the world's |
+| `CreateBox(x, y, z)` | a material (flag 1, smooth, grey 0.1216 / 0.498) added to the world; a stack mesh of 8 vertices (±x/2, ±y/2, ±z/2, each `F(x · ∓0.5)`) and 12 triangles, out of build state and added to the world (with a blueprint); returns a **second** blueprint of that mesh |
+
+Test (`src/cc/test/rooms.inc`): each case builds, with the original's functions, a world
+(from either DLL's constructor in our run) with 1-3 named rooms, materials, meshes (flat
+portal quads among them), objects in the rooms and the world (static or not, collidable
+or not, some with a dynamic BSP, portals with acyclic portal rooms and types 0/1), nulls,
+lights, a projector, a lens flare, blueprints, material links, list vertices, a loaded
+scene with records, and sometimes the portal and static trees. `ClearPosFromPortals` gets
+points just behind a portal of the room, `TracePortals` segments through one, the name
+lookups names that exist half the time; a fake callback hashes its messages. The test
+finds both DLLs' world-list globals once (by constructing a world outside the arena and
+looking for its address in the writable sections) and points both at the case's world
+around each call.
+
+Two first-run mismatches were in the test (the setup copies stack padding, so the stack is
+now painted before it too, and the two DLLs' world lists had different heads). One was
+ours: `ClearPosFromPortals` folded the `fchs` of `−(z + r)` into the products, so a NaN
+came out positive where the original's is negative; it now uses the `fchs` helper.
+
+**Result: all 51 functions bit-identical** at pc24, pc53 and pc64 (2,000 cases per
+function and mode; `ClearPosFromPortals` moving the point in about 45, `TracePortals`
+reaching another room in about 27, the BSP builders reporting through the callback in
+about 70); the full regression (1,713 lines) stays exact. With them **613 of 1,125 exports
+are ours**.
+
 ## Next steps
 
-1. Step 4.4.5 in three parts (4.4.5.1 room and world, 4.4.5.2 vertex smoothing and
-   painting, 4.4.5.3 the loader and the in-game run); see
-   [Step 4.4](#step-44-the-scene-graph-in-five-parts).
+1. Step 4.4.5.2: the vertex smoothing and painting (`CcWorld::SmoothAll`, `VertexPaint`,
+   `CcRoom::ListVertices`, `CcObject::ListVertices`, `CcRoom::ClearPaint`), then 4.4.5.3,
+   the loader and the in-game run; see [Step 4.4](#step-44-the-scene-graph-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

@@ -1042,15 +1042,15 @@ objects are also on `+0x04`).
 | Offset | Type | Meaning | Evidence |
 |---|---|---|---|
 | 0x00–0x4f | CcRoom | the world's own room part, vftable 0x1004a454, id 0 | ctor 0x10011770 |
-| 0x50 / 0x54 | CcWorld* | next / previous world (head `DAT_10120650`) | ctor, dtor 0x10011800 |
+| 0x50 / 0x54 | CcWorld* | next / previous world (head `DAT_10120650`; nothing else reads it) | ctor, dtor 0x10011800 |
 | 0x58 | CcRoom* | room list (world not included) | `GetFirstRoom` 0x10011ab0 |
 | 0x5c | CcBlueprint* | blueprints | `GetNextBlueprint` 0x10011ae0 |
 | 0x60 | CcMaterial* | materials (next at `mat+0x14`) | `GetNextMaterial` 0x10011ac0 |
 | 0x64 | CcLensFlare* | lens flares | dtor |
-| 0x68 | node* | list of `{next, prev, owner, CcMaterial*}` *(inferred: material wrappers)* | dtor, `FUN_100119f0` |
+| 0x68 | node* | list of `{next, prev, owner, CcMaterial*}`; the destructor deletes each node's material (`FUN_100119f0` is `CcMaterial`'s deleting destructor) *(purpose unknown)* | dtor |
 | 0x6c | int | next room id (starts at 1) | ctor, `CcRoom` ctor |
-| 0x70 | CcListVertex* | list | dtor |
-| 0x74 | node* | list whose nodes point back to `world+0x70/+0x74` *(unknown)* | dtor |
+| 0x70 | CcListVertex* | general list of smoothing vertices (`CcListVertex` 0x20: x, y, z, next +0xc, prev +0x10, world +0x14, +0x18, +0x1c) | ctor 0x10013c10, `LinktoGeneral` 0x10013ca0 |
+| 0x74 | CcListVertex* | temporary list of the same | `LinktoTemp` 0x10013d00 |
 | 0x78 | CcLoadedScene* | loaded scenes | `CcLoadedScene` ctor 0x1001cc60 |
 
 Size from the copy constructor 0x1000c1f0 (copies up to `+0x78`).

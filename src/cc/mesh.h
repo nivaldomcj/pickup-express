@@ -130,6 +130,7 @@ public:
 
 protected:
     friend class CcObject;  // Duplicate takes a clone out of build state
+    friend class CcWorld;   // CreateBox builds a mesh
     void ResetMembers();
     void DestroyMembers();
     void SetBuildState(bool b);

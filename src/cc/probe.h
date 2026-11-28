@@ -533,7 +533,58 @@
     X(ObjectCalcBox, "CcObject::CalcBox")                                                                         \
     X(ObjectAddToBspList, "CcObject::AddToBspList")                                                               \
     X(ObjectGetDynamicBsp, "CcObject::GetDynamicBsp")                                                             \
-    X(ObjectGetCurrentRadius, "CcObject::GetCurrentRadius")                                                       
+    X(ObjectGetCurrentRadius, "CcObject::GetCurrentRadius")                                                       \
+    X(ListVertexCtor, "CcListVertex::CcListVertex")                                                               \
+    X(ListVertexDtor, "CcListVertex::~CcListVertex")                                                              \
+    X(ListVertexAssign, "CcListVertex::operator=")                                                                \
+    X(ListVertexUnlink, "CcListVertex::Unlink")                                                                   \
+    X(ListVertexLinktoGeneral, "CcListVertex::LinktoGeneral")                                                     \
+    X(ListVertexLinktoTemp, "CcListVertex::LinktoTemp")                                                           \
+    X(CcRoomCtorDefault, "CcRoom::CcRoom()")                                                                        \
+    X(CcRoomCtor, "CcRoom::CcRoom(CcWorld*)")                                                                       \
+    X(CcRoomCopyCtor, "CcRoom::CcRoom(const&)")                                                                     \
+    X(CcRoomAssign, "CcRoom::operator=")                                                                            \
+    X(CcRoomDtor, "CcRoom::~CcRoom")                                                                                \
+    X(CcRoomDeleteMembers, "CcRoom::DeleteMembers")                                                                 \
+    X(CcRoomResetMembers, "CcRoom::ResetMembers")                                                                   \
+    X(CcRoomGetStaticBsp, "CcRoom::GetStaticBsp")                                                                   \
+    X(CcRoomGetPortalBsp, "CcRoom::GetPortalBsp")                                                                   \
+    X(CcRoomGetNextObject, "CcRoom::GetNextObject")                                                                 \
+    X(CcRoomGetNextLight, "CcRoom::GetNextLight")                                                                   \
+    X(CcRoomGetNextNull, "CcRoom::GetNextNull")                                                                     \
+    X(CcRoomGetNextRoom, "CcRoom::GetNextRoom")                                                                     \
+    X(CcRoomGetPrevRoom, "CcRoom::GetPrevRoom")                                                                     \
+    X(CcRoomGetWorld, "CcRoom::GetWorld")                                                                           \
+    X(CcRoomGetRoomId, "CcRoom::GetRoomId")                                                                         \
+    X(CcRoomClearPosFromPortals, "CcRoom::ClearPosFromPortals")                                                     \
+    X(CcRoomTracePortals, "CcRoom::TracePortals")                                                                   \
+    X(CcRoomCreateStaticBsp, "CcRoom::CreateStaticBsp")                                                             \
+    X(CcRoomCreateDynamicBsp, "CcRoom::CreateDynamicBsp")                                                           \
+    X(CcRoomCreatePortalBsp, "CcRoom::CreatePortalBsp")                                                             \
+    X(CcRoomRemoveStaticBsp, "CcRoom::RemoveStaticBsp")                                                             \
+    X(CcRoomFreeze, "CcRoom::Freeze")                                                                               \
+    X(CcWorldCtor, "CcWorld::CcWorld")                                                                              \
+    X(CcWorldCopyCtor, "CcWorld::CcWorld(const&)")                                                                  \
+    X(CcWorldAssign, "CcWorld::operator=")                                                                          \
+    X(CcWorldDtor, "CcWorld::~CcWorld")                                                                             \
+    X(CcWorldCreateRoom, "CcWorld::CreateRoom")                                                                     \
+    X(CcWorldGetFirstRoom, "CcWorld::GetFirstRoom")                                                                 \
+    X(CcWorldGetNextMaterial, "CcWorld::GetNextMaterial")                                                           \
+    X(CcWorldGetNextBlueprint, "CcWorld::GetNextBlueprint")                                                         \
+    X(CcWorldGetRoomByName, "CcWorld::GetRoomByName")                                                               \
+    X(CcWorldGetRoomById, "CcWorld::GetRoomById")                                                                   \
+    X(CcWorldGetNextGlobalNull, "CcWorld::GetNextGlobalNull")                                                       \
+    X(CcWorldGetNextGlobalObject, "CcWorld::GetNextGlobalObject")                                                   \
+    X(CcWorldGetNullByName, "CcWorld::GetNullByName")                                                               \
+    X(CcWorldGetObjectByName, "CcWorld::GetObjectByName")                                                           \
+    X(CcWorldGetLightByName, "CcWorld::GetLightByName")                                                             \
+    X(CcWorldCreateStaticBsp, "CcWorld::CreateStaticBsp")                                                           \
+    X(CcWorldCreateAllStaticBsp, "CcWorld::CreateAllStaticBsp")                                                     \
+    X(CcWorldCreateAllPortalBsp, "CcWorld::CreateAllPortalBsp")                                                     \
+    X(CcWorldCreateAllDynamicBsp, "CcWorld::CreateAllDynamicBsp")                                                   \
+    X(CcWorldRemoveAllStaticBsp, "CcWorld::RemoveAllStaticBsp")                                                     \
+    X(CcWorldFreezeAll, "CcWorld::FreezeAll")                                                                       \
+    X(CcWorldCreateBox, "CcWorld::CreateBox")                                                                                                                              
 
 namespace pux::cc::probe {
 
