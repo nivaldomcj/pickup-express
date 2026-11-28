@@ -34,6 +34,7 @@ public:
     ~CcCamera() override;         // deletes both clips
     CcCamera& operator=(const CcCamera& b);
     void Reset();                 // no room
+    void SetDevice(GtDevice* d);  // gtformat.cpp
     using CcSrtNode::SetRoom;
     void SetRoom(CcRoom* r);      // only a room of a world
     void SetWorld(CcWorld* w);    // the same code

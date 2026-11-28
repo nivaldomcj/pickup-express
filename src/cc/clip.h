@@ -32,11 +32,11 @@ enum : unsigned {
 inline float& f(CcCamera* c, unsigned off) { return *reinterpret_cast<float*>(reinterpret_cast<char*>(c) + off); }
 }  // namespace pux::cc::cam
 
-// The device vertex (0x48). GtVertex is step 4.6: its two functions here are
-// still CcOrig.dll's.
+// The device vertex (0x48); definitions in gtformat.cpp (step 4.6.1).
 class GtVertex {
 public:
     GtVertex();  // clears the five flags
+    GtVertex& operator=(const GtVertex& b);  // all 0x48 bytes
     // Interpolates from a to b at t into this: colour (always copied from a,
     // blended when a.gouraud / a.alpha), uv (a.has_uv), the rhw-scaled set
     // (both projected); the flags come from a (projected: both).

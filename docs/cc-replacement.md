@@ -1856,9 +1856,46 @@ No mirror (as no disc has one), no lens effect (the game makes no lens flare in 
 session) and no sprite: what the scene test adds for those has no counterpart in the game.
 **Step 4.5 is done.**
 
+### Step 4.6: the `Gt*` side, in five parts
+
+191 exports are left, all `Gt*` but `CcCamera::SetDevice` (missed in step 4.5.7.2):
+
+| Part | Classes | Exports |
+|---|---|---|
+| 4.6.1 | pixel formats and leaves: `GtConvert`, `GtGetPixelSize`, `GtGetFormatName`, `GtVertex`, `GtMaterial`, `GtMappingCoord`, `GtFontChar`, `CcCamera::SetDevice` | 11 |
+| 4.6.2 | images: `GtImage`, `GtTga`, `GtPict` | 81 |
+| 4.6.3 | textures and fonts: `GtTexture`, `GtTextureGroup`, `GtTexturePath`, `GtTextureReference`, `GtFont` | 52 |
+| 4.6.4 | the device base: `GtDevice`, `GtOpenDevice`, `GtEnumDevices` | 46 |
+| 4.6.5 | the game runs, on gtDirect3D and gtModern | |
+
+### Step 4.6.1: pixel formats and leaves (11 exports)
+
+`src/cc/gt.h`, `gtformat.cpp`: the `GT_FMT` enum and table (one copy), `GtConvert` (what
+it does is in [engine-cc.md](engine-cc.md#pixel-formats-gt_fmt)), `GtGetPixelSize`,
+`GtGetFormatName`, `GtVertex` (the constructor, the copy and `ClipFrom`, which the clipping
+chain had imported from `CcOrig.dll` since step 4.5.1), `GtMaterial::operator=` and
+`GtMappingCoord::operator=` (the same code), `GtFontChar`'s constructor and copy, and
+`CcCamera::SetDevice`.
+
+- `GtConvert` is plain C: no self-modifying code and no `VirtualProtect`. The kernels' loops
+  stay do-while.
+- `ClipFrom` interpolates uv, colour (from the copy of `a`'s colour it writes first, so a
+  `this` that is `b` reads `a`'s) and the rhw-scaled set, never the screen position, z or rhw;
+  each value is one x87 expression rounded at its store.
+- `GtGetFormatName` returns our own copy of the name (the test compares the strings).
+
+Test (`src/cc/test/gtformat.inc`): `GtConvert` between random formats with a pixel size
+(about a fifth the same format, a straight copy), sizes 1-12, padded pitches; `ClipFrom`
+with special values, flags 0, 1 or 2 and `this` aliasing `a` or `b`. Compared: the arena
+(the destination, an unchanged source), the result (the name as a string). Two first runs
+differed: `GT_FMT_P4`'s bits copied wrong into our table, and the test's arena not
+patterned (no `hook_heap`), so the first cases saw different slack bytes. **All 11 exports
+are bit-identical at the three precisions**; the full regression (2,652 lines, the 316 scene loads and 71 saves included) is exact and exits with 0. With them **945
+of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.6: the `Gt*` exports (191 still forwarded to `CcOrig.dll`).
+1. Step 4.6.2: the images (`GtImage`, `GtTga`, `GtPict`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

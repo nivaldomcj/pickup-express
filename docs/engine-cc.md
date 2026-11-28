@@ -83,7 +83,22 @@ is probably `GtMaterial`. The fourth field was 0 everywhere seen.
 Table at `0x10058c74`, 0x28 bytes per entry (`GtGetPixelSize` reads byte 1,
 `GtGetFormatName` the name pointer at +0x20). Entry layout: colour bits, bits per
 pixel, bytes per pixel, has-alpha, palette size, R/G/B/A masks, R/G/B/A bit counts,
-R/G/B/A shifts.
+R/G/B/A shifts. A second copy at `0x100584d8` has the format's index before each entry
+(`GtConvert` reads that one); the contents are the same. `GT_FMT_P4` has 4 colour bits
+but 0 bits and 0 bytes per pixel.
+
+**`GtConvert(src, fmt, w, h, pitch, dst, fmt, w, h, pitch)`** (`0x1003a7b0`, step 4.6.1)
+copies the smaller width and height. With the same format it copies
+`GtGetPixelSize · w / 8` bytes per row. Otherwise it calls one of 16 kernels (one per pair
+of pixel sizes 1-4 bytes) that build each destination pixel as the OR of the four channels,
+each shifted by `(src shift + src bits) − (dst bits + dst shift)` (left when negative, the
+count mod 32) and masked by the shifted source mask AND the destination mask: the top bits
+line up and nothing is replicated into the low bits (5-bit 31 becomes 8-bit 248). Formats
+without masks (the palettized ones) give 0; formats without a pixel size (P4, DXT) do
+nothing. 24-bit pixels are read and written big-endian (byte 0 is the high byte), 16- and
+32-bit ones little-endian. The kernels patch these shifts and masks into their own code, so
+the first call makes their pages writable (`VirtualProtect`, and if that fails it converts
+nothing). Their loops run at least once, so a width or height of 0 runs on for 2³² pixels.
 
 | # | Name | bpp | # | Name | bpp |
 |---|---|---|---|---|---|

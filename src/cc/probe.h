@@ -678,7 +678,8 @@
     X(CameraRenderLayerPolys, "CcCamera::RenderLayerPolys")                                                        \
     X(CameraRenderRoom, "CcCamera::RenderRoom")                                                                    \
     X(CameraRenderMirror, "CcCamera::RenderRoom (a mirror)")                                                        \
-    X(CameraRender, "CcCamera::Render")
+    X(CameraRender, "CcCamera::Render")                                                                            \
+    X(GtConvert, "GtConvert")
 
 namespace pux::cc::probe {
 

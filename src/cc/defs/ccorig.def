@@ -6,5 +6,3 @@ EXPORTS
   ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
   ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
   ?GetName@GtTexture@@QAEPADXZ
-  ??0GtVertex@@QAE@XZ
-  ?ClipFrom@GtVertex@@QAEXAAV1@0M@Z
