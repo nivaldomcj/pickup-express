@@ -664,7 +664,11 @@
     X(TempSpriteCopyCtor, "CcTempSprite::CcTempSprite(const&)")                                                    \
     X(TempSpriteDtor, "CcTempSprite::~CcTempSprite")                                                               \
     X(TempSpriteAssign, "CcTempSprite::operator=")                                                                 \
-    X(RoomAddVisibleSprites, "CcRoom::AddVisibleSpritesToRenderList")
+    X(RoomAddVisibleSprites, "CcRoom::AddVisibleSpritesToRenderList") \
+    X(LensEffectDtor, "CcLensEffect::~CcLensEffect")                                                               \
+    X(LensEffectRenderFlare, "CcLensEffect::RenderLensFlare")                                                      \
+    X(LensEffectRenderStar, "CcLensEffect::RenderLensStar")                                                        \
+    X(RoomAddVisibleLights, "CcRoom::AddVisibleLights")
 
 namespace pux::cc::probe {
 

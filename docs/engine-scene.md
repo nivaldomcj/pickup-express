@@ -2009,16 +2009,23 @@ Per frame (inferred order from `CcCamera::RenderRoom`/`CcCamera::Render` 0x10019
    pool) on the flare's list `+0x14` with: screen x = `cx + x·(near/z)·focal`,
    y = `cy − y·(near/z)·focal` (`cam+0x934/0x938`, focal `cam+0x908`), rhw = `near/z`,
    fade = `cos((z − near)·(π/2)/(far − near))` (× spot-cone factor
-   `(outer − angle)/(outer − inner)` when a cone exists, 0 beyond the outer angle; angle
-   from `acos`, argument not recovered), and a flag `+0x28` = 0 when the main screen clip
-   also contains the point.
+   `(outer − angle)·(+0x114)` when a cone exists and the angle is past the inner one, 0
+   beyond the outer angle), and a flag `+0x28` = 0 when the main screen clip also contains
+   the point. The angle is `acos(−(p̂ · d))`, p̂ the point's camera-space direction and d
+   the spot direction in camera space (`+0x118`; rotated here with other groupings than
+   `CcLight::GetCameraRelation`'s, when the camera relation is recomputed). An effect
+   beyond the outer angle keeps the flag at 1. The effects come from a pool of 256 at
+   0x100b5a50 (`CcLensEffect::operator new`, counter 0x1012066c), freed in one go when
+   the last one goes; layout in `src/cc/camera.h` (step 4.5.7.1).
 2. After the whole scene, per `CcLensFlare`: `CcLensEffect::GetWBufferValue` (0x1000a5f0)
    for each effect, then `Begin(star material, zmode 4 = no Z, triangles)` +
    `RenderLensStar` for each, `End`; then the same with the flare material and
    `RenderLensFlare`. Quads go straight to the screen-clip chain (`cam+0x950`), two
    triangles each; no `Blit` calls.
 
-**Visibility test.** Both render functions draw only if `effect+0x20 ≤ effect+0x1c`
+**Visibility test.** `GetWBufferValue` sets `+0x20` to 1.0 when the flare intensity or
+the star intensity × fade is above 0.001 (a double constant; NaN counts as above), and
+leaves it otherwise. Both render functions draw only if `effect+0x20 ≤ effect+0x1c`
 (sampled depth ≤ the point's rhw). In this build `GetWBufferValue` does no depth read: it
 just stores 1.0 in `+0x20` when the flare or star intensity is > 0.001 (disassembly
 0x1000a5f0–0x1000a623). Since `near/z < 1` for every point beyond the near plane, the test

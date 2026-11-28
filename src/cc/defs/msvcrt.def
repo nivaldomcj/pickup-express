@@ -3,6 +3,7 @@
 LIBRARY msvcrt.dll
 EXPORTS
   _CIasin
+  _CIacos
   getenv
   fopen
   fprintf

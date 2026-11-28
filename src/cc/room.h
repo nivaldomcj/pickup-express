@@ -17,6 +17,7 @@ class CcBspTree;
 class CcLight;
 class CcProjector;
 class CcLensFlare;
+class CcScreenClip;
 class CcSprite;
 class CcSpriteTemplate;
 class CcNull;
@@ -95,6 +96,7 @@ protected:
     void AddVisibleObjectsToRenderList(CcCamera* c, CcRenderList& l, CcObject* first);
     void AddVisibleCusObjectsToRenderList(CcCamera* c, CcRenderList& l, CcCustomObject* first);
     void AddVisibleSpritesToRenderList(CcCamera* c, CcRenderList& l, CcSprite* first);
+    void AddVisibleLights(CcCamera* c, CcScreenClip* clip);  // lens.cpp
     void InitializeForRendering();
     CcRoom();
     ~CcRoom();

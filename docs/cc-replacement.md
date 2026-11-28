@@ -1383,7 +1383,10 @@ functions for addresses in `.data`/`.bss`, 0x10058000-0x10170000):
 | 4.5.5.1 | projectors and lens flares: `CcProjector`, `CcLensFlare` | 24 |
 | 4.5.5.2 | lights: `CcLight` | 24 |
 | 4.5.6 | sprites: `CcSprite`, `CcSpriteTemplate`, `CcTempSprite`, `CcRoom::AddVisibleSpritesToRenderList` | 27 |
-| 4.5.7 | the camera: `CcCamera` (with `RenderLayerPolys` and the two `CreateTempSprite`, which take the render list), `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 43 |
+| 4.5.7 | the camera: `CcCamera` (with `RenderLayerPolys` and the two `CreateTempSprite`, which take the render list), `CcCameraData`, `CcSplineData`, `CcLensEffect`, `CcRoom::AddVisibleLights`; then the in-game run | 40 |
+| 4.5.7.1 | lens effects, splines, camera data: `CcLensEffect` (the lens-effect pool), `CcSplineData`, `CcCameraData`, `CcRoom::AddVisibleLights` | 15 |
+| 4.5.7.2 | the camera: `CcCamera` | 25 |
+| 4.5.7.3 | the in-game run | |
 
 The chain ends in the device (`GtDevice` derives from `CcPolyProcess`): the tests put a
 recording fake at the end of each chain and compare what reaches it.
@@ -1731,9 +1734,42 @@ are bit-identical at the three precisions**; the full regression (2,502 lines, t
 loads and 71 saves included) stays exact and exits with 0. With them **894 of 1,125 exports
 are ours**; what is left outside `Gt*` is the camera (step 4.5.7).
 
+### Step 4.5.7.1: lens effects, splines, camera data (15 exports)
+
+`src/cc/camera.h`, `lens.cpp`: `CcLensEffect` (a light's flare and star on screen for one
+frame, from the lens-effect pool that `pool.h` already laid out), `CcSplineData` (a Hermite
+curve for the temporary sprites), `CcCameraData` (the camera's render state at camera +
+0xf8, 0x870 bytes, copied whole) and `CcRoom::AddVisibleLights`; what they do is in
+[engine-scene.md](engine-scene.md#lens-flares). Step 4.5.7 is 40 exports, not 43, split
+into these, the camera (4.5.7.2) and the game run (4.5.7.3).
+
+| Class | Exports | Notes |
+|---|---|---|
+| `CcLensEffect` | 9 | pool `new`/`delete`, the constructors (the light's flare list), the destructor (the rest of the list back to the pool), `GetWBufferValue` (the stub), `RenderLensFlare` (15 atlas quads), `RenderLensStar` (two quads) |
+| `CcSplineData` | 3 | the coefficients from (p0, p1, t0, t1), `GetPos` (returned in memory) |
+| `CcCameraData` | 2 | an empty constructor, `operator=` |
+| `CcRoom` | 1 | `AddVisibleLights` (the arc cosine through msvcrt's `_CIacos`, now imported) |
+
+Details the port keeps: the quads' corners, colours and uv × rhw round where the original
+stores (the flare's and star's sizes and the spline's coefficients each with their own
+mix of rounded and unrounded terms); the clips' point test is read as a whole byte; the
+0.001 thresholds are a float in `RenderLensFlare` and a double elsewhere; the destructor's
+stores into the freed slot stay.
+
+Test (`src/cc/test/lens.inc`): lights by offset (parentless nodes with world transforms,
+spot cones or not, flares or not), effects from each DLL's own pool, a camera with a
+recording main screen clip (it takes the quads and answers the point tests), splines with
+special values. Both DLLs' lens pools are emptied before each case and zeroed after the
+test. Compared: the arena (pool addresses as offsets), the first 48 slots, the counter and
+next slot, the deletes, the records, the result. In 2,000 cases each, the flares drew about
+10,700 triangles, the stars about 1,950, and `AddVisibleLights` made about 1,700 effects
+(2,700 point tests). **All 15 exports are bit-identical at the three precisions**; the full
+regression (2,547 lines, the 316 scene loads and 71 saves included) stays exact and exits
+with 0. With them **909 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.5.7: the camera (`CcCamera`, `CcCameraData`, `CcSplineData`, `CcLensEffect`), then the game run; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.7.2: the camera (`CcCamera`), then the game run (4.5.7.3); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

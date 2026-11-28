@@ -749,6 +749,7 @@ static void normalize_vft(Call& c) {
 #include "renderlist.inc"
 #include "projector.inc"
 #include "sprite.inc"
+#include "lens.inc"
 #include "loadtest.inc"
 
 // A crash: the exception code and address (EXCEPTION_POINTERS ->
@@ -905,6 +906,7 @@ static int run() {
         failures += run_renderlist(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_projectors(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_sprites(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_lens(orig, ours, mode.cw, iterations, filter, examples);
         if (mode.cw == 0x027f) failures += run_load(orig, ours, examples, filter);  // no float maths to speak of
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
