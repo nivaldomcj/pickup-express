@@ -1640,9 +1640,57 @@ an existing flare 150 times. **All 24 functions are bit-identical at the three
 precisions**; the full regression (2,358 lines, the 316 scene loads and 71 saves
 included) stays exact and exits with 0. With them **843 of 1,125 exports are ours**.
 
+### Step 4.5.5.2: lights (24 exports)
+
+`src/cc/light.cpp` (the class in `light.h`): `CcLight`, a named node in its room's list of
+lights, with its vftable (CcNull's slots plus 19, `GetAttenuationAtDist`), and the baking of
+the vertex colours (`PaintRoom` → `PaintObject` → `LitPoint`; the formula is in
+[engine-scene.md](engine-scene.md#lights)). The materials are built the projectors' way
+(`matbuild.h`, shared with `projector.cpp`). With these, our loader (step 4.4) makes the
+scene's lights with our code, and `CcLoadedScene` clones them with ours.
+
+| Group | Exports | Notes |
+|---|---|---|
+| node | 14 | constructors, destructor, `operator=`, the vftable, `SetRoom`, `Hide`, `Unhide` (the enabled byte, then the children), `CreateLoadedEntity` (scene list `+0x20`), `Duplicate`, `IsLight`, `GetBlueprint`, `ResetMembers` |
+| room and blueprint | 6 | `AddToRoom`, `AttachToRoom`, `DetachFromRoom`, `Clone`, `MakeBlueprint`, `SetLightMap` (the "LightMap" material) |
+| lighting | 4 | `GetAttenuationAtDist` (assembly: the result stays unrounded in ST(0)), `GetCameraRelation`, `LitPoint`, `PaintRoom`/`PaintObject` |
+
+Details the port keeps:
+
+- `PaintObject` rounds where the original stores: the face normal from (c − a) with x and
+  y rounded and b − a unrounded; the flat centroid's three sums each rounded differently;
+  in the blend, every corner's channels round at their own points (the original keeps some
+  values on the x87 stack between corners), written out one by one.
+- `LitPoint` divides the rounded n · d by the rounded distance; LLVM turned
+  `1 − f·colour` into `1 + (−f)·colour`, whose `fchs` flipped the sign of a NaN (an
+  intensity of NaN gave 0xffc00000 instead of 0x7fc00000): `f` goes through
+  `Fpu::keep`.
+- `DetachFromRoom` (the destructor's) and `AttachToRoom` stay out of line, as in the
+  original: inlined, the destructor's stores were dropped as dead and the stack material
+  took a slot an inlined probe had written.
+- Flag bytes and `bool` arguments are tested whole (`Hide(2)` recurses).
+
+Test: the lights join the node test (`src/cc/test/srtnode.inc`), whose random hierarchies
+(built with either DLL's constructors) now also hold lights, in fake rooms (list `+0x30`),
+with light maps and so the original's "LightMap" materials, blueprints, loaded entities and
+random light fields. The paint tests build a light in a town room (line.inc) and objects
+near it with meshes, vertex normals, flat and Gouraud materials of kinds 0 to 3 and old
+paints made by the original's constructors; their shadow rays go through a town room's BSP
+(the town's `CcWorld` has none of its own). The vftables (nodes, blueprints, paints) are
+compared as tokens. The new materials' padding bytes (1 to 3 of the first dword) are left
+out: they copy a stack material's padding, which inside a recursive `SetRoom` or after
+`Duplicate`'s `sprintf` holds the original's own earlier calls (return addresses into
+Cc.dll and msvcrt). `GetAttenuationAtDist`'s ST(0) is compared in full; the scene-load test
+now takes the light vftable as a token too (our loader makes the lights). In the full run
+(5,000 cases per precision), `PaintObject` painted about 19,700 polygons per precision and
+about 515 rays of the shadowed cases hit the BSP. **All 24 exports are bit-identical at the three precisions**; the full
+regression (2,427 lines, the 316 scene loads and 71 saves included) stays exact and exits
+with 0. With them **867 of 1,125 exports are ours**; what is left outside `Gt*` is the
+sprites (4.5.6) and the camera (4.5.7).
+
 ## Next steps
 
-1. Step 4.5.5.2: the lights (`CcLight`); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.5.6: the sprites (`CcSprite`, `CcSpriteTemplate`, `CcTempSprite`); see [Step 4.5](#step-45-the-render-path-in-seven-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

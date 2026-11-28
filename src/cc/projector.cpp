@@ -4,6 +4,7 @@
 
 #include "ccmath_impl.h"
 #include "ccstring.h"
+#include "matbuild.h"
 #include "mesh.h"
 #include "object.h"
 #include "objpoly.h"
@@ -11,11 +12,6 @@
 #include "probe.h"
 #include "room.h"
 #include "runtime.h"
-
-// CcMaterial::ResetMembers is protected.
-struct MaterialAccess {
-    static void reset(CcMaterial& m) { m.ResetMembers(); }
-};
 
 namespace {
 using X = long double;
@@ -36,27 +32,7 @@ inline float fpu(const float& s) {
 }
 template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 
-// The material fields set here: Gouraud flag +0, blend +4, texture +8.
-inline unsigned char& gouraud(CcMaterial* m) { return m->flag; }
-inline int& blend_of(CcMaterial* m) { return m->unknown_04; }
-inline GtTexture*& texture_of(CcMaterial* m) { return field<GtTexture*>(m, 8); }
-// 0x10003a20 CcColorFlt(CcColorInt): bytes 2, 1, 0 times the float 1/255.
-inline void color_from_int(float* c, unsigned v) {
-    const float k = __builtin_bit_cast(float, 0x3b808081u);
-    c[0] = F(X(int((v >> 16) & 0xff)) * k);
-    c[1] = F(X(int((v >> 8) & 0xff)) * k);
-    c[2] = F(X(int(v & 0xff)) * k);
-}
-// The pattern of the projector's and the flare's materials: a stack material
-// copied into a new one, the stack one reset (its name string is leaked),
-// the new one attached to w.
-CcMaterial* material_copy(CcMaterial& m, CcWorld* w) {
-    CcMaterial* n = new CcMaterial;
-    *n = m;
-    MaterialAccess::reset(m);
-    n->AttachToWorld(w);
-    return n;
-}
+using namespace pux::cc::matbuild;
 
 char kLightStar[] = "LightStar", kLightFlare[] = "LightFlare", kProjector[] = "Projector";
 
@@ -198,7 +174,7 @@ void CcProjector::AttachToRoom(CcRoom* r) {
     CcWorld* const w = r->world;
     gouraud(&m) = 1;
     copy_words(m.colors + 1, &color, 3);
-    material = material_copy(m, w);
+    material = copy_into_world(m, w);
     CC_PROBE(ProjectorAttachToRoom);
 }
 void CcProjector::SetRoom(CcRoom* r) {  // 0x10003e60
@@ -375,10 +351,10 @@ CcLensFlare::CcLensFlare(CcWorld* w) {  // 0x100024e0 (the probe last, as in Att
     color_from_int(m.colors + 4, 0xffffff);
     m.name().SetName(kLightStar);
     gouraud(&m) = 0, blend_of(&m) = 1, texture_of(&m) = nullptr;
-    star = material_copy(m, w);
+    star = copy_into_world(m, w);
     m.name().SetName(kLightFlare);
     gouraud(&m) = 0, blend_of(&m) = 1, texture_of(&m) = nullptr;
-    flare = material_copy(m, w);
+    flare = copy_into_world(m, w);
     effects = nullptr;
     CC_PROBE(LensFlareCtor);
 }

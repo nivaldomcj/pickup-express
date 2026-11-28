@@ -1832,14 +1832,38 @@ paint = 1 - (1 - f · lightColour · matDiffuse) · (1 - paint)     // per chann
   flat material (`mat+0` == 0) → one sample at the centroid with the face normal,
   stored as `CcPolyPaintFlat` (4 bytes B,G,R,A); kind 1 → three vertex samples with the
   mesh vertex normals (rotated by the object matrix) → `CcPolyPaintTriF` (3 × RGBA float);
-  kind 2 → three vertex samples with the face normal → `CcPolyPaintTriF`.
-- Face normal = (v2−v0)×(v1−v0), normalised.
-- Shadows while baking: only if the light's `+0x14f` and `VertexPaint`'s bool are set:
-  a `PhLine` from the light's world position to P is tested against the world BSP;
-  if it hits more than 0.1 units before P the light is skipped for that sample.
+  kind 2 → three vertex samples with the face normal → `CcPolyPaintTriF`. Any other kind
+  (3 and up) gets no light, but its paint is rebuilt all the same (the colours pass through
+  the blend unchanged but for rounding).
+- Face normal = (v2−v0)×(v1−v0), normalised (skipped when its squared length is exactly 1).
+  The corners are the object's vertices in world space, which `PaintObject` first writes
+  into the object's `CcObjVertex` list (x, y, z; `+0x14`/`+0x15` cleared).
+- The start colours come from the polygon's old paint through its `PaintPolyA` (the old
+  paint is then freed with a plain `operator delete`, no destructor), else from the
+  material. Per sample a factor starts at 1 and `LitPoint` multiplies it by `1 − f·L`
+  per channel; the blend above uses `1 −` that factor as `f·L`.
+- Shadows while baking: only if the light's `+0x14f` and `VertexPaint`'s bool are set,
+  and only for points in range (|d| < outer; a point out of range gets no light and no
+  test): a `PhLine` from the light's world position to P, with `follow` and `dynamic`
+  off and the light's room's world (`room+0x2c`) as its room. If it hits and the rest of
+  the segment after the hit is 0.1 or longer (squared length ≥ 0.01, 0x3c23d70b), the
+  light is skipped for that sample. In ccdiff's loaded town the `CcWorld` itself has no
+  static BSP, so these rays hit nothing there (observed; the test gives the light a room
+  whose world is a town room with a BSP).
 - **The spot cone is not used when painting** (`LitPoint` ignores `+0x170/+0x174`).
 - `PaintObject` only paints **frozen** objects (`obj+0x166`, set from the instance's
-  `0xF0B0` or by `CcWorld::FreezeAll`/`CcRoom::Freeze`).
+  `0xF0B0` or by `CcWorld::FreezeAll`/`CcRoom::Freeze`). `PaintRoom` only runs for a
+  light that is baked (`+0x14c`) and enabled; it copies the world transform into the
+  relative one (which `LitPoint` reads), clamps the intensity to 1 and sets `+0x110` =
+  1/(outer − inner) and, with a cone, `+0x114` = 1/(outer cone − inner cone).
+- Node functions (step 4.5.5.2 of [cc-replacement.md](cc-replacement.md); layout in
+  `src/cc/light.h`): `Duplicate` puts the copy in the original's room (a light without a
+  room would crash it) and **shares its "LightMap" material** (the copy's `AttachToRoom`
+  then makes none, so deleting one light leaves the other with a freed material:
+  inferred, the disc's lights have no light map); `Clone` leaves out the axis angles, the
+  shadow flag and `+0x110..+0x128`, which the new light takes from an uninitialised stack
+  light; `GetCameraRelation` is `GetNodeRelation` plus the spot direction in camera space
+  (`+0x118`) when the inner cone is under π.
 - `CcWorld::VertexPaint(bool shadows, CcCallback*)` (0x10011e00): deletes the paint of
   every frozen object with a paintable material, optionally calls the world's virtual
   slot 0, then paints every room's objects with every light of the world and of every

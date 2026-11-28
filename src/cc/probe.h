@@ -622,7 +622,28 @@
     X(ProjectorPaintObject, "CcProjector::PaintObject")                                                           \
     X(LensFlareCtor, "CcLensFlare::CcLensFlare")                                                                  \
     X(LensFlareDtor, "CcLensFlare::~CcLensFlare")                                                                 \
-    X(LensFlareCreate, "CcLensFlare::Create")
+    X(LensFlareCreate, "CcLensFlare::Create") \
+    X(LightCtor, "CcLight::CcLight")                                                                               \
+    X(LightCopyCtor, "CcLight::CcLight(const&)")                                                                   \
+    X(LightDtor, "CcLight::~CcLight")                                                                              \
+    X(LightAssign, "CcLight::operator=")                                                                           \
+    X(LightResetMembers, "CcLight::ResetMembers")                                                                  \
+    X(LightDetachFromRoom, "CcLight::DetachFromRoom")                                                              \
+    X(LightAttachToRoom, "CcLight::AttachToRoom")                                                                  \
+    X(LightSetLightMap, "CcLight::SetLightMap")                                                                    \
+    X(LightSetRoom, "CcLight::SetRoom")                                                                            \
+    X(LightHide, "CcLight::Hide")                                                                                  \
+    X(LightUnhide, "CcLight::Unhide")                                                                              \
+    X(LightIsLight, "CcLight::IsLight")                                                                            \
+    X(LightGetBlueprint, "CcLight::GetBlueprint")                                                                  \
+    X(LightMakeBlueprint, "CcLight::MakeBlueprint")                                                                \
+    X(LightCreateLoadedEntity, "CcLight::CreateLoadedEntity")                                                      \
+    X(LightAddToRoom, "CcLight::AddToRoom")                                                                        \
+    X(LightDuplicate, "CcLight::Duplicate")                                                                        \
+    X(LightClone, "CcLight::Clone")                                                                                \
+    X(LightGetCameraRelation, "CcLight::GetCameraRelation")                                                        \
+    X(LightPaintRoom, "CcLight::PaintRoom")                                                                        \
+    X(LightPaintObject, "CcLight::PaintObject")
 
 namespace pux::cc::probe {
 

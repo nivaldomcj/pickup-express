@@ -29,13 +29,14 @@ class GtTextureReference;
 class GtTexture;
 
 extern "C" {
-// CcOrig.dll's (render-path and texture classes).
+// Ours (light.cpp, projector.cpp; by name, without light.h).
 void* __thiscall cc_light_ctor(void* self) __asm__("??0CcLight@@QAE@XZ");
 void __thiscall cc_light_dtor(void* self) __asm__("??1CcLight@@UAE@XZ");
 CcLight* __thiscall cc_light_add_to_room(void* self, CcRoom* r) __asm__("?AddToRoom@CcLight@@QAEPAV1@PAVCcRoom@@@Z");
 CcBlueprint* __thiscall cc_light_make_blueprint(void* self, CcWorld* w) __asm__("?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z");
 void __thiscall cc_light_set_light_map(void* self, GtTexture* t) __asm__("?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z");
 CcLensFlare* __cdecl cc_lens_flare_create(CcWorld* w, GtTexture* a, GtTexture* b) __asm__("?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z");
+// CcOrig.dll's (texture classes, step 4.6).
 GtTextureReference* __cdecl cc_load_texture(GtTextureGroup* g, char* fmt, ...) __asm__("?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ");
 GtTexture* __thiscall cc_texture_of(GtTextureReference* r) __asm__("?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ");
 // Ours (polypaint.cpp).

@@ -15,7 +15,7 @@
 extern "C" {
 char* __cdecl _strdup(const char* s);
 void __cdecl free(void* p);
-// CcOrig.dll's.
+// Ours, by name (object.cpp, light.cpp, mesh.cpp).
 void __thiscall cc_object_ctor(void* self) __asm__("??0CcObject@@QAE@XZ");
 void __thiscall cc_object_dtor(void* self) __asm__("??1CcObject@@UAE@XZ");
 int __thiscall cc_object_set_mesh(void* self, CcMesh* m) __asm__("?SetMesh@CcObject@@QAEHPAVCcMesh@@@Z");
@@ -23,6 +23,7 @@ void* __thiscall cc_object_add_to_room(void* self, CcRoom* r) __asm__("?AddToRoo
 void* __thiscall cc_light_clone(CcLight* self, CcRoom* r) __asm__("?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z");
 bool __thiscall cc_material_eq(CcMaterial* self, CcMaterial* b) __asm__("??8CcMaterial@@QAE_NAAV0@@Z");
 void __thiscall cc_material_dtor(CcMaterial* self) __asm__("??1CcMaterial@@QAE@XZ");
+// CcOrig.dll's (step 4.5.6).
 extern void* const cc_sprite_vftable __asm__("__imp_??_7CcSprite@@6B@");
 }
 

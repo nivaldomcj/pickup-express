@@ -3,14 +3,7 @@
 LIBRARY CcOrig.dll
 EXPORTS
   ?GetCurrentRadius@CcObject@@QAEMXZ
-  ?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z
   ??_7CcSprite@@6B@ DATA
-  ?PaintRoom@CcLight@@QAEXPAVCcRoom@@_N@Z
-  ??0CcLight@@QAE@XZ
-  ??1CcLight@@UAE@XZ
-  ?AddToRoom@CcLight@@QAEPAV1@PAVCcRoom@@@Z
-  ?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z
-  ?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z
   ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
   ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
   ?GetName@GtTexture@@QAEPADXZ
