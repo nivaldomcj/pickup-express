@@ -1346,10 +1346,19 @@ stack), **all 316 loads and all 71 saves are bit-identical**; the full regressio
 stays exact. With them **620 of 1,125 exports
 are ours**, and the whole scene graph is built by our code.
 
+### In the game (2026-11-28): the scene graph ours
+
+A Delivery Express race in Country on gtDirect3D (`c:\tools\proxy.bat gtdirect3d`), three
+minutes with the computer players, the results and record screens, back through the menus and
+out with "Sair": no crash, a clean exit. The probe shows the loader and the scene classes doing
+the work: `CcRoom::LoadScene` 46 calls (the town, the cars, the packages and the other scene
+files), `CcObject` constructor 1,444, `CcMesh::AddToWorld` 771, `CcMaterial::AddToWorld` 340,
+`CcWorld::CreateRoom` 14, `CcBlueprint::MakeInstance` 97, `CcMesh::AddVertex` 17,540, all at pc24
+(the game's precision).
+
 ## Next steps
 
-1. The in-game run with the whole scene graph ours (towns loaded by our `LoadScene`).
-2. Step 4.5: the camera and the render path, then lights, projectors, sprites and lens flares.
+1. Step 4.5: the camera and the render path, then lights, projectors, sprites and lens flares.
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
