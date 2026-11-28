@@ -967,7 +967,7 @@ base; assignment from which class overrides which slot), 14 `SetVampireMode`, 15
 | Offset | Type | Meaning | Evidence |
 |---|---|---|---|
 | 0xf8 | CcName (8) | name + prefix | `CcNamedSrtNode` ctor 0x10010200 |
-| 0x100 | CcLoadedEntity* | loaded-scene record (each subclass) | `GetSrtNodeByReference` 0x1001d8b0 (`record+8 − 0x100`) |
+| 0x100 | CcLoadedEntity* | loaded-scene record (each subclass); a 4-byte `CcLoadableEntity` base (ctor 0x100483d0 zeroes it; conversions to it are null-checked) | `GetSrtNodeByReference` 0x1001d8b0 (`record+8 − 0x100`), `CcNull::CreateLoadedEntity` 0x10010f20 |
 | 0x104 | CcNull* | next null in room (`room+0x1c`) | `CcNull::AttachToRoom` 0x100109b0, `GetNextNull` 0x10011720 |
 | 0x108 | CcNull* | previous null | same |
 | 0x10c | CcBlueprint* | set if this null is a template | `MakeBlueprint` 0x10010bb0, `AddToRoom` 0x100107f0 |

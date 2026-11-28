@@ -248,7 +248,84 @@
     X(WriteStreamWriteShort, "CcChunkWriteStream::WriteShort")                                                    \
     X(WriteStreamWriteInt, "CcChunkWriteStream::WriteInt")                                                        \
     X(WriteStreamWriteFloat, "CcChunkWriteStream::WriteFloat")                                                    \
-    X(WriteStreamWriteBlock, "CcChunkWriteStream::WriteBlock")
+    X(WriteStreamWriteBlock, "CcChunkWriteStream::WriteBlock")                                                    \
+    X(PositionCtor, "CcPosition::CcPosition")                                                                     \
+    X(PositionAssign, "CcPosition::operator=")                                                                    \
+    X(PositionAssignCoord, "CcPosition::operator=(CcCoord3d&)")                                                   \
+    X(PositionSetPosAndTracePortals, "CcPosition::SetPosAndTracePortals")                                         \
+    X(OrientationCtor, "CcOrientation::CcOrientation")                                                            \
+    X(OrientationAssign, "CcOrientation::operator=")                                                              \
+    X(OrientationAssignCoord, "CcOrientation::operator=(CcCoord3d&)")                                             \
+    X(OrientationAssignRot, "CcOrientation::operator=(CcMatrixRot&)")                                             \
+    X(OrientationAssignPosition, "CcOrientation::operator=(CcPosition&)")                                         \
+    X(OrientationAssignRoom, "CcOrientation::operator=(CcRoom*)")                                                 \
+    X(PosNodeCtor, "CcPosNode::CcPosNode")                                                                        \
+    X(PosNodeDtor, "CcPosNode::~CcPosNode")                                                                       \
+    X(PosNodeAssign, "CcPosNode::operator=")                                                                      \
+    X(PosNodeNotifyChange, "CcPosNode::NotifyChange")                                                             \
+    X(PosNodeSetParent, "CcPosNode::SetParent")                                                                   \
+    X(PosNodeGetWorldRelation, "CcPosNode::GetWorldRelation")                                                     \
+    X(PosNodeGetNodeRelation, "CcPosNode::GetNodeRelation")                                                       \
+    X(PosNodeRetNodeRelation, "CcPosNode::RetNodeRelation")                                                       \
+    X(SrtCtor, "CcSrtNode::CcSrtNode")                                                                            \
+    X(SrtCopyCtor, "CcSrtNode::CcSrtNode(const&)")                                                                \
+    X(SrtAssign, "CcSrtNode::operator=")                                                                          \
+    X(SrtDtor, "CcSrtNode::~CcSrtNode")                                                                           \
+    X(SrtNotifyChange, "CcSrtNode::NotifyChange")                                                                 \
+    X(SrtCalcHashValue, "CcSrtNode::CalcHashValue")                                                               \
+    X(SrtGetWorldRelation, "CcSrtNode::GetWorldRelation")                                                         \
+    X(SrtGetNodeRelation, "CcSrtNode::GetNodeRelation")                                                           \
+    X(SrtSetParent, "CcSrtNode::SetParent")                                                                       \
+    X(SrtDeleteHierarchy, "CcSrtNode::DeleteHierarchy")                                                           \
+    X(SrtTraceRoomFromRoot, "CcSrtNode::TraceRoomFromRoot")                                                       \
+    X(SrtSetMatrixRotation, "CcSrtNode::SetMatrixRotation")                                                       \
+    X(SrtSetAxisRotation, "CcSrtNode::SetAxisRotation")                                                           \
+    X(SrtSetQuatRotation, "CcSrtNode::SetQuatRotation")                                                           \
+    X(SrtGetRotation, "CcSrtNode::GetRotation")                                                                   \
+    X(SrtGetRoom, "CcSrtNode::GetRoom")                                                                           \
+    X(SrtSetRoom, "CcSrtNode::SetRoom")                                                                           \
+    X(SrtHide, "CcSrtNode::Hide")                                                                                 \
+    X(SrtUnhide, "CcSrtNode::Unhide")                                                                             \
+    X(SrtCreateDynamicBsp, "CcSrtNode::CreateDynamicBsp")                                                         \
+    X(SrtEnableDynamicBsp, "CcSrtNode::EnableDynamicBsp")                                                         \
+    X(SrtDisableDynamicBsp, "CcSrtNode::DisableDynamicBsp")                                                       \
+    X(SrtCreateLoadedEntity, "CcSrtNode::CreateLoadedEntity")                                                     \
+    X(SrtDuplicate, "CcSrtNode::Duplicate")                                                                       \
+    X(SrtCalcBoxHalf, "CcSrtNode::CalcBox(half)")                                                                 \
+    X(SrtCalcBox, "CcSrtNode::CalcBox(max, min)")                                                                 \
+    X(SrtIsObject, "CcSrtNode::IsObject")                                                                         \
+    X(SrtIsNull, "CcSrtNode::IsNull")                                                                             \
+    X(SrtIsLight, "CcSrtNode::IsLight")                                                                           \
+    X(SrtSetVampireMode, "CcSrtNode::SetVampireMode")                                                             \
+    X(SrtSetObjectID, "CcSrtNode::SetObjectID")                                                                   \
+    X(SrtSetAmbience, "CcSrtNode::SetAmbience")                                                                   \
+    X(SrtNewParent, "CcSrtNode::NewParent")                                                                       \
+    X(SrtLinkAsChildOf, "CcSrtNode::LinkAsChildOf")                                                               \
+    X(SrtUnlinkFromHierarchy, "CcSrtNode::UnlinkFromHierarchy")                                                   \
+    X(SrtUnlinkFromParent, "CcSrtNode::UnlinkFromParent")                                                         \
+    X(SrtUnlinkFromChildren, "CcSrtNode::UnlinkFromChildren")                                                     \
+    X(NamedCtor, "CcNamedSrtNode::CcNamedSrtNode")                                                                \
+    X(NamedCopyCtor, "CcNamedSrtNode::CcNamedSrtNode(const&)")                                                    \
+    X(NamedDtor, "CcNamedSrtNode::~CcNamedSrtNode")                                                               \
+    X(NamedAssign, "CcNamedSrtNode::operator=")                                                                   \
+    X(NamedGetBlueprint, "CcNamedSrtNode::GetBlueprint")                                                          \
+    X(NamedGetByName, "CcNamedSrtNode::GetByName")                                                                \
+    X(NamedClearNames, "CcNamedSrtNode::ClearNames")                                                              \
+    X(NullCtor, "CcNull::CcNull")                                                                                 \
+    X(NullCopyCtor, "CcNull::CcNull(const&)")                                                                     \
+    X(NullDtor, "CcNull::~CcNull")                                                                                \
+    X(NullAssign, "CcNull::operator=")                                                                            \
+    X(NullResetMembers, "CcNull::ResetMembers")                                                                   \
+    X(NullDetachFromRoom, "CcNull::DetachFromRoom")                                                               \
+    X(NullAttachToRoom, "CcNull::AttachToRoom")                                                                   \
+    X(NullSetRoom, "CcNull::SetRoom")                                                                             \
+    X(NullCreateLoadedEntity, "CcNull::CreateLoadedEntity")                                                       \
+    X(NullDuplicate, "CcNull::Duplicate")                                                                         \
+    X(NullIsNull, "CcNull::IsNull")                                                                               \
+    X(NullGetBlueprint, "CcNull::GetBlueprint")                                                                   \
+    X(NullAddToRoom, "CcNull::AddToRoom")                                                                         \
+    X(NullMakeBlueprint, "CcNull::MakeBlueprint")                                                                 \
+    X(NullClone, "CcNull::Clone")
 
 namespace pux::cc::probe {
 

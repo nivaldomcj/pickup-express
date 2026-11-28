@@ -111,6 +111,7 @@ Pitfalls the differential test caught (all fixed):
 | 7 functions differ, mostly at pc53 | LLVM treats a float rounding of a value kept in an x87 register as a no-op (it relies on the precision control); the original rounds temporaries by storing them (`fstp dword`) | `F()` rounds through a `volatile float` in the x87 build |
 | `Cc3Matrix::operator!` differs only in the **sign of NaN** results | LLVM folds `a + (-b)*c` into `a - b*c`; same value, but a NaN keeps a different sign. The original negates with `fchs` | explicit `fchs` (`Fpu<X>::neg`) wherever the original has one |
 | `PhPoly::Initialize` differs only in the sign of NaN results | the reverse: LLVM rewrites `a - (b/c)*d` as `a + ((-b)/c)*d`, adding an `fchs` the original doesn't have | `Fpu<X>::keep` (empty asm on the x87 value) on the quotient |
+| `CcPosNode::RetNodeRelation` off by a few ulps | its inlined transform groups the sums differently from the look-alike in `GetNodeRelation` | read the x87 order of every inlined copy; never share a helper on the assumption that two copies match |
 
 ### Differential test: `ccdiff.exe`
 
@@ -919,10 +920,115 @@ the header records) with the deletes in order, the write buffers and the written
 every function called hundreds to thousands of times). With them **259 of 1,125 exports
 are ours**. `Pickup.exe` imports none of them; Cc.dll's loader still uses its own copies.
 
+### Step 4c: the transform hierarchy (82 exports)
+
+`src/cc/srtnode.h`, `srtnode.cpp`. Layouts as in
+[engine-scene.md](engine-scene.md#ccsrtnode-0xf8); the classes:
+
+| Class | Size | Exports | Notes |
+|---|---|---|---|
+| `CcPosition` | 0x10 | 4 | point + room; the constructor sets only the room |
+| `CcOrientation` | 0x3c | 6 | point + room + `CcMatrixRot`; five `operator=` |
+| `CcPosNode` | 0x24 | 8 | a point attached to a node (sprites embed one); not a `CcSrtNode` |
+| `CcSrtNode` | 0xf8 | 38 + vftable | links, hashes, local and world SRT; 18 virtual functions |
+| `CcNamedSrtNode` | 0x100 | 7 + vftable | + `CcName`; slot 18 `GetBlueprint` |
+| `CcNull` | 0x118 | 17 + vftable | + loaded entity, room list links, blueprint, user data |
+
+The vftables are declared in the original's slot order and checked against it (all 18 / 19
+slots of the three tables match). MSVC groups overloaded virtual functions and lays them
+out in reverse declaration order, so `CalcBox(half, bool)` is declared before
+`CalcBox(max, min, bool)` to land in slots 10 and 9. Our vftable symbols are exported in
+place of the original's; nothing imports them.
+
+What the code does, where it is not obvious from the names:
+
+| Function | Does |
+|---|---|
+| `GetWorldRelation` (0x1000ef20) | the world SRT, recomputed when the parent's world hash changed or this one is 0 (as in engine-scene.md); then `CalcHashValue` (the world matrix and translation bits times 11, 13, 17, 19, 23, 29, 31, 37, 43 and 3, 5, 7; scale left out), and `+0x14` cleared when the hash changed. A rotation mode other than 0-2 uses an uninitialised matrix |
+| `SetParent(p)` (0x1000e9c0) | world transform first, then `LinkAsChildOf(p)`, then the local rotation matrix and translation become the world ones expressed in p's space (`ConvertToBase`, then the translation minus p's, times p's rows, divided by p's scale squared). The rotation mode is kept: in modes 1 and 2 the new matrix is ignored |
+| `LinkAsChildOf(p)` (0x1000feb0) | calls `NewParent(current parent)`, not `NewParent(p)`, then `UnlinkFromParent` (which calls `NewParent(0)`), then inserts the node at the head of p's children unless p is the node itself |
+| `UnlinkFromHierarchy` (0x1000ff50) = the body of every destructor | each child is `SetParent` to this node's parent (keeping its world transform), then the node leaves its parent |
+| `UnlinkFromChildren` (0x10010140) | `SetParent(0)` on each child |
+| `DeleteHierarchy` (0x1000e410) | children first, then the node through vftable slot 0 with flag 1 |
+| `TraceRoomFromRoot` (0x1000e7b0) | the root's room, then from each parent's world position to its child's a `PhLine::GetPortalBspCollision`, keeping the room it ends in |
+| `Hide`, `Unhide`, `SetVampireMode` | recurse only when asked **and** the `+0xf0` byte is clear (the constructor sets it); the other virtual functions of `CcSrtNode` only pass the call on to the children when asked |
+| `CalcBox(half, recurse)` (0x1000f990) | `CalcBox(max, min)` (slot 9) from ∓FLT_MAX, then per axis the larger of \|max − pos\| and \|min − pos\|. The x distance to the max corner is compared before rounding, the others after |
+| `CcNamedSrtNode::GetByName`, `ClearNames` | depth first; **every child is taken for a named node** (a plain `CcSrtNode` child would be read past its end). `ClearNames` runs `~CcName` on each name |
+| `CcNull` constructor, `ResetMembers` | links, hashes, room, name pointers (`CcName::Clear`, not freed), blueprint and user data forgotten; rotation mode 1 |
+| `~CcNull` (0x10010570) | leaves the room's list, deletes the blueprint (slot 0), the user data and the loaded entity (unlinked from its scene's list, inlined), then the name and the hierarchy |
+| `AttachToRoom`, `SetRoom` (`CcNull`) | head of the room's list (`room + 0x1c`); refused with a blueprint |
+| `CreateLoadedEntity` (`CcNull`) | an inlined `CcLoadedNull` (0x18) at the head of the scene's list (`scene + 0x1c`), replacing and deleting the null's previous one. `+0x100` is a 4-byte `CcLoadableEntity` base (the null-checked base conversion shows in the code) |
+| `AddToRoom(r)` (0x100107f0) | with a blueprint, `Clone(r)`; else a new `CcNull` gets this one's node fields, name and `+0x100`-`+0x114` (room links included), is attached to r, and this one is reset |
+| `Clone(r)` (0x10010c10) | a temporary null on the stack gets this one's world transform as its local one, its rotation settings, name and a copy of the user data; a new null is assigned from it and attached to r. **The temporary's relative and world SRTs are never set, so the new null gets uninitialised stack words there** (its world hash is 0, so they are recomputed before use) |
+| `Duplicate(parent, recurse, suffix)` (0x10010fd0) | a new null with this one's transforms and name (`sprintf("%s%s", name, suffix)` when both are set), a copy of the user data and **always a new blueprint** in this null's room's world (reading `room + 0x2c`: the room must be set); with a parent, `SetParent(parent)` and then this null's local transform again; children duplicated under it (slot 8) |
+
+Several exports share one body in the original (`IsObject` / `IsNull` / `IsLight`, `Hide`
+and `Unhide` of both classes, the `CcCoord3d` assignments of `CcPosition` and
+`CcOrientation`); ours are separate functions. Our deleting destructors are scalar
+(`??_G`) where the original's are vector ones (`??_E`); they are only called with flag 1,
+which both treat the same. The functions the original inlines (`SetParent` into the
+destructors and `Duplicate`, `UnlinkFromParent`, `DetachFromRoom`, `~CcLoadedEntity`)
+are calls in ours. Our `UnlinkFromHierarchy` is not inlined into the destructors, so its
+stores can't be dropped as dead before the memory is freed.
+
+`CcPosNode` transforms with three different inlined copies of "parent SRT times point":
+`SetParent` and `GetWorldRelation` round each coordinate; `GetNodeRelation` and
+`RetNodeRelation` group the products differently from them **and from each other**, and
+`RetNodeRelation` keeps the world z unrounded before taking it into the other node's space.
+
+`GetWorldRelation@CcSrtNode` was the one export `ph.cpp` and `phmesh.cpp` imported from
+the original (`RefreshSrt`, dynamic BSP traces); they now call ours.
+
+Test (`src/cc/test/srtnode.inc`): each case builds a random hierarchy of up to 12 nodes in
+the arena, each node made by the original's constructor or (in our DLL's run, at random)
+by ours, as the game mixes them. The nodes get random transforms in all three rotation
+modes (special floats too), names, fake rooms with their lists of nulls, user data, the
+original's blueprints in a fake world, loaded entities in a fake loaded scene; some world
+transforms are brought up to date by the original's `GetWorldRelation` and others made
+stale, and relative-transform caches are set valid, stale or empty. Then the function
+under test runs on one node (`SetParent` and `LinkAsChildOf` never get a node of their
+own subtree: that makes a loop the original never leaves). For `CalcBox`, some plain nodes
+get a copy of the original's vftable whose slot 9 grows the box like the game's objects.
+The portal traces run in the town's real rooms with points inside their bounding boxes.
+The stack below the caller is filled with a pattern first, for `Clone`'s uninitialised
+words. Compared: the whole used arena with vftables as tokens, the deletes and frees in
+order, the result.
+
+The first runs failed in the test itself (scenes for `GetByName` with plain children,
+`Duplicate` on a null without a room: both crash the original too; a scene array one too
+short) and once in our code: `RetNodeRelation` off by a few ulps, from assuming it groups
+like `GetNodeRelation` (fixed).
+
+**Result: all 79 functions bit-identical** at pc24, pc53 and pc64 (2,000 cases per
+function and mode; the full regression, 936 lines, stays exact). With them **341 of 1,125
+exports are ours**.
+
+In the game (2026-11-28, gtDirect3D at `007f`, a short Delivery Express quick race,
+paused, aborted, back through the menus, clean exit with "Sair"): no visible difference,
+and the probe counted:
+
+| Export | Calls |
+|---|---|
+| `CcPosition::operator=(CcCoord3d&)` | 100,393 |
+| `CcSrtNode::NotifyChange` | 84,232 |
+| `CcSrtNode::GetRoom` | 83,656 |
+| `CcPosition::CcPosition` | 83,498 |
+| `CcSrtNode::GetWorldRelation` | 54,747 (with its recursion) |
+| `CcPosition::SetPosAndTracePortals` | 18,233 |
+| `CcSrtNode::CalcHashValue` | 16,845 |
+| `CcSrtNode::SetAxisRotation` / `SetMatrixRotation` | 7,714 / 1,281 |
+| `CcNamedSrtNode::GetByName` | 189 |
+| `CcSrtNode::DeleteHierarchy` | 85 (unloading the race) |
+| `CcSrtNode::GetNodeRelation` | 12 |
+
+None of the destructors or virtual functions was counted: the nodes the game deletes
+were made by the original's loader, so `DeleteHierarchy` reaches the original's
+destructors through their vftables; and `Pickup.exe` does not import `SetParent`.
+
 ## Next steps
 
-1. Step 4c: the `CcSrtNode` hierarchy (`CcPosition`, `CcOrientation`, `CcPosNode`,
-   `CcSrtNode`, `CcNamedSrtNode`, `CcNull`); see [Step 4](#step-4-the-scene-classes).
+1. Step 4d: objects, meshes, materials, rooms, the world, BSP, blueprints and loading
+   (`CcLoaded*`); see [Step 4](#step-4-the-scene-classes).
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
