@@ -278,10 +278,10 @@ void CcMesh::ResetMembers() {
     pos.x = pos.y = pos.z = 0;
     blueprint = nullptr;
     vampire = 0;
-    unknown_134 = 0;
+    lod_enabled = 0;
     lod_max = 3.40282347e38f;
     lod_min = 1.17549435e-38f;
-    unknown_140 = 1;
+    visible = 1;
 }
 // 0x10012c10. Outside build state the index arrays are freed, but only
 // +0x124 is cleared (twice).
@@ -617,8 +617,8 @@ CcMesh* CcMesh::Clone() {
         ::operator delete(uvc);
         ::operator delete(pc);
     }
-    n->unknown_140 = unknown_140;
-    n->unknown_134 = unknown_134;
+    n->visible = visible;
+    n->lod_enabled = lod_enabled;
     mov32(&n->lod_max, &lod_max);
     mov32(&n->lod_min, &lod_min);
     n->SetBuildState(false);

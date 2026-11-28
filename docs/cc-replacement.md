@@ -1037,8 +1037,8 @@ pools and lists with the render path and move with it in step 4e; so do `CcObjPo
 | 4d1 | BSP: `CcBspTree`, `CcBspNode`, `CcBspNodePoly`, `CcBspPoly`, `CcBspPolyList` | 32 |
 | 4d2 | loaded entities and blueprints: `CcLoadableEntity`, `CcLoadedEntity`, the `CcLoaded*` records, `CcLoadedScene`, `CcBlueprint`, `CcObjectContainer` | about 80 |
 | 4d3 | geometry: `CcMaterial`, `CcPolygon`, `CcVertex`, `CcMesh` | about 50 |
-| 4d4 | `CcObject`, `CcCustomObject` (without the render functions) | about 45 |
-| 4d5 | `CcRoom`, `CcWorld`, with `LoadScene` (without the render functions) | about 50 |
+| 4d4 | `CcObject`, `CcCustomObject`, `CcSortObject` (without the render functions and `ListVertices`) | 50 |
+| 4d5 | `CcRoom`, `CcWorld`, with `LoadScene` and the vertex smoothing (without the render functions) | about 60 |
 
 `Pickup.exe` creates the world and the rooms itself (`CcWorld`, `CcRoom(CcWorld*)`,
 `LoadScene`), so after 4d5 the whole scene is built by our code.
@@ -1171,10 +1171,60 @@ built (detaching needs the original's `CcObject`).
 (2,000 cases per function and mode); the full regression (1,422 lines) stays exact. With
 them **510 of 1,125 exports are ours**; the loader that builds meshes is still the original's (4d5).
 
+### Step 4d4: objects and custom objects (50 exports)
+
+`src/cc/object.h`, `object.cpp`; field meanings in [engine-scene.md](engine-scene.md#objects).
+
+| Class | Size | Layout |
+|---|---|---|
+| `CcSortObject` | 0xc | vftable (one pure slot, `PostSort(void*)`), next (+4), radix key (+8, copied as a dword and then again as four bytes) |
+| `CcCustomObject` | 0x114 | `CcSrtNode`, `CcSortObject` at +0xf8, next / previous in the room's custom objects (+0x104 / +0x108, head room + 0x18), room (+0x10c), +0x110 (u8). Its `CcSrtNode` vftable has a 19th slot, `_purecall` (`RenderRoom`'s visibility test) |
+| `CcObject` | 0x16c | `CcNamedSrtNode`, a `CcLoadableEntity` base at +0x100 (as `CcMesh`), the room list for the mesh's type (+0x104 / +0x108, head room + 8 plain, + 0xc backdrop, + 0x10 portal), the room's dynamic-BSP objects (+0x10c, singly linked, head room + 4), the mesh's instances (+0x110 / +0x114, head mesh + 0x104), mesh (+0x118), then the fields in engine-scene.md up to the object ID (+0x168) |
+
+`ListVertices` (used only by `CcWorld::SmoothAll`, with the original's `CcListVertex`) moves
+to 4d5 with them; the render functions (`AddVisiblePolygonsToRenderList`,
+`AddAffectingLights`, `AddAffectingProjectors`) stay for 4e. `AddToRoom` / `AddToWorld`
+and `AttachToRoom` / `AttachToWorld` are one function each in the original (two export
+names); `GetMesh` shares its code with `CcMesh::GetNbPolygons`.
+
+| Function | Does |
+|---|---|
+| `SetMesh(m)` | only for a mesh out of build state, on an object without one: takes the mesh's world transform as its local one (after `m->GetWorldRelation()`), its name, vampire mode, LOD fields and visible flag; one `CcObjVertex` (0x1c: index, u8 0, normal 0) per vertex and one `CcObjPolygon` (0x1c, the original's vftable, owner 0, mesh polygon, normal 0, layers 0) per polygon. A polygon whose material has +0x50 set gets a normal buffer (`new 0xc`, not filled): on the polygon for a flat material, on each of its three vertices (once) for a smooth one |
+| `Link(r)` / `Unlink` | at the head of r's list for the mesh's type and, with a tree, of r's dynamic-BSP list / out of both (walking the singly linked one); `Unlink` keeps the room pointer and reads the mesh only when the object is a list head |
+| `AttachToRoom(r)` | `Link`, then at the head of the mesh's instances; every object polygon gets the object as owner |
+| `AddToRoom(r)` | a new object takes this one's record pointer, node, name and fields, **this one is reset**, the new one is attached to r |
+| `DetachFromMesh` | frees the object vertices (with their normals) and polygons (normal; each texture-layer node is unlinked from its owner's list and deleted when its count is below 1), then leaves the mesh's instances |
+| destructor | `Unlink`, `DetachFromMesh`, the name, the dynamic BSP (deleting destructor), then `~CcNamedSrtNode` (the name again), `~CcSrtNode`, the record |
+| `Duplicate(p, recurse, suffix)` | a new object with this one's transforms and flags, the portal fields and radius; a **clone of the mesh** (out of build state, with a blueprint in this object's room's world), `SetMesh`, attached to this object's room; the suffix is appended to the object's and the mesh's names (no check for a null name: msvcrt prints `(null)`); with a parent, this object's local transform under it; children duplicated under the copy. The copy's `CreateDynamicBsp(false)` is called before it has a mesh, so it never gets a tree. With p inside this object's subtree the recursion never ends (both DLLs) |
+| `CreateDynamicBsp` | once, for an object with a mesh: a `CcBspPolyList` of the mesh's triangles in mesh space, `new CcBspTree(0)`, then the tree's root from `CreateBspTree(0)`. The polygon list is never freed |
+| `AddToBspList(l)` | the triangles in world space; the third vertex is grouped `(x·m0 + y·m3) + z·m6`, the first two `(y·m3 + z·m6) + x·m0` (likewise for y and z) |
+| `CalcBox(max, min, recurse)` | each vertex in world space; **x is compared unrounded**, y and z after rounding; a value above max replaces it, otherwise one below min |
+| `GetCurrentRadius` | mesh radius × world scale, stored rounded at +0x138 and returned unrounded in ST(0) (an `extern "C"` long double function under the export's name) |
+| `SetAmbience(c)` | each byte times 1/255 (float 0x3b808081): alpha to +0x160, red, green, blue to +0x154… |
+
+Test (`src/cc/test/objects.inc`): each case builds a world with the original's functions
+(the same in both runs): 1-3 rooms, 1-4 smooth or flat materials, 1-3 meshes out of build
+state (portal, backdrop or plain), 2-6 attached objects (half of them children of an
+earlier one, a third with a dynamic BSP, a third with a record, texture-layer nodes on a
+third of their polygons, moved and some with axis-angle rotations and a scale), 1-2 loose
+objects (a mesh, no room), a bare one and 0-3 custom objects; objects and custom objects
+come from either DLL's constructor in our run. `CalcBox`, `AddToBspList`,
+`GetCurrentRadius` and the getters also run on the town's objects. Vftables (objects,
+meshes, blueprints, the BSP classes) are tokens; our two `CcSortObject` vftables are folded
+into one by the linker, so the test treats them as one token.
+
+**Result: all 46 functions bit-identical** at pc24, pc53 and pc64 (2,000 cases per
+function and mode; `Duplicate` recursing into children in about 80, `CreateDynamicBsp`
+building a tree in about 95, the destructor and `DetachFromMesh` freeing texture-layer
+nodes in about 105); the full regression (1,560 lines) stays exact. The two test failures on the first run were in the test (the folded
+vftables, and `GetPolygon(0)` on a mesh without polygons, which reads past the empty array
+into the next object in both DLLs). With them **560 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4d4: `CcObject` and `CcCustomObject`; see
-   [Step 4d](#step-4d-the-scene-graph-in-five-parts).
+1. Step 4d5: `CcRoom`, `CcWorld`, `LoadScene`, and the vertex smoothing
+   (`CcWorld::SmoothAll`, `CcRoom::ListVertices`, `CcObject::ListVertices`, `CcListVertex`);
+   see [Step 4d](#step-4d-the-scene-graph-in-five-parts). Then the in-game run.
 2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

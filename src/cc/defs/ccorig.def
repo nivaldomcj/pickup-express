@@ -7,13 +7,9 @@ EXPORTS
   ?GetObjectVisible@CcObjPolygon@@QAE_NXZ
   ?GetCurrentRadius@CcObject@@QAEMXZ
   ?Callbackf@CcCallback@@QAAXMPADZZ
-  ??0CcObject@@QAE@XZ
-  ??1CcObject@@UAE@XZ
-  ?SetMesh@CcObject@@QAEHPAVCcMesh@@@Z
-  ?AddToRoom@CcObject@@QAEPAV1@PAVCcRoom@@@Z
   ?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z
   ??_7CcSprite@@6B@ DATA
-  ?DetachFromMesh@CcObject@@IAEXXZ
   ??_7CcPolyPaintFlat@@6B@ DATA
   ??_7CcPolyPaintTri@@6B@ DATA
   ??_7CcPolyPaintTriF@@6B@ DATA
+  ??_7CcObjPolygon@@6B@ DATA

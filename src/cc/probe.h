@@ -487,7 +487,53 @@
     X(MeshGetRadius, "CcMesh::GetRadius")                                                                         \
     X(MeshClone, "CcMesh::Clone")                                                                                 \
     X(MeshAddToWorld, "CcMesh::AddToWorld")                                                                       \
-    X(MeshAttachToWorld, "CcMesh::AttachToWorld")
+    X(MeshAttachToWorld, "CcMesh::AttachToWorld")                                                                 \
+    X(SortObjectCtor, "CcSortObject::CcSortObject")                                                               \
+    X(SortObjectCopyCtor, "CcSortObject::CcSortObject(const&)")                                                   \
+    X(SortObjectAssign, "CcSortObject::operator=")                                                                \
+    X(CustomObjectCtor, "CcCustomObject::CcCustomObject")                                                         \
+    X(CustomObjectCopyCtor, "CcCustomObject::CcCustomObject(const&)")                                             \
+    X(CustomObjectDtor, "CcCustomObject::~CcCustomObject")                                                        \
+    X(CustomObjectAssign, "CcCustomObject::operator=")                                                            \
+    X(CustomObjectAddToRoom, "CcCustomObject::AddToRoom")                                                         \
+    X(CustomObjectDetachFromRoom, "CcCustomObject::DetachFromRoom")                                               \
+    X(ObjectCtor, "CcObject::CcObject")                                                                           \
+    X(ObjectCopyCtor, "CcObject::CcObject(const&)")                                                               \
+    X(ObjectAssign, "CcObject::operator=")                                                                        \
+    X(ObjectDtor, "CcObject::~CcObject")                                                                          \
+    X(ObjectResetMembers, "CcObject::ResetMembers")                                                               \
+    X(ObjectDetachFromMesh, "CcObject::DetachFromMesh")                                                           \
+    X(ObjectDestroyMembers, "CcObject::DestroyMembers")                                                           \
+    X(ObjectSetVampireMode, "CcObject::SetVampireMode")                                                           \
+    X(ObjectGetVampireMode, "CcObject::GetVampireMode")                                                           \
+    X(ObjectSetPortalRoom, "CcObject::SetPortalRoom")                                                             \
+    X(ObjectSetPortalType, "CcObject::SetPortalType")                                                             \
+    X(ObjectGetPortalType, "CcObject::GetPortalType")                                                             \
+    X(ObjectGetPolygon, "CcObject::GetPolygon")                                                                   \
+    X(ObjectGetVertex, "CcObject::GetVertex")                                                                     \
+    X(ObjectHide, "CcObject::Hide")                                                                               \
+    X(ObjectUnhide, "CcObject::Unhide")                                                                           \
+    X(ObjectSetRoom, "CcObject::SetRoom")                                                                         \
+    X(ObjectLink, "CcObject::Link")                                                                               \
+    X(ObjectUnlink, "CcObject::Unlink")                                                                           \
+    X(ObjectSetMesh, "CcObject::SetMesh")                                                                         \
+    X(ObjectGetMesh, "CcObject::GetMesh")                                                                         \
+    X(ObjectAttachToRoom, "CcObject::AttachToRoom")                                                               \
+    X(ObjectAttachToWorld, "CcObject::AttachToWorld")                                                             \
+    X(ObjectAddToRoom, "CcObject::AddToRoom")                                                                     \
+    X(ObjectAddToWorld, "CcObject::AddToWorld")                                                                   \
+    X(ObjectCreateLoadedEntity, "CcObject::CreateLoadedEntity")                                                   \
+    X(ObjectDuplicate, "CcObject::Duplicate")                                                                     \
+    X(ObjectIsObject, "CcObject::IsObject")                                                                       \
+    X(ObjectSetObjectID, "CcObject::SetObjectID")                                                                 \
+    X(ObjectSetAmbience, "CcObject::SetAmbience")                                                                 \
+    X(ObjectCreateDynamicBsp, "CcObject::CreateDynamicBsp")                                                       \
+    X(ObjectDisableDynamicBsp, "CcObject::DisableDynamicBsp")                                                     \
+    X(ObjectEnableDynamicBsp, "CcObject::EnableDynamicBsp")                                                       \
+    X(ObjectCalcBox, "CcObject::CalcBox")                                                                         \
+    X(ObjectAddToBspList, "CcObject::AddToBspList")                                                               \
+    X(ObjectGetDynamicBsp, "CcObject::GetDynamicBsp")                                                             \
+    X(ObjectGetCurrentRadius, "CcObject::GetCurrentRadius")                                                       
 
 namespace pux::cc::probe {
 

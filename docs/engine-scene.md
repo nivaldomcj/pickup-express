@@ -1473,8 +1473,8 @@ marks; which effect it is belongs to the lights section):
 
 `CcCustomObject` (`CcSrtNode` + a `CcSortObject` at +0xf8; vftables 0x1004a3b8 / 0x1004a3b4;
 ctor 0x10014a60; room list +0x104/+0x108/+0x10c, room+0x18 = head): an application-drawn object.
-`RenderRoom` calls its virtual +0x48 (camera, clip) to test it and, if visible, sorts it with the
-transparent triangles; drawing happens in the subclass's `PostSort`. Unused by the game.
+`RenderRoom` calls its virtual +0x48 (camera, clip; slot 18, `_purecall` in `CcCustomObject`'s own
+vftable) to test it and, if visible, sorts it with the transparent triangles; drawing happens in the subclass's `PostSort`. Unused by the game.
 
 ### Class layouts
 
@@ -1601,7 +1601,8 @@ camera-space position, +0x58 world `CcMatrixRot` (+0x7c world scale), +0x84 worl
 +0x54 material, +0x58…+0x60 colour, +0x64 intensity): see "Texture layers".
 
 **`CcSprite`** (0x80), **`CcTempSprite`** (0x84, vftable 0x1004a4cc), **`CcSpriteTemplate`** (0x10),
-**`CcCustomObject`** (≥ 0x110; size not found): see "Sprites".
+**`CcCustomObject`** (0x114: the vector deleting destructor 0x1000b850 steps by 0x114; +0x110 u8,
+copied but never set): see "Sprites".
 
 **`CcBlueprint`** (0x20): +0 vftable, +4 `CcCSEdge`-like link, +8 next in world list (world+0x5c),
 +0xc prev, +0x10 `CcWorld*`, +0x14 `CcMesh*`, +0x18 `CcNull*`, +0x1c `CcLight*` (0x1001e7c0,

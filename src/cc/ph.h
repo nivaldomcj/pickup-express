@@ -459,12 +459,10 @@ public:
     int unknown_1c;    // +0x1c
 };
 
-// CcObject::CreatePhysMesh (CcMesh::CreatePhysMesh is declared in mesh.h).
+// CcMesh::CreatePhysMesh and CcObject::CreatePhysMesh are declared in mesh.h
+// and object.h.
 class CcMesh;
-class CcObject {
-public:
-    PhMesh* CreatePhysMesh(bool follow);  // from the object's CcMesh (+0x118), 0 without one
-};
+class CcObject;
 
 static_assert(sizeof(pux::cc::MeshPoint) == 0x14 && sizeof(PhPoint) == 0x14);
 static_assert(sizeof(pux::cc::MeshEdge) == 0x24 && sizeof(PhEdge) == 0x24);

@@ -4,6 +4,7 @@
 // (global operator new / delete), as the original's.
 #include "ph.h"
 #include "mesh.h"
+#include "object.h"
 
 #include "phmesh_impl.h"
 #include "probe.h"

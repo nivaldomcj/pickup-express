@@ -129,6 +129,7 @@ public:
     PhMesh* CreatePhysMesh();  // phmesh.cpp
 
 protected:
+    friend class CcObject;  // Duplicate takes a clone out of build state
     void ResetMembers();
     void DestroyMembers();
     void SetBuildState(bool b);
@@ -150,11 +151,11 @@ public:
     void* vert_end;           // +0x128  tail (building) or CcVertex* array
     CcBlueprint* blueprint;   // +0x12c
     int vampire;              // +0x130
-    unsigned char unknown_134;
+    unsigned char lod_enabled;  // +0x134
     unsigned char pad_135[3];
     float lod_min;            // +0x138  FLT_MIN
     float lod_max;            // +0x13c  FLT_MAX
-    unsigned char unknown_140;
+    unsigned char visible;      // +0x140  (.ccf 0xF0B2) instances start visible
     unsigned char pad_141[3];
 };
 
@@ -164,5 +165,5 @@ static_assert(sizeof(CcPolygon) == 0x20);
 static_assert(sizeof(CcMaterial) == 0x60);
 static_assert(sizeof(CcMesh) == 0x144);
 static_assert(__builtin_offsetof(CcMesh, entity) == 0x100 && __builtin_offsetof(CcMesh, objects) == 0x104 &&
-              __builtin_offsetof(CcMesh, unknown_140) == 0x140);
+              __builtin_offsetof(CcMesh, visible) == 0x140);
 static_assert(__builtin_offsetof(CcMaterial, loadable) == 0x10 && __builtin_offsetof(CcMaterial, colors) == 0x34);
