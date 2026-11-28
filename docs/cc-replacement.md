@@ -1830,9 +1830,35 @@ branch ran about 1,300 times. **All 25 exports are bit-identical at the three pr
 the full regression (2,619 lines, the 316 scene loads and 71 saves included) is exact and
 exits with 0. With them **934 of 1,125 exports are ours: every export outside `Gt*`**.
 
+### Step 4.5.7.3: in the game (2026-11-28), the render path ours
+
+A Delivery Express quick race in Country on gtDirect3D (`c:\tools\proxy.bat gtdirect3d`):
+the menus (their spinning 3D car is a camera too), three minutes with the two computer
+players, the bonus, results and record screens, back through the menus and out with
+"Sair": no crash, a clean exit, the town drawn as before. With step 4.5.7.2 every export
+outside `Gt*` is ours, so every frame went through our camera, render list, clipping chain
+and polygons. The probe, all at pc24 (2,112 calls at `027f` are the loader's, as before):
+
+| Function | Calls |
+|---|---:|
+| `CcCamera::Render` | 7,762 |
+| `CcCamera::RenderRoom` | 8,077 (315 through portals) |
+| `CcCamera::RenderLayerPolys` | 16,154 |
+| `CcCamera::SetPosAndTracePortals` | 18,132 |
+| `CcRoom::AddVisibleObjectsToRenderList` | 29,057 |
+| `CcRoom::AddVisibleLights`, `AddVisibleSpritesToRenderList` | 11,958 each |
+| `CcObject::AddVisiblePolygonsToRenderList` | 211,391 |
+| `CcObjPolygon::Render` | 3,257,056 |
+| `CcObjPolygon::RenderToShape` | 9,400 |
+| `CcLinkSort::Sort`, `~CcRenderList` | 8,077 each |
+
+No mirror (as no disc has one), no lens effect (the game makes no lens flare in this
+session) and no sprite: what the scene test adds for those has no counterpart in the game.
+**Step 4.5 is done.**
+
 ## Next steps
 
-1. Step 4.5.7.3: the game run with the camera ours; see [Step 4.5](#step-45-the-render-path-in-seven-parts).
+1. Step 4.6: the `Gt*` exports (191 still forwarded to `CcOrig.dll`).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
