@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after srtnode.inc. The BSP classes
-// (docs/cc-replacement.md, "Step 4d1"): CcBspTree, CcBspNode, CcBspNodePoly,
+// (docs/cc-replacement.md, "Step 4.4.1"): CcBspTree, CcBspNode, CcBspNodePoly,
 // CcBspPoly, CcBspPolyList, in the mesh test's arena.
 //
 // Triangles come from a coarse grid (many coplanar polygons and vertices on

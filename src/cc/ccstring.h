@@ -1,5 +1,5 @@
 // Cc.dll's CcString and CcName, layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4a"). Definitions in ccstring.cpp.
+// (docs/cc-replacement.md, "Step 4.1"). Definitions in ccstring.cpp.
 #pragma once
 
 // CcString (0x10): a heap string (global operator new / delete, msvcrt) with

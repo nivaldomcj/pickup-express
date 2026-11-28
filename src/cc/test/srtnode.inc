@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp after streams.inc. CcPosition, CcOrientation,
 // CcPosNode, CcSrtNode, CcNamedSrtNode and CcNull (docs/cc-replacement.md,
-// "Step 4c"), in the mesh test's arena (operator new / delete, _strdup and
+// "Step 4.3"), in the mesh test's arena (operator new / delete, _strdup and
 // free of both DLLs redirected there).
 //
 // Each run builds a random hierarchy of up to 12 nodes in the arena: each

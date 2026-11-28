@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after mesh.inc. CcString and CcName
-// (docs/cc-replacement.md, "Step 4a"), in the mesh test's arena: msvcrt's
+// (docs/cc-replacement.md, "Step 4.1"), in the mesh test's arena: msvcrt's
 // operator new / delete and also _strdup / free are redirected there for
 // both DLLs, so the strings each variant allocates, copies, leaks and frees
 // are compared byte for byte, frees and deletes in order.

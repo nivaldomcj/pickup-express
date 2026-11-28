@@ -1,5 +1,5 @@
 // Cc.dll's scene objects: CcSortObject, CcCustomObject and CcObject, layouts
-// and exported members as the original (docs/cc-replacement.md, "Step 4d4").
+// and exported members as the original (docs/cc-replacement.md, "Step 4.4.4").
 // Definitions in object.cpp; CcObject::CreatePhysMesh is in phmesh.cpp.
 //
 // An object is an instance of a CcMesh (out of build state) in a room. It is

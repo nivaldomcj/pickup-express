@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after obb.inc. PhCollidedPolyList's queries
-// (docs/cc-replacement.md, "Step 3c") on lists of random triangles around a
+// (docs/cc-replacement.md, "Step 3.3") on lists of random triangles around a
 // segment or a box, the way the BSP walks leave them: v0, e1, e1 + e2, the
 // area normal e1 x (e1 + e2) and the negated unit normal, the rest of each
 // poly and of the list (the fields the queries write) random. Each variant

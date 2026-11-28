@@ -1,5 +1,5 @@
 // Cc.dll's CcSortObject, CcCustomObject and CcObject (object.h), following
-// the original code (docs/cc-replacement.md, "Step 4d4"). Addresses below are
+// the original code (docs/cc-replacement.md, "Step 4.4.4"). Addresses below are
 // the original Cc.dll's. Floats are moved as dwords; arithmetic in 80-bit
 // long double with the original's grouping.
 #include "object.h"

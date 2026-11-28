@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after line.inc. PhSphere (docs/cc-replacement.md,
-// "Step 3c"): the shape tests (triangle, segment, sphere, OBB) on random
+// "Step 3.3"): the shape tests (triangle, segment, sphere, OBB) on random
 // geometry around the sphere, and the BSP walk on the town line.inc loads.
 //
 // GetBspCollision and TraceBspNode build lists in the original's fixed pools

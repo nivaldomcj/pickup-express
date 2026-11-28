@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp after bspbuild.inc. CcLoadableEntity, CcLoadedEntity
 // and its records, CcLoadedScene, CcBlueprint and CcObjectContainer
-// (docs/cc-replacement.md, "Step 4d2"), in the mesh test's arena.
+// (docs/cc-replacement.md, "Step 4.4.2"), in the mesh test's arena.
 //
 // Each run builds a fake world and a loaded scene with 0-4 entities of each
 // kind: materials (the original's CcMaterial, some equal to others), rooms,

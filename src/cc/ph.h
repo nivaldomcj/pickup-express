@@ -1,5 +1,5 @@
 // Cc.dll's collision classes (Ph*), layouts and exported members as the
-// original (docs/cc-replacement.md, "Step 3c"). Definitions in ph.cpp,
+// original (docs/cc-replacement.md, "Step 3.3"). Definitions in ph.cpp,
 // arithmetic in ph_impl.h.
 //
 // They query the scene: rooms, their BSP trees and objects, which are still

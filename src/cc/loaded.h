@@ -1,7 +1,7 @@
 // Cc.dll's loaded-scene bookkeeping and blueprints: CcLoadableEntity,
 // CcLoadedEntity and its seven record classes, CcLoadedScene, CcBlueprint and
 // CcObjectContainer, layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4d2"). Definitions in loaded.cpp.
+// (docs/cc-replacement.md, "Step 4.4.2"). Definitions in loaded.cpp.
 //
 // A scene loaded from a .ccf keeps a list of records per kind of entity;
 // each record points back at the entity's CcLoadableEntity (a 4-byte base at

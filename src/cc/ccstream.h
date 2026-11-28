@@ -1,5 +1,5 @@
 // Cc.dll's chunk streams, the .ccf reader and writer, layouts and exported
-// members as the original (docs/cc-replacement.md, "Step 4b"). Definitions in
+// members as the original (docs/cc-replacement.md, "Step 4.2"). Definitions in
 // ccstream.cpp.
 #pragma once
 

@@ -1,6 +1,6 @@
 // Cc.dll's CcLoadableEntity, CcLoadedEntity and its records, CcLoadedScene,
 // CcBlueprint and CcObjectContainer (loaded.h), following the original code
-// (docs/cc-replacement.md, "Step 4d2"). Addresses below are the original
+// (docs/cc-replacement.md, "Step 4.4.2"). Addresses below are the original
 // Cc.dll's. Meshes, objects, materials, lights and sprites are still the
 // original's (CcOrig.dll's) classes, reached through their exports and fixed
 // field offsets.

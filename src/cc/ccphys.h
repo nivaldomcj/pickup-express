@@ -1,5 +1,5 @@
 // Cc.dll's rigid-body integrator: CcODE and CcRigidBody, layouts and exported
-// members as the original (docs/cc-replacement.md, "Step 3a"). Definitions in
+// members as the original (docs/cc-replacement.md, "Step 3.1"). Definitions in
 // ccphys.cpp, arithmetic in ccphys_impl.h.
 //
 // CcODE (12 bytes): vftable {Derive, PostODE} (pure), count of state floats
@@ -76,7 +76,7 @@ public:
 // CcConstraint (4 bytes): head of a list of CcConstraintPlane (28 bytes):
 // normal (+0), owner (+0xc), next (+0x10), prev (+0x14), and +0x18, the link
 // AttemptMove chains the planes a move goes into through. Used to clip a
-// movement against walls (docs/cc-replacement.md, "Step 3b").
+// movement against walls (docs/cc-replacement.md, "Step 3.2").
 class CcConstraintPlane;
 
 class CcConstraint {

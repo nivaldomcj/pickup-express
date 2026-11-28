@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after geometry.inc. CcSortObject, CcCustomObject
-// and CcObject (docs/cc-replacement.md, "Step 4d4"), in the mesh test's arena.
+// and CcObject (docs/cc-replacement.md, "Step 4.4.4"), in the mesh test's arena.
 //
 // Each case builds a small world in the arena with the original's functions
 // (the same in both runs): 1-3 rooms, 1-4 materials, 1-3 meshes out of build

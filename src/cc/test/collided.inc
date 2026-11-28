@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after line.inc. PhCollidedPolyList, PhCollidedPoly
-// and PhCollidedRoom (docs/cc-replacement.md, "Step 3c"): the pools, the
+// and PhCollidedRoom (docs/cc-replacement.md, "Step 3.3"): the pools, the
 // links and the small queries.
 //
 // Both DLLs run the same random scripts: lists, polys (in a list or alone)

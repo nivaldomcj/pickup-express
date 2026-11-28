@@ -1,6 +1,6 @@
 // Cc.dll's BSP classes: CcBspTree, CcBspNode, CcBspNodePoly, CcBspPoly and
 // CcBspPolyList, layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4d1"; docs/engine-scene.md, "BSP").
+// (docs/cc-replacement.md, "Step 4.4.1"; docs/engine-scene.md, "BSP").
 // Definitions in bsp.cpp.
 //
 // Each class has one virtual function, its deleting destructor (the

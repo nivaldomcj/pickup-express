@@ -5,6 +5,10 @@ renderer plugins load instead of the engine, reimplemented class by class and co
 with the original. Plan in [stack-research.md](stack-research.md); the engine itself in
 [engine-cc.md](engine-cc.md) and [engine-scene.md](engine-scene.md). Code: `src/cc/`.
 
+Steps are numbered as a ladder: 4, 4.4, 4.4.5, 4.4.5.1, each level a part of the one above.
+Files from before 2026-11-28 use letters for the levels below the first (3c = 3.3, 4d = 4.4,
+4d4 = 4.4.4).
+
 ## How it works: forward what isn't ours yet
 
 `Cc.dll` exports **1,125 names** (ordinals 1–1125, all named; 115 classes). `Pickup.exe`
@@ -40,9 +44,9 @@ src/cc/build.sh extracted/Pickup-Express_Win_PT-BR_CD/disc
 - `tools/re/cc_def.py check` compares the built DLL's export table with the original:
   same names and ordinals, forwarders pointing to `CcOrig.<same name>`, implemented names
   not forwarded. Exit status 1 on any mismatch.
-- Imports: msvcrt.dll (`src/cc/defs/msvcrt.def`), and, since step 3c, a few functions
+- Imports: msvcrt.dll (`src/cc/defs/msvcrt.def`), and, since step 3.3, a few functions
   of classes not ported yet straight from `CcOrig.dll` (`src/cc/defs/ccorig.def`, see
-  [Step 3c](#step-3c-collision-ph)).
+  [Step 3.3](#step-33-collision-ph)).
 
 ## Install and test (XP VM)
 
@@ -237,7 +241,7 @@ Full table: run `ccdiff`. Findings:
 
 This is input for the Milestone 3 decision "bit-exact vs. faithful" (TODO).
 
-## Step 3a: the rigid-body integrator (`CcODE`, `CcRigidBody`)
+## Step 3.1: the rigid-body integrator (`CcODE`, `CcRigidBody`)
 
 ### What is ours
 
@@ -294,7 +298,7 @@ array (as RungeODE does).
 `StaticCollision` at a wheel-like contact point, and `GetPointVel`; the final body
 and point velocity are compared.
 
-### Step 3a result (2026-11-26)
+### Step 3.1 result (2026-11-26)
 
 All 22 exports and both simulation kinds **bit-identical to the original** in all
 three precision modes (20,000 calls per export and mode). With the maths, 81 of
@@ -319,7 +323,7 @@ So without trig the right SSE type reproduces the original almost exactly; the
 remaining pc24 differences come from the double mass (the float variant does that
 sum in double) and the x87's wider exponent (inferred).
 
-## Step 3b: movement constraints (`CcConstraint`, `CcConstraintPlane`)
+## Step 3.2: movement constraints (`CcConstraint`, `CcConstraintPlane`)
 
 All **10** exports. Code: `src/cc/ccphys.h` and `ccphys_impl.h` (`con_*`, `plane_*`).
 
@@ -350,7 +354,7 @@ count as `StaticCollision` (163): `Pickup.exe` apparently builds a short-lived
 constraint per collision to clip a movement against the contact plane (inferred
 from the counts; not traced in `Pickup.exe` yet).
 
-## Step 3c: collision (`Ph*`)
+## Step 3.3: collision (`Ph*`)
 
 104 exports in 12 classes, about 8,000 lines of x87 code. They query the scene
 (rooms, BSP trees, objects), which stays the original's for now, so they are ported
@@ -425,7 +429,7 @@ dwords.
 As compiled, the continuation point start + t·dir keeps the x product unrounded but
 stores the y and z products to float first.
 
-### Step 3c result so far (2026-11-26): `PhLine`
+### Step 3.3 result so far (2026-11-26): `PhLine`
 
 All 5 `PhLine` exports **bit-identical to the original** in all three precision modes
 (20,000 cases each, Country with 64 dynamic BSPs; per mode about 3,900 hits for
@@ -827,19 +831,19 @@ Order, bottom-up, each class with a differential test as before:
 
 | Step | Classes | Why there |
 |---|---|---|
-| 4a | `CcString`, `CcName` | leaves; every named object uses them |
-| 4b | `CcChunkReadStream`, `CcChunkWriteStream` | the `.ccf` reader the loader uses |
-| 4c | `CcPosition`, `CcOrientation`, `CcPosNode`, `CcSrtNode`, `CcNamedSrtNode`, `CcNull` | the transform hierarchy everything hangs from; the game's most used class |
-| 4d | objects, meshes, materials, rooms, world, BSP, blueprints, loading (`CcLoaded*`) | the scene graph |
-| 4e | camera and render path, then lights, projectors, sprites, lens flares | needs the rest |
-| 4f | `Gt*` (images, fonts, textures, device base) | the plugin interface |
+| 4.1 | `CcString`, `CcName` | leaves; every named object uses them |
+| 4.2 | `CcChunkReadStream`, `CcChunkWriteStream` | the `.ccf` reader the loader uses |
+| 4.3 | `CcPosition`, `CcOrientation`, `CcPosNode`, `CcSrtNode`, `CcNamedSrtNode`, `CcNull` | the transform hierarchy everything hangs from; the game's most used class |
+| 4.4 | objects, meshes, materials, rooms, world, BSP, blueprints, loading (`CcLoaded*`) | the scene graph |
+| 4.5 | camera and render path, then lights, projectors, sprites, lens flares | needs the rest |
+| 4.6 | `Gt*` (images, fonts, textures, device base) | the plugin interface |
 
 Objects the original creates keep the original's vftables, so their virtual calls go to
 the original's code even after a class is ours; that is fine as long as both agree on
 layouts, which the tests check. Classes with static state (pools, lists, caches) have to
 move together with every function that touches it, as the `PhCollided*` pools did.
 
-### Step 4a: `CcString` and `CcName` (33 exports)
+### Step 4.1: `CcString` and `CcName` (33 exports)
 
 | Class | Size | Fields |
 |---|---|---|
@@ -878,7 +882,7 @@ arithmetic, so no SSE variants). With them **229 of 1,125 exports are ours**; th
 regression stays exact. Of these, `Pickup.exe` imports only `CcName::GetName`; the rest
 is used inside Cc.dll, which still calls its own copies *(not run in the game yet)*.
 
-### Step 4b: the chunk streams (30 exports)
+### Step 4.2: the chunk streams (30 exports)
 
 The `.ccf` reader and writer ([formats/ccf.md](formats/ccf.md)): a chunk is a u16 id, a
 u32 length that counts the id and length too, then data and sub-chunks.
@@ -920,7 +924,7 @@ the header records) with the deletes in order, the write buffers and the written
 every function called hundreds to thousands of times). With them **259 of 1,125 exports
 are ours**. `Pickup.exe` imports none of them; Cc.dll's loader still uses its own copies.
 
-### Step 4c: the transform hierarchy (82 exports)
+### Step 4.3: the transform hierarchy (82 exports)
 
 `src/cc/srtnode.h`, `srtnode.cpp`. Layouts as in
 [engine-scene.md](engine-scene.md#ccsrtnode-0xf8); the classes:
@@ -1025,25 +1029,28 @@ None of the destructors or virtual functions was counted: the nodes the game del
 were made by the original's loader, so `DeleteHierarchy` reaches the original's
 destructors through their vftables; and `Pickup.exe` does not import `SetParent`.
 
-### Step 4d: the scene graph, in five parts
+### Step 4.4: the scene graph, in five parts
 
 About 280 exports. The functions that feed the renderer (`CcObject::AddAffectingLights`,
 `AddAffectingProjectors`, `CcRoom::InitializeForRendering`, `AddVisible*`) share global
-pools and lists with the render path and move with it in step 4e; so do `CcObjPolygon`,
+pools and lists with the render path and move with it in step 4.5; so do `CcObjPolygon`,
 `CcObjVertex`, `CcLight` and `CcSprite`. The rest, bottom-up:
 
 | Part | Classes | Exports |
 |---|---|---|
-| 4d1 | BSP: `CcBspTree`, `CcBspNode`, `CcBspNodePoly`, `CcBspPoly`, `CcBspPolyList` | 32 |
-| 4d2 | loaded entities and blueprints: `CcLoadableEntity`, `CcLoadedEntity`, the `CcLoaded*` records, `CcLoadedScene`, `CcBlueprint`, `CcObjectContainer` | about 80 |
-| 4d3 | geometry: `CcMaterial`, `CcPolygon`, `CcVertex`, `CcMesh` | about 50 |
-| 4d4 | `CcObject`, `CcCustomObject`, `CcSortObject` (without the render functions and `ListVertices`) | 50 |
-| 4d5 | `CcRoom`, `CcWorld`, with `LoadScene` and the vertex smoothing (without the render functions) | about 60 |
+| 4.4.1 | BSP: `CcBspTree`, `CcBspNode`, `CcBspNodePoly`, `CcBspPoly`, `CcBspPolyList` | 32 |
+| 4.4.2 | loaded entities and blueprints: `CcLoadableEntity`, `CcLoadedEntity`, the `CcLoaded*` records, `CcLoadedScene`, `CcBlueprint`, `CcObjectContainer` | about 80 |
+| 4.4.3 | geometry: `CcMaterial`, `CcPolygon`, `CcVertex`, `CcMesh` | about 50 |
+| 4.4.4 | `CcObject`, `CcCustomObject`, `CcSortObject` (without the render functions and `ListVertices`) | 50 |
+| 4.4.5 | `CcRoom`, `CcWorld`, with `LoadScene` and the vertex smoothing (without the render functions) | about 65 |
+| 4.4.5.1 | room and world structure, lists and lookups, BSP creation, `Freeze`, `TracePortals`, `ClearPosFromPortals`, `CreateBox` | |
+| 4.4.5.2 | vertex smoothing and painting: `SmoothAll`, `ListVertices`, `CcListVertex`, `VertexPaint`, `ClearPaint` | |
+| 4.4.5.3 | `LoadScene` and `SaveScene`, then the in-game run | |
 
 `Pickup.exe` creates the world and the rooms itself (`CcWorld`, `CcRoom(CcWorld*)`,
-`LoadScene`), so after 4d5 the whole scene is built by our code.
+`LoadScene`), so after 4.4.5 the whole scene is built by our code.
 
-### Step 4d1: the BSP classes (32 exports)
+### Step 4.4.1: the BSP classes (32 exports)
 
 `src/cc/bsp.h`, `bsp.cpp`; layouts in [engine-scene.md](engine-scene.md#bsp). Each class
 has a one-slot vftable (the deleting destructor), through which the destructors delete
@@ -1060,7 +1067,7 @@ their subtrees, node polygons and list polygons.
 
 Nothing in `Pickup.exe` calls them, and inside Cc.dll only the BSP builders of objects and
 rooms (`CreateDynamicBsp`, `CreateStaticBsp`, `CreatePortalBsp`), which stay the
-original's until 4d4-4d5. The game does build dynamic BSPs at run time, so these become
+original's until 4.4.4-4.4.5. The game does build dynamic BSPs at run time, so these become
 used in the game then.
 
 Test (`src/cc/test/bspbuild.inc`): triangles from a coarse half-unit grid (lots of
@@ -1080,7 +1087,7 @@ cases per function and mode). `Split` outcomes per 2,000 cases: about 270 in the
 with both pieces too small. The full regression (1,017 lines) stays exact. With them
 **373 of 1,125 exports are ours**.
 
-### Step 4d2: loaded scenes and blueprints (88 exports)
+### Step 4.4.2: loaded scenes and blueprints (88 exports)
 
 `src/cc/loaded.h`, `loaded.cpp`.
 
@@ -1129,9 +1136,9 @@ function and mode; `OptimizeMaterials` merges materials in about 700 of them,
 regression (1,278 lines) stays exact. With them **461 of 1,125 exports are ours**.
 `Pickup.exe` imports `MakeInstance`, `CcLoadedScene`'s destructor and its `GetNext*` and
 `Get*ByName` lookups for nulls, objects, rooms and blueprints; the loader that fills the
-scenes is still the original's (`CcRoom::LoadScene`, 4d5).
+scenes is still the original's (`CcRoom::LoadScene`, 4.4.5).
 
-### Step 4d3: materials, vertices, polygons and meshes (50 exports)
+### Step 4.4.3: materials, vertices, polygons and meshes (50 exports)
 
 `src/cc/mesh.h`, `mesh.cpp`.
 
@@ -1169,9 +1176,9 @@ built (detaching needs the original's `CcObject`).
 
 **Result: all 49 functions bit-identical** at pc24, pc53 and pc64 on the first full run
 (2,000 cases per function and mode); the full regression (1,422 lines) stays exact. With
-them **510 of 1,125 exports are ours**; the loader that builds meshes is still the original's (4d5).
+them **510 of 1,125 exports are ours**; the loader that builds meshes is still the original's (4.4.5).
 
-### Step 4d4: objects and custom objects (50 exports)
+### Step 4.4.4: objects and custom objects (50 exports)
 
 `src/cc/object.h`, `object.cpp`; field meanings in [engine-scene.md](engine-scene.md#objects).
 
@@ -1182,8 +1189,8 @@ them **510 of 1,125 exports are ours**; the loader that builds meshes is still t
 | `CcObject` | 0x16c | `CcNamedSrtNode`, a `CcLoadableEntity` base at +0x100 (as `CcMesh`), the room list for the mesh's type (+0x104 / +0x108, head room + 8 plain, + 0xc backdrop, + 0x10 portal), the room's dynamic-BSP objects (+0x10c, singly linked, head room + 4), the mesh's instances (+0x110 / +0x114, head mesh + 0x104), mesh (+0x118), then the fields in engine-scene.md up to the object ID (+0x168) |
 
 `ListVertices` (used only by `CcWorld::SmoothAll`, with the original's `CcListVertex`) moves
-to 4d5 with them; the render functions (`AddVisiblePolygonsToRenderList`,
-`AddAffectingLights`, `AddAffectingProjectors`) stay for 4e. `AddToRoom` / `AddToWorld`
+to 4.4.5 with them; the render functions (`AddVisiblePolygonsToRenderList`,
+`AddAffectingLights`, `AddAffectingProjectors`) stay for 4.5. `AddToRoom` / `AddToWorld`
 and `AttachToRoom` / `AttachToWorld` are one function each in the original (two export
 names); `GetMesh` shares its code with `CcMesh::GetNbPolygons`.
 
@@ -1222,9 +1229,9 @@ into the next object in both DLLs). With them **560 of 1,125 exports are ours**.
 
 ## Next steps
 
-1. Step 4d5: `CcRoom`, `CcWorld`, `LoadScene`, and the vertex smoothing
-   (`CcWorld::SmoothAll`, `CcRoom::ListVertices`, `CcObject::ListVertices`, `CcListVertex`);
-   see [Step 4d](#step-4d-the-scene-graph-in-five-parts). Then the in-game run.
-2. Left open from step 3c: which objects `Pickup.exe` gives dynamic BSPs, and two small
+1. Step 4.4.5 in three parts (4.4.5.1 room and world, 4.4.5.2 vertex smoothing and
+   painting, 4.4.5.3 the loader and the in-game run); see
+   [Step 4.4](#step-44-the-scene-graph-in-five-parts).
+2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
