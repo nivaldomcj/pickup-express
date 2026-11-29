@@ -1,0 +1,4 @@
+; The DirectInput export Pickup.exe imports (docs/replay.md)
+LIBRARY DINPUT.dll
+EXPORTS
+  DirectInputCreateA=_DirectInputCreateA@16

@@ -1,0 +1,16 @@
+LIBRARY kernel32.dll
+EXPORTS
+  LoadLibraryA@4
+  GetProcAddress@8
+  GetModuleHandleA@4
+  GetSystemDirectoryA@8
+  VirtualProtect@16
+  VirtualAlloc@16
+  GetCurrentThreadId@0
+  CreateFileA@28
+  WriteFile@20
+  ReadFile@20
+  GetFileSize@8
+  CloseHandle@4
+  FlushFileBuffers@4
+  GetEnvironmentVariableA@12

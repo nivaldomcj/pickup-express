@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Read pxrec recordings (src/pxrec, docs/replay.md).
+
+    python3 -I tools/pxr.py summary <file.pxr>      record counts, bodies, devices
+    python3 -I tools/pxr.py keys <file.pxr>         keyboard events with their frame
+    python3 -I tools/pxr.py bodies <file.pxr> [n]   the first n states of every body
+    python3 -I tools/pxr.py diff <a.pxr> <b.pxr>    first body step that differs
+
+A recording is "PXR1" then records: type (u8), device (u8), payload size
+(u16), value (u32), payload. A body state (type 8) is dt then the CcODE state
+floats: position (3), quaternion (4), momentum (3), angular momentum (3) for a
+CcRigidBody. Reads the files by path only; standard library only.
+"""
+import struct
+import sys
+
+NAMES = {1: "QPC", 2: "QPF", 3: "TICK", 4: "TIME", 5: "SRAND", 6: "DIDATA", 7: "DISTATE", 8: "ODE", 9: "DEVICE"}
+KEYBOARD = bytes.fromhex("612b1d6fa0d5cf11bfc7444553540000")
+MOUSE = bytes.fromhex("602b1d6fa0d5cf11bfc7444553540000")
+
+
+def records(path):
+    data = open(path, "rb").read()
+    if data[:4] != b"PXR1":
+        sys.exit(f"{path}: not a pxrec recording")
+    pos = 4
+    while pos + 8 <= len(data):
+        t, dev, size, value = struct.unpack_from("<BBHI", data, pos)
+        pos += 8
+        yield t, dev, value, data[pos:pos + size]
+        pos += size
+
+
+def devices(path):
+    names = {}
+    for t, dev, value, p in records(path):
+        if t == 9:
+            names[dev] = "keyboard" if p == KEYBOARD else "mouse" if p == MOUSE else p.hex()
+    return names
+
+
+def summary(path):
+    counts, bodies, steps = {}, {}, 0
+    for t, dev, value, p in records(path):
+        counts[t] = counts.get(t, 0) + 1
+        if t == 8:
+            bodies[value] = bodies.get(value, 0) + 1
+            steps += 1
+    for t in sorted(counts):
+        print(f"{NAMES.get(t, t):8} {counts[t]:9}")
+    print("devices:", devices(path))
+    print(f"bodies: {len(bodies)}")
+    for b, n in sorted(bodies.items(), key=lambda kv: -kv[1]):
+        print(f"  {b:08x} {n:7} steps")
+
+
+def keys(path):
+    names = devices(path)
+    kbd = [d for d, n in names.items() if n == "keyboard"]
+    frame = 0
+    for t, dev, value, p in records(path):
+        if t == 6 and dev in kbd:
+            for i in range(0, len(p) - 15, 16):
+                ofs, data, stamp, seq = struct.unpack_from("<IIII", p, i)
+                print(f"frame {frame:6}  DIK {ofs:#04x} {'down' if data & 0x80 else 'up  '}  t={stamp}")
+            frame += 1
+
+
+def body_states(path):
+    for t, dev, value, p in records(path):
+        if t == 8:
+            yield value, struct.unpack(f"<{len(p) // 4}f", p)
+
+
+def bodies(path, n):
+    seen = {}
+    for b, s in body_states(path):
+        k = seen.get(b, 0)
+        if k < n:
+            print(f"{b:08x} step {k:4} dt {s[0]:.4f} pos ({s[1]:.4f}, {s[2]:.4f}, {s[3]:.4f}) p ({s[8]:.2f}, {s[9]:.2f}, {s[10]:.2f})")
+        seen[b] = k + 1
+
+
+def diff(a, b):
+    ra = [r for r in records(a) if r[0] == 8]
+    rb = [r for r in records(b) if r[0] == 8]
+    for i, (x, y) in enumerate(zip(ra, rb)):
+        if x[3] != y[3]:
+            print(f"step {i}: body {x[2]:08x} vs {y[2]:08x} differs")
+            return 1
+    print(f"{min(len(ra), len(rb))} steps identical ({len(ra)} vs {len(rb)})")
+    return 0
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    cmd = sys.argv[1]
+    if cmd == "summary":
+        summary(sys.argv[2])
+    elif cmd == "keys":
+        keys(sys.argv[2])
+    elif cmd == "bodies":
+        bodies(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5)
+    elif cmd == "diff":
+        sys.exit(diff(sys.argv[2], sys.argv[3]))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
