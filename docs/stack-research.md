@@ -103,9 +103,10 @@ if the web build matters early (WebGL2). The renderer sits behind the game's own
   native port ([gtmodern.md](gtmodern.md#wine-on-macos-apple-silicon)).
 - **Verification:** per-function differential tests (call the original and ours
   with the same inputs inside the process), replay capture of inputs and positions.
-- **Float fidelity:** MSVC 6 used x87 with 53-bit precision control (Windows
-  default). Compile with SSE2 doubles and evaluate where results diverge. Decide on
-  "bit-exact" vs "faithful" after measuring.
+- **Float fidelity:** decided after measuring (2026-11-29): faithful. The original's x87
+  ran at 24-bit precision under Direct3D (not the 53-bit Windows default); IEEE `float`
+  intermediates reproduce it almost exactly, and the x87 build of our `Cc.dll` stays as
+  the reference. See [cc-replacement.md](cc-replacement.md#decision-2026-11-29-faithful-with-the-x87-build-as-the-oracle).
 
 ## Recommendation
 

@@ -244,7 +244,40 @@ Full table: run `ccdiff`. Findings:
   every precision, SSE `float` overflows or flushes (inferred from the inputs; not
   separated in the statistics).
 
-This is input for the Milestone 3 decision "bit-exact vs. faithful" (TODO).
+#### Decision (2026-11-29): faithful, with the x87 build as the oracle
+
+The native port (Windows, macOS on ARM, Linux, browsers through WebAssembly) computes
+with IEEE `float` intermediates, which reproduce the reference precision (gtDirect3D,
+24-bit). It does not keep the x87 arithmetic, for three reasons:
+
+- Only x86 has an x87; Apple Silicon, ARM Linux and WebAssembly have none, so a
+  bit-exact build would run natively on none of the main targets.
+- The original is not one exact target either: its precision depended on the renderer
+  (24-bit under Direct3D, 53-bit under gtSoftware, measured above), and `fsin`/`fcos`
+  are not guaranteed to give the same last bits on every x86 CPU.
+- The matching type already gets very close: 97-100% of the maths calls identical
+  outside the trig products, 99.9-100% of the collision calls (98.3% for
+  `GetCollisionAndBestFree` at pc24), the integrator 14 of 20 runs exact over 200
+  steps with 0.011 mm at worst.
+
+How:
+
+1. One source, templated on the value type, as the maths and physics already are
+   (`ccmath_impl.h`, `ccphys_impl.h`, `ph_impl.h`, `phmesh_impl.h`). The render path and the
+   `Gt*` code still use x87 directly (`long double`, `fsin`/`fcos`/`fsqrt`, `x87mem.h`) and
+   get the same abstraction; they need no bit parity, since the GPU rasterises
+   differently anyway.
+2. The port's type is `float`, with each product of a sine or cosine computed in
+   `double` and rounded once, and its own sine and cosine so that every platform gets
+   the same values. No fused multiply-add contraction, so all our builds compute
+   identically (multiplayer).
+3. The x87 build stays: the drop-in `Cc.dll` for the original game, and the oracle the
+   differential tests compare the portable type against, function by function (target:
+   99.9% or more of calls identical), with the input-replay harness checking whole
+   races.
+
+Simulation (physics, collision, AI, scoring) is where parity is worth the effort;
+rendering only has to look the same.
 
 ## Step 3.1: the rigid-body integrator (`CcODE`, `CcRigidBody`)
 

@@ -60,8 +60,9 @@ says internet play was never supported. Options, increasing in effort:
 
 - **Physics fidelity**: the game uses the engine's rigid-body ODE solver (`CcODE::EulerODE`)
   and BSP collision in floating point. Bit-exact replays like SkiFree's are harder:
-  x87 80-bit precision vs SSE/wasm f32/f64. Expect "faithful" not "bit-identical",
-  unless the arithmetic is matched carefully (a design decision to make early).
+  x87 80-bit precision vs SSE/wasm f32/f64. Decided: "faithful" (IEEE `float`, measured
+  at 97-100% of calls identical to the original), with our bit-exact x87 `Cc.dll` as the
+  reference ([cc-replacement.md](cc-replacement.md#decision-2026-11-29-faithful-with-the-x87-build-as-the-oracle)).
 - **Scope**: this is a 3D engine (BSP, portals, lighting, projectors) and several game
   modes with AI drivers, roughly **10–20×** SkiFree's logic. It's doable in stages.
 - **Ground truth**: a Windows XP VM (or Wine with a dgVoodoo-like wrapper) is needed
