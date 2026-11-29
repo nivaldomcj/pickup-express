@@ -9,6 +9,7 @@
 // unsigned (vcall). Every value the original computes is rounded where it
 // stores it (F).
 #include "gtdevice.h"
+#include "gtvcall.h"
 
 #include "ccmath_impl.h"
 #include "gttexture.h"
@@ -50,12 +51,7 @@ inline void cp(float& d, const float& s) {
     *reinterpret_cast<volatile unsigned*>(&d) = *reinterpret_cast<const volatile unsigned*>(&s);
 }
 inline void set(float& d, unsigned b) { *reinterpret_cast<volatile unsigned*>(&d) = b; }
-// A slot of the device's vftable, called with the arguments as given (floats as bits).
-template <class R = void, class... A>
-inline R vcall(GtDevice* d, unsigned off, A... a) {
-    using Fn = R(__thiscall*)(GtDevice*, A...);
-    return reinterpret_cast<Fn>((*reinterpret_cast<void***>(d))[off / 4])(d, a...);
-}
+using pux::cc::gtv::vcall;  // a slot of the device's vftable, floats as bits (gtvcall.h)
 enum : unsigned {
     kBlitC = 0x5c, kBlit = 0x60, kRotC = 0x6c, kRot = 0x70, kStretchC = 0x7c, kStretch = 0x80,
     kStretchRotC = 0x8c, kStretchRot = 0x90, kFillA = 0x9c,
@@ -112,7 +108,7 @@ GtDevice::GtDevice(HINSTANCE__* l, HWND__* w) {  // 0x1003d250
 GtDevice::GtDevice(const GtDevice& b) : CcPolyProcess(b) {  // 0x10006120
     const unsigned* s = reinterpret_cast<const unsigned*>(&b);
     volatile unsigned* d = reinterpret_cast<volatile unsigned*>(this);
-    for (int i = 3; i < 0x13; ++i) d[i] = s[i];
+    for (int i = 3 + int(kVptrWords); i < 0x13 + int(kVptrWords); ++i) d[i] = s[i];  // past the vtable pointer
     fog = b.fog;
     d[0x14] = s[0x14];
     d[0x15] = s[0x15];
@@ -120,7 +116,7 @@ GtDevice::GtDevice(const GtDevice& b) : CcPolyProcess(b) {  // 0x10006120
 GtDevice& GtDevice::operator=(const GtDevice& b) {  // 0x100062c0
     const unsigned* s = reinterpret_cast<const unsigned*>(&b);
     volatile unsigned* d = reinterpret_cast<volatile unsigned*>(this);
-    for (int i = 1; i < 0x13; ++i) d[i] = s[i];
+    for (int i = 1 + int(kVptrWords); i < 0x13 + int(kVptrWords); ++i) d[i] = s[i];
     fog = b.fog;
     d[0x14] = s[0x14];
     d[0x15] = s[0x15];
@@ -192,7 +188,7 @@ void GtDevice::ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, in
     __asm__("" : "+r"(pa), "+r"(pb), "+r"(pc));
     GtVertex* vc = pc ? &pc->gt : nullptr;
     GtVertex* vb = pb ? &pb->gt : nullptr;
-    vcall(this, 0x50, pa ? &pa->gt : nullptr, vb, vc);
+    vcall<0x50>(this, pa ? &pa->gt : nullptr, vb, vc);
 }
 
 // ---- the clip window ----------------------------------------------------------------
@@ -264,7 +260,7 @@ void GtDevice::ClipPoly(GtVertex& a, GtVertex& b, GtVertex& c, int plane) {
     case 1: oa = X(a.sx) > X(clip_x1), ob = X(b.sx) > X(clip_x1), oc = X(c.sx) > X(clip_x1); break;
     case 2: oa = X(a.sy) < X(clip_y0), ob = X(b.sy) < X(clip_y0), oc = X(c.sy) < X(clip_y0); break;
     case 3: oa = X(a.sy) > X(clip_y1), ob = X(b.sy) > X(clip_y1), oc = X(c.sy) > X(clip_y1); break;
-    default: vcall(this, 0x50, &a, &b, &c); return;
+    default: vcall<0x50>(this, &a, &b, &c); return;
     }
     if (oa && ob && oc) return;
     if (!oa && !ob && !oc) {
@@ -310,7 +306,7 @@ void GtDevice::Blit(GtTexture* t, float x, float y, bool raw) {
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    vcall(this, kBlit, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
+    vcall<kBlit>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
 }
 // 0x1003d430 (slot 25)
 void GtDevice::Blit(GtTexture* t, float x, float y, CcColorInt c, bool raw) {
@@ -325,7 +321,7 @@ void GtDevice::Blit(GtTexture* t, float x, float y, CcColorInt c, bool raw) {
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    vcall(this, kBlitC, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
+    vcall<kBlitC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
 }
 // 0x1003d4f0 (slot 24): BlitStretch to the rectangle's size.
 void GtDevice::Blit(GtTexture* t, float x, float y, float u0, float v0, float u1, float v1, bool raw) {
@@ -339,7 +335,7 @@ void GtDevice::Blit(GtTexture* t, float x, float y, float u0, float v0, float u1
     }
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
-    vcall(this, kStretch, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), 1);
+    vcall<kStretch>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), 1);
 }
 // 0x1003d5a0 (slot 23)
 void GtDevice::Blit(GtTexture* t, float x, float y, float u0, float v0, float u1, float v1, CcColorInt c, bool raw) {
@@ -353,7 +349,7 @@ void GtDevice::Blit(GtTexture* t, float x, float y, float u0, float v0, float u1
     }
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
-    vcall(this, kStretchC, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
+    vcall<kStretchC>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
 }
 
 // 0x1003d660 (slot 30): angle 0 (or -0) is a plain blit.
@@ -369,8 +365,8 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float angle, bool raw)
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    if (X(angle) == X(0)) vcall(this, kBlit, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
-    else vcall(this, kRot, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), 1);
+    if (X(angle) == X(0)) vcall<kBlit>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
+    else vcall<kRot>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), 1);
 }
 // 0x1003d760 (slot 29)
 void GtDevice::BlitRotate(GtTexture* t, float x, float y, float angle, CcColorInt c, bool raw) {
@@ -385,8 +381,8 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float angle, CcColorIn
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    if (X(angle) == X(0)) vcall(this, kBlitC, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
-    else vcall(this, kRotC, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), c.value, 1);
+    if (X(angle) == X(0)) vcall<kBlitC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
+    else vcall<kRotC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), c.value, 1);
 }
 // 0x1003d860 (slot 28)
 void GtDevice::BlitRotate(GtTexture* t, float x, float y, float u0, float v0, float u1, float v1, float angle, bool raw) {
@@ -401,8 +397,8 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float u0, float v0, fl
     const bool zero = X(angle) == X(0);
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
-    if (zero) vcall(this, kStretch, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), 1);
-    else vcall(this, kStretchRot, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), bits(angle), 1);
+    if (zero) vcall<kStretch>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), 1);
+    else vcall<kStretchRot>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), bits(angle), 1);
 }
 // 0x1003d970 (slot 27). The original adds the U correction to y and the X
 // correction to u0 here (kept); the plugins' X correction is 0.
@@ -419,8 +415,8 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float u0, float v0, fl
     const bool zero = X(angle) == X(0);
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
-    if (zero) vcall(this, kStretchC, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
-    else vcall(this, kStretchRotC, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), bits(angle), c.value, 1);
+    if (zero) vcall<kStretchC>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
+    else vcall<kStretchRotC>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), bits(angle), c.value, 1);
 }
 
 // 0x1003da80 (slot 34). The corrections go to w and h too (X and Y).
@@ -438,7 +434,7 @@ void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, boo
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    vcall(this, kStretch, t, bx, by, bw, bh, q.u0, q.v0, q.u1, q.v1, 1);
+    vcall<kStretch>(this, t, bx, by, bw, bh, q.u0, q.v0, q.u1, q.v1, 1);
 }
 // 0x1003db60 (slot 33)
 void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, CcColorInt c, bool raw) {
@@ -455,7 +451,7 @@ void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, CcC
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    vcall(this, kStretchC, t, bx, by, bw, bh, q.u0, q.v0, q.u1, q.v1, c.value, 1);
+    vcall<kStretchC>(this, t, bx, by, bw, bh, q.u0, q.v0, q.u1, q.v1, c.value, 1);
 }
 // 0x1003dc40 (slot 32): the colour variant in white.
 void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, float u0, float v0, float u1, float v1, bool raw) {
@@ -469,7 +465,7 @@ void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, flo
         u1 = F(add(GetUCorrection(), u1));
         v1 = F(add(GetVCorrection(), v1));
     }
-    vcall(this, kStretchC, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), 0xffffffffu, 1);
+    vcall<kStretchC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), 0xffffffffu, 1);
 }
 
 // 0x1003dd10 (slot 31): the quad (x, y) - (x + w, y + h) as two triangles.
@@ -507,13 +503,13 @@ void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, flo
     m.unknown_c = 0;
     if (depth_on(this)) {
         for (GtVertex* p : v) depth_into(*p, this, true);
-        vcall(this, 0x40, &m, 1, 3);
+        vcall<0x40>(this, &m, 1, 3);
     } else {
-        vcall(this, 0x40, &m, 4, 3);
+        vcall<0x40>(this, &m, 4, 3);
     }
     ClipPoly(a, b, cc, 0);
     ClipPoly(a, cc, d, 0);
-    vcall(this, 0x44);
+    vcall<0x44>(this);
 }
 
 // 0x1003e2d0 (slot 38). The U/V corrections are read and dropped: the
@@ -528,8 +524,8 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         GetUCorrection(), GetVCorrection(), GetUCorrection(), GetVCorrection();
     }
     const unsigned u1 = fbits(F(ow(t))), v1 = fbits(F(oh(t)));
-    if (X(angle) == X(0)) vcall(this, kStretch, t, bx, by, bw, bh, kZero, kZero, u1, v1, 1);
-    else vcall(this, kStretchRot, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), 1);
+    if (X(angle) == X(0)) vcall<kStretch>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, 1);
+    else vcall<kStretchRot>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), 1);
 }
 // 0x1003e3d0 (slot 37)
 void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float h, float angle, CcColorInt c, bool raw) {
@@ -542,8 +538,8 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         GetUCorrection(), GetVCorrection(), GetUCorrection(), GetVCorrection();
     }
     const unsigned u1 = fbits(F(ow(t))), v1 = fbits(F(oh(t)));
-    if (X(angle) == X(0)) vcall(this, kStretchC, t, bx, by, bw, bh, kZero, kZero, u1, v1, c.value, 1);
-    else vcall(this, kStretchRotC, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), c.value, 1);
+    if (X(angle) == X(0)) vcall<kStretchC>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, c.value, 1);
+    else vcall<kStretchRotC>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), c.value, 1);
 }
 // 0x1003e4c0 (slot 36): in white.
 void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
@@ -559,9 +555,9 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         v1 = F(add(GetVCorrection(), v1));
     }
     if (X(angle) == X(0))
-        vcall(this, kStretchC, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), 0xffffffffu, 1);
+        vcall<kStretchC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), 0xffffffffu, 1);
     else
-        vcall(this, kStretchRotC, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), bits(angle),
+        vcall<kStretchRotC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), bits(angle),
               0xffffffffu, 1);
 }
 
@@ -581,7 +577,7 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         v1 = F(add(GetVCorrection(), v1));
     }
     if (X(angle) == X(0)) {
-        vcall(this, kStretchC, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
+        vcall<kStretchC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
         return;
     }
     const X hw = mul(ld(w), kHalf), hh = mul(ld(h), kHalf);
@@ -610,18 +606,18 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
     m.unknown_c = 0;
     if (depth_on(this)) {
         for (GtVertex* p : v) depth_into(*p, this, true);
-        vcall(this, 0x40, &m, 1, 3);
+        vcall<0x40>(this, &m, 1, 3);
     } else {
-        vcall(this, 0x40, &m, 4, 3);
+        vcall<0x40>(this, &m, 4, 3);
     }
     ClipPoly(a, b, cc, 0);
     ClipPoly(b, d, cc, 0);
-    vcall(this, 0x44);
+    vcall<0x44>(this);
 }
 
 // 0x1003ec70 (slot 40): no blend, and its own flag not passed on (0).
 void GtDevice::Fill(CcColorInt c, float x, float y, float w, float h, bool) {
-    vcall(this, kFillA, c.value, bits(x), bits(y), bits(w), bits(h), int(GT_ALPHA_NONE), 0);
+    vcall<kFillA>(this, c.value, bits(x), bits(y), bits(w), bits(h), int(GT_ALPHA_NONE), 0);
 }
 // 0x1003eca0 (slot 39): the untextured quad; no corrections, the flag unused.
 void GtDevice::Fill(CcColorInt c, float x, float y, float w, float h, GT_ALPHA alpha, bool) {
@@ -643,13 +639,13 @@ void GtDevice::Fill(CcColorInt c, float x, float y, float w, float h, GT_ALPHA a
     m.unknown_c = 0;
     if (depth_on(this)) {
         for (GtVertex* p : v) depth_into(*p, this, false);
-        vcall(this, 0x40, &m, 1, 3);
+        vcall<0x40>(this, &m, 1, 3);
     } else {
-        vcall(this, 0x40, &m, 4, 3);
+        vcall<0x40>(this, &m, 4, 3);
     }
     ClipPoly(a, b, cc, 0);
     ClipPoly(a, cc, d, 0);
-    vcall(this, 0x44);
+    vcall<0x44>(this);
 }
 
 // ---- the plugins ----------------------------------------------------------------------

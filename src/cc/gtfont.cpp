@@ -6,6 +6,7 @@
 #include "mesh.h"  // CcMaterial
 #include "probe.h"
 #include "ccsyms.h"
+#include "gtvcall.h"
 
 extern "C" {
 FILE* __cdecl fopen(const char* path, const char* mode);
@@ -32,7 +33,7 @@ struct Glyph {  // GtFontChar's fields
     Ptr32<GtTextureReference> ref;
 };
 inline Glyph* glyph(GtFont* f, unsigned c) { return ptr_as<Glyph>(f->chars[c]); }
-inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }
+inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }  // MSVC target; else gtvcall.h
 // A 32-bit move, as the original's (an x87 load and store would quieten a signalling NaN).
 inline void put_u(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -346,30 +347,50 @@ float GtFont::PutChar(float x, float y, int c) {
         const float u1 = F(X(g->w + g->x)), v1 = F(X(g->h + g->y));
         if (*reinterpret_cast<const unsigned*>(&scale) == 0x3f800000u) {
             if (colour.value == 0xffffffffu) {
+#if CC_MSVC_ABI
                 using Blit = void(__thiscall*)(GtDevice*, GtTexture*, unsigned, unsigned, float, float, float, float, int);
                 reinterpret_cast<Blit>(slot(device, 0x60))(device, t, bits(x), bits(y), u0, v0, u1, v1, 0);
+#else
+                pux::cc::gtv::vcall<0x60>(device, t, bits(x), bits(y), u0, v0, u1, v1, 0);
+#endif
             } else {
+#if CC_MSVC_ABI
                 using Blit = void(__thiscall*)(GtDevice*, GtTexture*, unsigned, unsigned, float, float, float, float, unsigned, int);
                 reinterpret_cast<Blit>(slot(device, 0x5c))(device, t, bits(x), bits(y), u0, v0, u1, v1, colour.value, 0);
+#else
+                pux::cc::gtv::vcall<0x5c>(device, t, bits(x), bits(y), u0, v0, u1, v1, colour.value, 0);
+#endif
             }
             r = F((X(g->w) + X(hspace)) + X(x));
         } else {
             const float h = F((X(v1) - X(v0)) * scale);
             const float w = F((X(u1) - X(u0)) * scale);
             if (colour.value == 0xffffffffu) {
+#if CC_MSVC_ABI
                 using Blit = void(__thiscall*)(GtDevice*, GtTexture*, unsigned, unsigned, float, float, float, float, float, float, int);
                 reinterpret_cast<Blit>(slot(device, 0x80))(device, t, bits(x), bits(y), w, h, u0, v0, u1, v1, 0);
+#else
+                pux::cc::gtv::vcall<0x80>(device, t, bits(x), bits(y), w, h, u0, v0, u1, v1, 0);
+#endif
             } else {
+#if CC_MSVC_ABI
                 using Blit = void(__thiscall*)(GtDevice*, GtTexture*, unsigned, unsigned, float, float, float, float, float, float,
                                                unsigned, int);
                 reinterpret_cast<Blit>(slot(device, 0x7c))(device, t, bits(x), bits(y), w, h, u0, v0, u1, v1, colour.value, 0);
+#else
+                pux::cc::gtv::vcall<0x7c>(device, t, bits(x), bits(y), w, h, u0, v0, u1, v1, colour.value, 0);
+#endif
             }
             r = F(X(g->w + hspace) * scale + X(x));
         }
     } else {
         const float s = F(X(scale) * X(4.0f));
+#if CC_MSVC_ABI
         using Box = void(__thiscall*)(GtDevice*, unsigned, unsigned, unsigned, float, float, int);
         reinterpret_cast<Box>(slot(device, 0xa0))(device, colour.value, bits(x), bits(y), s, s, 0);
+#else
+        pux::cc::gtv::vcall<0xa0>(device, colour.value, bits(x), bits(y), s, s, 0);
+#endif
         r = F(X(hspace + 4) * scale + X(x));
     }
     return r;
@@ -432,11 +453,19 @@ void GtFont::Printf(float x, float y, char* fmt, ...) {  // 0x1003f8f0
     gtfont_print(this, bits(x), bits(y), buf);
 }
 void GtFont::PrintDepth(float x, float y, float a, float b, char* s) {  // 0x1003fbf0
+#if CC_MSVC_ABI
     using Depth = void(__thiscall*)(GtDevice*, unsigned, unsigned);
     using Undo = void(__thiscall*)(GtDevice*);
     reinterpret_cast<Depth>(slot(device, 0x54))(device, bits(a), bits(b));
+#else
+    pux::cc::gtv::vcall<0x54>(device, bits(a), bits(b));
+#endif
     gtfont_print(this, bits(x), bits(y), s);
+#if CC_MSVC_ABI
     reinterpret_cast<Undo>(slot(device, 0x58))(device);
+#else
+    pux::cc::gtv::vcall<0x58>(device);
+#endif
 }
 void GtFont::PrintDepthf(float x, float y, float a, float b, char* fmt, ...) {  // 0x1003fb80
     char buf[256];
@@ -444,9 +473,17 @@ void GtFont::PrintDepthf(float x, float y, float a, float b, char* fmt, ...) {  
     __builtin_va_start(ap, fmt);
     vsprintf(buf, fmt, ap);
     __builtin_va_end(ap);
+#if CC_MSVC_ABI
     using Depth = void(__thiscall*)(GtDevice*, unsigned, unsigned);
     using Undo = void(__thiscall*)(GtDevice*);
     reinterpret_cast<Depth>(slot(device, 0x54))(device, bits(a), bits(b));
+#else
+    pux::cc::gtv::vcall<0x54>(device, bits(a), bits(b));
+#endif
     gtfont_print(this, bits(x), bits(y), buf);
+#if CC_MSVC_ABI
     reinterpret_cast<Undo>(slot(device, 0x58))(device);
+#else
+    pux::cc::gtv::vcall<0x58>(device);
+#endif
 }

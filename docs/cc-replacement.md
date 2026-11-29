@@ -459,19 +459,27 @@ rooms, 13 with BSPs, 17,750 BSP nodes, 27,234 node polygons.
 | UpnDownTown-express | 41 | 40 | 5,272 | 12,895 |
 | UpnDownTown-bomb | 41 | 40 | 5,314 | 13,006 |
 
+`GtDevice` calls its own slots by MSVC byte offset with floats passed as 32-bit words
+(the blits, `GtFont`, `GtTextureGroup`), which only works on the x86 stack: arm64 passes
+floats in FP registers, and MSVC orders each group of overloaded virtual functions in
+reverse (`Blit`, `BlitRotate`, `BlitStretch`, `BlitStretchRotate`, `Fill`). `gtvcall.h`
+keeps the raw slot call on the MSVC target and elsewhere maps each offset to the member
+function, converting each argument to the parameter's type (a word to `float` or
+`CcColorInt`, an int to `bool`). In `gtfont.cpp` and `gttexture.cpp` the MSVC branch keeps
+the original call expressions: going through the helper changed the drop-in's register
+allocation in `GtFont::PutChar` and `GtTextureGroup::LoadTexture`. The check registers a
+recording renderer, finds it with `GtEnumDevices`, opens it with `GtOpenDevice`, and
+`Fill(c, 10, 20, 30, 40)` reaches it as one batch of the two expected triangles (slot 40,
+then 39 by offset, `Begin`, `DrawTriangle` twice, `End`); `Release` deletes it.
+
 Bugs the first runs found: `owner_of` subtracted an offset as a 32-bit `0u - off`, which
 no longer wraps on a 64-bit pointer; the mesh's vertex and polygon pointer arrays (4-byte
 words, `n << 2`) were read as `T**`; the camera data's device pointer was read as a full
-pointer.
+pointer. Word-indexed copies in classes with a vtable (`GtDevice`'s copy constructor and
+assignment, `CcBlueprint`'s assignment) skip the extra word too.
 
 Not done yet:
 
-- `GtDevice`'s blits call their own slots by MSVC byte offset with floats passed as
-  32-bit words (`vcall`, `slot()` in `gtdevice.cpp`, `gtfont.cpp`): that relies on the
-  x86 stack. On arm64 floats travel in FP registers, and MSVC also orders overloaded
-  virtual functions (the `Blit` family) differently from Itanium. The native build
-  needs a table from each offset to the member, with the arguments converted. Nothing in
-  the check above draws.
 - A window handle (`GtDevice`'s `Ptr32<HWND__>`) from SDL is outside the arena: the
   engine will pass an arena-side stand-in.
 - On macOS the main thread's stack (about 0x16b000000) lies within the window too, so a

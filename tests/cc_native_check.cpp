@@ -3,14 +3,19 @@
 // src/cc/test/line.inc loads Country with the original Cc.dll (a CcWorld, a
 // texture group without a device, flags 0), counts rooms and BSPs, and
 // deletes the world. Country's counts are compared with that test's
-// (docs/cc-replacement.md, "Loading a town in the test").
+// (docs/cc-replacement.md, "Loading a town in the test"). Then a renderer
+// built into the program goes through the plugin loader, and a Fill reaches it
+// through GtDevice's slots called by MSVC offset (gtvcall.h).
 //
 //   pux-cc-native-check <disc-dir>
 #include <cstdio>
 #include <cstring>
 
+#include "cc/clip.h"
+#include "cc/gtdevice.h"
 #include "cc/gttexture.h"
 #include "cc/loaded.h"
+#include "cc/native/platform.h"
 #include "cc/ph.h"
 #include "cc/room.h"
 
@@ -47,6 +52,68 @@ int check(const char* what, int got, int want) {
 }
 
 }  // namespace
+
+// A renderer that records what reaches it.
+class TestDevice : public GtDevice {
+public:
+    TestDevice(void* lib, HWND__* wnd) : GtDevice(static_cast<HINSTANCE__*>(lib), wnd) {}
+    bool SetMode(int w, int h, bool) override {
+        mode_w = w, mode_h = h;
+        screen_w = float(w), screen_h = float(h);
+        return true;
+    }
+    bool Init() override { return true; }
+    void Shutdown() override {}
+    void Activate() override {}
+    void Deactivate() override {}
+    void Clear() override {}
+    void Present() override {}
+    void Begin(const GtBatchMaterial*, int, int) override { ++begins; }
+    void End() override { ++ends; }
+    void DrawPoint(GtVertex*) override {}
+    void DrawLine(GtVertex*, GtVertex*) override {}
+    void DrawTriangle(GtVertex* a, GtVertex* b, GtVertex* c) override {
+        if (triangles == 4) return;
+        const GtVertex* const v[3] = {a, b, c};
+        for (int i = 0; i < 3; ++i) xy[triangles][2 * i] = v[i]->sx, xy[triangles][2 * i + 1] = v[i]->sy;
+        ++triangles;
+    }
+    GtTexture* LoadTexture(char*, char*, bool, bool, bool, bool) override { return nullptr; }
+
+    int begins = 0, ends = 0, triangles = 0;
+    float xy[4][6] = {};
+};
+GtDevice* create_test_device(void* lib, HWND__* wnd) { return new TestDevice(lib, wnd); }
+
+int check_device() {
+    std::printf("renderer through the plugin loader and the slots:\n");
+    pux::cc::native::add_device("gttest.dll", "Test", 0x10b, create_test_device);
+    int found = 0;
+    GtEnumDevices([](char* file, char* name, void* user) {
+        if (!std::strcmp(file, "gttest.dll") && !std::strcmp(name, "Test")) ++*static_cast<int*>(user);
+        return true;
+    }, &found);
+    char file[] = "gttest.dll";
+    auto* const d = static_cast<TestDevice*>(GtOpenDevice(file, nullptr));
+    if (!found || !d) {
+        std::printf("    GtEnumDevices found it: %d, GtOpenDevice: %p  MISMATCH\n", found, static_cast<void*>(d));
+        return 1;
+    }
+    d->SetMode(640, 480, false);
+    d->ResetClipWindow();
+    CcColorInt c;
+    c.value = 0xff00ff00u;
+    d->Fill(c, 10.0f, 20.0f, 30.0f, 40.0f, false);  // slot 40, then 39 (by offset), Begin, DrawTriangle x2, End
+    const float want[2][6] = {{10, 20, 40, 20, 40, 60}, {10, 20, 40, 60, 10, 60}};
+    bool same = d->begins == 1 && d->ends == 1 && d->triangles == 2;
+    for (int t = 0; same && t < 2; ++t)
+        for (int i = 0; i < 6; ++i) same = same && d->xy[t][i] == want[t][i];
+    std::printf("    Fill(10, 20, 30, 40): %d batch, %d triangles: (%g,%g %g,%g %g,%g) (%g,%g %g,%g %g,%g)%s\n", d->begins, d->triangles,
+                d->xy[0][0], d->xy[0][1], d->xy[0][2], d->xy[0][3], d->xy[0][4], d->xy[0][5], d->xy[1][0], d->xy[1][1], d->xy[1][2],
+                d->xy[1][3], d->xy[1][4], d->xy[1][5], same ? "" : "  MISMATCH");
+    d->Release();
+    return same ? 0 : 1;
+}
 
 // Every town scene on the disc (Towns/<town>/<scene>.ccf, not the backdrops).
 const char* const kScenes[][2] = {
@@ -94,6 +161,7 @@ int main(int argc, char** argv) {
         delete textures;
         delete[] path;
     }
+    bad += check_device();
     std::printf(bad ? "FAILED\n" : "ok\n");
     return bad ? 1 : 0;
 }

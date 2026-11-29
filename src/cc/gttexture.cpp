@@ -6,6 +6,7 @@
 #include "ccmath_impl.h"
 #include "probe.h"
 #include "x87mem.h"
+#include "gtvcall.h"
 
 extern "C" {
 void __cdecl free(void* p);
@@ -32,7 +33,7 @@ inline int ftol(X v) {  // msvcrt's _ftol: truncation, ST(0) popped
 }
 // The device's list of textures (GtDevice + 0x3c) and its vftable.
 inline Ptr32<GtTexture>& textures_of(GtDevice* d) { return vfield<Ptr32<GtTexture>>(d, 0x3c); }
-inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }
+inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }  // MSVC target; else gtvcall.h
 // A load the compiler can't see through (the original's reads of 0 and 0xc).
 inline GtTextureReference* load_at(unsigned a) {
     __asm__("" : "+r"(a));
@@ -235,13 +236,21 @@ GtTextureReference* GtTextureGroup::LoadTexture(char* fmt, ...) {  // 0x10045a20
     if (!crc) return nullptr;
     for (GtTexture* t = textures_of(device); t; t = t->next)
         if (t->GetChecksum() == crc) return make_reference(t);
+#if CC_MSVC_ABI
     using Load = GtTexture*(__thiscall*)(GtDevice*, char*, char*, bool, bool, bool, bool);
     GtTexture* t = reinterpret_cast<Load>(slot(device, 0xbc))(device, name, file, flip_h, flip_v, rotate_a, rotate_b);
+#else
+    GtTexture* t = pux::cc::gtv::vcall<0xbc, GtTexture*>(device, name, file, flip_h, flip_v, rotate_a, rotate_b);
+#endif
     return t ? make_reference(t) : nullptr;
 }
 GtTextureReference* GtTextureGroup::CreateTexture(int w, int h, GT_FMT f) {  // 0x10045b70
+#if CC_MSVC_ABI
     using Create = GtTexture*(__thiscall*)(GtDevice*, int, int, GT_FMT);
     GtTexture* t = reinterpret_cast<Create>(slot(device, 0xc0))(device, w, h, f);
+#else
+    GtTexture* t = pux::cc::gtv::vcall<0xc0, GtTexture*>(device, w, h, f);
+#endif
     return t ? make_reference(t) : nullptr;
 }
 void GtTextureGroup::Flush() {  // 0x10045bc0

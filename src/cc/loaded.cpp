@@ -384,7 +384,7 @@ CcBlueprint::CcBlueprint(const CcBlueprint& b)  // 0x1000a630
 }
 CcBlueprint& CcBlueprint::operator=(const CcBlueprint& b) {  // 0x1000a680
     CC_PROBE(BlueprintAssign);
-    for (int i = 1; i < 8; ++i) mov32(reinterpret_cast<unsigned*>(this) + i, reinterpret_cast<const unsigned*>(&b) + i);
+    for (int i = 1 + int(kVptrWords); i < 8 + int(kVptrWords); ++i) mov32(reinterpret_cast<unsigned*>(this) + i, reinterpret_cast<const unsigned*>(&b) + i);
     return *this;
 }
 // 0x1001e8b0: out of the world's list, then the loaded record (~CcLoadableEntity).
