@@ -4,7 +4,7 @@
     python3 -I tools/pxr.py summary <file.pxr>      record counts, bodies, devices
     python3 -I tools/pxr.py keys <file.pxr>         keyboard events with their frame
     python3 -I tools/pxr.py bodies <file.pxr> [n]   the first n states of every body
-    python3 -I tools/pxr.py diff <a.pxr> <b.pxr>    first body step that differs
+    python3 -I tools/pxr.py diff <a.pxr> <b.pxr>    first step that differs, overall and per body
     python3 -I tools/pxr.py snaps <file.pxr>        vehicle snapshots (PXSNAP)
 
 A recording is "PXR1" then records: type (u8), device (u8), payload size
@@ -83,15 +83,41 @@ def bodies(path, n):
         seen[b] = k + 1
 
 
+def per_body(path):
+    """Each body's states in order (bodies keyed by their order of appearance)."""
+    order, states = [], {}
+    for t, dev, value, p in records(path):
+        if t == 8:
+            if value not in states:
+                order.append(value)
+                states[value] = []
+            states[value].append(p)
+    return [(b, states[b]) for b in order]
+
+
 def diff(a, b):
+    """First differing step overall, then per body (matched by order of appearance:
+    the addresses can differ between runs), with the position error there."""
     ra = [r for r in records(a) if r[0] == 8]
     rb = [r for r in records(b) if r[0] == 8]
+    bad = 0
     for i, (x, y) in enumerate(zip(ra, rb)):
         if x[3] != y[3]:
             print(f"step {i}: body {x[2]:08x} vs {y[2]:08x} differs")
-            return 1
-    print(f"{min(len(ra), len(rb))} steps identical ({len(ra)} vs {len(rb)})")
-    return 0
+            bad = 1
+            break
+    if not bad:
+        print(f"{min(len(ra), len(rb))} steps identical ({len(ra)} vs {len(rb)})")
+    for k, ((ba, sa), (bb, sb)) in enumerate(zip(per_body(a), per_body(b))):
+        first = next((i for i, (x, y) in enumerate(zip(sa, sb)) if x != y), None)
+        if first is None:
+            print(f"  body {k} ({ba:08x} / {bb:08x}): {min(len(sa), len(sb))} steps identical")
+            continue
+        pa = struct.unpack_from("<4f", sa[first])
+        pb = struct.unpack_from("<4f", sb[first])
+        err = sum((pa[i] - pb[i]) ** 2 for i in (1, 2, 3)) ** 0.5
+        print(f"  body {k} ({ba:08x} / {bb:08x}): first difference at its step {first} of {min(len(sa), len(sb))}, position error {err:.3g} m")
+    return bad
 
 
 MEM_TAGS = {1: "wheel", 2: "object", 3: "driver", 4: "game", 5: "level", 6: "record", 7: "pump node",
