@@ -23,7 +23,7 @@ How it is put together:
 | Part | Source | Status |
 |---|---|---|
 | Town physics and collision | `src/cc`, loaded natively (`CcRoom::LoadScene`) | the original's code, ported; checked against the original ([cc-replacement.md](cc-replacement.md#64-bit-native-build-2026-11-29)) |
-| The car | `src/vehicle`: built from the `.vcfg` and model (`build.h`), stepped by the ported vehicle code (`update.h`, `collide.h`, `wheels.h`) | ported from the assembly; not yet compared with the original ([vehicle.md](vehicle.md)) |
+| The car | `src/vehicle`: built from the `.vcfg` and model (`build.h`), stepped by the ported vehicle code (`update.h`, `collide.h`, `wheels.h`) | ported from the assembly; replaying the original's `race6`, bit-identical to it for 27.7 s ([vehicle.md](vehicle.md#checked-against-the-original-race6-replayed-in-our-engine-2026-11-29)) |
 | The clock | `src/engine/scheduler.cpp`, fed by the performance counter | ported; 100 Hz fixed steps as the game |
 | Spawn | the town's first `SPWN` marker; the game's restart (no contact for 5 s) and R go back to it | the game picks among the spawn points (`0x41d470`); not ported |
 | Drawing | the viewer's renderer (`src/viewer/scene_gpu.cpp`) for the town and the car's model; the model is placed relative to its `root` node, the body's axes being R's rows | ours |

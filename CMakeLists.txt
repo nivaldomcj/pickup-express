@@ -71,6 +71,10 @@ target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
 add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
 
+# A recording of the original replayed in our engine for the player's car
+add_executable(pux-vehicle-replay-check tests/vehicle_replay_check.cpp)
+target_link_libraries(pux-vehicle-replay-check PRIVATE pux_vehicle)
+
 # The native chain without a window: town, car, scheduler, vehicle code
 add_executable(pux-vehicle-drive-check tests/vehicle_drive_check.cpp)
 target_link_libraries(pux-vehicle-drive-check PRIVATE pux_vehicle pux_engine)

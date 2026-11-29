@@ -120,4 +120,18 @@ static_assert(__builtin_offsetof(CcRigidBody, R) == 0x74 + pux::cc::kVptrExtra);
 static_assert(__builtin_offsetof(CcRigidBody, torque) == 0xe0 + pux::cc::kVptrExtra);
 static_assert(__builtin_offsetof(CcRigidBody, unknown_ec) == 0xec + pux::cc::kVptrExtra);
 
+#ifdef CC_PORTABLE
+namespace pux::cc {
+// Native builds only: an observer of the physics calls made from outside
+// Cc.dll's own code, for the replay checks that compare them with pxrec's
+// records (kinds as pxrec's: 1 ApplyForce, 2 ApplyImpulse, 3 StaticCollision,
+// whose own impulse is not reported; step after each EulerODE).
+struct PhysObserver {
+    virtual void step(CcODE& o, float dt) = 0;
+    virtual void force(CcRigidBody& b, int kind, const CcCoord3d& a, const CcCoord3d& c, unsigned last) = 0;
+};
+extern PhysObserver* g_phys_observer;
+}  // namespace pux::cc
+#endif
+
 CC_LAYOUT_END

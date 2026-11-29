@@ -238,6 +238,32 @@ car settles on its four wheels, reaches 21 m/s in second gear, stops against a w
 reverses under the brake. That checks the integration, not the faithfulness (the
 snapshots will).
 
+## Checked against the original: `race6` replayed in our engine (2026-11-29)
+
+`pux-vehicle-replay-check <disc> Towns/Country/country-express.ccf Cars/Family
+captures/pxrec/race6.pxr` replays the player's car of a recorded race (the scripted
+Delivery Express race of [replay.md](replay.md)) through the port, natively on the Mac:
+
+- The player's car is the one whose controls are all 0 or 1. Its model is identified by
+  the gravity force's point (`Mᵀ·record+0xa8`, length 0.104: the Avensis, `Cars/Family`;
+  the other cars' are 0.03 long). It is built (`build.h`) at the spawn point that puts it
+  where the recording starts (`glasso8_1`, 0.00 m away).
+- Before each of its updates the recorded controls (`VEHIN`, +0x104..+0x123 only) are
+  written into it; the ported `vehicle_update` runs; `src/cc`'s physics observer
+  (native builds only) reports its Euler steps and force calls, compared with the
+  recording's `ODE` and `FORCE` records.
+
+Result: **every force and every state is bit-identical to the original's for the first
+2,773 updates (27.7 s)**, through the whole scripted drive (throttle, left and right
+turns, braking), in the native float build against the x87 original. The first difference
+is one or two float ulps in the momentum (P.z 1745.98657 against 1745.98669, L.y) at a
+step whose forces are still identical: the integrator's float arithmetic against the
+x87's, the divergence measured in step 3.1 and accepted with decision B
+([cc-replacement.md](cc-replacement.md)). It grows as a race does: over 1 cm from 28.3 s,
+over 1 m from 50 s. The other cars are not simulated in this check (none touched the
+player's car before the difference). AI cars, car–car collisions, restarts and refuelling
+are left for the snapshots.
+
 ## What offline verification has to capture
 
 From the list above:

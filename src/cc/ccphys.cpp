@@ -17,9 +17,21 @@ CcODE& CcODE::operator=(const CcODE& b) {
     state_offset = b.state_offset;
     return *this;
 }
+#ifdef CC_PORTABLE
+pux::cc::PhysObserver* pux::cc::g_phys_observer;
+namespace {
+int g_phys_inside;  // inside StaticCollision: its own impulse is Cc.dll's
+}
+#define CC_OBSERVE(call) \
+    if (pux::cc::g_phys_observer && !g_phys_inside) pux::cc::g_phys_observer->call
+#else
+#define CC_OBSERVE(call)
+#endif
+
 void CcODE::EulerODE(float dt) {
     CC_PROBE(OdeEuler);
     P::euler(*this, dt, [this](float* y, float* yd) { Derive(y, yd); }, [this] { PostODE(); });
+    CC_OBSERVE(step(*this, dt));
 }
 void CcODE::RungeODE(float dt) {
     CC_PROBE(OdeRunge);
@@ -75,10 +87,12 @@ void CcRigidBody::ApplyTorqueOnly(CcCoord3d& t) {
 }
 void CcRigidBody::ApplyForce(CcCoord3d& f, CcCoord3d& p, int local) {
     CC_PROBE(RbForce);
+    CC_OBSERVE(force(*this, 1, f, p, unsigned(local)));
     P::rb_force(*this, f, p, local);
 }
 void CcRigidBody::ApplyImpulse(CcCoord3d& j, CcCoord3d& p, int local) {
     CC_PROBE(RbImpulse);
+    CC_OBSERVE(force(*this, 2, j, p, unsigned(local)));
     P::rb_impulse(*this, j, p, local);
 }
 CcCoord3d CcRigidBody::GetPointVel(CcCoord3d& r) {
@@ -87,7 +101,14 @@ CcCoord3d CcRigidBody::GetPointVel(CcCoord3d& r) {
 }
 void CcRigidBody::StaticCollision(CcCoord3d& p, CcCoord3d& n, float restitution) {
     CC_PROBE(RbStaticCollision);
+#ifdef CC_PORTABLE
+    CC_OBSERVE(force(*this, 3, p, n, __builtin_bit_cast(unsigned, restitution)));
+    ++g_phys_inside;
+#endif
     P::rb_static_collision(*this, p, n, restitution, [this](CcCoord3d& j, CcCoord3d& q) { ApplyImpulse(j, q, 0); });
+#ifdef CC_PORTABLE
+    --g_phys_inside;
+#endif
 }
 
 // ---- CcConstraint, CcConstraintPlane --------------------------------------
