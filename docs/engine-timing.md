@@ -37,11 +37,13 @@ state machine (below)
 | 2 | `FUN_00419f80` | `FUN_0041bc10` | menus? |
 | 3 | `FUN_0041aa20` | per mode (below) | in game |
 
-Game mode `+0x2a0` in state 3 (enter / per frame), mapped through the town
+Game mode `+0x2a0` in state 3 (leave / per frame; *corrected 2026-11-29 from the port of
+`0x419980`: the first function runs when a state change is requested during state 3,
+then `0x4088a0` on `+0x12f0` for any mode; entering state 3 is `0x41aa20`*), mapped through the town
 filter in `FUN_00419f80` (mode N requires the town's `.tcfg` flag N, see
 [formats/tcfg.md](formats/tcfg.md)) and the language file's string IDs:
 
-| Mode | Enter / per frame | Town variant | Name (PT-BR) | String ID / internal name |
+| Mode | Leave / per frame | Town variant | Name (PT-BR) | String ID / internal name |
 |---|---|---|---|---|
 | 1 | `FUN_00405ac0` / `FUN_00405bd0` | `-express` | Delivery Express | `STRING_EXPRESS_CONTEST` |
 | 2 | `FUN_00407550` / `FUN_00407610` | `-stunt` | Formula Express | `STRING_STUNT_RACE`, lock `Gamemode: Stuntrace` |

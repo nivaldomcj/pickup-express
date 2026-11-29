@@ -6,7 +6,9 @@
 namespace pux::game {
 
 #define PENDING(name, addr, R, params, args) R name params;
+#define PENDING_LOOP_EDI PENDING
 #include "game/pending.def"
 #undef PENDING
+#undef PENDING_LOOP_EDI
 
 }  // namespace pux::game

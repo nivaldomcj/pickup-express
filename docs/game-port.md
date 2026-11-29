@@ -57,14 +57,28 @@ Details learnt setting it up:
 
 **The acceptance test** is a `pxrec` replay of `race6.pxr` with the substitution: with the
 AI's controls written back, the original repeats all 19,032 body steps and 235,811 forces
-of that race bit for bit; with our functions in place it must still.
+of that race bit for bit; with our functions in place it must still. The number of AI
+control blocks written back is *not* a measure: it varies between plain replays (1,503,
+1,870) because of the AI's own nondeterminism; the first differing blocks (step, values)
+are the same with and without our code.
+
+The replay also compares every `rand` value and the AI's stray stack value (below); both
+must show no differences. They catch what the steps cannot, since `pxrec` writes recorded
+values back: the first substitution of the frame tick `0x419980` kept every step and force
+identical but changed 1,775 of 3,550 AI stack values, because the AI think methods read
+their caller's saved EDI (the main loop's, untouched by the original tick's tail jump into
+the mode's frame function; [replay.md](replay.md#the-ais-stray-stack-read)). In the
+substitution build the tick's entry thunk keeps the incoming EDI and the mode frame
+functions are called with it (`PENDING_LOOP_EDI` in `src/game/pending.def`); the native
+port will pass the value explicitly when the AI is ported.
 
 ## Ported so far
 
 | Original | What | Ours | Checked |
 |---|---|---|---|
-| `0x41cdd0` | the game clock's reset | `clock_reset` (`src/game/clock.h`) | race6 replay (below) |
-| `0x41ceb0` | the clock's tick and the task scheduler | `clock_tick<X>` | race6 replay (below); natively against the engine's earlier port (`pux-game-clock-check`) |
+| `0x41cdd0` | the game clock's reset | `clock_reset` (`src/game/clock.h`) | race6 replay: 19,032 / 19,032 steps, 235,811 / 235,811 forces |
+| `0x41ceb0` | the clock's tick and the task scheduler | `clock_tick<X>` | race6 replay (same run); natively against the engine's earlier port (`pux-game-clock-check`) |
+| `0x419980` | the per-frame tick and the state machine | `frame_tick<X>` (`src/game/frame.h`) | race6 replay with the three substituted: 19,032 / 19,032 steps, 235,811 forces, every `rand` and AI stack value |
 
 The tick also does what the earlier port in `src/engine/scheduler.cpp` left out: a value
 at game `+0x78` decays at 5 per second and, during the first 5 s of frame time

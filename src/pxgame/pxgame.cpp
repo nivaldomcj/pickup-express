@@ -20,7 +20,18 @@ using namespace pux::game;
 // ---- the substitutes (one per original function) ----
 void PUX_THISCALL clock_reset_0x41cdd0(Game* g) { clock_reset(g); }
 void PUX_THISCALL clock_tick_0x41ceb0(Game* g, bool paused) { clock_tick<long double>(g, paused); }
-void PUX_THISCALL frame_tick_0x419980(Game* g) { frame_tick<long double>(g); }
+void PUX_THISCALL frame_tick_impl(Game* g) { frame_tick<long double>(g); }
+}  // namespace
+// The tick's entry: keep the main loop's EDI for the mode frame functions
+// (pending.cpp, PENDING_LOOP_EDI), then the port.
+extern "C" u32 pux_loop_edi = 0;
+extern "C" __declspec(naked) void frame_tick_0x419980() {
+    __asm {
+        mov dword ptr [pux_loop_edi], edi
+        jmp frame_tick_impl
+    }
+}
+namespace {
 
 struct Entry {
     u32 addr;

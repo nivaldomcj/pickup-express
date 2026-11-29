@@ -2,6 +2,9 @@
 // PENDING(name, address, return type, (parameters), (arguments)). All thiscall
 // on the object named first. Substitution build: the original's. Native: a stop
 // naming the address. A function leaves this list when it is ported.
+// PENDING_LOOP_EDI: called with EDI = the main loop's EDI, as the original's
+// tail jump from 0x419980 leaves it: the AI think methods read their caller's
+// saved EDI by mistake (docs/replay.md, "The AI's stray stack read").
 PENDING(input_update, 0x41e030, void, (Game* g, u32 device), (g, device))
 PENDING(game_update_0x41e680, 0x41e680, void, (Game* g, u32 obj), (g, obj))
 PENDING(mode1_leave, 0x405ac0, void, (Game* g), (g))
@@ -17,8 +20,8 @@ PENDING(state2_enter, 0x419f80, void, (Game* g), (g))
 PENDING(state3_enter, 0x41aa20, void, (Game* g), (g))
 PENDING(state1_frame, 0x41adc0, void, (Game* g), (g))
 PENDING(state2_frame, 0x41bc10, void, (Game* g), (g))
-PENDING(mode1_frame, 0x405bd0, void, (Game* g), (g))
-PENDING(mode2_frame, 0x407610, void, (Game* g), (g))
-PENDING(mode3_frame, 0x406960, void, (Game* g), (g))
-PENDING(mode4_frame, 0x405370, void, (Game* g), (g))
+PENDING_LOOP_EDI(mode1_frame, 0x405bd0, void, (Game* g), (g))
+PENDING_LOOP_EDI(mode2_frame, 0x407610, void, (Game* g), (g))
+PENDING_LOOP_EDI(mode3_frame, 0x406960, void, (Game* g), (g))
+PENDING_LOOP_EDI(mode4_frame, 0x405370, void, (Game* g), (g))
 PENDING(driver_restart, 0x42c470, void, (void* driver, float mode), (driver, mode))
