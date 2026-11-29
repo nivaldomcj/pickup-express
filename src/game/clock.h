@@ -14,6 +14,7 @@
 //   +0x12dc the player (its +0x44: the car)
 #pragma once
 
+#include "game/exe.h"
 #include "game/fpu.h"
 #include "game/objects.h"
 #include "game/sys.h"
@@ -92,7 +93,7 @@ void clock_tick(Game* g, bool paused) {
     if (detail::to_ticks(d, at<i64>(g, kFrequency)) > kTicksPerSecond) {
         at<i64>(g, kZero) += d - at<i64>(g, kFrameCounts);
         at<i64>(g, kLast) = now;
-        sys::log(g, "More then 1 second, overrun, compensating");
+        sys::log(g, exe::str(0x442de0));  // "More then 1 second, overrun, ..."
     } else {
         at<i64>(g, kFrameCounts) = d;
         at<i64>(g, kLast) = now;
@@ -101,7 +102,7 @@ void clock_tick(Game* g, bool paused) {
     at<i64>(g, kTime) = detail::to_ticks(at<i64>(g, kLast) - at<i64>(g, kZero), freq);
     const i64 frame = detail::to_ticks(at<i64>(g, kFrameCounts), freq);
     at<i64>(g, kFrameTicks) = frame;
-    if (frame == 0) sys::log(g, "DeltaTime = 0, DeltaCounter = %I64d", i64(0));  // the original passes no value
+    if (frame == 0) sys::log(g, exe::str(0x442dbc), i64(0));  // "DeltaTime = 0, ..."; the original passes no value
 
     at<float>(g, kSeconds) = F(ratio<X>(at<i64>(g, kLast) - at<i64>(g, kZero), freq));
     at<i64>(g, kCountdown) -= frame;

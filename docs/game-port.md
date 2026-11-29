@@ -94,9 +94,9 @@ at game `+0x78` decays at 5 per second and, during the first 5 s of frame time
 ## How to port a function
 
 The goal is our own `Pickup.exe` built from source (32-bit drop-in, and the native
-program); the player brings only the CD's asset files. So every function, table and
-constant the game needs ends up in `src/game`, and the original's data is transcribed
-(decision of 2026-11-29).
+program); the player brings only the CD's asset files. So every function the game needs ends up in
+`src/game`; the original's initialized data (strings, tables) is read from the player's
+`Pickup.exe` as a data file, never copied into our sources (decision of 2026-11-29).
 
 1. **Read the assembly**, not only Ghidra's pseudo-code: `python3 -I tools/dis.py
    <disc>/Pickup.exe 0x41cdd0 [...]` (import slots are named; pass `start:end` for
@@ -116,8 +116,11 @@ constant the game needs ends up in `src/game`, and the original's data is transc
      `crt::` (`src/game/crt.h`; add what you need); `::operator new/delete` for the
      exe's `0x43c9b6` / `0x43c9aa`; Windows calls through `sys::` (`src/game/sys.h`;
      inside the game they go through the exe's import slot);
-   - constants and tables from `.rdata`/`.data` transcribed, with their address in a
-     comment (`// 0x43d548`); strings as literals;
+   - strings, tables and globals of `.rdata`/`.data` **read from the exe by address**
+     (`src/game/exe.h`: `exe::str(0x442de0)`, `exe::ref<T>(addr)`, `exe::ptr<T>(addr)`,
+     `exe::deref<T>(addr)` for a pointer stored in the data): never copied into our
+     sources. A single numeric constant an instruction loads (`fmul [0x43d548]`, 1e-5)
+     may be written in the code with its address in a comment;
    - a callee in another area that is not ported yet goes in
      `src/game/pending/<area>.def` (`PENDING(name, addr, ret, (params), (args))`,
      `PENDING_BOOL` for a `bool` (AL) return); use the same name the other area will use:
