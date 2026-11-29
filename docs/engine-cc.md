@@ -503,8 +503,6 @@ Softimage `.pic` (`GtPict`, read only, through `CcChunkReadStream`, big-endian):
 
 ## Open
 
-- Which objects `Pickup.exe` gives dynamic BSPs (callers of `CreateDynamicBsp` /
-  `EnableDynamicBsp`).
 - Parts of the engine the game never exercises in the sessions measured, so known only
   from the code and the differential tests: the rotated blits, lens flares, mirrors,
   sprites, custom objects, dynamic lights and fog

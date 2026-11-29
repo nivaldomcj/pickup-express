@@ -13,7 +13,7 @@
 inline void* operator new(size_t, void* p) noexcept { return p; }
 
 extern "C" {
-// CcOrig.dll's.
+// Ours (object.cpp, polypaint.cpp), by name.
 void __thiscall cc_object_detach_from_mesh(CcObject* o) __asm__("?DetachFromMesh@CcObject@@IAEXXZ");
 extern const void* const cc_paint_flat_vftable[] __asm__("??_7CcPolyPaintFlat@@6B@");  // polypaint.cpp
 extern const void* const cc_paint_tri_vftable[] __asm__("??_7CcPolyPaintTri@@6B@");

@@ -19,7 +19,7 @@ extern "C" {
 int __cdecl printf(const char* fmt, ...);
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
 extern void* const cc_imp_ftol __asm__("__imp___ftol");
-// CcOrig.dll's (render path).
+// Ours (light.cpp), by name.
 void __thiscall cc_light_paint_room(CcLight* l, CcRoom* r, bool rebuild) __asm__("?PaintRoom@CcLight@@QAEXPAVCcRoom@@_N@Z");
 }
 

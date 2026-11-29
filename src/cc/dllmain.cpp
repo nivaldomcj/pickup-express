@@ -1,8 +1,8 @@
 // Entry point of our Cc.dll. No CRT is linked (/NODEFAULTLIB): no static
-// constructors, no exceptions, no RTTI. The original's own initialisation
-// runs in CcOrig.dll, loaded by the Windows loader through the forwarders;
-// what its CRT does for the classes that are ours (the PhCollided* pools'
-// static constructors and atexit destructors) is done here.
+// constructors, no exceptions, no RTTI. Every export is ours, so the original
+// (CcOrig.dll) is no longer loaded; what its CRT did for the classes with
+// static state (the PhCollided* pools' static constructors and atexit
+// destructors) is done here.
 #include "ph.h"
 #include "probe.h"
 

@@ -4,8 +4,9 @@
 #   src/cc/build.sh <disc>
 #
 # <disc> is the player's own disc tree; its Cc.dll supplies the export list.
-# Every export we don't implement yet is forwarded to the original, which must
-# sit next to ours renamed CcOrig.dll (docs/cc-replacement.md). Output:
+# An export we don't implement would be forwarded to the original, renamed
+# CcOrig.dll next to ours (docs/cc-replacement.md); all 1,125 are ours now, so
+# only the differential test needs CcOrig.dll. Output:
 # build-cc/Cc.dll (+ .map, Cc.def, implemented.txt) and build-cc/ccdiff.exe, the
 # differential test against the original. Same toolchain as
 # src/gtmodern/build.sh: clang-cl + lld-link, no Windows SDK, no MSVC runtime.
@@ -50,7 +51,7 @@ python3 -I "$ROOT/tools/re/cc_def.py" def "$ORIG" "$OUT/Cc.def" "$OUT/implemente
 # shellcheck disable=SC2086
 "$LLD/lld-link" /nologo /dll /nodefaultlib /entry:DllMainCRTStartup /machine:x86 /OPT:NOICF \
   /subsystem:windows "/def:$OUT/Cc.def" "/out:$OUT/Cc.dll" "/map:$OUT/Cc.map" $OBJS \
-  "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib" "$OUT/lib/user32.lib" "$OUT/lib/ccorig.lib"
+  "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib" "$OUT/lib/user32.lib"
 python3 -I "$ROOT/tools/re/cc_def.py" check "$ORIG" "$OUT/Cc.dll" "$OUT/implemented.txt"
 echo "built $OUT/Cc.dll"
 

@@ -6,8 +6,8 @@
 #include "probe.h"
 
 // Functions declared as free thiscall functions under their mangled names:
-// GetCurrentRadius (CcOrig.dll's, defs/ccorig.def) so that it can return its
-// unrounded ST(0) as long double, the others ours (objpoly.cpp, srtnode.cpp).
+// GetCurrentRadius so that it can return its unrounded ST(0) as long double,
+// all ours (object.cpp, objpoly.cpp, srtnode.cpp).
 extern "C" {
 int __thiscall cc_portal_type(CcObjPolygon*) __asm__("?GetPortalType@CcObjPolygon@@QAE?AW4CC_PORTALTYPE@@XZ");
 CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPolygon@@QAEPAVCcRoom@@XZ");

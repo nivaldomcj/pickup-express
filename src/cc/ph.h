@@ -2,9 +2,9 @@
 // original (docs/cc-replacement.md, "Step 3.3"). Definitions in ph.cpp,
 // arithmetic in ph_impl.h.
 //
-// They query the scene: rooms, their BSP trees and objects, which are still
-// the original Cc.dll's (CcOrig.dll's) objects. The scene structures are read
-// through the views below (docs/engine-scene.md, "BSP", "Rooms").
+// They query the scene: rooms, their BSP trees and objects, read through the
+// views below (docs/engine-scene.md, "BSP", "Rooms"; written when the scene
+// classes were still the original's).
 #pragma once
 
 #include "ccmath.h"

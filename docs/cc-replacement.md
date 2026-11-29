@@ -46,9 +46,9 @@ src/cc/build.sh extracted/Pickup-Express_Win_PT-BR_CD/disc
 - `tools/re/cc_def.py check` compares the built DLL's export table with the original:
   same names and ordinals, forwarders pointing to `CcOrig.<same name>`, implemented names
   not forwarded. Exit status 1 on any mismatch.
-- Imports: msvcrt.dll (`src/cc/defs/msvcrt.def`), and, since step 3.3, a few functions
-  of classes not ported yet straight from `CcOrig.dll` (`src/cc/defs/ccorig.def`, see
-  [Step 3.3](#step-33-collision-ph)).
+- Imports: msvcrt.dll, kernel32.dll and user32.dll (`src/cc/defs/*.def`). From step 3.3
+  to 4.6, `src/cc/defs/ccorig.def` also imported functions of classes not ported yet
+  straight from `CcOrig.dll`; with every export ours it was removed.
 
 ## Install and test (XP VM)
 
@@ -390,9 +390,16 @@ textures, 0, callback)` on its `CcWorld`; path format `Towns\%s\%s-%s.ccf`):
   `GetNextRoom`. Country: 15 rooms (13 with BSPs), 17,750 BSP nodes, 27,234 node
   polygons.
 - **No `.ccf` on the disc has a dynamic BSP** (`0x4101`; checked with
-  `tools/ccf.py` on every scene), but `Pickup.exe` imports `CreateDynamicBsp`,
-  `EnableDynamicBsp` and `DisableDynamicBsp`, so the game builds them at run time
-  *(which objects: not traced yet)*. The test does the same with the original's code
+  `tools/ccf.py` on every scene), and **the game builds none at run time** (traced
+  2026-11-29). `Pickup.exe` imports `CreateDynamicBsp`, `EnableDynamicBsp` and
+  `DisableDynamicBsp`, but only as inherited entries of its own camera class's vftable
+  (`0x43d8d8`, slots 4-6). That class is `new(0x9e4)` plus `CcCamera`'s constructor at
+  `0x412a8e`; its slot 0 is the game's (`0x413480`), and slots 1-8 are `CcSrtNode`'s
+  imported as they are. Nothing else references the three import thunks
+  (`0x43c980`-`0x43c98c`). The probe agrees: in the races of step 4.6.5 (Country on
+  gtDirect3D, Downtown on gtModern) no dynamic-BSP function of any class was called,
+  and the 26 BSP trees built were the scene files' static and portal trees. (Thunder
+  Race and Formula Express were not run.) The test still builds them, with the original's code
   on 64 town objects (meshes of 4-300 polygons): `CreateDynamicBsp(false)` (vftable
   slot 4: builds the tree from the mesh's vertices, in mesh space, into `obj+0x144`),
   `SetRoom(world)` then `SetRoom(room)` (slot 1, as `LoadScene` does: relinking puts
@@ -2124,8 +2131,13 @@ plugins. **Step 4.6 is done: our `Cc.dll` implements all 1,125 exports.**
 
 ## Next steps
 
-1. `defs/ccorig.def` and the `ccorig.lib` link are left over (nothing resolves to them now)
-   and can go.
-2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
-   SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
-   `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
+`Cc.dll` is done: all 1,125 exports ours, `defs/ccorig.def` removed (2026-11-29; the
+built DLL was byte-identical apart from its timestamp), and the dynamic-BSP question of
+step 3.3 answered (none; see [Loading a town in the test](#loading-a-town-in-the-test)).
+Classes that `Pickup.exe` allocates or subclasses (e.g. `CcCamera`, `new(0x9e4)`) must
+keep the original's sizes and field offsets.
+
+What is left belongs to the native port (milestone 3): the two SSE-float questions of
+step 3.3 (`GetBspCollision`: 2 of 20,000 at pc24; `GetCollisionAndBestFree`: 98.3% at
+pc24) feed the "bit-exact or faithful" decision, together with
+[x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact).

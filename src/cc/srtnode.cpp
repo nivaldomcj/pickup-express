@@ -5,8 +5,7 @@
 //
 // Floats are moved as dwords (a signalling NaN pattern must not go through
 // the x87); arithmetic is done in 80-bit long double with the original's
-// grouping (ccmath_impl.h). Objects live on the msvcrt heap; rooms, worlds,
-// blueprints and loaded scenes are still the original's (CcOrig.dll's).
+// grouping (ccmath_impl.h). Objects live on the msvcrt heap.
 #include "srtnode.h"
 
 #include "ccmath_impl.h"

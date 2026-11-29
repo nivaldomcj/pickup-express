@@ -846,7 +846,7 @@ BSP Tree", 0x10058278 etc.) belong to the exporter path.
 |---|---|---|---|
 | static | `room+0x3c` | `CcRoom::CreateStaticBsp` (0x1001c4d0, vftable slot 0): static + collidable objects of `room+8` **and the portal objects of `room+0x10`**, in world space. `CcWorld::CreateStaticBsp` (0x10012240) instead merges the world's and every room's `room+8` objects | 1 tree per room with geometry; portal triangles are included (Country: 830 portal node polygons in static trees) |
 | portal | `room+0x40` | portal objects only (see Portals) | 1 tree per room with portals |
-| dynamic | `obj+0x144` | `CcObject::CreateDynamicBsp` (0x10016ac0, vftable slot 4): the mesh triangles in **object-local** space; enabled by `obj+0x164` | none in the towns (every object has `0xF0B0 = 1`, static) |
+| dynamic | `obj+0x144` | `CcObject::CreateDynamicBsp` (0x10016ac0, vftable slot 4): the mesh triangles in **object-local** space; enabled by `obj+0x164` | none in the towns (every object has `0xF0B0 = 1`, static), and the game builds none at run time ([cc-replacement.md](cc-replacement.md#loading-a-town-in-the-test)) |
 
 `CcRoom::CreateDynamicBsp` (0x1001c660) builds dynamic BSPs for non-static collidable
 objects of `room+8`; `CcRoom::Freeze` (0x1001c760) deletes them, marks the objects static,
