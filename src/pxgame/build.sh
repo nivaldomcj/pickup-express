@@ -14,7 +14,7 @@ set -eu
 EXE=$(cd "$1" && pwd)/Pickup.exe
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SRC=$ROOT/src/pxgame
-OUT=$ROOT/build-pxgame
+OUT=${OUT:-$ROOT/build-pxgame}
 LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
 LLD=${LLD:-$(brew --prefix lld 2>/dev/null || echo /usr)/bin}
 mkdir -p "$OUT/lib"
@@ -27,7 +27,7 @@ CFLAGS="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:
   /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4 /DPUX_SUBST
   /clang:-Wno-invalid-offsetof /clang:-Wno-deprecated-copy-with-user-provided-copy -I$ROOT/src -I$ROOT/src/cc"
 OBJS=""
-for f in "$SRC/pxgame.cpp" "$ROOT/src/game/sys.cpp" "$ROOT/src/game/pending.cpp"; do
+for f in "$SRC/pxgame.cpp" "$ROOT"/src/game/*.cpp; do
   o="$OUT/$(basename "$f" .cpp).obj"
   # shellcheck disable=SC2086
   "$LLVM/clang-cl" $CFLAGS /c "/Fo$o" -- "$f"

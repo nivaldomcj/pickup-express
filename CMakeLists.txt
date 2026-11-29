@@ -72,9 +72,12 @@ add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
 
 # The game logic of Pickup.exe (src/game; docs/pickup-exe.md)
-add_library(pux_game STATIC src/game/sys.cpp src/game/pending.cpp)
+file(GLOB PUX_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
+add_library(pux_game STATIC ${PUX_GAME_SOURCES})
 target_include_directories(pux_game PUBLIC src)
 target_link_libraries(pux_game PUBLIC pux_vehicle)
+add_executable(pux-game-headers-check tests/game_headers_check.cpp)
+target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 add_executable(pux-game-clock-check tests/game_clock_check.cpp)
 target_link_libraries(pux-game-clock-check PRIVATE pux_game pux_engine)
 

@@ -56,6 +56,12 @@ const Entry kTable[] = {
     {0x42c470, reinterpret_cast<void*>(&s_0x42c470), "driver restart"},
 };
 
+}  // namespace
+// Each area's substitutes and table (src/pxgame/subst/<area>.inc), listed in
+// subst/all.inc: SUBST_TABLE(name) after each file's `const Entry name[]`.
+namespace {
+#include "subst/all.inc"
+
 bool chosen(const char* which, u32 addr) {
     if (which[0] == 'a' && which[1] == 'l' && which[2] == 'l' && !which[3]) return true;
     for (const char* p = which; *p;) {
@@ -90,7 +96,18 @@ void jump(u32 from, void* to) {
 extern "C" {
 __declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(const char*)) {
     int n = 0;
-    for (const Entry& e : kTable) {
+    struct Table {
+        const Entry* first;
+        unsigned n;
+    };
+#define SUBST_TABLE(t) {t, sizeof t / sizeof t[0]},
+    const Table tables[] = {{kTable, sizeof kTable / sizeof kTable[0]},
+#include "subst/tables.inc"
+    };
+#undef SUBST_TABLE
+    for (const Table& t : tables)
+    for (const Entry* ep = t.first; ep != t.first + t.n; ++ep) {
+        const Entry& e = *ep;
         if (!chosen(which, e.addr)) continue;
         jump(e.addr, e.fn);
         char line[100];

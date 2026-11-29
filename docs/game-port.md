@@ -90,3 +90,47 @@ The tick also does what the earlier port in `src/engine/scheduler.cpp` left out:
 at game `+0x78` decays at 5 per second and, during the first 5 s of frame time
 (`+0x1118`), is set as the player's car's analog steering (`0x433c40`); a countdown at
 `+0x1108` is lowered by every frame and kept at or above zero.
+
+## How to port a function
+
+The goal is our own `Pickup.exe` built from source (32-bit drop-in, and the native
+program); the player brings only the CD's asset files. So every function, table and
+constant the game needs ends up in `src/game`, and the original's data is transcribed
+(decision of 2026-11-29).
+
+1. **Read the assembly**, not only Ghidra's pseudo-code: `python3 -I tools/dis.py
+   <disc>/Pickup.exe 0x41cdd0 [...]` (import slots are named; pass `start:end` for
+   functions Ghidra missed, with the extents from `analysis/pickup-exe/inventory.json`).
+   Purposes and classes: [pickup-exe.md](pickup-exe.md).
+2. **Write it in the area's header** `src/game/<area>.h` (a `.cpp` beside it if needed),
+   one C++ function per original function, with a comment giving its address and what it
+   does. Follow the assembly operation by operation:
+   - fields with `at<T>(obj, off)`, pointers with `ptr<T>` / `set_ptr`, virtual calls with
+     `vcall<R>(obj, slot, args...)`; objects are raw bytes in the original's 32-bit layout;
+   - floating point templated on `X` (`template <class X>`): compute in `X`, store to
+     floats with `F()`, keep the original's grouping and order, compare as the `fcom`/`fnstsw`
+     sequence does (mind NaN and equality); conversions to int truncate (`_ftol`);
+   - integer arithmetic with the original's widths and signedness (`u32` wrap, `jns`,
+     unsigned compares);
+   - calls into `Cc.dll` as plain C++ on the `src/cc` classes; C runtime through
+     `crt::` (`src/game/crt.h`; add what you need); `::operator new/delete` for the
+     exe's `0x43c9b6` / `0x43c9aa`; Windows calls through `sys::` (`src/game/sys.h`;
+     inside the game they go through the exe's import slot);
+   - constants and tables from `.rdata`/`.data` transcribed, with their address in a
+     comment (`// 0x43d548`); strings as literals;
+   - a callee in another area that is not ported yet goes in
+     `src/game/pending/<area>.def` (`PENDING(name, addr, ret, (params), (args))`,
+     `PENDING_BOOL` for a `bool` (AL) return); use the same name the other area will use:
+     a descriptive name plus the address, e.g. `town_load_0x42d500`.
+   - deliberate oddities of the original (stray stack reads, uninitialised values) are
+     reproduced, and commented.
+3. **Substitute it**: in `src/pxgame/subst/<area>.inc`, a `PUX_THISCALL` (or the
+   original's convention) wrapper per function and a table `const Entry
+   kTable_<area>[] = {{addr, fn, "name"}, ...};` (`SUBST_TABLE(kTable_<area>)` is added
+   to `subst/tables.inc` at integration).
+4. **Build both**: `OUT=build-pxgame-<area> src/pxgame/build.sh <disc>` and the native
+   `pux-game-headers-check` (add your header to `tests/game_headers_check.cpp` and
+   instantiate its `float` templates there) in a build directory of your own. A
+   self-contained piece of logic gets a native check in `tests/`.
+5. **Check in the game**: the race6 replay with `PXGAME=all` (above); done one batch at a
+   time by whoever has the VM.
