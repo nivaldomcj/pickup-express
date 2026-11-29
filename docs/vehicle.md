@@ -295,7 +295,11 @@ start for about 150 s while the AI cars drive; 685 updates with an event):
 | refuelling (fuel, money, +0x15e) | 42 | **42** | none |
 | contact with the third body class (0x120-byte objects: packages, boosts) | 634 | 0 | the gameplay flags (+0x15c, packages carried +0xf8 / +0xfc, +0x160): the harness does not model those objects; physics within two ulps |
 
-No restart (teleport) happened in either recording: the restart path (`0x42c470`, the
+`chaos1.pxr` (`tools/xp/scripts/chaos1.txt`: the player drives hard, full throttle with
+alternating turns, for about 150 s) adds 12 car–car contacts: 10 bit for bit, 2 differing
+only in the AI's horn flag.
+
+No restart (teleport) happened in any of these recordings: the restart path (`0x42c470`, the
 game's spawn choice `0x41d470`, the car's spawn slot) is ported but not yet compared.
 
 ## What offline verification has to capture

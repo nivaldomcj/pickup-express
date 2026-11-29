@@ -1,0 +1,77 @@
+# pxrec input script (docs/replay.md), chaos1: idle1's menus and way out, but the player's
+# car drives hard for about 150 s: full throttle, alternating left and right turns every
+# ~8 s (frames are keyboard polls, about 36 per second), to make it flip or get stuck and
+# restart (for PXSNAP=events).
+700  tap 1c   # Um Jogador
+820  tap 1c   # Delivery Express
+940  tap d0
+1000 tap 1c   # Corrida Express
+1150 tap d0
+1180 tap d0
+1210 tap d0
+1240 tap d0
+1270 tap d0
+1300 tap d0   # Iniciar
+1360 tap 1c
+1900 down c8  # throttle
+1950 down cb
+2230 up cb
+2250 down cd
+2530 up cd
+2550 down cb
+2830 up cb
+2850 down cd
+3130 up cd
+3150 down cb
+3430 up cb
+3450 down cd
+3730 up cd
+3750 down cb
+4030 up cb
+4050 down cd
+4330 up cd
+4350 down cb
+4630 up cb
+4650 down cd
+4930 up cd
+4950 down cb
+5230 up cb
+5250 down cd
+5530 up cd
+5550 down cb
+5830 up cb
+5850 down cd
+6130 up cd
+6150 down cb
+6430 up cb
+6450 down cd
+6730 up cd
+6650 up c8
+6700 tap 01   # Esc: pause
+6760 tap d0
+6790 tap d0
+6820 tap d0
+6850 tap d0
+6900 tap 1c   # Abortar o game
+6960 tap 1c   # Sim
+7300 tap d0
+7330 tap d0
+7360 tap d0
+7390 tap d0
+7420 tap d0
+7450 tap d0
+7480 tap d0
+7540 tap 1c   # Voltar
+7600 tap c8
+7660 tap 1c   # Sim
+7900 tap d0
+7930 tap d0
+7960 tap d0
+7990 tap d0
+8020 tap d0
+8050 tap d0
+8080 tap d0
+8140 tap 1c   # Finalizar Game
+8200 tap 1c   # Sim
+8400 tap d0
+8460 tap 1c   # Sair
