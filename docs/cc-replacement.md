@@ -127,8 +127,12 @@ folder with `CcOrig.dll` (the original) and our `Cc.dll`:
 
 ```bat
 cd /d C:\PickupProxy
-ccdiff [calls per function and mode, default 20000] [label filter] [-v]
+ccdiff [calls per function and mode, default 20000] [label filter] [-v] [-nospecial]
 ```
+
+`-nospecial` leaves the special values (±1e30, denormals, infinities, NaNs) out of the
+generated maths inputs, to separate what the portable `float` and `double` variants miss
+on ordinary inputs from what only the x87's wider exponent explains.
 
 The filter matches labels by substring; `"a|b"` (quoted) runs the labels matching
 either, which helps to pair a test with one that runs before it in the full run.
@@ -243,6 +247,17 @@ Full table: run `ccdiff`. Findings:
   the extreme special inputs (±1e30, denormals): the x87 keeps its 15-bit exponent at
   every precision, SSE `float` overflows or flushes (inferred from the inputs; not
   separated in the statistics).
+
+**Trig products fixed (2026-11-29).** The `float` variant now keeps each sine and cosine
+in `double` and rounds each product with one to `float` once (`Fpu<X>::Trig`, `sin_t`,
+`cos_t`, `trig_mul` in `ccmath_impl.h`; the x87 build compiles to the same arithmetic).
+At pc24, `CcCoord3d::RotateByVector` went from 62.1% to 99.985%, `RotateByYAxis` from 33.0%
+to 99.99%, `FromAxisRot` from 45.3% to 99.88%, and the other rotations from 2-21% to
+99.97% or more. What is left is the special inputs: with `ccdiff -nospecial` (no ±1e30,
+denormals, infinities or NaNs among the generated values), **every maths function of the
+`float` variant is bit-identical to the original at pc24** (20,000 calls each). The
+variant still takes its sine and cosine from the x87 (`fsin`, `fcos`, rounded to
+`double`); a portable sine and cosine is the next step.
 
 #### Decision (2026-11-29): faithful, with the x87 build as the oracle
 

@@ -47,6 +47,13 @@ struct Fpu<long double> {
     static X keep(X v) { __asm__("" : "+t"(v)); return v; }
     static X sin(X v) { __asm__("fsin" : "+t"(v)); return v; }
     static X cos(X v) { __asm__("fcos" : "+t"(v)); return v; }
+    // A sine or cosine as the code keeps it (Trig) and a value times it: fsin and
+    // fcos return 64 bits whatever the precision control, and the multiplication
+    // rounds the product once.
+    using Trig = X;
+    static Trig sin_t(X v) { return sin(v); }
+    static Trig cos_t(X v) { return cos(v); }
+    static X trig_mul(X a, Trig t) { return a * t; }
     // fpatan: atan2(y, x)
     static X atan2(X y, X x) {
         X r;
@@ -63,6 +70,10 @@ struct Fpu<double> {
     static double sin(double v) { return (double)Fpu<long double>::sin(v); }
     static double cos(double v) { return (double)Fpu<long double>::cos(v); }
     static double atan2(double y, double x) { return (double)Fpu<long double>::atan2(y, x); }
+    using Trig = double;
+    static Trig sin_t(double v) { return sin(v); }
+    static Trig cos_t(double v) { return cos(v); }
+    static double trig_mul(double a, Trig t) { return a * t; }
 };
 
 template <>
@@ -73,6 +84,13 @@ struct Fpu<float> {
     static float sin(float v) { return (float)Fpu<long double>::sin(v); }
     static float cos(float v) { return (float)Fpu<long double>::cos(v); }
     static float atan2(float y, float x) { return (float)Fpu<long double>::atan2(y, x); }
+    // The sine and cosine kept in double, and each product with one computed in
+    // double and rounded to float once, as the x87 rounds fsin's 64-bit result
+    // times a value once at 24-bit precision (docs/cc-replacement.md, "x87 vs SSE").
+    using Trig = double;
+    static Trig sin_t(float v) { return (double)Fpu<long double>::sin(v); }
+    static Trig cos_t(float v) { return (double)Fpu<long double>::cos(v); }
+    static float trig_mul(float a, Trig t) { return (float)((double)a * t); }
 };
 
 // 0x10001990, 0x100019b0, 0x100053f0 (shared with other classes): dword copies.
@@ -267,15 +285,15 @@ struct Math {
     // One row (or point) p rotated about the unit axis a by (c, s), as
     // 0x10026c20 and 0x10027180 do it: p' = (p - q)c - (p x a)s + q with
     // q = a (a . p), and a . p and each q component rounded to float.
-    static void rotate_about(float* p, float ax, float ay, float az, X c, X s) {
+    static void rotate_about(float* p, float ax, float ay, float az, typename Fp::Trig c, typename Fp::Trig s) {
         const X p0 = p[0], p1 = p[1], p2 = p[2];
         const float d = F((X(az) * p2 + p1 * ay) + p0 * ax);
         float q = F(X(ax) * d);
-        p[0] = F(((p0 - q) * c - (p2 * ay - p1 * az) * s) + q);
+        p[0] = F((Fp::trig_mul(p0 - q, c) - Fp::trig_mul(p2 * ay - p1 * az, s)) + q);
         q = F(X(ay) * d);
-        p[1] = F(((p1 - q) * c - (p0 * az - p2 * ax) * s) + q);
+        p[1] = F((Fp::trig_mul(p1 - q, c) - Fp::trig_mul(p0 * az - p2 * ax, s)) + q);
         q = F(X(az) * d);
-        p[2] = F(((p2 - q) * c - (p1 * ax - p0 * ay) * s) + q);
+        p[2] = F((Fp::trig_mul(p2 - q, c) - Fp::trig_mul(p1 * ax - p0 * ay, s)) + q);
     }
 
     // Normalises the axis the way both RotateByVector do; false for a zero axis.
@@ -295,7 +313,7 @@ struct Math {
     // 0x10026c20
     static void coord_rotate_by_vector(CcCoord3d& p, CcCoord3d a, float angle) {
         if (!unit_axis(a)) return;
-        const X c = Fp::cos(angle), s = Fp::sin(angle);
+        const typename Fp::Trig c = Fp::cos_t(angle), s = Fp::sin_t(angle);
         rotate_about(&p.x, a.x, a.y, a.z, c, s);
     }
 
@@ -345,11 +363,11 @@ struct Math {
     // 0x10026f70, 0x10026ff0, 0x10027060: in each row, elements u and w
     // become u c + w s and w c - u s.
     static void rot_axis(CcMatrixRot& m, float a, int u, int w) {
-        const X c = Fp::cos(a), s = Fp::sin(a);
+        const typename Fp::Trig c = Fp::cos_t(a), s = Fp::sin_t(a);
         for (int r = 0; r < 9; r += 3) {
             const X pu = m.m[r + u], pw = m.m[r + w];
-            const X nw = pw * c - pu * s;
-            const X nu = pu * c + pw * s;
+            const X nw = Fp::trig_mul(pw, c) - Fp::trig_mul(pu, s);
+            const X nu = Fp::trig_mul(pu, c) + Fp::trig_mul(pw, s);
             m.m[r + u] = F(nu);
             m.m[r + w] = F(nw);
         }
@@ -374,7 +392,7 @@ struct Math {
     // 0x10027180
     static void rot_by_vector(CcMatrixRot& m, CcCoord3d a, float angle) {
         if (!unit_axis(a)) return;
-        const X c = Fp::cos(angle), s = Fp::sin(angle);
+        const typename Fp::Trig c = Fp::cos_t(angle), s = Fp::sin_t(angle);
         for (int r = 0; r < 9; r += 3) rotate_about(m.m + r, a.x, a.y, a.z, c, s);
     }
 

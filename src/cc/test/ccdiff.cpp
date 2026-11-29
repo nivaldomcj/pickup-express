@@ -150,8 +150,11 @@ static float special() {
                             0x7149f2ca, 0xf149f2ca, 0x0001c3f8};
     return bits(k[rnd() % (sizeof(k) / 4)]);
 }
+// -nospecial: gen_float and gen_angle give no special values (to tell what the
+// portable float variants miss on ordinary inputs from what the x87's range does).
+static bool g_no_special;
 static float gen_float() {
-    const u32 r = rnd() % 100;
+    const u32 r = rnd() % (g_no_special ? 95 : 100);
     if (r < 60) return uniform(-2, 2);
     if (r < 78) return uniform(-200, 200);
     if (r < 85) return uniform(-1e-3, 1e-3);
@@ -159,7 +162,7 @@ static float gen_float() {
     return special();
 }
 static float gen_angle() {
-    const u32 r = rnd() % 100;
+    const u32 r = rnd() % (g_no_special ? 97 : 100);
     if (r < 10) return 0.0f;
     if (r < 90) return uniform(-6.2831853, 6.2831853);
     if (r < 97) return uniform(-1e4, 1e4);
@@ -794,6 +797,7 @@ static int run() {
         next_arg(p, buf);  // program name
         while (next_arg(p, buf)) {
             if (buf[0] == '-' && buf[1] == 'v') examples = 3;
+            else if (buf[0] == '-' && buf[1] == 'n') g_no_special = true;
             else if (buf[0] >= '0' && buf[0] <= '9') iterations = atoi(buf);
             else {
                 memcpy(filter_buf, buf, 256);
