@@ -91,3 +91,12 @@ add_executable(pux-viewer
   src/viewer/scene_gpu.cpp
   src/viewer/hud.cpp)
 target_link_libraries(pux-viewer PRIVATE pux_engine pux_formats SDL3::SDL3)
+
+# Drive a car around a town (milestone 3): the viewer's renderer, src/cc, the
+# ported vehicle code and scheduler
+add_executable(pux-drive
+  src/drive/main.cpp
+  src/viewer/gl.cpp
+  src/viewer/scene_gpu.cpp
+  src/viewer/hud.cpp)
+target_link_libraries(pux-drive PRIVATE pux_vehicle pux_engine pux_formats SDL3::SDL3)

@@ -34,6 +34,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [gtmodern.md](gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, XP VM results, Wine (dropped) |
 | [replay.md](replay.md) | Recording and replaying sessions of the original game (`pxrec` DINPUT.dll proxy): what is recorded, the VM setup, first bit-exact replay |
 | [vehicle.md](vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
+| [drive.md](drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 

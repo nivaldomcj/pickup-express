@@ -3,8 +3,7 @@
 // The whole native chain without a window: the town loaded by src/cc, a car
 // built from its .vcfg and model (src/vehicle/build.h) at the town's first
 // spawn point, and the ported vehicle code run by the ported scheduler at
-// 100 Hz: 6 s of throttle, then 3 s of throttle and left steering, then 3 s
-// of braking. Prints the car's state every second and fails on NaN, on a car
+// 100 Hz: throttle for 7 s (left from 1.5 s, right from 4 s), then braking. Prints the car's state every second and fails on NaN, on a car
 // that never moves, or on one that falls through the ground. (A sanity check
 // of the integration; the port's faithfulness is pux-vehicle-snapshot-check's.)
 #include <cmath>
@@ -94,10 +93,11 @@ int main(int argc, char** argv) {
     double travelled = 0, lowest = start.y;
     bool bad = false;
     for (int frame = 1; frame <= 12 * 60; ++frame) {  // 60 frames per second
-        const int sec = (frame - 1) / 60;
-        set_throttle(*car, sec < 9 ? 1.0f : 0.0f);
-        set_left(*car, sec >= 6 && sec < 9 ? 1.0f : 0.0f);
-        set_brake(*car, sec >= 9 ? 1.0f : 0.0f);
+        const float sec = float(frame - 1) / 60;
+        set_throttle(*car, sec < 7 ? 1.0f : 0.0f);
+        set_left(*car, sec >= 1.5f && sec < 4 ? 1.0f : 0.0f);
+        set_right(*car, sec >= 4 && sec < 7 ? 1.0f : 0.0f);
+        set_brake(*car, sec >= 7 ? 1.0f : 0.0f);
         const CcCoord3d before = car->body.pos;
         sched.tick(int64_t(frame) * 100000 / 60, false);
         const CcCoord3d& p = car->body.pos;
@@ -105,6 +105,12 @@ int main(int argc, char** argv) {
         travelled += std::sqrt(dx * dx + dy * dy + dz * dz);
         lowest = std::min(lowest, double(p.y));
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) bad = true;
+        if (frame == 60 * 3) {  // turning left: which axis of R the velocity follows (diagnostic)
+            const float* m = car->body.R.m;
+            const CcCoord3d v = car->body.vel;
+            const double n = std::sqrt(double(v.x) * v.x + double(v.z) * v.z);
+            std::printf("  turning: velocity (%.3f, %.3f), R row 2 (%.3f, %.3f), R column 2 (%.3f, %.3f)\n", v.x / n, v.z / n, double(m[6]), double(m[8]), double(m[2]), double(m[8]));
+        }
         if (frame % 60 == 0)
             std::printf("  t=%2ds pos (%8.2f, %6.2f, %8.2f) speed %6.2f m/s gear %d fuel %.2f wheels on ground %d%d%d%d\n", frame / 60,
                         double(p.x), double(p.y), double(p.z), double(field<float>(*car, 0x148)), field<int32_t>(*car, 0x134),
