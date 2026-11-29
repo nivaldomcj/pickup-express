@@ -111,3 +111,13 @@ add_executable(pux-drive
   src/viewer/scene_gpu.cpp
   src/viewer/hud.cpp)
 target_link_libraries(pux-drive PRIVATE pux_vehicle pux_engine pux_formats SDL3::SDL3)
+
+# The game's renderer device (src/render, docs/stack-research.md "Decisions for
+# milestone 4"): gtModern's OpenGL drawing as a native GtDevice on SDL3,
+# registered with src/cc's plugin loader. GL functions come through SDL.
+add_library(pux_render_gl STATIC src/render/gtgl.cpp)
+target_link_libraries(pux_render_gl PUBLIC pux_cc SDL3::SDL3)
+
+# The device through GtOpenDevice in a hidden window, read back (no disc)
+add_executable(pux-gtgl-check tests/gtgl_check.cpp)
+target_link_libraries(pux-gtgl-check PRIVATE pux_render_gl)

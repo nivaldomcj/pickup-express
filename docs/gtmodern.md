@@ -364,6 +364,38 @@ So something the game does breaks Rosetta's / Wine's mode switch. Not investigat
 further: Wine is not a target, and the plugin is tested on Windows instead (the XP VM
 above). Kept as a record of what was tried.
 
+## The native port's device (`src/render/gtgl`, 2026-11-29)
+
+`src/render/gtgl.{h,cpp}` (CMake `pux_render_gl`) is this plugin's drawing as a
+native 64-bit `GtDevice` of `src/cc` (`CC_PORTABLE`), on SDL3 + OpenGL instead of
+Win32 + WGL ([stack-research.md](stack-research.md), "Decisions for milestone 4").
+`pux::render::register_gl_device(window[, context])` registers it with
+`native::add_device` as `gtgl.dll` (`dllName` "OpenGL", `dllVer` 0x10b); the
+program opens it with `GtOpenDevice("gtgl.dll", nullptr)`. The window argument
+stays null because `GtDevice` keeps it in a `Ptr32` field and an SDL window is not
+in the arena; the device takes the window from the registration.
+`gl_window_attributes()` sets the GL attributes before the window (created with
+`SDL_WINDOW_OPENGL`) exists; the first `SetMode` creates a legacy 2.1 context
+(fixed function; on an M3 Max: "2.1 Metal - 91.7") or makes the given one current.
+GL functions are loaded through `SDL_GL_GetProcAddress`, as the viewer does.
+
+Kept as in `gtModern`: vertex conversion, `Begin`'s z, blend and texture-alpha
+modes, the 16-bit texture reduction and upload, the U/V corrections, `Clear`,
+`WriteScreen`, `ReadScreen`, drawing at game resolution then `Upscale`,
+`RestoreFrame` after the swap, and vsync with the fallback frame cap. Options are
+the same with a `GTGL_` prefix: `SCALE`, `HIRES`, `FILTER`, `TEXTURES`, `VSYNC`,
+`FPS`, `TRACE`, `SHOT` (`gtgl-NNNN.tga` in the current directory), and `LOG=1`
+(stderr; failures are always printed). Left out: the x87 precision control (the
+port computes in SSE floats), the crash log, the Win32 window placement and focus
+(SDL sizes and centres the window; showing and focusing it is the program's).
+Texture names come from `cc_strdup` (the arena), since `~GtTexture` frees them.
+
+`pux-gtgl-check` (no disc) opens a hidden window, draws two `Fill`s, a
+half-transparent `Fill` over them, a `BlitStretch` of a generated 16x16 texture and
+a `WriteScreen`, presents twice, and compares eleven `ReadScreen` pixels: exact on
+macOS (arm64), also with `GTGL_HIRES=1`, `GTGL_SCALE=1`, `GTGL_TEXTURES=32`. Not yet
+built on Linux.
+
 ## Open
 
 - Display scaling above 100%: try `__COMPAT_LAYER=HighDpiAware` (see Round 2 results).
