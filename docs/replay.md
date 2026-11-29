@@ -54,6 +54,8 @@ three cars.
 refuelled, or jumped: a restart's teleport), staging each update's records until it is
 known; for long runs such as `tools/xp/scripts/idle1.txt` (the player waits at the start
 while the AI cars drive).
+`PXRESTART=<n>` (record mode) sets the n-th vehicle update's no-contact timer (+0x124) to
+499,500, just under its limit, so that update restarts its car on the game's own path.
 
 ## On the XP VM
 

@@ -299,8 +299,13 @@ start for about 150 s while the AI cars drive; 685 updates with an event):
 alternating turns, for about 150 s) adds 12 car–car contacts: 10 bit for bit, 2 differing
 only in the AI's horn flag.
 
-No restart (teleport) happened in any of these recordings: the restart path (`0x42c470`, the
-game's spawn choice `0x41d470`, the car's spawn slot) is ported but not yet compared.
+No restart happened on its own in these recordings, so one was forced: `restart1.pxr`
+(`race2.txt` with `PXSNAP=events:3000` and `PXRESTART=1500`: the 1,500th vehicle update starts
+with its no-contact timer at 499,500, just under the limit) makes the original restart that
+car on its own path (`0x42c470`, the game's spawn choice `0x41d470`, the car's spawn slot
+`0x4343c0`, in the middle of the update). The check replays it the same way (the spawn point
+the original chose, the ported `car_spawn`): **the restart update is bit for bit identical**
+(the car, its wheels, the other cars, the driver).
 
 ## What offline verification has to capture
 
