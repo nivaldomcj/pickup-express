@@ -15,7 +15,7 @@
 #include "probe.h"
 #include "runtime.h"
 
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
@@ -24,7 +24,7 @@ void* __thiscall cc_blueprint_ctor(void* self, CcNull* n, CcWorld* w) __asm__("?
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 
 // ---- moves ------------------------------------------------------------------

@@ -3,7 +3,15 @@
 // imports too (import library from defs/msvcrt.def).
 #pragma once
 
-typedef unsigned int size_t;
+typedef decltype(sizeof 0) size_t;  // unsigned int on i686
+
+// A Win32 import. In the native port (CC_PORTABLE) these functions come from
+// its platform layer instead.
+#ifdef CC_PORTABLE
+#define CC_IMPORT
+#else
+#define CC_IMPORT __declspec(dllimport)
+#endif
 struct FILE;
 
 extern "C" {

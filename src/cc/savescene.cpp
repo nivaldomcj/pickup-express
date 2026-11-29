@@ -29,7 +29,7 @@ GtTexture* __thiscall cc_flare_flare(CcLensFlare* f) __asm__("?GetFlareTexture@C
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Out = CcChunkWriteStream;
 

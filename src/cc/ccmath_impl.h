@@ -33,9 +33,20 @@ inline float F(long double v) {
 inline float F(double v) { return (float)v; }
 inline float F(float v) { return v; }
 
+// The value type of the code that is not templated (the display side: render
+// path and Gt*), and of the templates' instances in our sources: the x87's
+// 80 bits in the drop-in Cc.dll, float in the native port (CC_PORTABLE;
+// docs/cc-replacement.md, "Decision"). CC_PORTABLE builds have no x87 code.
+#ifdef CC_PORTABLE
+using Real = float;
+#else
+using Real = long double;
+#endif
+
 template <class X>
 struct Fpu;
 
+#ifndef CC_PORTABLE
 template <>
 struct Fpu<long double> {
     using X = long double;
@@ -62,15 +73,22 @@ struct Fpu<long double> {
         return r;
     }
 };
+#endif
 
 template <>
 struct Fpu<double> {
     static double sqrt(double v) { return __builtin_sqrt(v); }
     static double neg(double v) { return -v; }
     static double keep(double v) { return v; }
+#ifdef CC_PORTABLE
+    static double sin(double v) { return ptrig::sin(v); }
+    static double cos(double v) { return ptrig::cos(v); }
+    static double atan2(double y, double x) { return ptrig::atan2(y, x); }
+#else  // the x87's, rounded to double (the test's double variant)
     static double sin(double v) { return (double)Fpu<long double>::sin(v); }
     static double cos(double v) { return (double)Fpu<long double>::cos(v); }
     static double atan2(double y, double x) { return (double)Fpu<long double>::atan2(y, x); }
+#endif
     using Trig = double;
     static Trig sin_t(double v) { return sin(v); }
     static Trig cos_t(double v) { return cos(v); }
@@ -82,8 +100,8 @@ struct Fpu<float> {
     static float sqrt(float v) { return __builtin_sqrtf(v); }
     static float neg(float v) { return -v; }
     static float keep(float v) { return v; }
-    static float sin(float v) { return (float)Fpu<long double>::sin(v); }
-    static float cos(float v) { return (float)Fpu<long double>::cos(v); }
+    static float sin(float v) { return (float)ptrig::sin(v); }  // portable (ptrig.h), rounded once
+    static float cos(float v) { return (float)ptrig::cos(v); }
     static float atan2(float y, float x) { return (float)ptrig::atan2(y, x); }  // portable (ptrig.h), rounded once
     // The sine and cosine kept in double, and each product with one computed in
     // double and rounded to float once, as the x87 rounds fsin's 64-bit result

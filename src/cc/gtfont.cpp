@@ -21,7 +21,7 @@ double __cdecl floor(double v);
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using u8 = unsigned char;
@@ -67,17 +67,17 @@ char* read_line(char* p, char* end, char* q) {
 // The measures, cdecl with a format; each returns its ST(0) unrounded. Over
 // the formatted text (256 bytes on the stack): a glyph advances by its width
 // plus the font's hspace, a code above 7 without a glyph by hspace + 4.
-extern "C" long double __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) __asm__("?GetStringWidth@GtFont@@QAAMPADZZ");
-extern "C" long double __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) __asm__("?GetLineWidth@GtFont@@IAAMPADZZ");
-extern "C" long double __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) __asm__("?GetStringHeight@GtFont@@QAAMPADZZ");
-extern "C" long double __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) __asm__("?GetLineHeight@GtFont@@IAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) __asm__("?GetStringWidth@GtFont@@QAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) __asm__("?GetLineWidth@GtFont@@IAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) __asm__("?GetStringHeight@GtFont@@QAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) __asm__("?GetLineHeight@GtFont@@IAAMPADZZ");
 
 // Print and PutChar called with their floats as bits (see bits()).
 extern "C" void __thiscall gtfont_print(GtFont* f, unsigned x, unsigned y, char* s) __asm__("?Print@GtFont@@QAEXMMPAD@Z");
 extern "C" float __thiscall gtfont_put_char(GtFont* f, float x, unsigned y, int c) __asm__("?PutChar@GtFont@@IAEMMMH@Z");
 
 // 0x1003fc30: the widest line, times the scale.
-extern "C" long double __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) {
+extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) {
     if (!fmt) return 0;
     u8 buf[256];
     __builtin_va_list ap;
@@ -103,7 +103,7 @@ extern "C" long double __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) {
     return X(widest) * f->scale;
 }
 // 0x1003fcf0: the first line's width, times the scale.
-extern "C" long double __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) {
+extern "C" pux::cc::Real __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) {
     if (!fmt) return 0;
     u8 buf[256];
     __builtin_va_list ap;
@@ -124,7 +124,7 @@ extern "C" long double __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) {
     return cur * f->scale;
 }
 // 0x1003fd80: the sum of the lines' tallest glyphs, plus 1, times the scale.
-extern "C" long double __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) {
+extern "C" pux::cc::Real __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) {
     if (!fmt) return 0;
     u8 buf[256];
     __builtin_va_list ap;
@@ -148,7 +148,7 @@ extern "C" long double __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) {
     return (total + X(1.0f)) * f->scale;
 }
 // 0x1003fe20: the first line's tallest glyph, plus 1, times the scale.
-extern "C" long double __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) {
+extern "C" pux::cc::Real __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) {
     if (!fmt) return 0;
     u8 buf[256];
     __builtin_va_list ap;

@@ -10,9 +10,10 @@
 #include "probe.h"
 #include "room.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using namespace pux::cc::matbuild;
@@ -28,9 +29,13 @@ inline void movn(void* d, const void* s, unsigned n) {
 }
 // A float loaded and stored by the x87 (a signalling NaN comes back quiet).
 inline float fpu(const float& s) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::quiet(s);
+#else
     float r;
     __asm__ volatile("flds %1\n\tfstps %0" : "=m"(r) : "m"(s));
     return r;
+#endif
 }
 template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 inline float f(void* p, unsigned off) { return field<float>(p, off); }

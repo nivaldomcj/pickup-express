@@ -13,6 +13,7 @@
 #include "probe.h"
 #include "room.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
@@ -21,7 +22,7 @@ void* __thiscall cc_blueprint_light_ctor(void* self, CcLight* l, CcWorld* w) __a
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using namespace pux::cc::matbuild;
@@ -34,9 +35,13 @@ inline void movn(void* d, const void* s, unsigned n) {
 }
 // A float loaded and stored by the x87 (a signalling NaN comes back quiet).
 inline float fpu(const float& s) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::quiet(s);
+#else
     float r;
     __asm__ volatile("flds %1\n\tfstps %0" : "=m"(r) : "m"(s));
     return r;
+#endif
 }
 template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 // A flag byte as the original tests it (a bool would be tested by its low bit).
@@ -623,7 +628,16 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
     }
 }
 
-// 0x10005ab0: the result stays in ST(0) unrounded, as the original's.
+// 0x10005ab0: the result stays in ST(0) unrounded, as the original's: 1 for an
+// infinite range (+0x148 = FLT_MAX) or a distance not beyond +0x144 (or NaN),
+// else (range - d) * +0x110.
+#ifdef CC_PORTABLE
+float CcLight::GetAttenuationAtDist(float d) {
+    if (__builtin_bit_cast(unsigned, field<float>(this, 0x148)) == 0x7f7fffffu) return 1.0f;
+    if (!(d > field<float>(this, 0x144))) return 1.0f;
+    return (field<float>(this, 0x148) - d) * field<float>(this, 0x110);
+}
+#else
 __asm__(R"(
     .intel_syntax noprefix
     .text
@@ -645,3 +659,4 @@ __asm__(R"(
     ret 4
     .att_syntax prefix
 )");
+#endif

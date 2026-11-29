@@ -83,7 +83,7 @@ protected:
     virtual ~CcProjectorPoly();  // slot 0 (the deleting destructor)
 
 public:
-    static void* operator new(unsigned size);  // the pool
+    static void* operator new(decltype(sizeof 0) size);  // the pool
     static void operator delete(void* p);
     CcProjectorPoly();
     CcProjectorPoly(const CcProjectorPoly& b);
@@ -112,7 +112,7 @@ protected:
     ~CcTexLayerPoly() override;  // slot 0 (the same code as the base's)
 
 public:
-    static void* operator new(unsigned size);  // the pool
+    static void* operator new(decltype(sizeof 0) size);  // the pool
     static void operator delete(void* p);
     CcTexLayerPoly();
     CcTexLayerPoly(const CcTexLayerPoly& b);

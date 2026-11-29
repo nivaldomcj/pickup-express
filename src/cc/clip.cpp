@@ -9,10 +9,10 @@
 
 extern "C" int __cdecl vsprintf(char* buf, const char* fmt, __builtin_va_list ap);
 
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 namespace cam = pux::cc::cam;

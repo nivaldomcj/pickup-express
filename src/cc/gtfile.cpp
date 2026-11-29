@@ -5,6 +5,7 @@
 
 #include "ccstream.h"
 #include "probe.h"
+#include "runtime.h"
 
 extern "C" {
 FILE* __cdecl fopen(const char* path, const char* mode);
@@ -16,7 +17,7 @@ long __cdecl ftell(FILE* f);
 int __cdecl remove(const char* path);
 int __cdecl rename(const char* from, const char* to);
 int __cdecl sprintf(char* buf, const char* fmt, ...);
-__declspec(dllimport) void __stdcall OutputDebugStringA(const char* s);
+CC_IMPORT void __stdcall OutputDebugStringA(const char* s);
 }
 
 namespace {

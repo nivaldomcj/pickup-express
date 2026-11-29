@@ -67,7 +67,7 @@ protected:
     friend class CcRoom;
     friend class CcRenderList;
     friend struct RenderAccess;  // renderlist.cpp
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     CcAffectingLight(CcLight* l, CcAffectingLight* n);
     ~CcAffectingLight();  // the rest of the list too
@@ -87,7 +87,7 @@ protected:
     friend class CcRoom;
     friend class CcRenderList;
     friend struct RenderAccess;  // renderlist.cpp
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     CcAffectingProjector(CcProjector* p, CcAffectingProjector* n);
     ~CcAffectingProjector();

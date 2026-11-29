@@ -4,6 +4,7 @@
 
 #include "ccmath_impl.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
@@ -11,13 +12,17 @@ extern void* const cc_imp_ftol __asm__("__imp___ftol");
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 
 inline int ftol(X v) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::ftol_portable(v);
+#else
     int r;
     __asm__ volatile("call *%1" : "=a"(r) : "m"(cc_imp_ftol), "t"(v) : "edx", "ecx", "st", "memory");
     return r;
+#endif
 }
 inline void put(float& d, const float& s) { __builtin_memcpy(&d, &s, 4); }
 inline void put_u(void* d, const void* s) {

@@ -170,7 +170,7 @@ public:
     CcCSVertex(CcClippingShape* s);  // pushed on the shape's list, which counts it
     ~CcCSVertex();                   // deletes the rest of the list
     CcCSVertex& operator=(const CcCSVertex& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
     CcCSVertex* next;  // +0x00
@@ -182,7 +182,7 @@ public:
     CcCSEdge(CcClippingShape* s);  // pushed on the shape's list, cleared
     ~CcCSEdge();
     CcCSEdge& operator=(const CcCSEdge& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
     CcCSEdge* next;  // +0x00
@@ -196,7 +196,7 @@ public:
     CcCSPoint(CcClippingShape* s);  // pushed on the shape's list
     ~CcCSPoint();
     CcCSPoint& operator=(const CcCSPoint& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
     CcCSPoint* next;   // +0x00
@@ -212,7 +212,7 @@ public:
     CcClippingShape(const CcClippingShape& b);
     ~CcClippingShape();  // frees the points, corners and edges
     CcClippingShape& operator=(const CcClippingShape& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     // stage 0 = the plane (or the first edge when no_plane), else the point
     // whose edge comes next; past the last edge on to next (stage 0)

@@ -7,10 +7,10 @@
 #include "probe.h"
 #include "runtime.h"
 
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 namespace cam = pux::cc::cam;
@@ -128,13 +128,13 @@ CcCSPoint& CcCSPoint::operator=(const CcCSPoint& o) {
     return *this;
 }
 // 0x10048500, 0x10048540
-void* CcCSVertex::operator new(unsigned) { return take(g_next.vert, 0x10, g_pools.vert); }
+void* CcCSVertex::operator new(decltype(sizeof 0)) { return take(g_next.vert, 0x10, g_pools.vert); }
 void CcCSVertex::operator delete(void* p) { give(p, g_next.vert, g_pools.verts[0], 0x10, g_pools.vert); }
 // 0x10048320, 0x10048360
-void* CcCSEdge::operator new(unsigned) { return take(g_next.edge, 0x10, g_pools.edge); }
+void* CcCSEdge::operator new(decltype(sizeof 0)) { return take(g_next.edge, 0x10, g_pools.edge); }
 void CcCSEdge::operator delete(void* p) { give(p, g_next.edge, g_pools.edges[0], 0x10, g_pools.edge); }
 // 0x100486d0, 0x10048710
-void* CcCSPoint::operator new(unsigned) { return take(g_next.point, 0x28, g_pools.point); }
+void* CcCSPoint::operator new(decltype(sizeof 0)) { return take(g_next.point, 0x28, g_pools.point); }
 void CcCSPoint::operator delete(void* p) { give(p, g_next.point, g_pools.points[0], 0x28, g_pools.point); }
 
 // ---- the shape ---------------------------------------------------------------------
@@ -166,7 +166,7 @@ CcClippingShape::~CcClippingShape() {
     self->edges = nullptr;
 }
 // 0x10047410, 0x10047450
-void* CcClippingShape::operator new(unsigned) { return take(g_next.shape, 0x44, g_pools.shape); }
+void* CcClippingShape::operator new(decltype(sizeof 0)) { return take(g_next.shape, 0x44, g_pools.shape); }
 void CcClippingShape::operator delete(void* p) { give(p, g_next.shape, g_pools.shapes[0], 0x44, g_pools.shape); }
 
 namespace {

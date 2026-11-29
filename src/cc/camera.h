@@ -116,7 +116,7 @@ public:
     CcLensEffect(CcLight* l);     // at the head of l's flare's list
     ~CcLensEffect();              // the rest of the list back to the pool
     CcLensEffect& operator=(const CcLensEffect& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     // A stub: 1 when the flare or star is bright enough (no depth read).
     void GetWBufferValue(CcCamera* c);

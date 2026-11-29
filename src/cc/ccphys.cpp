@@ -5,7 +5,7 @@
 #include "ccphys_impl.h"
 #include "probe.h"
 
-using P = pux::cc::Phys<long double>;
+using P = pux::cc::Phys<pux::cc::Real>;
 
 // ---- CcODE ----------------------------------------------------------------
 

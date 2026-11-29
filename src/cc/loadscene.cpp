@@ -22,7 +22,7 @@
 #include "runtime.h"
 #include "srtnode.h"
 
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 class GtTextureGroup;
 class GtTextureReference;
@@ -46,7 +46,7 @@ void* __thiscall cc_paint_trif_ctor(void* self, float* a, float* b, float* c) __
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 
 inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }

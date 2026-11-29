@@ -379,6 +379,52 @@ How:
 Simulation (physics, collision, AI, scoring) is where parity is worth the effort;
 rendering only has to look the same.
 
+#### Portable build check (2026-11-29)
+
+`src/cc/portable-check.sh [target]` compiles every `src/cc` source with `CC_PORTABLE`
+for a target without an x87 (default `wasm32-unknown-unknown`, the browser build),
+objects only: nothing links yet, since the platform layer does not exist. Since
+2026-11-29 **all 33 sources compile for wasm32**, with no x87 code and no `long double`
+arithmetic left: no 128-bit soft-float helper (`__multf3` and the like) among the
+objects' undefined symbols. The drop-in `Cc.dll` stayed byte-identical apart from its
+timestamp through every change, so its regressions still hold.
+
+What `CC_PORTABLE` changes:
+
+| What | Drop-in `Cc.dll` | `CC_PORTABLE` |
+|---|---|---|
+| value type `pux::cc::Real` (the `X` of every source, the templates' instances, `ST(0)` returns) | `long double` (x87) | `float` |
+| `Fpu<long double>` (`fsqrt`, `fchs`, `fsin`, `fcos`, `fpatan`) | inline asm | not defined |
+| `x87mem.h` operand-form helpers | `flds`/`fadds`/... | plain `float` steps |
+| float copies through the FPU (`fpu()` in 4 files, `CcChunkRead/WriteStream` floats) | `flds`/`fstps` | `x87::quiet`: the copy, a signalling NaN made quiet |
+| msvcrt `_ftol` (5 files) | call | `x87::ftol_portable`: truncation to 64 bits, low half; NaN or beyond the range gives 0 |
+| `fptan` (`CcCamera`) | inline asm | `x87::tan_portable` (`ptrig` sine / cosine) |
+| msvcrt `_CIacos` (`CcLensEffect`) | call | `ptrig::acos_pc24`: msvcrt's algorithm (0x77c4ca60 in the XP VM's `msvcrt.dll`), float steps, then `fpatan` |
+| `GetAxisRotation`, `CcQuaternion::operator*`, `CcLight::GetAttenuationAtDist` | asm stubs returning `ST(0)` | C++ functions returning `float` |
+| the probe's control word (`fnstcw`) | read | 0x007f |
+| Win32 imports (`CC_IMPORT`: plugin loader, `MessageBoxA`, `OutputDebugStringA`) | `__declspec(dllimport)` | plain declarations (the platform layer's) |
+| class `operator new` | `operator new(decltype(sizeof 0))`: `unsigned int` on i686, so the same mangled names | the target's `size_t` |
+
+`ccdiff` tests the new helpers against the x87 code they replace (labels `Portable:`,
+20,000 calls per mode):
+
+| Helper | pc24 | Notes |
+|---|---:|---|
+| `ftol_portable` vs `_ftol` | 100% | 100% at every precision |
+| `quiet` vs `fld`/`fstp` | 100% | random bit patterns, every kind of NaN |
+| `acos_pc24` vs `_CIacos` | 100% | 93% at pc53/pc64: msvcrt's result depends on the caller's precision, and the port copies pc24 |
+| `tan_portable` vs `fptan` | 99.9% | 100% with `-nospecial`: an out-of-range `fptan` (|x| ≥ 2^63, inf, NaN) leaves its operand, and the original then pops it, so its result is whatever was below on the stack |
+
+**64-bit targets are a separate, larger job.** For arm64 (Apple Silicon) the same check
+fails on 1,282 `static_assert`s of class sizes and offsets. The classes copy the
+original's 32-bit layout, with pointers as 4-byte fields, because `Pickup.exe` reads,
+allocates and subclasses them. Much of the code relies on that layout too: raw offsets
+(`field<T>(p, 0x168)`), copies of n dwords, pointers cast to `unsigned`. wasm32 keeps
+4-byte pointers, so the layout holds there unchanged. A 64-bit build needs the
+classes laid out by the compiler instead, which is only possible once `Pickup.exe` is
+ours too (see [stack-research.md](stack-research.md)), and an audit of every
+layout-dependent spot.
+
 ## Step 3.1: the rigid-body integrator (`CcODE`, `CcRigidBody`)
 
 ### What is ours
@@ -2272,6 +2318,6 @@ step 3.3 answered (none; see [Loading a town in the test](#loading-a-town-in-the
 Classes that `Pickup.exe` allocates or subclasses (e.g. `CcCamera`, `new(0x9e4)`) must
 keep the original's sizes and field offsets.
 
-What is left belongs to the native port (milestone 3): on the display side (render path
-and `Gt*` code), the value type chosen at build time and no inline x87 assembly
-([x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact) and its decision).
+What is left belongs to the native port (milestone 3 and later): the sources now compile
+without the x87 ([Portable build check](#portable-build-check-2026-11-29)); next come a
+platform layer to link them, and for 64-bit targets the layout work described there.

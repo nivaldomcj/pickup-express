@@ -147,7 +147,7 @@ public:
     PhCollidedPolyList(const PhCollidedPolyList& b);              // copies +0x04..+0x44
     virtual ~PhCollidedPolyList();                                // deletes every poly
     PhCollidedPolyList& operator=(const PhCollidedPolyList& b);  // copies +0x04..+0x44
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     PhCollidedPoly* GetNextPoly(PhCollidedPoly* p);  // the head when p = 0
     CcCoord3d GetAvgNormal();  // normalised sum of the polys' normals
@@ -171,7 +171,7 @@ public:
     PhCollidedPoly(const PhCollidedPoly& b);  // copies everything, links too
     virtual ~PhCollidedPoly();                // unlinks
     PhCollidedPoly& operator=(const PhCollidedPoly& b);  // copies +0x10..+0x88, not the links
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     PhCollidedPoly* GetNext();
     void SetPolyList(PhCollidedPolyList* l);  // unlinks, then pushes at the head of l
@@ -196,7 +196,7 @@ public:
     PhCollidedRoom(const PhCollidedRoom& b);
     virtual ~PhCollidedRoom();  // deletes the rest of the list (next)
     PhCollidedRoom& operator=(const PhCollidedRoom& b);
-    static void* operator new(unsigned size);
+    static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
     PhCollidedRoom* GetRoomFromList(CcRoom* room);  // this or a later entry for room, else 0
     PhCollidedRoom* GetUnprocessedRoom();           // this or a later unprocessed entry, else 0

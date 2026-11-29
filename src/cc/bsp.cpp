@@ -9,7 +9,7 @@
 #include "runtime.h"
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::F;
 

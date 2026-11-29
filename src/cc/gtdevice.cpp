@@ -13,23 +13,24 @@
 #include "ccmath_impl.h"
 #include "gttexture.h"
 #include "probe.h"
+#include "runtime.h"
 #include "x87mem.h"
 
 extern "C" {
-__declspec(dllimport) void* __stdcall LoadLibraryA(const char* file);
-__declspec(dllimport) void* __stdcall GetProcAddress(void* lib, const char* name);
-__declspec(dllimport) int __stdcall FreeLibrary(void* lib);
-__declspec(dllimport) void* __stdcall FindFirstFileA(const char* pattern, void* data);
-__declspec(dllimport) int __stdcall FindNextFileA(void* find, void* data);
-__declspec(dllimport) int __stdcall FindClose(void* find);
-__declspec(dllimport) int __stdcall MessageBoxA(void* wnd, const char* text, const char* caption, unsigned type);
+CC_IMPORT void* __stdcall LoadLibraryA(const char* file);
+CC_IMPORT void* __stdcall GetProcAddress(void* lib, const char* name);
+CC_IMPORT int __stdcall FreeLibrary(void* lib);
+CC_IMPORT void* __stdcall FindFirstFileA(const char* pattern, void* data);
+CC_IMPORT int __stdcall FindNextFileA(void* find, void* data);
+CC_IMPORT int __stdcall FindClose(void* find);
+CC_IMPORT int __stdcall MessageBoxA(void* wnd, const char* text, const char* caption, unsigned type);
 char* __cdecl _strlwr(char* s);
 char* __cdecl strstr(const char* s, const char* sub);
 int __cdecl sprintf(char* buf, const char* fmt, ...);
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::x87::add;

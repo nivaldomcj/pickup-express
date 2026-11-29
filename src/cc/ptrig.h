@@ -253,4 +253,18 @@ inline double asin_pc24(float x) {
     return atan2(double(x), double(r));
 }
 
+// acos as the game got it (msvcrt's acos and _CIacos, 0x77c4ca60 in the XP VM's
+// msvcrt.dll): fpatan(sqrt((1 + x) * (1 - x)), x), the steps before fpatan rounded
+// at the caller's 24-bit precision; +1 gives 0, -1 pi, beyond NaN.
+inline double acos_pc24(float x) {
+    const float ax = __builtin_bit_cast(float, __builtin_bit_cast(unsigned, x) & 0x7fffffffu);
+    if (!(ax < 1.0f)) {
+        if (ax == 1.0f) return x < 0 ? 3.14159265358979323846 : 0.0;
+        return (double(x) - double(x)) / (double(x) - double(x));
+    }
+    const float a = 1.0f + x, b = 1.0f - x;
+    const float m = a * b;
+    return atan2(double(__builtin_sqrtf(m)), double(x));
+}
+
 }  // namespace pux::cc::ptrig

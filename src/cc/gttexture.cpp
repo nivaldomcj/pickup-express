@@ -5,6 +5,7 @@
 
 #include "ccmath_impl.h"
 #include "probe.h"
+#include "x87mem.h"
 
 extern "C" {
 void __cdecl free(void* p);
@@ -18,12 +19,16 @@ extern void* const cc_imp_ftol_tex __asm__("__imp___ftol");
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 
 inline int ftol(X v) {  // msvcrt's _ftol: truncation, ST(0) popped
+#ifdef CC_PORTABLE
+    return pux::cc::x87::ftol_portable(v);
+#else
     int r;
     __asm__ volatile("call *%1" : "=a"(r) : "m"(cc_imp_ftol_tex), "t"(v) : "edx", "ecx", "st", "memory");
     return r;
+#endif
 }
 // The device's list of textures (GtDevice + 0x3c) and its vftable.
 inline GtTexture*& textures_of(GtDevice* d) { return *reinterpret_cast<GtTexture**>(reinterpret_cast<char*>(d) + 0x3c); }

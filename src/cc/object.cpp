@@ -22,7 +22,7 @@ void* __thiscall cc_blueprint_mesh_ctor2(void* self, CcMesh* m, CcWorld* w) __as
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 
 inline void mov32(void* d, const void* s) {
@@ -587,8 +587,8 @@ CcBspTree* CcObject::GetDynamicBsp() {  // 0x1000f020
 
 // 0x1001bdf0: the mesh's radius times the world scale, kept rounded at +0x138
 // and returned unrounded in ST(0).
-extern "C" long double __thiscall cc_object_get_current_radius(CcObject* o) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
-extern "C" long double __thiscall cc_object_get_current_radius(CcObject* o) {
+extern "C" pux::cc::Real __thiscall cc_object_get_current_radius(CcObject* o) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
+extern "C" pux::cc::Real __thiscall cc_object_get_current_radius(CcObject* o) {
     CC_PROBE(ObjectGetCurrentRadius);
     const X r = X(o->mesh->radius) * o->world.scale;
     o->current_radius = F(r);

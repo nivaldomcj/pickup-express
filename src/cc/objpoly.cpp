@@ -9,6 +9,7 @@
 #include "polypaint.h"
 #include "probe.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 // Ours (the destructors put them back as the original does).
@@ -22,7 +23,7 @@ RenderNext g_render_next = {g_render.projector_polys[0], g_render.texlayer_polys
 }  // namespace pux::cc::pool
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 using namespace pux::cc::pool;
@@ -37,9 +38,13 @@ inline void copy_words(void* dst, const void* src, unsigned from, unsigned to) {
 }
 // A float loaded and stored by the x87 (a signalling NaN comes back quiet).
 inline float fpu(const float& s) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::quiet(s);
+#else
     float r;
     __asm__ volatile("flds %1\n\tfstps %0" : "=m"(r) : "m"(s));
     return r;
+#endif
 }
 template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 
@@ -298,7 +303,7 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
 // ---- CcProjectorPoly (0x54) and CcTexLayerPoly (0x68) ------------------------------
 
 // 0x10002940, 0x10002980
-void* CcProjectorPoly::operator new(unsigned) {
+void* CcProjectorPoly::operator new(decltype(sizeof 0)) {
     return take(g_render_next.projector_poly, 0x54, g_render.projector_poly);
 }
 void CcProjectorPoly::operator delete(void* p) {
@@ -429,7 +434,7 @@ void CcProjectorPoly::Render(CcCamera* c, CcColorFlt& col) {
 }
 
 // 0x10003580, 0x100035c0
-void* CcTexLayerPoly::operator new(unsigned) {
+void* CcTexLayerPoly::operator new(decltype(sizeof 0)) {
     return take(g_render_next.texlayer_poly, 0x68, g_render.texlayer_poly);
 }
 void CcTexLayerPoly::operator delete(void* p) {

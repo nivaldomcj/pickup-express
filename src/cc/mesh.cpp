@@ -11,7 +11,7 @@
 #include "probe.h"
 #include "runtime.h"
 
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 extern "C" {
 // Ours (object.cpp, polypaint.cpp), by name.
@@ -24,7 +24,7 @@ void* __thiscall cc_blueprint_mesh_ctor(void* self, CcMesh* m, CcWorld* w) __asm
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::F;
 using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)

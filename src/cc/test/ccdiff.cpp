@@ -945,6 +945,7 @@ static int run() {
         failures += run_gttexture(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_gtdevice(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_scenemath(mode.cw, iterations, filter, examples);
+        failures += run_helpers(mode.cw, iterations, filter);
         if (mode.cw == 0x027f) failures += run_load(orig, ours, examples, filter);  // no float maths to speak of
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");

@@ -9,6 +9,7 @@
 // bits.
 
 #include "../scene_impl.h"
+#include "../x87mem.h"
 
 namespace scene_test {
 
@@ -182,5 +183,79 @@ static int run_scenemath(unsigned short cw, int iterations, const char* filter, 
     return 0;  // a measurement, not a regression: the DLL's own tests decide pass or fail
 }
 
+// ---- the portable helpers of the display side (x87mem.h, ptrig.h) --------------
+// against the x87 code they replace in our Cc.dll, at the mode's precision.
+
+extern void* const sm_imp_ftol __asm__("__imp___ftol");
+extern void* const sm_imp_ciacos __asm__("__imp___CIacos");
+static int x87_ftol(long double v) {
+    int r;
+    __asm__ volatile("call *%1" : "=a"(r) : "m"(sm_imp_ftol), "t"(v) : "edx", "ecx", "st", "memory");
+    return r;
+}
+static long double x87_acos(long double v) {
+    long double r;
+    __asm__ volatile("call *%1" : "=t"(r) : "m"(sm_imp_ciacos), "0"(v) : "eax", "ecx", "edx", "memory");
+    return r;
+}
+static float x87_copy(const float& s) {
+    float r;
+    __asm__ volatile("flds %1\n\tfstps %0" : "=m"(r) : "m"(s));
+    return r;
+}
+static long double x87_tan(long double v) {
+    long double r;
+    __asm__("fptan\n\tfstp %%st(0)" : "=t"(r) : "0"(v));
+    return r;
+}
+
+enum HelperOp { H_FTOL, H_QUIET, H_ACOS, H_TAN, H_COUNT };
+static const char* const kHelperLabels[H_COUNT] = {
+    "Portable: _ftol (float to int)", "Portable: fld/fstp copy (quiet NaN)",
+    "Portable: msvcrt acos (CcLensEffect)", "Portable: fptan (CcCamera)",
+};
+
+static float gen_helper_input(HelperOp op) {
+    const u32 r = rnd() % 100;
+    switch (op) {
+    case H_FTOL:  // screen and texel coordinates, colours, and the out-of-range cases
+        if (r < 50) return uniform(-1000, 1000);
+        if (r < 70) return uniform(-3e9, 3e9);
+        if (r < 80) return uniform(-1e19, 1e19);
+        if (r < 85) return (float)((int)(rnd() % 65) - 32) * 0.5f;
+        return rnd() % 2 ? gen_float() : __builtin_bit_cast(float, (u32)rnd());
+    case H_QUIET: return rnd() % 2 ? gen_float() : __builtin_bit_cast(float, (u32)rnd());  // NaNs of every kind
+    case H_ACOS: return r < 85 ? uniform(-1, 1) : r < 92 ? (rnd() % 2 ? 1.0f : -1.0f) : gen_float();
+    default: return r < 85 ? uniform(-1.5, 1.5) : gen_float();  // fields of view, half angles
+    }
+}
+
+static int run_helpers(unsigned short cw, int iterations, const char* filter) {
+    for (int op = 0; op < H_COUNT; ++op) {
+        if (filter && !filter_hit(kHelperLabels[op], filter)) continue;
+        printf("%-42s ", kHelperLabels[op]);
+        fflush(nullptr);
+        g_rng = 0x4e1fu ^ cw ^ ((u64)op << 40);
+        Stat s1 = {};
+        for (int it = 0; it < iterations; ++it) {
+            const float v = gen_helper_input((HelperOp)op);
+            u32 a, b;
+            set_cw(cw);
+            switch (op) {
+            case H_FTOL: a = (u32)x87_ftol(v), b = (u32)pux::cc::x87::ftol_portable(v); break;
+            case H_QUIET: a = bits_of(x87_copy(v)), b = bits_of(pux::cc::x87::quiet(v)); break;
+            case H_ACOS: a = bits_of((float)x87_acos(v)), b = bits_of((float)pux::cc::ptrig::acos_pc24(v)); break;
+            default: a = bits_of((float)x87_tan(v)), b = bits_of((float)pux::cc::x87::tan_portable(v)); break;
+            }
+            set_cw(cw);
+            add(s1, con_diff(&a, 1, &b, 1));
+        }
+        printf("%8u %12s %22s %9.4f%% %6u %6I64d\n", s1.n, "(x87 code)", "", 100.0 * s1.exact / s1.n, s1.over1, s1.max_ulp);
+        fflush(nullptr);
+    }
+    return 0;
+}
+
 }  // namespace scene_test
 using scene_test::run_scenemath;
+using scene_test::run_helpers;

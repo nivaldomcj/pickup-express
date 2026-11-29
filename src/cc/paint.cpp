@@ -14,6 +14,7 @@
 #include "probe.h"
 #include "runtime.h"
 #include "srtnode.h"
+#include "x87mem.h"
 
 extern "C" {
 int __cdecl printf(const char* fmt, ...);
@@ -24,7 +25,7 @@ void __thiscall cc_light_paint_room(CcLight* l, CcRoom* r, bool rebuild) __asm__
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 
 inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
@@ -34,9 +35,13 @@ inline void mov32(void* d, const void* s) {
 }
 
 inline int ftol(X v) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::ftol_portable(v);
+#else
     int r;
     __asm__ volatile("call *%1" : "=a"(r) : "m"(cc_imp_ftol), "t"(v) : "edx", "ecx", "st", "memory");
     return r;
+#endif
 }
 
 inline CcObject* objects_of(CcRoom* r) { return static_cast<CcObject*>(r->list[1]); }

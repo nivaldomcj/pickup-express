@@ -30,7 +30,7 @@ struct MeshEnv {
         return reinterpret_cast<CollidedPoly*>(new PhCollidedPoly(reinterpret_cast<PhCollidedPolyList*>(l)));
     }
 };
-using M = MeshColl<long double, MeshEnv>;
+using M = MeshColl<pux::cc::Real, MeshEnv>;
 
 MeshView& view(PhMesh* m) { return *reinterpret_cast<MeshView*>(m); }
 WorldView& view(PhWorld* w) { return *reinterpret_cast<WorldView*>(w); }

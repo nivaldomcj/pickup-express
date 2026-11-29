@@ -4,6 +4,7 @@
 
 #include "probe.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 int __cdecl fseek(FILE* f, long off, int origin);
@@ -165,9 +166,13 @@ unsigned int CcChunkReadStream::ReadInt() {
 float CcChunkReadStream::ReadFloat() {
     CC_PROBE(ReadStreamReadFloat);
     const unsigned v = read_int(this);
+#ifdef CC_PORTABLE
+    return pux::cc::x87::quiet(__builtin_bit_cast(float, v));
+#else
     float f;
     __asm__ volatile("flds %1" : "=t"(f) : "m"(v));
     return f;
+#endif
 }
 void CcChunkReadStream::ReadBlock(char* dst, int n) {
     CC_PROBE(ReadStreamReadBlock);
@@ -280,7 +285,12 @@ void CcChunkWriteStream::WriteFloat(float v) {
     CC_PROBE(WriteStreamWriteFloat);
     grow(this, 4);
     written(this, 4);
+#ifdef CC_PORTABLE
+    const float q = pux::cc::x87::quiet(v);
+    __builtin_memcpy(buf + pos, &q, 4);
+#else
     __asm__ volatile("flds %1\n\tfstps %0" : "=m"(*reinterpret_cast<float*>(buf + pos)) : "m"(v));
+#endif
     pos += 4;
 }
 // Grows once by n rounded down to 64 KB, plus 64 KB.

@@ -718,7 +718,11 @@ extern ControlWord g_words[8];
 
 inline void hit(Id id) {
     unsigned short cw;
+#ifdef CC_PORTABLE
+    cw = 0x007f;  // no x87: counted as the reference precision
+#else
     __asm__ volatile("fnstcw %0" : "=m"(cw));
+#endif
     ++g_calls[id][(cw >> 8) & 3];
     for (ControlWord& w : g_words) {
         if (w.count && w.cw != cw) continue;

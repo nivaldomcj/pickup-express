@@ -13,6 +13,7 @@
 #include "room.h"
 #include "sprite.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
@@ -28,14 +29,18 @@ AffectingNext g_affecting_next = {g_render.affecting_lights[0], g_render.affecti
 }  // namespace pux::cc::pool
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using namespace pux::cc::pool;
 
 inline int ftol(X v) {
+#ifdef CC_PORTABLE
+    return pux::cc::x87::ftol_portable(v);
+#else
     int r;
     __asm__ volatile("call *%1" : "=a"(r) : "m"(cc_imp_ftol), "t"(v) : "edx", "ecx", "st", "memory");
     return r;
+#endif
 }
 inline void put(float& d, const float& s) { __builtin_memcpy(&d, &s, 4); }
 inline void put_u(void* d, const void* s) {
@@ -83,7 +88,7 @@ inline void set_key(CcSortObject* s, X v) {
 // ---- CcAffectingLight, CcAffectingProjector (8) ------------------------------------
 
 // 0x1000c430, 0x1000c470
-void* CcAffectingLight::operator new(unsigned) { return take(g_affecting_next.light, 8, g_render.affecting_light); }
+void* CcAffectingLight::operator new(decltype(sizeof 0)) { return take(g_affecting_next.light, 8, g_render.affecting_light); }
 void CcAffectingLight::operator delete(void* p) {
     give(p, g_affecting_next.light, g_render.affecting_lights[0], 8, g_render.affecting_light);
 }
@@ -103,7 +108,7 @@ CcAffectingLight& CcAffectingLight::operator=(const CcAffectingLight& b) {
 }
 
 // 0x1000c640, 0x1000c680
-void* CcAffectingProjector::operator new(unsigned) {
+void* CcAffectingProjector::operator new(decltype(sizeof 0)) {
     return take(g_affecting_next.projector, 8, g_render.affecting_projector);
 }
 void CcAffectingProjector::operator delete(void* p) {

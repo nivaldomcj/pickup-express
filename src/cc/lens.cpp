@@ -10,6 +10,7 @@
 #include "probe.h"
 #include "room.h"
 #include "runtime.h"
+#include "x87mem.h"
 
 extern "C" {
 // msvcrt's arc cosine of ST(0), into ST(0).
@@ -17,7 +18,7 @@ extern void* const cc_imp_ciacos __asm__("__imp___CIacos");
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using namespace pux::cc::pool;
@@ -32,9 +33,13 @@ template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_
 inline float f(void* p, unsigned off) { return field<float>(p, off); }
 inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 inline X ciacos(X v) {
+#ifdef CC_PORTABLE
+    return X(pux::cc::ptrig::acos_pc24(v));
+#else
     X r;
     __asm__ volatile("call *%1" : "=t"(r) : "m"(cc_imp_ciacos), "0"(v) : "eax", "ecx", "edx", "memory");
     return r;
+#endif
 }
 
 // The camera's fields (step 4.5.7.2).
@@ -82,7 +87,7 @@ inline void uv(CcPolyVertex& v, float u, float w) {
 
 // ---- CcLensEffect (0x2c) ------------------------------------------------------------
 
-void* CcLensEffect::operator new(unsigned size) {  // 0x1000a130
+void* CcLensEffect::operator new(decltype(sizeof 0) size) {  // 0x1000a130
     (void)size;
     return take(g_render_next.lens_effect, sizeof(CcLensEffect), g_render.lens_effect);
 }

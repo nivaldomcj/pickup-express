@@ -5,6 +5,7 @@
 
 #include "ccmath_impl.h"
 #include "probe.h"
+#include "x87mem.h"
 
 extern "C" {
 void* __cdecl calloc(unsigned n, unsigned size);
@@ -15,7 +16,7 @@ extern void* const cc_imp_ftol_img __asm__("__imp___ftol");
 }
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using u8 = unsigned char;
 using pux::cc::gt::FormatInfo;
 using pux::cc::gt::kFormats;
@@ -34,9 +35,13 @@ inline void destroy(GtImage* d) {
 }
 inline void release(void* p) { ::operator delete(p); }
 inline int ftol(X v) {  // msvcrt's _ftol: truncation, ST(0) popped
+#ifdef CC_PORTABLE
+    return pux::cc::x87::ftol_portable(v);
+#else
     int r;
     __asm__ volatile("call *%1" : "=a"(r) : "m"(cc_imp_ftol_img), "t"(v) : "edx", "ecx", "st", "memory");
     return r;
+#endif
 }
 int palette_entries_of(GT_FMT f) {
     switch (f) {

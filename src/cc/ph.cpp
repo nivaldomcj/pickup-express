@@ -12,7 +12,7 @@ extern "C" {
 int __thiscall cc_portal_type(CcObjPolygon*) __asm__("?GetPortalType@CcObjPolygon@@QAE?AW4CC_PORTALTYPE@@XZ");
 CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPolygon@@QAEPAVCcRoom@@XZ");
 bool __thiscall cc_object_visible(CcObjPolygon*) __asm__("?GetObjectVisible@CcObjPolygon@@QAE_NXZ");
-long double __thiscall cc_current_radius(char*) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
+pux::cc::Real __thiscall cc_current_radius(char*) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
 bool __thiscall cc_world_relation(char*) __asm__("?GetWorldRelation@CcSrtNode@@QAE_NXZ");
 }
 
@@ -22,7 +22,7 @@ struct OrigEnv {
     static CcRoom* portal_room(CcObjPolygon* p) { return cc_portal_room(p); }
     static bool object_visible(CcObjPolygon* p) { return cc_object_visible(p); }
     static void world_relation(char* o) { cc_world_relation(o); }
-    static long double current_radius(char* o) { return cc_current_radius(o); }
+    static pux::cc::Real current_radius(char* o) { return cc_current_radius(o); }
     // Our pools (below). The original's inlined `new` checks for null; the
     // pools never return it.
     static pux::cc::CollidedPolyList* new_poly_list() {
@@ -37,7 +37,7 @@ struct OrigEnv {
         return reinterpret_cast<pux::cc::CollidedPoly*>(new PhCollidedPoly(reinterpret_cast<PhCollidedPolyList*>(l)));
     }
 };
-using C = pux::cc::Coll<long double, OrigEnv>;
+using C = pux::cc::Coll<pux::cc::Real, OrigEnv>;
 }  // namespace
 
 // ---- PhLine ---------------------------------------------------------------
@@ -199,7 +199,7 @@ bool PhOBB::TraceBspNode(CcBspNode* node) {
 // ---- PhCollidedPolyList, PhCollidedPoly, PhCollidedRoom -------------------
 
 // Placement new (no <new> without a CRT).
-inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
 // The original's pools: static arrays of the objects (constructed at load,
@@ -293,7 +293,7 @@ PhCollidedPolyList& PhCollidedPolyList::operator=(const PhCollidedPolyList& b) {
     copy_words(this, &b, 4, 0x48);
     return *this;
 }
-void* PhCollidedPolyList::operator new(unsigned) {
+void* PhCollidedPolyList::operator new(decltype(sizeof 0)) {
     CC_PROBE(PolyListNew);
     return pool_new(g_list_next, 0x48, g_pools.list_live, g_pools.list_top, g_pools.list_max);
 }
@@ -361,7 +361,7 @@ PhCollidedPoly& PhCollidedPoly::operator=(const PhCollidedPoly& b) {
     copy_words(this, &b, 0x84, 0x8c);
     return *this;
 }
-void* PhCollidedPoly::operator new(unsigned) {
+void* PhCollidedPoly::operator new(decltype(sizeof 0)) {
     CC_PROBE(PolyNew);
     return pool_new(g_poly_next, 0x8c, g_pools.poly_live, g_pools.poly_top, g_pools.poly_max);
 }
@@ -409,7 +409,7 @@ PhCollidedRoom& PhCollidedRoom::operator=(const PhCollidedRoom& b) {
     processed = b.processed;
     return *this;
 }
-void* PhCollidedRoom::operator new(unsigned) {
+void* PhCollidedRoom::operator new(decltype(sizeof 0)) {
     CC_PROBE(RoomNew);
     return pool_new(g_room_next, 0x10, g_pools.room_live, g_pools.room_top, g_pools.room_max);
 }

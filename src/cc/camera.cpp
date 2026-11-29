@@ -12,9 +12,10 @@
 #include "probe.h"
 #include "room.h"
 #include "sprite.h"
+#include "x87mem.h"
 
 namespace {
-using X = long double;
+using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 
@@ -31,9 +32,13 @@ template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_
 inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 inline unsigned char byte_of(const void* p, unsigned off) { return byte_of(static_cast<const char*>(p) + off); }
 inline X tan_of(X v) {  // fptan, the 1 popped
+#ifdef CC_PORTABLE
+    return X(pux::cc::x87::tan_portable(v));
+#else
     X r;
     __asm__("fptan\n\tfstp %%st(0)" : "=t"(r) : "0"(v));
     return r;
+#endif
 }
 
 // The device (GtDevice): slot 0 takes the chain's triangles; 15 SetZRange,

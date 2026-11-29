@@ -7,7 +7,7 @@
 #include "probe.h"
 
 using pux::cc::copy_dwords;
-using M = pux::cc::Math<long double>;
+using M = pux::cc::Math<pux::cc::Real>;
 
 // ---- Cc3Matrix ----------------------------------------------------------
 
@@ -279,15 +279,23 @@ void CcQuaternion::FromMatrix(CcMatrixRot& mr) {
 //   float CcQuaternion::operator*(CcQuaternion&)    dot product
 //   float CcMatrixRot::GetAxisRotation(CcCoord3d&)  _CIasin(argument), as the original
 
-extern "C" long double __fastcall cc_quat_dot(CcQuaternion* a, CcQuaternion* b) {
+extern "C" pux::cc::Real __fastcall cc_quat_dot(CcQuaternion* a, CcQuaternion* b) {
     CC_PROBE(QuatDot);
     return M::quat_dot(*a, *b);
 }
-extern "C" long double __fastcall cc_axis_rotation_arg(CcMatrixRot* m, CcCoord3d* v) {
+extern "C" pux::cc::Real __fastcall cc_axis_rotation_arg(CcMatrixRot* m, CcCoord3d* v) {
     CC_PROBE(RotGetAxisRotation);
     return M::rot_axis_rotation_arg(*m, *v);
 }
 
+#ifdef CC_PORTABLE
+// The native port: plain functions, the result rounded to float on return
+// (asin as msvcrt computes it at 24-bit precision; ptrig.h).
+float CcQuaternion::operator*(CcQuaternion& b) { return cc_quat_dot(this, &b); }
+float CcMatrixRot::GetAxisRotation(CcCoord3d& axis) {
+    return float(pux::cc::ptrig::asin_pc24(float(cc_axis_rotation_arg(this, &axis))));
+}
+#else
 __asm__(R"(
     .intel_syntax noprefix
     .text
@@ -305,3 +313,4 @@ __asm__(R"(
     ret 4
     .att_syntax prefix
 )");
+#endif
