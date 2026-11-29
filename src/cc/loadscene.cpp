@@ -21,6 +21,7 @@
 #include "probe.h"
 #include "runtime.h"
 #include "srtnode.h"
+#include "light.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
@@ -49,8 +50,6 @@ namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
 
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
 
 using Stream = CcChunkReadStream;
 
@@ -227,7 +226,7 @@ void read_room_bsps(Stream& s, CcRoom* r) {
 // A light's chunks (blueprint and instance): colour and lens flare (0x4320),
 // shading with a light map (0x4310, 0x4311 with a flag first), cone (0x4330),
 // baked (f0b0). Field meanings in engine-scene.md.
-void read_light_chunks(Stream& s, char* l, CcWorld* w, GtTextureGroup* g) {
+void read_light_chunks(Stream& s, CcLight* l, CcWorld* w, GtTextureGroup* g) {
     while (s.ChunksLeft()) {
         const unsigned short id = s.OpenChunk();
         if (id == 0x4320) {
@@ -239,7 +238,7 @@ void read_light_chunks(Stream& s, char* l, CcWorld* w, GtTextureGroup* g) {
                 GtTexture* tb = nullptr;
                 if (a) ta = cc_texture_of(cc_load_texture(g, a));
                 if (b) tb = cc_texture_of(cc_load_texture(g, b));
-                field<CcLensFlare*>(l, 0x150) = cc_lens_flare_create(w, ta, tb);
+                field<Ptr32<CcLensFlare>>(l, 0x150) = cc_lens_flare_create(w, ta, tb);
                 ::operator delete(a);
                 ::operator delete(b);
             }
@@ -414,8 +413,8 @@ CcLoadedScene* CcRoom::LoadScene(char* path, GtTextureGroup* group, int flags, C
                     read_user_data(s, n);
                     if (void* r = ::operator new(0x18)) new (r) CcLoadedBlueprint(scene, bp, ref);
                 } else if (id == 0x4300) {
-                    void* const lm = ::operator new(0x178);
-                    char* const l = lm ? static_cast<char*>(cc_light_ctor(lm)) : nullptr;
+                    void* const lm = ::operator new(0x178 + pux::cc::kVptrExtra);  // sizeof(CcLight)
+                    CcLight* const l = lm ? static_cast<CcLight*>(cc_light_ctor(lm)) : nullptr;
                     read_entity_name(s, field<CcName>(l, 0xf8));
                     if (cb) progress(cb, s, "Processing Blueprints, Light: %s", field<CcName>(l, 0xf8).GetName());
                     const int ref = (int)s.ReadInt();
@@ -491,7 +490,7 @@ CcLoadedScene* CcRoom::LoadScene(char* path, GtTextureGroup* group, int flags, C
                             s.OpenChunk();
                             char* t = read_string(s);
                             s.CloseChunk();
-                            field<GtTexture*>(&m, 8) = cc_texture_of(cc_load_texture(group, t));
+                            field<Ptr32<GtTexture>>(&m, 8) = cc_texture_of(cc_load_texture(group, t));
                             ::operator delete(t);
                             break;
                         }
@@ -590,13 +589,13 @@ CcLoadedScene* CcRoom::LoadScene(char* path, GtTextureGroup* group, int flags, C
                 } else if (id == 0x4300 && !(flags & 0x2800)) {
                     unsigned char* const lbuf = t.light;
                     cc_light_ctor(lbuf);
-                    read_entity_name(s, field<CcName>(lbuf, 0xf8));
-                    if (cb) progress(cb, s, "Processing Instance, Light: %s", field<CcName>(lbuf, 0xf8).GetName());
+                    read_entity_name(s, field<CcName>(reinterpret_cast<CcLight*>(lbuf), 0xf8));
+                    if (cb) progress(cb, s, "Processing Instance, Light: %s", field<CcName>(reinterpret_cast<CcLight*>(lbuf), 0xf8).GetName());
                     const int ref = (int)s.ReadInt();
                     CcRoom* r = scene->GetRoomByReference((int)s.ReadInt());
                     if (!r) r = this;
-                    char* const l = reinterpret_cast<char*>(cc_light_add_to_room(lbuf, r));
-                    if (void* q = ::operator new(0x18)) new (q) CcLoadedLight(scene, reinterpret_cast<CcLight*>(l), ref);
+                    CcLight* const l = reinterpret_cast<CcLight*>(cc_light_add_to_room(lbuf, r));
+                    if (void* q = ::operator new(0x18)) new (q) CcLoadedLight(scene, l, ref);
                     cc_light_dtor(lbuf);
                     add_parent_fix(ref, (int)s.ReadInt());
                     read_transform(s, reinterpret_cast<CcSrtNode*>(l));

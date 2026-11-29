@@ -29,8 +29,8 @@ inline void put_u(void* d, const void* s) {
 inline void movn(void* d, const void* s, unsigned n) {
     for (unsigned k = 0; k < n; ++k) put_u(static_cast<unsigned*>(d) + k, static_cast<const unsigned*>(s) + k);
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
-inline float f(void* p, unsigned off) { return field<float>(p, off); }
+template <class O>
+inline float f(O* p, unsigned off) { return field<float>(p, off); }
 inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 inline X ciacos(X v) {
 #ifdef CC_PORTABLE
@@ -55,7 +55,7 @@ enum : unsigned {
     kScreenClip = 0x950,  // the main screen clip; lens quads go straight to it
 };
 }
-inline CcScreenClip* screen_clip(CcCamera* c) { return field<CcScreenClip*>(c, cam::kScreenClip); }
+inline CcScreenClip* screen_clip(CcCamera* c) { return field<Ptr32<CcScreenClip>>(c, cam::kScreenClip); }
 // The clip's slot 3, IsPointVisible, its result byte as the original tests it.
 inline unsigned char point_visible(CcScreenClip* s, const CcCoord3d& p) {
     using Fn = unsigned char(__thiscall*)(CcScreenClip*, const CcCoord3d*);

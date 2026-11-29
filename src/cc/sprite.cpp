@@ -37,15 +37,15 @@ inline float fpu(const float& s) {
     return r;
 #endif
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
-inline float f(void* p, unsigned off) { return field<float>(p, off); }
+// camera_data points into the camera past its vtable pointer: offsets from it never move.
+inline float f(const void* p, unsigned off) { return raw_field<float>(p, off); }
 // A flag byte as the original tests it (a bool would be tested by its low bit).
 inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 
 char kSpriteTemplate[] = "SpriteTemplate";
 
 // The room's list of sprites (CcObjectContainer list 4).
-inline CcSprite*& first_sprite(CcRoom* r) { return field<CcSprite*>(r, 0x14); }
+inline Ptr32<CcSprite>& first_sprite(CcRoom* r) { return field<Ptr32<CcSprite>>(r, 0x14); }
 
 // The sprite fields every copy takes (the padding bytes are left).
 void copy_sprite_fields(CcSprite* d, const CcSprite* s) {
@@ -289,9 +289,9 @@ void CcSprite::PostSort(void* camera_data) {
         v.gt.g = fpu(rgba[1]);
         v.gt.b = fpu(rgba[2]);
     }
-    void* const dev = field<void*>(c, 0);
+    void* const dev = raw_field<Ptr32<void>>(c, 0);
     begin(dev, tmpl->material, 3, 3);
-    CcPolyProcess* const chain = field<CcPolyProcess*>(c, cd::kChain)->next;
+    CcPolyProcess* const chain = raw_field<Ptr32<CcPolyProcess>>(c, cd::kChain)->next;
     chain->ProcessPoly(V[0], V[1], V[2], 0);
     chain->ProcessPoly(V[0], V[2], V[3], 0);
     end(dev);

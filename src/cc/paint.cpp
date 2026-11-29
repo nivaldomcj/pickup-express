@@ -15,6 +15,7 @@
 #include "runtime.h"
 #include "srtnode.h"
 #include "x87mem.h"
+#include "light.h"
 
 extern "C" {
 int __cdecl printf(const char* fmt, ...);
@@ -28,8 +29,6 @@ namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
 
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
 }
@@ -45,7 +44,7 @@ inline int ftol(X v) {
 }
 
 inline CcObject* objects_of(CcRoom* r) { return ptr_as<CcObject>(r->list[1]); }
-inline CcLight* light_next(CcLight* l) { return field<CcLight*>(l, 0x108); }
+inline CcLight* light_next(CcLight* l) { return field<Ptr32<CcLight>>(l, 0x108); }
 inline CcName& light_name(CcLight* l) { return field<CcName>(l, 0xf8); }
 
 // The paints of the static objects' smooth (+0x50) polygons are deleted.

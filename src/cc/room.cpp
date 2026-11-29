@@ -13,6 +13,7 @@
 #include "probe.h"
 #include "runtime.h"
 #include "srtnode.h"
+#include "light.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
@@ -35,15 +36,13 @@ inline void mov32(void* d, const void* s) {
 inline void movn(void* d, const void* s, int n) {
     for (int i = 0; i < n; ++i) mov32(static_cast<unsigned*>(d) + i, static_cast<const unsigned*>(s) + i);
 }
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
 
 // The container's lists (at CcRoom + 4).
 enum { L_BSP = 0, L_OBJECTS = 1, L_BACKDROPS = 2, L_PORTALS = 3, L_SPRITES = 4, L_CUSTOM = 5, L_NULLS = 6 };
 inline CcObject* objects_of(CcRoom* r) { return ptr_as<CcObject>(r->list[L_OBJECTS]); }
 inline CcObject* portals_of(CcRoom* r) { return ptr_as<CcObject>(r->list[L_PORTALS]); }
 inline CcNull* nulls_of(CcRoom* r) { return ptr_as<CcNull>(r->list[L_NULLS]); }
-inline CcLight* light_next(CcLight* l) { return field<CcLight*>(l, 0x108); }
+inline CcLight* light_next(CcLight* l) { return field<Ptr32<CcLight>>(l, 0x108); }
 inline CcName& light_name(CcLight* l) { return field<CcName>(l, 0xf8); }
 
 inline void delete_tree(Ptr32<CcBspTree>& t) {
@@ -379,7 +378,7 @@ CcWorld::~CcWorld() {
     else prev_world->next_world = next_world;
     while (CcLight* l = load_volatile(lights)) pux::cc::vdelete(l);
     while (CcProjector* p = load_volatile(projectors)) {
-        if (field<void*>(p, 8)) cc_projector_dtor(p);
+        if (field<Ptr32<void>>(p, 8)) cc_projector_dtor(p);
         ::operator delete(p);
     }
     delete_tree(static_bsp);
@@ -437,7 +436,7 @@ CcMaterial* CcWorld::GetNextMaterial(CcMaterial* m) {  // 0x10011ac0
 }
 CcBlueprint* CcWorld::GetNextBlueprint(CcBlueprint* b) {  // 0x10011ae0
     CC_PROBE(CcWorldGetNextBlueprint);
-    return b ? field<CcBlueprint*>(b, 8) : raw(blueprints);
+    return b ? raw(field<Ptr32<CcBlueprint>>(b, 8)) : raw(blueprints);
 }
 // 0x10011b00: the world when the names match (CcName::Cmp), else the first
 // room whose name matches n's.

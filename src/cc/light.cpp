@@ -43,11 +43,8 @@ inline float fpu(const float& s) {
     return r;
 #endif
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 // A flag byte as the original tests it (a bool would be tested by its low bit).
-inline unsigned char byte_of(const void* p, unsigned off = 0) {
-    return *reinterpret_cast<const volatile unsigned char*>(static_cast<const char*>(p) + off);
-}
+inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 inline unsigned bits(const float& f) { return __builtin_bit_cast(unsigned, f); }
 
 char kLightMap[] = "LightMap";
@@ -401,7 +398,7 @@ void CcLight::PaintRoom(CcRoom* r, bool shadows_on) {
     if (intensity > 1.0f) intensity = 1.0f;
     inv_range = F(X(1.0f) / (X(outer) - inner));
     if (cone_outer < kPi) inv_cone = F(X(1.0f) / (X(cone_outer) - cone_inner));
-    for (CcObject* o = field<CcObject*>(r, 8); o; o = field<CcObject*>(o, 0x104)) PaintObject(o, shadows_on);
+    for (CcObject* o = field<Ptr32<CcObject>>(r, 8); o; o = field<Ptr32<CcObject>>(o, 0x104)) PaintObject(o, shadows_on);
 }
 
 namespace {
@@ -448,7 +445,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
     CcMesh* const mesh = o->mesh;
     const float* const w = o->world.m;
     for (int i = 0; i < mesh->nvertices; ++i) {
-        const float* v = field<float**>(mesh, 0x128)[i];
+        const float* v = field<Ptr32<Ptr32<float>>>(mesh, 0x128)[i];
         float* ov = ptr_as<float>(o->vertices[i]);
         ov[0] = F(((X(v[2]) * w[6] + X(w[0]) * v[0]) + X(v[1]) * w[3]) + o->world.t.x);
         ov[1] = F(((X(v[2]) * w[7] + X(v[1]) * w[4]) + X(v[0]) * w[1]) + o->world.t.y);
@@ -458,8 +455,8 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
     }
     const bool shadowing = byte_of(&shadows) && byte_of(&shadows_on);
     for (int pi = 0; pi < mesh->npolygons; ++pi) {
-        char* const mp = field<char**>(mesh, 0x124)[pi];
-        CcMaterial* const mat = field<CcMaterial*>(mp, 0x14);
+        CcPolygon* const mp = field<Ptr32<Ptr32<CcPolygon>>>(mesh, 0x124)[pi];
+        CcMaterial* const mat = field<Ptr32<CcMaterial>>(mp, 0x14);
         CcPolyVertex V[3];
         if (!mat->unknown_50) continue;
         float a[3], b[3], c[3], nrm[3];
@@ -481,10 +478,10 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 nrm[2] = F(k * nrm[2]);
             }
         }
-        if (CcPolyPaint* const old = field<CcPolyPaint*>(mp, 0x18)) {  // the corners' colours from the old paint
+        if (CcPolyPaint* const old = field<Ptr32<CcPolyPaint>>(mp, 0x18)) {  // the corners' colours from the old paint
             old->PaintPolyA(V[0], V[1], V[2]);
-            ::operator delete(field<CcPolyPaint*>(mp, 0x18));
-            field<CcPolyPaint*>(mp, 0x18) = nullptr;
+            ::operator delete(field<Ptr32<CcPolyPaint>>(mp, 0x18));
+            field<Ptr32<CcPolyPaint>>(mp, 0x18) = nullptr;
         } else {  // else the material's
             V[2].gt.a = fpu(mat->colors[0]);
             V[1].gt.a = fpu(mat->colors[0]);
@@ -537,7 +534,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 for (int k = 0; k < 3; ++k)
                     if (C[k] < 0.0f) C[k] = 0.0f;
             }
-            field<CcPolyPaint*>(mp, 0x18) = new CcPolyPaintFlat(*reinterpret_cast<CcColorFlt*>(&V[0].gt.r));
+            field<Ptr32<CcPolyPaint>>(mp, 0x18) = new CcPolyPaintFlat(*reinterpret_cast<CcColorFlt*>(&V[0].gt.r));
             continue;
         }
         // Gouraud: the three corners, each with its own accumulator.
@@ -551,7 +548,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 for (int k = 0; k < 3; ++k) {
                     float* q = vn[k];
                     q[0] = q[1] = q[2] = 0;
-                    const float* const src = field<float*>(field<float**>(mesh, 0x128)[field<int>(mp, 8 + 4 * k)], 0x10);
+                    const float* const src = field<Ptr32<float>>(field<Ptr32<Ptr32<float>>>(mesh, 0x128)[field<int>(mp, 8 + 4 * k)], 0x10);
                     N[k] = q;
                     if (!src) continue;
                     movn(q, src, 3);
@@ -622,7 +619,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                     if (C[k] < 0.0f) C[k] = 0.0f;
             }
         }
-        field<CcPolyPaint*>(mp, 0x18) = new CcPolyPaintTriF(*reinterpret_cast<CcColorFltA*>(&V[0].gt.r),
+        field<Ptr32<CcPolyPaint>>(mp, 0x18) = new CcPolyPaintTriF(*reinterpret_cast<CcColorFltA*>(&V[0].gt.r),
                                                             *reinterpret_cast<CcColorFltA*>(&V[1].gt.r),
                                                             *reinterpret_cast<CcColorFltA*>(&V[2].gt.r));
     }

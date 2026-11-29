@@ -148,21 +148,83 @@ inline T* load_volatile(const Ptr32<T>& field) {
 }
 
 // A field at one of the original's byte offsets in an object of class O: on
-// 64-bit, past the vtable pointer of a class that has one, kVptrExtra later.
-// (CcCustomObject's second vtable pointer is not handled here.)
+// 64-bit, past the vtable pointer of a class that has one, kVptrExtra later,
+// and past a second vtable pointer (SecondVptr: CcCustomObject's at 0xf8)
+// kVptrExtra more. On 64-bit an untyped object (void, char) is a compile
+// error: the offset's meaning depends on the class, so the call must say it.
+template <class O>
+struct SecondVptr {
+    static constexpr unsigned at = 0;
+};
 template <class O>
 constexpr unsigned vshift(unsigned off) {
-    return (__is_polymorphic(O) && off >= 4) ? kVptrExtra : 0;
+    if constexpr (kVptrExtra == 0) {
+        (void)off;
+        return 0;
+    } else {
+        using B = __remove_cv(O);
+        static_assert(!(__is_void(B) || __is_same(B, char) || __is_same(B, unsigned char)),
+                      "a raw offset into an untyped object: give the object's class");
+        unsigned s = (__is_polymorphic(B) && off >= 4) ? kVptrExtra : 0;
+        if (SecondVptr<B>::at && off >= SecondVptr<B>::at + 4) s += kVptrExtra;
+        return s;
+    }
 }
 template <class T, class O>
 inline T& at_off(O* o, unsigned off) {
-    return *reinterpret_cast<T*>(reinterpret_cast<char*>(o) + off + vshift<O>(off));
+    return *reinterpret_cast<T*>(reinterpret_cast<char*>(const_cast<__remove_cv(O)*>(o)) + off + vshift<O>(off));
+}
+// The accessors the sources use: field<T>(object, offset), at(object, offset).
+template <class T, class O>
+inline T& field(O* o, unsigned off) {
+    return at_off<T>(o, off);
+}
+template <class O>
+inline char* at(O* o, unsigned off) {
+    return reinterpret_cast<char*>(const_cast<__remove_cv(O)*>(o)) + off + vshift<O>(off);
+}
+#if __SIZEOF_POINTER__ != 4
+template <class T, class O>
+inline T& field(const Ptr32<O>& o, unsigned off) {
+    return at_off<T>(static_cast<O*>(o), off);
+}
+template <class O>
+inline char* at(const Ptr32<O>& o, unsigned off) {
+    return at(static_cast<O*>(o), off);
+}
+#endif
+// A flag byte at one of the original's offsets, read as the original tests it
+// (volatile: a bool would be tested by its low bit only).
+template <class O>
+inline unsigned char byte_of(O* o, unsigned off) {
+    return *reinterpret_cast<const volatile unsigned char*>(at(o, off));
+}
+#if __SIZEOF_POINTER__ != 4
+template <class O>
+inline unsigned char byte_of(const Ptr32<O>& o, unsigned off) {
+    return byte_of(static_cast<O*>(o), off);
+}
+#endif
+
+// A field at a byte offset that never moves: raw storage, and classes without a
+// vtable reached through an untyped pointer (the caller vouches for it).
+template <class T>
+inline T& raw_field(void* p, unsigned off) {
+    return *reinterpret_cast<T*>(static_cast<char*>(p) + off);
+}
+template <class T>
+inline T& raw_field(const void* p, unsigned off) {
+    return *reinterpret_cast<T*>(const_cast<char*>(static_cast<const char*>(p)) + off);
 }
 
 }  // namespace pux::cc
 
 using pux::cc::Ptr32;
+using pux::cc::at;
 using pux::cc::at_off;
+using pux::cc::field;
+using pux::cc::raw_field;
+using pux::cc::byte_of;
 using pux::cc::load_volatile;
 using pux::cc::ptr_as;
 using pux::cc::store_volatile;

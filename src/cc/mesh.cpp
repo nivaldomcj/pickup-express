@@ -10,6 +10,7 @@
 #include "ph.h"
 #include "probe.h"
 #include "runtime.h"
+#include "room.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
@@ -38,7 +39,6 @@ inline void movn(void* d, const void* s, int n) {
 inline void mov8(void* d, const void* s) {
     *static_cast<volatile unsigned char*>(d) = *static_cast<const volatile unsigned char*>(s);
 }
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
 inline const char* at(const void* p, unsigned off) { return static_cast<const char*>(p) + off; }
 
 // The mesh fields after the node and the CcLoadableEntity (+0x104 on), with
@@ -149,7 +149,7 @@ CcMaterial::~CcMaterial() {
     CC_PROBE(MaterialDtor);
     if (next) next->prev = prev;
     if (!prev) {
-        if (world) *reinterpret_cast<CcMaterial**>(at(world, 0x60)) = next;
+        if (world) field<Ptr32<CcMaterial>>(world, 0x60) = next;
     } else {
         prev->next = next;
     }
@@ -197,7 +197,7 @@ void CcMaterial::DeleteMembers() {  // 0x1000cfe0: out of the world's list, the 
     CC_PROBE(MaterialDeleteMembers);
     if (next) next->prev = prev;
     if (prev) prev->next = next;
-    else if (world) *reinterpret_cast<CcMaterial**>(at(world, 0x60)) = next;
+    else if (world) field<Ptr32<CcMaterial>>(world, 0x60) = next;
     name().~CcName();
 }
 // 0x1000d020: a new material gets this one's fields (its world and links
@@ -229,7 +229,7 @@ void CcMaterial::AttachToWorld(CcWorld* w) {  // 0x1000d200
     CC_PROBE(MaterialAttachToWorld);
     if (!w || world) return;
     world = w;
-    CcMaterial*& head = *reinterpret_cast<CcMaterial**>(at(w, 0x60));
+    Ptr32<CcMaterial>& head = field<Ptr32<CcMaterial>>(w, 0x60);
     next = head;
     if (next) next->prev = this;
     *reinterpret_cast<CcMaterial**>(at(world, 0x60)) = this;

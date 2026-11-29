@@ -10,6 +10,9 @@
 #include "probe.h"
 #include "runtime.h"
 #include "x87mem.h"
+#include "camera.h"
+#include "light.h"
+#include "renderlist.h"
 
 extern "C" {
 // Ours (the destructors put them back as the original does).
@@ -46,15 +49,14 @@ inline float fpu(const float& s) {
     return r;
 #endif
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 
 inline float w_of(const CcPolyVertexClipD& v) { return __builtin_bit_cast(float, v.extra); }
 inline void set_w(CcPolyVertexClipD& v, float w) { __builtin_memcpy(&v.extra, &w, 4); }
 
 // The camera's fields (step 4.5.7).
 inline bool mirrored(CcCamera* c) { return field<unsigned char>(c, 0x91c) != 0; }
-inline CcPolyProcess* chain(CcCamera* c) { return field<CcPolyProcess*>(c, 0x954); }
-inline void* device(CcCamera* c) { return field<void*>(c, 0xf8); }
+inline CcPolyProcess* chain(CcCamera* c) { return field<Ptr32<CcPolyProcess>>(c, 0x954); }
+inline void* device(CcCamera* c) { return field<Ptr32<void>>(c, 0xf8); }
 // The device's slot 16 Begin(material, zmode, primitive) and 17 End()
 // (docs/renderer-plugin.md).
 inline void begin(void* dev, void* material, int a, int b) {
@@ -79,7 +81,7 @@ inline void oow(CcObjVertex* v, CcCamera* c) {
 // (+0x14), position (+0x1c), axes u (+0x28), v (+0x34), w (+0x40, also the
 // direction), the list of polygons (+0x4c), the intensity (+0xc4).
 inline const float* pf(CcProjector* p, unsigned off) { return &field<float>(p, off); }
-inline CcProjectorPoly*& polys(CcProjector* p) { return field<CcProjectorPoly*>(p, 0x4c); }
+inline Ptr32<CcProjectorPoly>& polys(CcProjector* p) { return field<Ptr32<CcProjectorPoly>>(p, 0x4c); }
 
 // u, v, w of a corner in projector space.
 void projector_uvw(CcProjector* p, const CcPolyVertex& v, float* out) {
@@ -213,7 +215,7 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
         Link* next;
         CcProjector* projector;
     };
-    if (Link* l = field<Link*>(obj, 0x128)) {
+    if (Link* l = field<Ptr32<Link>>(obj, 0x128)) {
         const X e1x = X(vb.x) - va.x, e1y = X(vb.y) - va.y, e1z = X(vb.z) - va.z;
         const float e2x = F(X(vc.x) - va.x), e2y = F(X(vc.y) - va.y);
         const X e2z = X(vc.z) - va.z;
@@ -261,7 +263,7 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
         for (int k = 0; k < 3; ++k) put(q->p[k].x, v[k]->x), put(q->p[k].y, v[k]->y), put(q->p[k].z, v[k]->z);
         copy_words(q->uvw, l->uvw, 0, sizeof q->uvw);
         copy_words(q->rgbi, l->rgbi, 0, sizeof q->rgbi);
-        q->AddToRenderList(field<CcRenderList*>(c, 0x920));
+        q->AddToRenderList(field<Ptr32<CcRenderList>>(c, 0x920));
     }
 
     if (mat->unknown_08) {
@@ -452,8 +454,8 @@ CcTexLayerPoly& CcTexLayerPoly::operator=(const CcTexLayerPoly& b) {
 CcTexLayerPoly::~CcTexLayerPoly() {}
 // 0x10003620
 void CcTexLayerPoly::AddToRenderList(CcRenderList* l) {
-    next = field<CcProjectorPoly*>(l, 0x20);
-    field<CcTexLayerPoly*>(l, 0x20) = this;
+    next = field<Ptr32<CcProjectorPoly>>(l, 0x20);
+    field<Ptr32<CcTexLayerPoly>>(l, 0x20) = this;
 }
 // 0x10003630
 void CcTexLayerPoly::Render(CcCamera* c) {

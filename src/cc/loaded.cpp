@@ -13,6 +13,8 @@
 #include "srtnode.h"
 #include "room.h"
 #include "sprite.h"
+#include "mesh.h"
+#include "light.h"
 
 extern "C" {
 char* __cdecl _strdup(const char* s);
@@ -31,11 +33,6 @@ extern const void* const cc_sprite_vftable[] __asm__("??_7CcSprite@@6B@");
 
 namespace {
 
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
-template <class T>
-inline T& field(void* p, unsigned off) {
-    return *reinterpret_cast<T*>(at(p, off));
-}
 template <class T>
 inline void keep_store(Ptr32<T>& f, T* v) {  // kept even when the object is freed right after
     store_volatile(f, v);
@@ -214,11 +211,11 @@ CC_RECORD_ASSIGN(CcLoadedBlueprint, LoadedBlueprintAssign)
 CcLoadedScene::CcLoadedScene(CcWorld* w, char* n) {
     CC_PROBE(LoadedSceneCtor);
     world = w;
-    CcLoadedScene*& list = field<CcLoadedScene*>(w, 0x78);
+    Ptr32<CcLoadedScene>& list = field<Ptr32<CcLoadedScene>>(w, 0x78);
     next = list;
     if (next) next->prev = this;
     prev = nullptr;
-    field<CcLoadedScene*>(world, 0x78) = this;
+    field<Ptr32<CcLoadedScene>>(world, 0x78) = this;
     name = _strdup(n);
     objects = meshes = materials = rooms = nulls = lights = blueprints = nullptr;
 }
@@ -227,7 +224,7 @@ CcLoadedScene::CcLoadedScene(CcWorld* w, char* n) {
 CcLoadedScene::~CcLoadedScene() {
     CC_PROBE(LoadedSceneDtor);
     if (next) next->prev = prev;
-    if (!prev) field<CcLoadedScene*>(world, 0x78) = next;
+    if (!prev) field<Ptr32<CcLoadedScene>>(world, 0x78) = next;
     else prev->next = next;
     if (name) free(name);
     Ptr32<CcLoadedEntity>* const lists[7] = {&objects, &meshes, &lights, &nulls, &materials, &rooms, &blueprints};
@@ -268,12 +265,12 @@ void CcLoadedScene::OptimizeMaterials() {
             CcMaterial* c = owner_of<CcMaterial>(e, 0x10);
             if (cc_material_eq(a, b)) {
                 for (CcMesh* m = owner_of<CcMesh>(meshes, 0x100); m;) {
-                    for (void** p = field<void**>(m, 0x11c); p; p = static_cast<void**>(*p))
+                    for (Ptr32<void>* p = field<Ptr32<Ptr32<void>>>(m, 0x11c); p; p = ptr_as<Ptr32<void>>(*p))
                         if (p[5] == b) p[5] = a;
                     m = owner_of<CcMesh>(field<CcLoadableEntity>(m, 0x100).entity->next, 0x100);
                 }
                 for (CcLight* l = owner_of<CcLight>(lights, 0x100); l;) {
-                    if (field<CcMaterial*>(l, 0x130) == b) field<CcMaterial*>(l, 0x130) = a;
+                    if (field<Ptr32<CcMaterial>>(l, 0x130) == b) field<Ptr32<CcMaterial>>(l, 0x130) = a;
                     l = owner_of<CcLight>(field<CcLoadableEntity>(l, 0x100).entity->next, 0x100);
                 }
                 if (b) {
@@ -369,11 +366,11 @@ CcLoadedEntity* CcLoadedScene::GetEntityByReference(CcLoadedEntity* e, int r) { 
 
 // 0x1001e7c0, 0x1001e810, 0x1001e860: at the head of the world's list (world + 0x5c).
 static void blueprint_link(CcBlueprint* b) {
-    CcBlueprint*& list = field<CcBlueprint*>(b->world, 0x5c);
+    Ptr32<CcBlueprint>& list = field<Ptr32<CcBlueprint>>(b->world, 0x5c);
     b->next = list;
     if (b->next) b->next->prev = b;
     b->prev = nullptr;
-    field<CcBlueprint*>(b->world, 0x5c) = b;
+    field<Ptr32<CcBlueprint>>(b->world, 0x5c) = b;
 }
 CcBlueprint::CcBlueprint(CcMesh* m, CcWorld* w) : world(w), mesh(m), null(nullptr), light(nullptr) {
     CC_PROBE(BlueprintCtorMesh);
@@ -409,7 +406,7 @@ __attribute__((noinline)) void CcBlueprint::UnLink() {  // 0x1001e910
     CC_PROBE(BlueprintUnLink);
     if (next) next->prev = prev;
     if (prev) prev->next = next;
-    else field<CcBlueprint*>(world, 0x5c) = next;
+    else field<Ptr32<CcBlueprint>>(world, 0x5c) = next;
 }
 void CcBlueprint::Delete() {  // 0x1001e940
     CC_PROBE(BlueprintDelete);
@@ -419,7 +416,7 @@ void CcBlueprint::Delete() {  // 0x1001e940
 }
 CcBlueprint* CcBlueprint::GetFirst() {  // 0x1001e970
     CC_PROBE(BlueprintGetFirst);
-    return field<CcBlueprint*>(world, 0x5c);
+    return field<Ptr32<CcBlueprint>>(world, 0x5c);
 }
 CcBlueprint* CcBlueprint::GetNext() {  // 0x10041a30
     CC_PROBE(BlueprintGetNext);
@@ -449,7 +446,7 @@ CcNamedSrtNode* CcBlueprint::GetNode() {  // 0x1001e9b0
 }
 CcName* CcBlueprint::GetName() {  // 0x1001e9d0: the node's name
     CC_PROBE(BlueprintGetName);
-    void* n = mesh ? static_cast<void*>(mesh) : null ? static_cast<void*>(null) : static_cast<void*>(light);
+    CcNamedSrtNode* n = mesh ? ptr_as<CcNamedSrtNode>(mesh) : null ? ptr_as<CcNamedSrtNode>(null) : ptr_as<CcNamedSrtNode>(light);
     return n ? reinterpret_cast<CcName*>(at(n, 0xf8)) : nullptr;
 }
 // 0x1001e9f0. A mesh's instance is a new object: a temporary CcObject on the

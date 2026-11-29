@@ -35,7 +35,6 @@ inline float fpu(const float& s) {
     return r;
 #endif
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 
 using namespace pux::cc::matbuild;
 
@@ -49,7 +48,7 @@ void to_local(float* out, X dx, X dy, X dz, const CcSRT& s) {
     out[1] = F(((dz * m[5] + dy * m[4]) + dx * m[3]) * s.inv_scale2);
     out[2] = F(((dz * m[8] + dy * m[7]) + dx * m[6]) * s.inv_scale2);
 }
-inline const CcSRT& world_of(void* node) { return field<CcSRT>(node, 0x58); }
+inline const CcSRT& world_of(void* node) { return field<CcSRT>(static_cast<CcSrtNode*>(node), 0x58); }
 
 // A collided polygon's texture layer (0x48), at the head of p's list, with
 // the projector's colour and material; on *refs too when refs is set.
@@ -84,7 +83,7 @@ bool outside(const float* t) {
 
 CcProjector::CcProjector() {  // 0x10003850
     CC_PROBE(ProjectorCtor);
-    field<int>(axis_raw, 0xc) = 0;  // CcAxisRot's constructor
+    raw_field<int>(axis_raw, 0xc) = 0;  // CcAxisRot's constructor
     ResetMembers();
 }
 // 0x100038d0, DetachFromRoom's code: the projector keeps room = material = 0
@@ -321,8 +320,8 @@ void CcProjector::PaintObject(CcObject* o, CcTexLayerReference** refs) {
     }
     for (int i = 0; i < mesh->npolygons; ++i) {
         CcObjPolygon* const p = o->polygons[i];
-        char* const mp = field<char*>(p, 0x10);
-        float** const verts = field<float**>(mesh, 0x128);
+        CcPolygon* const mp = field<Ptr32<CcPolygon>>(p, 0x10);
+        Ptr32<float>* const verts = field<Ptr32<Ptr32<float>>>(mesh, 0x128);
         const float* A = verts[field<int>(mp, 8)];
         const float* B = verts[field<int>(mp, 0xc)];
         const float* C = verts[field<int>(mp, 0x10)];

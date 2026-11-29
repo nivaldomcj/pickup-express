@@ -167,4 +167,10 @@ static_assert(sizeof(CcObject) == 0x16c + pux::cc::kVptrExtra);
 static_assert(__builtin_offsetof(CcObject, entity) == 0x100 + pux::cc::kVptrExtra && __builtin_offsetof(CcObject, room_next) == 0x104 + pux::cc::kVptrExtra &&
               __builtin_offsetof(CcObject, object_id) == 0x168 + pux::cc::kVptrExtra);
 
+// CcCustomObject's second vtable pointer (CcSortObject's, at the original 0xf8).
+template <>
+struct pux::cc::SecondVptr<CcCustomObject> {
+    static constexpr unsigned at = 0xf8;
+};
+
 CC_LAYOUT_END

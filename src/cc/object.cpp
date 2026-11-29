@@ -12,6 +12,8 @@
 #include "ph.h"
 #include "probe.h"
 #include "runtime.h"
+#include "objpoly.h"
+#include "room.h"
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
@@ -34,17 +36,15 @@ inline void movn(void* d, const void* s, int n) {
 inline void mov8(void* d, const void* s) {
     *static_cast<volatile unsigned char*>(d) = *static_cast<const volatile unsigned char*>(s);
 }
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
 inline const char* at(const void* p, unsigned off) { return static_cast<const char*>(p) + off; }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
 
 // The room's lists.
-inline CcObject*& bsp_head(CcRoom* r) { return field<CcObject*>(r, 4); }
-inline CcCustomObject*& custom_head(CcRoom* r) { return field<CcCustomObject*>(r, 0x18); }
-inline CcWorld* world_of(CcRoom* r) { return field<CcWorld*>(r, 0x2c); }
+inline Ptr32<CcObject>& bsp_head(CcRoom* r) { return field<Ptr32<CcObject>>(r, 4); }
+inline Ptr32<CcCustomObject>& custom_head(CcRoom* r) { return field<Ptr32<CcCustomObject>>(r, 0x18); }
+inline CcWorld* world_of(CcRoom* r) { return field<Ptr32<CcWorld>>(r, 0x2c); }
 // The list for the mesh's type: portals, backdrops or plain objects.
-inline CcObject*& type_head(CcRoom* r, const CcMesh* m) {
-    return field<CcObject*>(r, m->portal ? 0x10 : m->backdrop ? 0xc : 8);
+inline Ptr32<CcObject>& type_head(CcRoom* r, const CcMesh* m) {
+    return field<Ptr32<CcObject>>(r, m->portal ? 0x10 : m->backdrop ? 0xc : 8);
 }
 
 // CcObjPolygon (0x1c): vftable, +4, +8, owner (+0xc), mesh polygon (+0x10),
@@ -53,7 +53,7 @@ inline CcObject*& type_head(CcRoom* r, const CcMesh* m) {
 struct PolyLink {  // a CcObjPolygon's texture layers (CcTexLayerPoly, render path)
     Ptr32<PolyLink> next;  // +0x00
     Ptr32<PolyLink> prev;  // +0x04
-    Ptr32<char> owner;     // +0x08  the CcObjPolygon whose list holds it, or 0
+    Ptr32<CcObjPolygon> owner;  // +0x08  the CcObjPolygon whose list holds it, or 0
     int refs;        // +0x0c  deleted at 0 or less
 };
 
@@ -196,7 +196,7 @@ void CcObject::ResetMembers() {
     pos.x = pos.y = pos.z = 0;
     rot.Reset();
     scale = 1.0f;
-    field<int>(axis_raw, 0) = field<int>(axis_raw, 4) = field<int>(axis_raw, 8) = 0;
+    raw_field<int>(axis_raw, 0) = raw_field<int>(axis_raw, 4) = raw_field<int>(axis_raw, 8) = 0;
     vampire = 0;
     lights = global_lights = nullptr;
     projectors = nullptr;
@@ -210,8 +210,8 @@ void CcObject::DetachFromMesh() {
     if (vertices) {
         if (mesh)
             for (int i = 0; i < mesh->nvertices; ++i)
-                if (char* v = ptr_as<char>(vertices[i])) {
-                    ::operator delete(field<void*>(v, 0x18));
+                if (CcObjVertex* v = vertices[i]) {
+                    ::operator delete(field<Ptr32<void>>(v, 0x18));
                     ::operator delete(v);
                 }
         ::operator delete(vertices);
@@ -220,14 +220,14 @@ void CcObject::DetachFromMesh() {
     if (polygons) {
         if (mesh)
             for (int i = 0; i < mesh->npolygons; ++i)
-                if (char* p = ptr_as<char>(polygons[i])) {
-                    field<const void*>(p, 0) = cc_objpolygon_vftable;  // ~CcObjPolygon inlined
-                    ::operator delete(field<void*>(p, 0x14));
-                    for (PolyLink* q = field<PolyLink*>(p, 0x18); q;) {
+                if (CcObjPolygon* p = polygons[i]) {
+                    set_vptr(p, cc_objpolygon_vftable);  // ~CcObjPolygon inlined
+                    ::operator delete(field<Ptr32<void>>(p, 0x14));
+                    for (PolyLink* q = field<Ptr32<PolyLink>>(p, 0x18); q;) {
                         PolyLink* const n = q->next;
                         if (q->owner) {
                             if (n) n->prev = q->prev;
-                            if (!q->prev) field<PolyLink*>(q->owner, 0x18) = q->next;
+                            if (!q->prev) field<Ptr32<PolyLink>>(q->owner, 0x18) = q->next;
                             else q->prev->next = q->next;
                             q->owner = nullptr;
                         }
@@ -313,7 +313,7 @@ void CcObject::Link(CcRoom* r) {
     CC_PROBE(ObjectLink);
     room = r;
     room_prev = nullptr;
-    CcObject*& head = type_head(r, mesh);
+    Ptr32<CcObject>& head = type_head(r, mesh);
     room_next = head;
     head = this;
     if (room_next) room_next->room_prev = this;
@@ -359,37 +359,37 @@ int CcObject::SetMesh(CcMesh* m) {
     vampire = m->vampire;
     vertices = static_cast<Ptr32<CcObjVertex>*>(::operator new((unsigned)m->nvertices << 2));
     for (int i = 0; i < m->nvertices; ++i) {
-        char* v = static_cast<char*>(::operator new(0x1c));
+        CcObjVertex* v = static_cast<CcObjVertex*>(::operator new(0x1c));
         if (v) {
             field<int>(v, 0x10) = i;
             field<unsigned char>(v, 0x14) = 0;
-            field<void*>(v, 0x18) = nullptr;
+            field<Ptr32<void>>(v, 0x18) = nullptr;
         }
         vertices[i] = reinterpret_cast<CcObjVertex*>(v);
     }
     polygons = static_cast<Ptr32<CcObjPolygon>*>(::operator new((unsigned)m->npolygons << 2));
     for (int i = 0; i < m->npolygons; ++i) {
-        char* p = static_cast<char*>(::operator new(0x1c));
+        CcObjPolygon* p = static_cast<CcObjPolygon*>(::operator new(0x1c + pux::cc::kVptrExtra));  // sizeof(CcObjPolygon)
         if (p) {
             CcPolygon* const src = mesh_polygon(m, i);
-            field<const void*>(p, 0) = cc_objpolygon_vftable;
-            field<void*>(p, 0xc) = nullptr;
-            field<CcPolygon*>(p, 0x10) = src;
-            field<void*>(p, 0x14) = nullptr;
-            field<void*>(p, 0x18) = nullptr;
+            set_vptr(p, cc_objpolygon_vftable);
+            field<Ptr32<void>>(p, 0xc) = nullptr;
+            field<Ptr32<CcPolygon>>(p, 0x10) = src;
+            field<Ptr32<void>>(p, 0x14) = nullptr;
+            field<Ptr32<void>>(p, 0x18) = nullptr;
         }
-        polygons[i] = reinterpret_cast<CcObjPolygon*>(p);
-        char* const op = ptr_as<char>(polygons[i]);
-        CcPolygon* const mp = field<CcPolygon*>(op, 0x10);
+        polygons[i] = p;
+        CcObjPolygon* const op = polygons[i];
+        CcPolygon* const mp = field<Ptr32<CcPolygon>>(op, 0x10);
         CcMaterial* const mat = mp->material;
         if (mat && mat->unknown_50) {
             if (!mat->flag) {
-                field<void*>(op, 0x14) = ::operator new(0xc);
+                field<Ptr32<void>>(op, 0x14) = ::operator new(0xc);
             } else {
                 const int idx[3] = {mp->a, mp->b, mp->c};
                 for (int k = 0; k < 3; ++k) {
-                    char* const v = ptr_as<char>(vertices[idx[k]]);
-                    if (!field<void*>(v, 0x18)) field<void*>(ptr_as<char>(vertices[idx[k]]), 0x18) = ::operator new(0xc);
+                    CcObjVertex* const v = vertices[idx[k]];
+                    if (!field<Ptr32<void>>(v, 0x18)) field<Ptr32<void>>(raw(vertices[idx[k]]), 0x18) = ::operator new(0xc);
                 }
             }
         }
@@ -413,7 +413,7 @@ void CcObject::AttachToRoom(CcRoom* r) {
     if (inst_next) inst_next->inst_prev = this;
     inst_prev = nullptr;
     mesh->objects = this;
-    for (int i = 0; i < mesh->npolygons; ++i) field<CcObject*>(polygons[i], 0xc) = this;
+    for (int i = 0; i < mesh->npolygons; ++i) field<Ptr32<CcObject>>(polygons[i], 0xc) = this;
 }
 void CcObject::AttachToWorld(CcWorld* w) {
     CC_PROBE(ObjectAttachToWorld);
@@ -524,7 +524,7 @@ void CcObject::CreateDynamicBsp(bool recurse) {
         CcBspPolyList* l = new CcBspPolyList;
         for (int i = 0; i < mesh->npolygons; ++i) {
             CcObjPolygon* const op = polygons[i];
-            CcPolygon* const mp = field<CcPolygon*>(op, 0x10);
+            CcPolygon* const mp = field<Ptr32<CcPolygon>>(op, 0x10);
             CcCoord3d a, b, c;
             movn(&a, mesh_vertex(mesh, mp->a), 3);
             movn(&b, mesh_vertex(mesh, mp->b), 3);
@@ -567,7 +567,7 @@ void CcObject::AddToBspList(CcBspPolyList* l) {
     GetWorldRelation();
     for (int i = 0; i < m->npolygons; ++i) {
         CcObjPolygon* const op = polygons[i];
-        CcPolygon* const mp = field<CcPolygon*>(op, 0x10);
+        CcPolygon* const mp = field<Ptr32<CcPolygon>>(op, 0x10);
         float va[3], vb[3], vc[3];
         movn(va, mesh_vertex(m, mp->a), 3);
         movn(vb, mesh_vertex(m, mp->b), 3);

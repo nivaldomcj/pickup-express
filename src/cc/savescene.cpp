@@ -18,6 +18,8 @@
 #include "probe.h"
 #include "runtime.h"
 #include "srtnode.h"
+#include "objpoly.h"
+#include "light.h"
 
 class GtTexture;
 
@@ -33,8 +35,6 @@ using X = pux::cc::Real;
 using pux::cc::F;
 using Out = CcChunkWriteStream;
 
-inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
 inline unsigned ref(const void* p) { return ptr_bits(p); }  // the address as the reference (an arena offset on 64-bit)
 
 // A string chunk (f020): the length with the terminator (0 for none), then
@@ -105,8 +105,8 @@ void write_node(Out& o, CcBspNode* n) {
         write_vec(o, 0xf040, &p->v0.x);
         write_vec(o, 0xf040, &p->e1.x);
         write_vec(o, 0xf040, &p->e2.x);
-        char* const op = ptr_as<char>(p->objpoly);
-        o.WriteInt((unsigned)field<CcPolygon*>(op, 0x10)->index);
+        CcObjPolygon* const op = ptr_as<CcObjPolygon>(p->objpoly);
+        o.WriteInt((unsigned)field<Ptr32<CcPolygon>>(op, 0x10)->index);
         o.WriteInt(field<unsigned>(op, 0xc));
         o.CloseHeader();
     }
@@ -219,7 +219,7 @@ void write_null(Out& o, CcNull* n) {
     o.CloseHeader();
 }
 // 0x10021970: a light (0x4300), blueprint or instance.
-void write_light(Out& o, char* l) {
+void write_light(Out& o, CcLight* l) {
     CcSrtNode* const n = reinterpret_cast<CcSrtNode*>(l);
     o.OpenHeader(0x4300);
     write_name(o, field<CcName>(l, 0xf8));
@@ -233,11 +233,11 @@ void write_light(Out& o, char* l) {
     write_vec(o, 0xf030, &field<float>(l, 0x134));
     o.WriteFloat(field<float>(l, 0x144));
     o.WriteFloat(field<float>(l, 0x148));
-    if (char* lm = field<char*>(l, 0x130)) write_string(o, cc_texture_name(field<GtTexture*>(lm, 8)));
+    if (CcMaterial* lm = field<Ptr32<CcMaterial>>(l, 0x130)) write_string(o, cc_texture_name(field<Ptr32<GtTexture>>(lm, 8)));
     o.CloseHeader();
     o.OpenHeader(0x4320);
     for (unsigned off = 0x154; off <= 0x160; off += 4) o.WriteFloat(field<float>(l, off));
-    if (CcLensFlare* f = field<CcLensFlare*>(l, 0x150)) {
+    if (CcLensFlare* f = field<Ptr32<CcLensFlare>>(l, 0x150)) {
         write_string(o, cc_texture_name(cc_flare_star(f)));
         write_string(o, cc_texture_name(cc_flare_flare(f)));
     }
@@ -282,7 +282,7 @@ void write_instances(Out& o, CcRoom* r) {
     for (int k = 1; k <= 3; ++k)
         for (CcObject* ob = ptr_as<CcObject>(r->list[k]); ob; ob = ob->room_next) write_object(o, ob);
     for (CcNull* n = ptr_as<CcNull>(r->list[6]); n; n = n->room_next) write_null(o, n);
-    for (char* l = ptr_as<char>(r->lights); l; l = field<char*>(l, 0x108)) write_light(o, l);
+    for (CcLight* l = ptr_as<CcLight>(r->lights); l; l = field<Ptr32<CcLight>>(l, 0x108)) write_light(o, l);
 }
 // A room chunk (0x1100): its name, reference and trees.
 void write_room(Out& o, CcRoom* r) {
@@ -318,7 +318,7 @@ int CcRoom::SaveScene(char* path, int) {
         o.OpenHeader(0x2100);
         write_name(o, m->name());
         o.WriteInt(ref(m));
-        if (GtTexture* t = field<GtTexture*>(m, 8)) {
+        if (GtTexture* t = field<Ptr32<GtTexture>>(m, 8)) {
             o.OpenHeader(0x2110);
             write_string(o, cc_texture_name(t));
             o.CloseHeader();
@@ -360,7 +360,7 @@ int CcRoom::SaveScene(char* path, int) {
             else continue;
         }
         if (CcNull* n = b->GetNull()) write_null(o, n);
-        if (CcLight* l = b->GetLight()) write_light(o, reinterpret_cast<char*>(l));
+        if (CcLight* l = b->GetLight()) write_light(o, l);
     }
     o.CloseHeader();
     o.OpenHeader(0x4000);

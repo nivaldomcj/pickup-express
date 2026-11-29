@@ -13,6 +13,7 @@
 #include "room.h"
 #include "sprite.h"
 #include "x87mem.h"
+#include "gttexture.h"
 
 namespace {
 using X = pux::cc::Real;
@@ -28,9 +29,7 @@ inline void put_b(void* d, const void* s) {
 inline void movn(void* d, const void* s, unsigned n) {
     for (unsigned k = 0; k < n; ++k) put_u(static_cast<unsigned*>(d) + k, static_cast<const unsigned*>(s) + k);
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
 inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
-inline unsigned char byte_of(const void* p, unsigned off) { return byte_of(static_cast<const char*>(p) + off); }
 inline X tan_of(X v) {  // fptan, the 1 popped
 #ifdef CC_PORTABLE
     return X(pux::cc::x87::tan_portable(v));
@@ -486,15 +485,15 @@ void CcCamera::RenderLayerPolys(CcRenderList& l) {
 void CcCamera::DrawBatches(CcRenderList& l, int z, int mode) {
     CcCamera* const c = this;
     void* const d = c->device;
-    for (void* tex = l.textures; tex; tex = field<void*>(tex, 0x7c))
-        for (void* m = field<void*>(tex, 0x78); m; m = field<void*>(m, 0x24)) {
+    for (GtTexture* tex = ptr_as<GtTexture>(l.textures); tex; tex = field<Ptr32<GtTexture>>(tex, 0x7c))
+        for (CcMaterial* m = field<Ptr32<CcMaterial>>(tex, 0x78); m; m = field<Ptr32<CcMaterial>>(m, 0x24)) {
             begin(d, m, z, 3);
-            for (CcObjPolygon* p = field<CcObjPolygon*>(m, 0x28); p; p = field<CcObjPolygon*>(p, 4)) p->Render(c, mode);
+            for (CcObjPolygon* p = field<Ptr32<CcObjPolygon>>(m, 0x28); p; p = field<Ptr32<CcObjPolygon>>(p, 4)) p->Render(c, mode);
             end(d);
         }
-    for (CcMaterial* m = l.materials; m; m = field<CcMaterial*>(m, 0x24)) {
+    for (CcMaterial* m = l.materials; m; m = field<Ptr32<CcMaterial>>(m, 0x24)) {
         begin(d, m, z, 3);
-        for (CcObjPolygon* p = field<CcObjPolygon*>(m, 0x28); p; p = field<CcObjPolygon*>(p, 4)) p->Render(c, mode);
+        for (CcObjPolygon* p = field<Ptr32<CcObjPolygon>>(m, 0x28); p; p = field<Ptr32<CcObjPolygon>>(p, 4)) p->Render(c, mode);
         end(d);
     }
 }
@@ -533,7 +532,7 @@ void CcCamera::RenderRoom(CcRoom* r, CcScreenClip* clip, int backdrops, int dept
     link_clip(this, clip);
     InitRooms(r);
     if (backdrops) {
-        for (CcRoom* q = l.rooms; q; q = q->render_next) q->AddVisibleObjectsToRenderList(this, l, field<CcObject*>(q, 0xc));
+        for (CcRoom* q = l.rooms; q; q = q->render_next) q->AddVisibleObjectsToRenderList(this, l, field<Ptr32<CcObject>>(q, 0xc));
         if (!l.rooms) goto backdrop_pass;
     }
     for (CcRoom* q = l.rooms; q; q = q->render_next) q->AddVisibleLights(this, clip);
@@ -544,8 +543,8 @@ backdrop_pass:
     for (CcObject* o = l.backdrops; o; o = o->render_next) o->AddVisiblePolygonsToRenderList(this, l, false);
     DrawBatches(l, 2, 1);
     if (depth < 5) {
-        for (CcObject* o = field<CcObject*>(r, 0x10); o; o = o->room_next) {
-            if (field<int>(o, 0x130) == 0 && field<CcRoom*>(o, 0x12c) == r) continue;
+        for (CcObject* o = field<Ptr32<CcObject>>(r, 0x10); o; o = o->room_next) {
+            if (field<int>(o, 0x130) == 0 && field<Ptr32<CcRoom>>(o, 0x12c) == r) continue;
             if (byte_of(o, 0x149)) {
                 o->GetNodeRelation(this);
                 const X q = X(o->relative.t.z) / o->relative.scale;
@@ -576,7 +575,7 @@ backdrop_pass:
             process(rb.clip, V[0], V[3], V[1]);
             process(rb.clip, V[0], V[1], V[2]);
             if (counter.count > 0) visible = 1;
-            CcRoom* const target = field<CcRoom*>(o, 0x12c);
+            CcRoom* const target = field<Ptr32<CcRoom>>(o, 0x12c);
             if (target && visible) {
                 unsigned saved[14];
                 movn(saved, &world, 14);
@@ -651,7 +650,7 @@ backdrop_pass:
         link_clip(this, clip);
         rect->next = as_process(device);
         l.portals = nullptr;
-        for (CcObject* o = field<CcObject*>(r, 0x10); o; o = o->room_next) {
+        for (CcObject* o = field<Ptr32<CcObject>>(r, 0x10); o; o = o->room_next) {
             if (field<int>(o, 0x130) != 1) continue;
             l.portals = nullptr;
             r->AddVisibleObjectsToRenderList(this, l, o);
@@ -659,19 +658,19 @@ backdrop_pass:
         }
         for (CcSortObject* s = l.sorted; s; s = s->sort_next) {
             CcObjPolygon* const p = static_cast<CcObjPolygon*>(s);
-            begin(dev_of(this), field<void*>(p->poly, 0x14), 2, 3);
+            begin(dev_of(this), field<Ptr32<void>>(p->poly, 0x14), 2, 3);
             p->Render(this, 0);
             end(dev_of(this));
         }
     }
     chain_rooms(this, r);
-    for (CcRoom* q = l.rooms; q; q = q->render_next) q->AddVisibleObjectsToRenderList(this, l, field<CcObject*>(q, 8));
+    for (CcRoom* q = l.rooms; q; q = q->render_next) q->AddVisibleObjectsToRenderList(this, l, field<Ptr32<CcObject>>(q, 8));
     rect->next = as_process(device);
     ++frame;
     l.textures = nullptr, l.materials = nullptr, l.sorted = nullptr;
     for (CcRoom* q = l.rooms; q; q = q->render_next) {
-        q->AddVisibleCusObjectsToRenderList(this, l, field<CcCustomObject*>(q, 0x18));
-        q->AddVisibleSpritesToRenderList(this, l, field<CcSprite*>(q, 0x14));
+        q->AddVisibleCusObjectsToRenderList(this, l, field<Ptr32<CcCustomObject>>(q, 0x18));
+        q->AddVisibleSpritesToRenderList(this, l, field<Ptr32<CcSprite>>(q, 0x14));
     }
     for (CcObject* o = l.objects; o; o = o->render_next) o->AddVisiblePolygonsToRenderList(this, l, false);
     DrawBatches(l, 1, 0);

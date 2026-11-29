@@ -14,6 +14,9 @@
 #include "sprite.h"
 #include "runtime.h"
 #include "x87mem.h"
+#include "camera.h"
+#include "light.h"
+#include "gttexture.h"
 
 extern "C" {
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
@@ -46,15 +49,13 @@ inline void put(float& d, const float& s) { __builtin_memcpy(&d, &s, 4); }
 inline void put_u(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
 }
-template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(static_cast<char*>(p) + off); }
-inline float& f(void* p, unsigned off) { return field<float>(p, off); }
+template <class O>
+inline float& f(O* p, unsigned off) { return field<float>(p, off); }
 // A flag byte as the original tests it (a bool would be tested by its low bit).
-inline unsigned char byte_of(const void* p, unsigned off = 0) {
-    return *reinterpret_cast<const volatile unsigned char*>(static_cast<const char*>(p) + off);
-}
+inline unsigned char byte_of(const void* p) { return *static_cast<const volatile unsigned char*>(p); }
 
 // The room's object lists: objects (+8), backdrops (+0xc), portals (+0x10).
-inline CcObject* room_list(CcRoom* r, unsigned off) { return field<CcObject*>(r, off); }
+inline CcObject* room_list(CcRoom* r, unsigned off) { return field<Ptr32<CcObject>>(r, off); }
 const unsigned kObjectLists[3] = {8, 0xc, 0x10};
 
 // The camera's fields (step 4.5.7).
@@ -159,9 +160,9 @@ CcRenderList::~CcRenderList() {
     for (CcRoom* r = rooms; r; r = r->render_next) {
         for (unsigned off : kObjectLists)
             for (CcObject* o = room_list(r, off); o; o = o->room_next) RenderAccess::free_affecting(o);
-        for (void* p = r->projectors; p; p = field<void*>(p, 0)) {
-            if (CcProjectorPoly* q = field<CcProjectorPoly*>(p, 0x4c)) q->DeleteAll();
-            field<CcProjectorPoly*>(p, 0x4c) = nullptr;
+        for (CcProjector* p = ptr_as<CcProjector>(r->projectors); p; p = field<Ptr32<CcProjector>>(p, 0)) {
+            if (CcProjectorPoly* q = field<Ptr32<CcProjectorPoly>>(p, 0x4c)) q->DeleteAll();
+            field<Ptr32<CcProjectorPoly>>(p, 0x4c) = nullptr;
         }
     }
     self->rooms = nullptr;
@@ -280,27 +281,27 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
         }
         const int frame = field<int>(c, cam::kFrame);
         int& stamp = mat->unknown_20[0];
-        if (void* const tex = reinterpret_cast<void*>(mat->unknown_08)) {
+        if (GtTexture* const tex = ptr_from_bits<GtTexture>(mat->unknown_08)) {
             if (stamp != frame) {
                 if (field<int>(tex, 0x80) != frame) {
-                    field<void*>(tex, 0x78) = nullptr;
-                    field<void*>(tex, 0x7c) = l.textures;
+                    field<Ptr32<void>>(tex, 0x78) = nullptr;
+                    field<Ptr32<void>>(tex, 0x7c) = l.textures;
                     l.textures = reinterpret_cast<void*>(mat->unknown_08);
                     field<int>(tex, 0x80) = field<int>(c, cam::kFrame);
                 }
-                field<void*>(mat, 0x28) = nullptr;
-                field<void*>(mat, 0x24) = field<void*>(tex, 0x78);
-                field<CcMaterial*>(tex, 0x78) = mat;
+                field<Ptr32<void>>(mat, 0x28) = nullptr;
+                field<Ptr32<void>>(mat, 0x24) = field<Ptr32<void>>(tex, 0x78);
+                field<Ptr32<CcMaterial>>(tex, 0x78) = mat;
                 stamp = field<int>(c, cam::kFrame);
             }
         } else if (stamp != frame) {
-            field<void*>(mat, 0x28) = nullptr;
-            field<CcMaterial*>(mat, 0x24) = l.materials;
+            field<Ptr32<void>>(mat, 0x28) = nullptr;
+            field<Ptr32<CcMaterial>>(mat, 0x24) = l.materials;
             l.materials = mat;
             stamp = field<int>(c, cam::kFrame);
         }
-        op->sort_next = field<CcSortObject*>(mat, 0x28);
-        field<CcObjPolygon*>(mat, 0x28) = op;
+        op->sort_next = field<Ptr32<CcSortObject>>(mat, 0x28);
+        field<Ptr32<CcObjPolygon>>(mat, 0x28) = op;
     }
 }
 
@@ -308,7 +309,7 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
 // reaches the object when its circle overlaps the object's in the
 // projector's u, v plane (no depth test).
 void CcObject::AddAffectingProjectors(CcProjector* first, CcCamera* c) {
-    for (char* p = reinterpret_cast<char*>(first); p; p = field<char*>(p, 0)) {
+    for (CcProjector* p = first; p; p = field<Ptr32<CcProjector>>(p, 0)) {
         if (!byte_of(p, 0x6d)) continue;
         if (!byte_of(p, 0x50)) cc_projector_camera_relation(p, c);
         const X dx = X(relative.t.x) - f(p, 0x1c), dy = X(relative.t.y) - f(p, 0x20), dz = X(relative.t.z) - f(p, 0x24);
@@ -326,14 +327,14 @@ void CcObject::AddAffectingProjectors(CcProjector* first, CcCamera* c) {
 // range always); its camera relation (and a spot's direction) once a frame.
 // Lights with +0x130 set go to the second list.
 void CcObject::AddAffectingLights(CcLight* first, CcCamera* c) {
-    for (char* L = reinterpret_cast<char*>(first); L; L = field<char*>(L, 0x108)) {
+    for (CcLight* L = first; L; L = field<Ptr32<CcLight>>(L, 0x108)) {
         if (byte_of(L, 0x14c) && is_static) continue;
         if (!byte_of(L, 0x14d)) continue;
         if (f(L, 0x140) <= 0.0f) continue;  // test ah 0x41, jnp
         if (field<unsigned>(L, 0x148) != 0x7f7fffffu) {
             CcSrtNode* const n = reinterpret_cast<CcSrtNode*>(L);
             if (n->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c)) && f(L, 0x170) < 3.14159265f) {
-                for (unsigned k = 0; k < 12; k += 4) put_u(L + 0x118 + k, L + 0x164 + k);
+                for (unsigned k = 0; k < 12; k += 4) put_u(at(L, 0x118 + k), at(L, 0x164 + k));
                 rotate_t(&f(L, 0x118), n->relative.m);
             }
             const X r = X(current_radius) + f(L, 0x148);
@@ -444,13 +445,13 @@ void CcRoom::InitializeForRendering() {
     CC_PROBE(RoomInitializeForRendering);
     for (unsigned off : kObjectLists)
         for (CcObject* o = room_list(this, off); o; o = o->room_next) RenderAccess::free_affecting(o);
-    for (char* L = ptr_as<char>(lights); L; L = field<char*>(L, 0x108)) {
+    for (CcLight* L = lights; L; L = field<Ptr32<CcLight>>(L, 0x108)) {
         if (f(L, 0x140) > 1.0f) put(f(L, 0x140), 1.0f);
         f(L, 0x110) = F(X(1.0f) / (X(f(L, 0x148)) - f(L, 0x144)));
         if (f(L, 0x174) < 3.14159265f) f(L, 0x114) = F(X(1.0f) / (X(f(L, 0x174)) - f(L, 0x170)));
     }
-    for (char* p = ptr_as<char>(projectors); p; p = field<char*>(p, 0)) {
+    for (CcProjector* p = ptr_as<CcProjector>(projectors); p; p = field<Ptr32<CcProjector>>(p, 0)) {
         field<unsigned char>(p, 0x50) = 0;
-        field<void*>(p, 0x4c) = nullptr;
+        field<Ptr32<void>>(p, 0x4c) = nullptr;
     }
 }
