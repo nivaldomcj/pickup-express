@@ -22,6 +22,9 @@
 #include "cc/gttexture.h"
 #include "cc/loaded.h"
 #include "cc/room.h"
+#include "formats/ccf.h"
+#include "formats/files.h"
+#include "vehicle/build.h"
 #include "vehicle/env_base.h"
 #include "vehicle/snapshots.h"
 
@@ -82,9 +85,30 @@ struct HarnessEnv : EnvBase {
     std::vector<Car*> others;  // in list order, with their addresses
     std::vector<uint32_t> other_addr;
     int restarts = 0, prop_hits = 0;
+    const std::vector<SpawnPoint>* spawns = nullptr;
 
-    void restart(Car&, float mode) {
-        if (mode == 0.0f) ++restarts;  // a teleport in the middle of the update: compared apart
+    // 0x42c470(driver, 0.0): the game restarts the car synchronously (0x41d470: a
+    // spawn point, the farthest from the others or rand()), the car's slot +0x14
+    // teleports it. The point is the one the original chose: the spawn whose
+    // teleport lands nearest the car's position after the update.
+    void restart(Car& car, float mode) {
+        if (mode != 0.0f || !spawns || spawns->empty()) return;
+        ++restarts;
+        float post[3];
+        std::memcpy(post, &u->post[0x1190], 12);
+        const SpawnPoint* best = nullptr;
+        double best_d = 1e30;
+        for (const SpawnPoint& sp : *spawns) {
+            auto trial = std::make_unique<Car>();
+            trial->body = car.body;
+            trial->record = car.record;
+            std::memcpy(trial->raw, car.raw, kCarSize);
+            car_spawn<float>(*trial, &sp);
+            double d = 0;
+            for (int c = 0; c < 3; ++c) d += (double((&trial->body.pos.x)[c]) - post[c]) * (double((&trial->body.pos.x)[c]) - post[c]);
+            if (d < best_d) best_d = d, best = &sp;
+        }
+        car_spawn<float>(car, best);
     }
     int update_game_mode() {
         const Block* g = u->find(Mem::Game);
@@ -176,6 +200,22 @@ int main(int argc, char** argv) {
         return 2;
     }
     std::printf("%zu updates, %zu rooms mapped, %zu vehicle records\n", s.updates.size(), s.room_refs.size(), s.records.size());
+    // The town's spawn points (SPWN markers), for restarts.
+    std::vector<SpawnPoint> spawns;
+    {
+        const auto data = pux::read_file(path);
+        const auto scene = pux::ccf::parse(data, argv[2]);
+        for (const auto& n : scene.nulls)
+            if (auto mk = pux::ccf::marker(n); mk && mk->kind == pux::ccf::MarkerKind::Spawn) {
+                SpawnPoint sp;
+                sp.pos = {n.srt.t[0], n.srt.t[1], n.srt.t[2]};
+                sp.room = t.scene->GetRoomByReference(int(n.room));
+                for (int r = 0; r < 3; ++r)
+                    for (int c = 0; c < 3; ++c) sp.rot.m[r * 3 + c] = n.srt.rot[size_t(r)][size_t(c)];
+                sp.rot.scale = sp.rot.inv_scale2 = 1;
+                spawns.push_back(sp);
+            }
+    }
 
     int exact = 0, restarts = 0, compared = 0, no_record = 0;
     Diff total;
@@ -196,6 +236,7 @@ int main(int argc, char** argv) {
         }
         HarnessEnv env;
         env.u = &u, env.s = &s, env.self = self.car.get();
+        env.spawns = &spawns;
         std::vector<Rebuilt> others;
         for (const Block& b : u.before)
             if (b.tag == Mem::Object && b.bytes.size() == kCarSize) {
@@ -210,10 +251,7 @@ int main(int argc, char** argv) {
                 if (b.tag == Mem::Game && b.addr == g->addr + 0x1040) self.car->player = word(b.bytes, 0) == u.car;  // +0x12e0
         }
         vehicle_update<float>(*self.car, env);
-        if (env.restarts) {
-            ++restarts;
-            continue;
-        }
+        restarts += env.restarts;  // compared like the others
         ++compared;
         Diff d;
         const std::vector<uint8_t> ours = flatten(*self.car);
@@ -251,7 +289,7 @@ int main(int argc, char** argv) {
                         std::printf("    car-car update %zu car %08x +0x%x: ours %08x, the original's %08x (before %08x); controls %08x %08x %08x %08x\n", i, u.car, off,
                                     word(ours, off), word(u.post, off), word(u.pre, off), word(u.pre, 0x104), word(u.pre, 0x108), word(u.pre, 0x10c), word(u.pre, 0x110));
             if (u.post[0x15e]) k += "refuelling ";
-            if (d2 > 25) k += "teleport ";
+            if (d2 > 25) k += "teleport (restart) ";
             if (u.post[0x15c] && !car_hit) k += "other object ";
             if (k.empty()) k = "no event ";
             Kind& kd = kinds[k];
@@ -265,7 +303,7 @@ int main(int argc, char** argv) {
         if (d.words && i < 2000 && compared <= 5)
             std::printf("  update %zu (car %08x): %d words differ, worst %.3g at +0x%x\n", i, u.car, d.words, d.worst, d.worst_off);
     }
-    std::printf("compared %d updates (%d with a restart left out, %d without their car's vehicle record): %d bit for bit; largest relative difference %.3g (+0x%x)\n",
+    std::printf("compared %d updates (%d with a restart, %d skipped without their car's vehicle record): %d bit for bit; largest relative difference %.3g (+0x%x)\n",
                 compared, restarts, no_record, exact, total.worst, total.worst_off);
     int shown = 0;
     for (const auto& [off, n] : offsets)

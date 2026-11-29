@@ -16,6 +16,8 @@
 //                        writes outside it (docs/vehicle.md)
 // PXSNAP=events:<n>      the same for the first n updates with an event (an
 //                        object touched, refuelling, a teleport)
+// PXRESTART=<n>          (with record) the n-th vehicle update restarts its car
+//                        (no-contact timer set just under its limit first)
 //
 // What is recorded, in call order (the game's main thread only; other threads
 // get the real values):
@@ -600,6 +602,7 @@ u32 g_vehin, g_vehin_mismatches;
 enum MemTag : u8 { MT_WHEEL = 1, MT_OBJECT, MT_DRIVER, MT_GAME, MT_LEVEL, MT_RECORD, MT_PUMP, MT_PUMPNODE, MT_GEARS, MT_POST = 0x80 };
 u32 g_snap_left;  // updates still to snapshot
 bool g_snap_events;  // PXSNAP=events:<n>: keep only updates with an event
+u32 g_force_restart_at, g_vupdates;  // PXRESTART=<n>: the n-th vehicle update restarts
 bool g_snap_rooms_done;
 u32 g_snap_records[8];  // vehicle records already written
 int g_snap_nrecords;
@@ -680,6 +683,13 @@ void snap_blocks(u32 car, bool post) {
 
 void hook_vupdate_impl(void* self, void* edx) {
     const u32 car = reinterpret_cast<u32>(self);
+    // PXRESTART: the no-contact timer just under its limit (500,000 ticks), so this
+    // update restarts the car on the game's own path (0x42c470, the spawn choice,
+    // the car's spawn slot). Before the snapshot, which then holds it.
+    if (main_thread() && g_mode == M_RECORD && g_force_restart_at && ++g_vupdates == g_force_restart_at) {
+        *reinterpret_cast<u32*>(car + 0x124) = 499500;
+        log("forced restart: no-contact timer set to 499500\r\n");
+    }
     const bool snap = main_thread() && g_mode == M_RECORD && g_snap_left;
     float pre_pos[3];
     if (snap) {
@@ -848,6 +858,10 @@ void setup() {
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
     char zero[8];
+    char fr[16];
+    const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);
+    if (g_mode == M_RECORD && frl && frl < sizeof fr)
+        for (u32 k = 0; k < frl && fr[k] >= '0' && fr[k] <= '9'; ++k) g_force_restart_at = g_force_restart_at * 10 + u32(fr[k] - '0');
     char snapn[16];
     const u32 snl = GetEnvironmentVariableA("PXSNAP", snapn, sizeof snapn);
     if (g_mode == M_RECORD && snl && snl < sizeof snapn) {
