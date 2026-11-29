@@ -176,13 +176,17 @@ int main(int argc, char** argv) {
     }
     std::printf("%zu updates, %zu rooms mapped, %zu vehicle records\n", s.updates.size(), s.room_refs.size(), s.records.size());
 
-    int exact = 0, restarts = 0, compared = 0;
+    int exact = 0, restarts = 0, compared = 0, no_record = 0;
     Diff total;
     std::map<unsigned, int> offsets;  // car offsets that differ, and how often
     for (size_t i = 0; i < s.updates.size(); ++i) {
         const Update& u = s.updates[i];
         if (u.post.size() != kCarSize) continue;
         Rebuilt self = rebuild(u.pre, u, s, t, true);
+        if (!self.car->record) {  // not in the recording (pxrec's event mode before the fix)
+            ++no_record;
+            continue;
+        }
         HarnessEnv env;
         env.u = &u, env.s = &s, env.self = self.car.get();
         std::vector<Rebuilt> others;
@@ -225,8 +229,8 @@ int main(int argc, char** argv) {
         if (d.words && i < 2000 && compared <= 5)
             std::printf("  update %zu (car %08x): %d words differ, worst %.3g at +0x%x\n", i, u.car, d.words, d.worst, d.worst_off);
     }
-    std::printf("compared %d updates (%d with a restart left out): %d bit for bit; largest relative difference %.3g (+0x%x)\n",
-                compared, restarts, exact, total.worst, total.worst_off);
+    std::printf("compared %d updates (%d with a restart left out, %d without their car's vehicle record): %d bit for bit; largest relative difference %.3g (+0x%x)\n",
+                compared, restarts, no_record, exact, total.worst, total.worst_off);
     int shown = 0;
     for (const auto& [off, n] : offsets)
         if (shown++ < 24) std::printf("  car +0x%04x differs in %d updates\n", off, n);

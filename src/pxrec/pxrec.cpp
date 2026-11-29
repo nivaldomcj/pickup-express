@@ -670,7 +670,12 @@ void snap_blocks(u32 car, bool post) {
     const u32 rec = rd(car + 0xf0);
     bool seen = false;
     for (int i = 0; i < g_snap_nrecords; ++i) seen = seen || g_snap_records[i] == rec;
-    if (!seen && g_snap_nrecords < 8) g_snap_records[g_snap_nrecords++] = rec, mem(MT_RECORD, rec, 0xe8);
+    if (!seen && g_snap_nrecords < 8) {  // written once, never staged (an update without an event drops its records)
+        const bool staging = g_staging;
+        g_staging = false;
+        g_snap_records[g_snap_nrecords++] = rec, mem(MT_RECORD, rec, 0xe8);
+        g_staging = staging;
+    }
 }
 
 void hook_vupdate_impl(void* self, void* edx) {
