@@ -44,7 +44,7 @@ verification of the vehicle port ([vehicle.md](vehicle.md)): around each update 
 and, as 16 `MEM` records (value = the address, device = what it is, `| 0x80` after the
 update), its wheel nodes (1), every other collidable object of the level's list (2: 0x1250
 bytes for a car, 0x100 for an animated prop, 0x120 for the third body class), the driver
-(3, 0x50 bytes), game +0x2a0 / +0x12b0 / +0x12e0 (4), level +0x140 (5), the vehicle record
+(3, 0x90 bytes), game +0x2a0 / +0x12b0 / +0x12e0 (4), level +0x140 (5), the vehicle record
 the first time it is seen (6, 0xe8 bytes), the fuel pumps (8: node; 7: its `CcSrtNode`).
 Once: 17 `ROOMS` (each `CcRoom*` of the world, the world first, with its file reference)
 and the gear table (9, `0x443a20`, 16 bytes). Set it like `PXZERO`:

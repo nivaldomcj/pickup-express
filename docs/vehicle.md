@@ -135,6 +135,81 @@ quaternion and matrix saved at entry and zeroes v, with conditions on the values
 the step (`|(v.x, 5·v.y, v.z)| < 0.5` and `|(P.x, 5·P.y, P.z)| < 2000`); the collision's
 `unaff_EBX`, `unaff_EBP` and `pfVar16` are the separation direction's x, y, z.
 
+## From the port of the update (2026-11-29)
+
+Translating `0x435250` operation by operation (`src/vehicle/update.h`) refined the reading
+above:
+
+- The upside-down timer +0x128 is not the update's: `0x438940` writes it (and `0x438480`,
+  `0x432d10`, `0x4343c0` zero it). Only +0x124 (no contact) belongs to the update.
+- **Rest snap** (restores position, quaternion and R saved at entry, zeroes v; momentum
+  and room untouched): needs +0x15c == 0 and every wheel's contact byte +0x14 set (AND
+  of the list), and runs when coasting or when the engine is disabled (+0x15a), with the
+  velocity / momentum tests on the values before the step.
+- **Engine force** `(max(axis, 0) + throttle)·rec+0xdc − (brake − min(axis, 0))·rec+0xe0`,
+  applied only with fuel > 0, no shift lock, and `−0.5·limit < speed < limit` (limit =
+  rec+0x6c, ×1.2 while boosting), or else when `|speed| < 10`. rec+0x6c is both the
+  shift threshold and that limit.
+- **Steering:** above speed rec+0x70 the rate is scaled by
+  `max(0.3, 1 − (speed − r70)/(r74 − r70))`; the rate rec+0xe4 is not multiplied by dt
+  and is ×5 when returning to centre (|target| < |angle|).
+- **Gravity** is `rec+0x60 ×` the car's f32 +0xe0 (not the body's f64 mass), at
+  `Mᵀ·rec+0xa8` with M orthonormalised (`CcMatrixRot::operator=`).
+- **Fuel:** consumption term `F(F(|speed|·dt)·rec+0x68·load·1.1)` (1.1 an f64; load =
+  max(throttle, brake) + |axis| clamped to 0..1); +0x1100 = term / distance / rec+0x68.
+  Refuel within 5 m of a pump, measured from the centre of mass
+  (`pos + Mᵀ·(−rec+0x9c)`): `dt·10` per step, capped by money / price and by 100 − fuel;
+  money −= price·amount; +0x15e set while below 100.
+- The wheels' +0x18 / +0x1c decay by `(1 − dt)` and `(1 − 5·dt)` only when the model node
+  (+0x1248) and the wheel's node exist: game state, not only a visual.
+- The driver's +0x2c is read twice (fuel, engine force); +0x4c (money) is read and written.
+
+## From the port of the wheels (2026-11-29)
+
+`src/vehicle/wheels.h` (`0x4390f0`):
+
+- **Record coefficients** (all × the car's mass where they are forces): +0xb4 slide
+  friction (wheel type 3), +0xb8 lateral grip, +0xbc braking (+0x159), +0xc0 rolling
+  resistance (coasting, +0x158), +0xc4 lateral factor of the steered wheels, +0xc8 drive
+  damping, +0xd8 spring preload.
+- Per wheel: a ray from `M·(attach − CoM) + pos` along the suspension vector (M = R
+  orthonormalised, slot +0x20 `0x433690`); on a hit the spring
+  `sqrt(t)·(V·U)·mass·8 + (1 − t)·rec+0xd8·mass` (0 when negative), the grip
+  `G = min(Fn / (mass·3), 1)` times the grip (+0x58) of **every** polygon the contact
+  list holds (a type 0x0f material sets the kill flag), then the forces in this order:
+  spring, lateral, rolling or braking, drive damping (driven wheels with engine force),
+  engine (`+0x144·mass·G` along the forward axis, rotated by −steer: twice for type 2,
+  once for the driven rear wheels too). Type 3 applies only the spring and the slide.
+- Wheel +0x18 is a **spin speed** `(V·forward) / radius`, +0x1c the peak `|Δspin|`
+  (never reset here). Car +0x14c is zeroed on entry, then accumulates the skid
+  intensities (which can be negative in the slip branch).
+- The no-contact path leaves +0x124 alone; a hit sets +0x14 = 1 and +0x124 = 0. A kill
+  surface ends with `0x42c470(driver, 1.0)` and skips the later wheels' spring forces.
+
+## From the port of the collision code (2026-11-29)
+
+`src/vehicle/collide.h`, `slots.h` (`0x438480`, `0x438940`, `0x438e10`, the car's slots):
+
+- `0x438940` runs the **wheels first** (after the upside-down timer), then the box
+  contact: it owns +0x128 (`R[4] < 0.1` adds the tick count; over 300,000 it restarts) and
+  zeroes +0x124.
+- Box contact: a `CcConstraint` loop over `PhCollidedPolyList::GetCollision(obb, 1)`; the
+  hit polygon's material +0x5c reaches `StaticCollision` as `(1 − value) / count` (0.9
+  without a material; 0.99 or more skips the call); a 0x0f material sets the kill flag.
+  The peak of `v·dir` goes to +0x1134 at the end.
+- Car–car: sphere test, box test, the AI hook, a second box test; the cars move apart by
+  `D·penetration` and, if approaching (`rel = F(v₁·D) − F(v₂·D) < 0`), get
+  `±D·F(rel·−2 / (1/m₂ + 1/m₁))` as impulses at their centres. Masses are the cars'
+  f32 +0xe0. Then each car's on-collide (`0x438e10`) runs on the other.
+- The car's own sphere and box are built with dynamic BSPs off.
+- AI hooks: the driver's vftable +4 returns an object whose +0x18 (car hit) or +0x14
+  (wall hit) is called.
+- More fields: car +0xf8 (i32) packages carried, record +0x48 (i32) capacity, car +0x160
+  (u8) a special package taken once; the driver's +0x48, +0x58 and +0x84 (the driver block
+  is at least 0x88 bytes).
+- Car vftable: +0x34 = `0x40a680` (returns this), +0x38 / +0x3c = `0x42bee0` (return 0),
+  +0x1c = `0x42ba40`.
+
 ## What offline verification has to capture
 
 From the list above:

@@ -46,7 +46,8 @@ add_library(pux_cc STATIC ${PUX_CC_SOURCES}
 target_include_directories(pux_cc PUBLIC src)
 target_compile_definitions(pux_cc PUBLIC CC_PORTABLE)
 # No RTTI on either side: the classes' vtables come from src/cc.
-target_compile_options(pux_cc PUBLIC -fno-rtti PRIVATE -w -fno-exceptions -fno-math-errno -ffp-contract=off)
+# The headers' layout checks use offsetof on classes with vtables, deliberately.
+target_compile_options(pux_cc PUBLIC -fno-rtti -Wno-invalid-offsetof -Wno-deprecated-copy-with-user-provided-copy PRIVATE -w -fno-exceptions -fno-math-errno -ffp-contract=off)
 set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-ffreestanding;-include;${CMAKE_CURRENT_SOURCE_DIR}/src/cc/native/crt_names.h")
 
@@ -58,6 +59,17 @@ target_link_libraries(pux-cc-native-check PRIVATE pux_cc pux_engine)
 # The game clock and scheduler on synthetic clocks (no disc)
 add_executable(pux-scheduler-check tests/scheduler_check.cpp)
 target_link_libraries(pux-scheduler-check PRIVATE pux_engine)
+
+# The port of Pickup.exe's vehicle code (src/vehicle: header templates on
+# src/cc, docs/vehicle.md); users compile the arithmetic without fused
+# multiply-adds, as src/cc does.
+add_library(pux_vehicle STATIC src/vehicle/snapshots.cpp)
+target_link_libraries(pux_vehicle PUBLIC pux_cc)
+target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
+
+# The vehicle port against snapshots of the original (pxrec PXSNAP recordings)
+add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
+target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
 
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)

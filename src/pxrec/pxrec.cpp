@@ -644,7 +644,7 @@ void snap_blocks(u32 car, bool post) {
     if (level)
         for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
             if (o != car && readable(o, 0x68) && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
-    mem(MT_DRIVER | p, driver, 0x50);
+    mem(MT_DRIVER | p, driver, 0x90);  // through +0x84 (docs/vehicle.md)
     if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + 0x12b0, 4), mem(MT_GAME | p, game + 0x12e0, 4);
     if (post) return;
     if (level) {
