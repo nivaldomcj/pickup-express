@@ -4,6 +4,8 @@ Format and encoding: docs/formats/pickupexpress-cfg.md.
 
     python3 -I tools/pucfg.py <PickupExpress.cfg>            # print as JSON
     python3 -I tools/pucfg.py <PickupExpress.cfg> --raw OUT  # write the decoded bytes
+    python3 -I tools/pucfg.py <PickupExpress.cfg> --unlock OUT "Gamemode: Stuntrace" ...
+                                                             # a copy without those locked items
 """
 import json
 import struct
@@ -87,6 +89,29 @@ def main(argv):
             raw += xor_block(data[off:off + size], n)
             off += size
         open(argv[3], 'wb').write(raw)
+        return 0
+    if len(argv) >= 5 and argv[2] == '--unlock':
+        n = len(data)
+        h = bytearray(xor_block(data[:HEADER], n))
+        tables, locks = struct.unpack_from('<ii', h, 0x7C)
+        blocks = []
+        off = HEADER
+        for _ in range(tables):
+            blocks.append(xor_block(data[off:off + TABLE], n))
+            off += TABLE
+        kept = []
+        for _ in range(locks):
+            b = xor_block(data[off:off + LOCK], n)
+            off += LOCK
+            if cstr(b) not in argv[4:]:
+                kept.append(b)
+        struct.pack_into('<i', h, 0x80, len(kept))
+        m = HEADER + tables * TABLE + len(kept) * LOCK
+        out = xor_block(h, m)
+        for b in blocks + kept:
+            out += xor_block(b, m)
+        open(argv[3], 'wb').write(out)
+        print(f'{locks - len(kept)} unlocked, {len(kept)} locked items left')
         return 0
     print(json.dumps(decode(data), indent=2, ensure_ascii=False))
     return 0

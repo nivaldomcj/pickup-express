@@ -1,0 +1,56 @@
+# pxrec input script (docs/replay.md), thunder1: Um Jogador -> Thunder Race (needs the mode unlocked:
+# tools/pucfg.py --unlock), the setup as saved -> Iniciar; about 45 s of full throttle with
+# alternating turns; then pause, abort, back to the main menu, Finalizar Game, Sair. Frames are
+# keyboard polls, about 36 per second on the XP VM with gtDirect3D.
+700  tap 1c   # Um Jogador
+820 tap d0
+880 tap 1c   # Thunder Race
+1000 tap d0
+1030 tap d0
+1060 tap d0
+1090 tap d0
+1120 tap d0
+1150 tap d0   # Iniciar
+1210 tap 1c
+1800 down c8  # throttle
+1850 down cb
+2050 up cb
+2130 down cd
+2330 up cd
+2410 down cb
+2610 up cb
+2690 down cd
+2890 up cd
+2970 down cb
+3170 up cb
+3250 down cd
+3450 up cd
+3400 up c8
+3500 tap 01   # Esc: pause
+3560 tap d0
+3590 tap d0
+3620 tap d0
+3650 tap d0
+3700 tap 1c   # Abortar o game
+3760 tap 1c   # Sim
+4100 tap d0
+4130 tap d0
+4160 tap d0
+4190 tap d0
+4220 tap d0
+4250 tap d0
+4280 tap d0
+4340 tap 1c   # Voltar
+4400 tap c8
+4460 tap 1c   # Sim
+4700 tap d0
+4730 tap d0
+4760 tap d0
+4790 tap d0
+4820 tap d0
+4850 tap d0
+4880 tap d0
+4940 tap 1c   # Finalizar Game
+5000 tap 1c   # Sim
+5200 tap d0
+5260 tap 1c   # Sair
