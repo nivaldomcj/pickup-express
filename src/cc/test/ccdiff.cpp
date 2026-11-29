@@ -384,7 +384,9 @@ PORT(p_rfromquat, MM::rot_from_quat(S<CcMatrixRot>(c), O<CcQuaternion>(c, 0)))
 PORT(p_rfromquats, MM::rot_from_quat_scaled(S<CcMatrixRot>(c), O<CcQuaternion>(c, 0), c.f[1]))
 PORT(p_rinvert, MM::rot_invert(S<CcMatrixRot>(c)))
 PORT(p_rortho, MM::rot_ortho_normalize(S<CcMatrixRot>(c)))
-PORT(p_raxisang, set_st0(c, ci_asin(MM::rot_axis_rotation_arg(S<CcMatrixRot>(c), O<CcCoord3d>(c, 0)))))
+// The float variant (the native port's arithmetic) takes the portable asin.
+PORT(p_raxisang, const X arg = MM::rot_axis_rotation_arg(S<CcMatrixRot>(c), O<CcCoord3d>(c, 0));
+     set_st0(c, sizeof(X) == 4 ? (long double)pux::cc::ptrig::asin_pc24((float)arg) : ci_asin(arg)))
 PORT(p_rinverse, copy_dwords(R<CcMatrixRot>(c), MM::rot_inverse(S<CcMatrixRot>(c))))
 PORT(p_rassign3, CcMatrixRot& m = S<CcMatrixRot>(c); for (int k = 0; k < 9; ++k) m.m[k] = O<Cc3Matrix>(c, 0).m[k];
      m.scale = m.inv_scale2 = 1.0f; MM::rot_ortho_normalize(m))

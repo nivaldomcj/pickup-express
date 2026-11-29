@@ -84,7 +84,7 @@ struct Fpu<float> {
     static float keep(float v) { return v; }
     static float sin(float v) { return (float)Fpu<long double>::sin(v); }
     static float cos(float v) { return (float)Fpu<long double>::cos(v); }
-    static float atan2(float y, float x) { return (float)Fpu<long double>::atan2(y, x); }
+    static float atan2(float y, float x) { return (float)ptrig::atan2(y, x); }  // portable (ptrig.h), rounded once
     // The sine and cosine kept in double, and each product with one computed in
     // double and rounded to float once, as the x87 rounds fsin's 64-bit result
     // times a value once at 24-bit precision (docs/cc-replacement.md, "x87 vs SSE").

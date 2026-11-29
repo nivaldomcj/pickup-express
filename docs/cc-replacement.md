@@ -265,10 +265,23 @@ multiply-adds stay off (`-ffp-contract=off`, now set for the test build). For 2^
 above it follows the x87's rule (the argument back unchanged). The results are the same
 as with the x87's trig: without special inputs every maths function is still 100%
 identical at pc24, angles up to ±10,000 rad included; with them, the rotations stay at
-99.97-99.995%. `atan2` (`fpatan`) and `asin` (msvcrt's `_CIasin`) still come from the
-platform; they are next. The flag is not set for the x87 `Cc.dll`: there it changes the
+99.97-99.995%. The flag is not set for the x87 `Cc.dll`: there it changes the
 code layout (clang's multiply-add pairs are lowered differently) but not the rounding,
 since the x87 has no fused multiply-add.
+
+**Portable atan2 and asin (2026-11-29).** `ptrig.h` also has fdlibm's `atan2` (for
+`fpatan`), now used by the `float` variant: `CcAxisRot::FromDirection` and `FromMatrixRot`
+stay 100% identical at pc24 on ordinary inputs. `asin` needed more: with an accurate
+`asin`, `GetAxisRotation` fell to 93.8% at pc24 (1 ulp off), because msvcrt's `asin`
+is not accurate to the last bit at that precision. Its code (`_CIasin` and `asin` in
+the XP VM's `msvcrt.dll`, 0x77c4cb30) keeps the caller's precision control (it only
+forces round-to-nearest: `(cw & 0x300) | 0x7f`) and computes
+`fpatan(x, sqrt((1 + x) * (1 - x)))`, so at pc24 the sum, the difference, the product
+and the square root are rounded to float and only `fpatan` is full; ±1 gives π/2 from an
+80-bit constant, beyond ±1 NaN. `ptrig::asin_pc24` does the same (float steps, then the
+portable `atan2`), and `GetAxisRotation` is back to 100% at pc24 without special inputs
+(98.9% with them, the same as through msvcrt). The function is msvcrt's on the reference
+system (XP); other Windows versions' msvcrt may differ (not checked).
 
 #### Decision (2026-11-29): faithful, with the x87 build as the oracle
 
