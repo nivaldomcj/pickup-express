@@ -421,9 +421,12 @@ original's 32-bit layout, with pointers as 4-byte fields, because `Pickup.exe` r
 allocates and subclasses them. Much of the code relies on that layout too: raw offsets
 (`field<T>(p, 0x168)`), copies of n dwords, pointers cast to `unsigned`. wasm32 keeps
 4-byte pointers, so the layout holds there unchanged. A 64-bit build needs the
-classes laid out by the compiler instead, which is only possible once `Pickup.exe` is
-ours too (see [stack-research.md](stack-research.md)), and an audit of every
-layout-dependent spot.
+classes laid out by the compiler instead. Only the drop-in `Cc.dll` must keep the
+original's layout, because `Pickup.exe` uses it; our own engine does not. So the layout
+checks have to become drop-in-only, and every layout-dependent spot needs an audit.
+`ccmath.cpp` already compiles for arm64. The physics and collision sources do not
+(`ph.h` 448 of the failures, `ccphys.h` 10), and they come first, since driving in our
+engine on the Mac needs them.
 
 ## Step 3.1: the rigid-body integrator (`CcODE`, `CcRigidBody`)
 
