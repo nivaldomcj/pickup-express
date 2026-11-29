@@ -84,6 +84,14 @@ says internet play was never supported. Options, increasing in effort:
 6. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
 7. **Variants**: SV PUE1 / PUE2 data, web build.
 
+## Definition of done for every milestone (2026-11-29)
+
+The repository is public (our code only). A player clones it, has their own copy of the
+game (ISO, CD or a folder), and runs one script that takes that copy and an output folder
+and produces a playable game for their platform: it builds our programs and copies the
+files it needs from the player's copy (the assets, and the original `Pickup.exe` only as
+a data file for its strings and tables). Nothing from the game is in the repository.
+
 ## Verdict
 
 **Plausible**, and better positioned than SkiFree in one key way: the engine's symbol
