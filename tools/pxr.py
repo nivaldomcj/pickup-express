@@ -5,6 +5,7 @@
     python3 -I tools/pxr.py keys <file.pxr>         keyboard events with their frame
     python3 -I tools/pxr.py bodies <file.pxr> [n]   the first n states of every body
     python3 -I tools/pxr.py diff <a.pxr> <b.pxr>    first body step that differs
+    python3 -I tools/pxr.py snaps <file.pxr>        vehicle snapshots (PXSNAP)
 
 A recording is "PXR1" then records: type (u8), device (u8), payload size
 (u16), value (u32), payload. A body state (type 8) is dt then the CcODE state
@@ -93,6 +94,31 @@ def diff(a, b):
     return 0
 
 
+MEM_TAGS = {1: "wheel", 2: "object", 3: "driver", 4: "game", 5: "level", 6: "record", 7: "pump node",
+            8: "pump", 9: "gears"}
+
+
+def snaps(path):
+    cars, mem, rooms, updates = {}, {}, [], 0
+    for t, dev, value, p in records(path):
+        if t == 14:
+            cars[value] = cars.get(value, 0) + 1
+            updates += 1
+        elif t == 16:
+            name = MEM_TAGS.get(dev & 0x7F, dev) + (" (after)" if dev & 0x80 else "")
+            n, size = mem.get(name, (0, set()))
+            size.add(len(p))
+            mem[name] = (n + 1, size)
+        elif t == 17:
+            rooms = [struct.unpack_from("<II", p, 8 * i) for i in range(value)]
+    print(f"{updates} vehicle updates")
+    for c, n in sorted(cars.items()):
+        print(f"  car {c:08x}: {n}")
+    for name, (n, size) in sorted(mem.items()):
+        print(f"  {name:18} {n:8} records, sizes {sorted(size)}")
+    print(f"rooms: {len(rooms)}" + (f" (world {rooms[0][0]:08x}, ref {rooms[0][1]})" if rooms else ""))
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -103,6 +129,8 @@ def main():
         keys(sys.argv[2])
     elif cmd == "bodies":
         bodies(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5)
+    elif cmd == "snaps":
+        snaps(sys.argv[2])
     elif cmd == "diff":
         sys.exit(diff(sys.argv[2], sys.argv[3]))
     else:

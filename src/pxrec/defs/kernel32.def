@@ -14,3 +14,4 @@ EXPORTS
   CloseHandle@4
   FlushFileBuffers@4
   GetEnvironmentVariableA@12
+  IsBadReadPtr@8

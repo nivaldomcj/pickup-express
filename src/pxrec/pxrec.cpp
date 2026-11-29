@@ -53,6 +53,7 @@ __declspec(dllimport) u32 WINAPI GetFileSize(HANDLE, u32*);
 __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE);
 __declspec(dllimport) BOOL WINAPI FlushFileBuffers(HANDLE);
 __declspec(dllimport) u32 WINAPI GetEnvironmentVariableA(const char*, char*, u32);
+__declspec(dllimport) BOOL WINAPI IsBadReadPtr(const void*, u32);
 __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
 int _fltused = 0;
 void* __cdecl memset(void*, int, u32);
@@ -590,9 +591,22 @@ bool g_snap_rooms_done;
 u32 g_snap_records[8];  // vehicle records already written
 int g_snap_nrecords;
 
-u32 rd(u32 a) { return *reinterpret_cast<const u32*>(a); }
+u32 g_snap_bad;  // unreadable blocks skipped (logged)
+bool readable(u32 a, u32 size) { return a && !IsBadReadPtr(reinterpret_cast<const void*>(a), size); }
+void bad(const char* what, u32 a) {
+    if (++g_snap_bad > 20) return;
+    char line[100];
+    wsprintfA(line, "snapshot: %s at %08x unreadable, skipped\r\n", what, a);
+    log(line);
+}
+u32 rd(u32 a) {
+    if (!readable(a, 4)) return bad("pointer", a), 0;
+    return *reinterpret_cast<const u32*>(a);
+}
 void mem(u8 tag, u32 addr, u32 size) {
-    if (addr) record(R_MEM, tag, addr, reinterpret_cast<const void*>(addr), size);
+    if (!addr) return;
+    if (!readable(addr, size)) return bad("block", addr);
+    record(R_MEM, tag, addr, reinterpret_cast<const void*>(addr), size);
 }
 u32 object_size(u32 o) {  // by vftable: car, animated prop, the third body class
     const u32 vft = rd(o);
@@ -606,6 +620,9 @@ void snap_rooms(u32 car) {
     const First next = reinterpret_cast<First>(GetProcAddress(cc, "?GetNextRoom@CcRoom@@QAEPAV1@XZ"));
     const u32 room = rd(car + 0x123c);
     const u32 world = room ? rd(room + 0x2c) : 0;
+    char line[120];
+    wsprintfA(line, "snapshot: rooms: car %08x room %08x world %08x, exports %d %d\r\n", car, room, world, first != nullptr, next != nullptr);
+    log(line);
     if (!first || !next || !world) return;
     u32 pairs[2 * 256];
     u32 n = 0;
@@ -616,6 +633,8 @@ void snap_rooms(u32 car) {
     }
     record(R_ROOMS, 0, n, pairs, 8 * n);
     mem(MT_GEARS, 0x443a20, 0x10);
+    wsprintfA(line, "snapshot: %u rooms\r\n", n);
+    log(line);
 }
 // The blocks around the car; post = after the update (only what it can change).
 void snap_blocks(u32 car, bool post) {
@@ -624,7 +643,7 @@ void snap_blocks(u32 car, bool post) {
     const u32 level = rd(car + 0x60), game = rd(car + 0x10), driver = rd(car + 0xf4);
     if (level)
         for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
-            if (o != car && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
+            if (o != car && readable(o, 0x68) && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
     mem(MT_DRIVER | p, driver, 0x50);
     if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + 0x12b0, 4), mem(MT_GAME | p, game + 0x12e0, 4);
     if (post) return;
@@ -645,9 +664,11 @@ void hook_vupdate_impl(void* self, void* edx) {
     const u32 car = reinterpret_cast<u32>(self);
     const bool snap = main_thread() && g_mode == M_RECORD && g_snap_left;
     if (snap) {
-        if (!g_snap_rooms_done) snap_rooms(car);
+        const bool first = !g_snap_rooms_done;
+        if (first) snap_rooms(car);
         record(R_VEHPRE, 0, car, self, 0x1250);
         snap_blocks(car, false);
+        if (first) log("snapshot: first blocks done\r\n");
     }
     if (main_thread() && g_mode != M_OFF) {
         const u8* c = static_cast<const u8*>(self) + 0x104;
