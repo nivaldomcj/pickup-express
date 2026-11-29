@@ -50,7 +50,13 @@ struct Free {
     Free* next;
 };
 
-std::mutex g_lock;
+// Never destroyed: objects with static storage (in any translation unit) may
+// still free arena memory after this file's statics are gone.
+std::mutex& lock_of() {
+    alignas(std::mutex) static unsigned char storage[sizeof(std::mutex)];
+    static std::mutex* m = new (storage) std::mutex;
+    return *m;
+}
 char* g_heap;  // the reserved region
 char* g_top;   // the first byte never handed out
 char* g_end;
@@ -109,7 +115,7 @@ size_t_ round_up(size_t_ n) { return n ? (n + kAlign - 1) & ~(kAlign - 1) : kAli
 
 void* alloc(size_t_ n) {
     const size_t_ size = round_up(n);
-    std::lock_guard<std::mutex> lock(g_lock);
+    std::lock_guard<std::mutex> lock(lock_of());
     if (!g_heap) reserve();
     if (size <= kSmall) {
         if (Free* f = g_small[size / kAlign]) {
@@ -138,7 +144,7 @@ void free(void* p) {
     if (!p) return;
     Header* h = static_cast<Header*>(p) - 1;
     Free* f = static_cast<Free*>(p);
-    std::lock_guard<std::mutex> lock(g_lock);
+    std::lock_guard<std::mutex> lock(lock_of());
     if (h->size <= kSmall) {
         f->next = g_small[h->size / kAlign];
         g_small[h->size / kAlign] = f;

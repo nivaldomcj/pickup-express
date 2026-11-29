@@ -126,6 +126,17 @@ Alternatives, if you prefer:
 - **Rust + wgpu/miniquad clean port**: same as SkiFree. Nothing is playable until
   late, and validation is harder.
 
+## Decisions for milestone 4 (2026-11-29)
+
+Taken by the project owner when milestone 4 (game logic) started:
+
+| Question | Decision | Consequence |
+|---|---|---|
+| How the rest of `Pickup.exe` (modes, packages, money, fuel, AI drivers, championship, menus, HUD; about 200 KB of x87, seven times the vehicle) is ported | **Faithfully, from the assembly**, as the vehicle was: each function ported from the disassembly (templated on the value type where it computes in floating point), checked against recordings and snapshots of the original | Replays of the original are the acceptance test; every function needs its disassembly read, not only Ghidra's pseudo-code |
+| How the game draws (towns, cars, menus, HUD) | **The game's own path**: `src/cc`'s renderer (cameras, render lists, fonts, sprites) into a native `GtDevice` on OpenGL (from `gtModern`), registered with `native::add_device` | The viewer's renderer stays for the viewer tools; `pux-drive`'s drawing is replaced once the game draws itself |
+| Native program only, or also a drop-in `Pickup.exe` | **Also a 32-bit drop-in `Pickup.exe`** that runs with the original data, `Cc.dll` and renderer plugins on the XP VM | The game code builds for the 32-bit MSVC ABI too (as `src/cc` does), so it can be checked inside the original environment |
+| How ported game code reaches the VM before the port is complete (an exe cannot forward to another; `Pickup.exe` has no relocations) | **Substitution inside the original.** The game code builds into a 32-bit DLL loaded by the `dinput.dll` proxy, which patches the original's functions one at a time to jump to ours. In that build the game's globals are the original's, at their fixed addresses; natively they are our own storage, behind one accessor. The standalone exe comes when nothing original is left | Every ported function runs in the real game as soon as it is written; the globals and the original's functions not yet ported are reached through a table of addresses |
+
 ## Decisions for milestone 3 (2026-11-29)
 
 Taken by the project owner when milestone 3 (driving) started:

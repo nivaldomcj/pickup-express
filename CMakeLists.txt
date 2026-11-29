@@ -71,6 +71,13 @@ target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
 add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
 
+# The game logic of Pickup.exe (src/game; docs/pickup-exe.md)
+add_library(pux_game STATIC src/game/sys.cpp src/game/pending.cpp)
+target_include_directories(pux_game PUBLIC src)
+target_link_libraries(pux_game PUBLIC pux_vehicle)
+add_executable(pux-game-clock-check tests/game_clock_check.cpp)
+target_link_libraries(pux-game-clock-check PRIVATE pux_game pux_engine)
+
 # A recording of the original replayed in our engine for the player's car
 add_executable(pux-vehicle-replay-check tests/vehicle_replay_check.cpp)
 target_link_libraries(pux-vehicle-replay-check PRIVATE pux_vehicle)

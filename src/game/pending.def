@@ -1,0 +1,24 @@
+// Functions of Pickup.exe called by ported code but not ported yet:
+// PENDING(name, address, return type, (parameters), (arguments)). All thiscall
+// on the object named first. Substitution build: the original's. Native: a stop
+// naming the address. A function leaves this list when it is ported.
+PENDING(input_update, 0x41e030, void, (Game* g, u32 device), (g, device))
+PENDING(game_update_0x41e680, 0x41e680, void, (Game* g, u32 obj), (g, obj))
+PENDING(mode1_leave, 0x405ac0, void, (Game* g), (g))
+PENDING(mode2_leave, 0x407550, void, (Game* g), (g))
+PENDING(mode3_leave, 0x406910, void, (Game* g), (g))
+PENDING(mode4_leave, 0x4052f0, void, (Game* g), (g))
+PENDING(obj_0x4088a0, 0x4088a0, void, (void* o), (o))
+PENDING(state2_leave, 0x41ab80, void, (Game* g), (g))
+PENDING(game_0x4296c0, 0x4296c0, void, (Game* g), (g))
+PENDING(obj_0x429c00, 0x429c00, void, (void* o), (o))
+PENDING(state1_enter, 0x419c30, void, (Game* g), (g))
+PENDING(state2_enter, 0x419f80, void, (Game* g), (g))
+PENDING(state3_enter, 0x41aa20, void, (Game* g), (g))
+PENDING(state1_frame, 0x41adc0, void, (Game* g), (g))
+PENDING(state2_frame, 0x41bc10, void, (Game* g), (g))
+PENDING(mode1_frame, 0x405bd0, void, (Game* g), (g))
+PENDING(mode2_frame, 0x407610, void, (Game* g), (g))
+PENDING(mode3_frame, 0x406960, void, (Game* g), (g))
+PENDING(mode4_frame, 0x405370, void, (Game* g), (g))
+PENDING(driver_restart, 0x42c470, void, (void* driver, float mode), (driver, mode))

@@ -1,0 +1,66 @@
+// The x87 conversions the game logic needs, per value type X (as src/cc's
+// ccmath_impl.h): long double in the substitution build (80-bit x87 under the
+// game's precision control: bit-identical), float natively (each result the
+// exact value rounded once to float, which is what the x87 gives at the
+// game's 24-bit precision).
+#pragma once
+
+#ifdef CC_PORTABLE
+#include <cmath>
+#endif
+
+#include "cc/ccmath_impl.h"
+#include "game/core.h"
+
+namespace pux::game {
+
+using pux::cc::F;
+
+// fild qword; fmul qword [0x43d548] (1e-5); fstp dword: 10 µs ticks to seconds.
+template <class X>
+float ticks_to_seconds(i64 ticks);
+// fild qword a; fild qword b; fdiv; the quotient kept in X.
+template <class X>
+X ratio(i64 a, i64 b);
+
+#ifdef CC_PORTABLE
+namespace detail {
+// The double p plus a residual e (exact, or only its sign) rounded once to
+// float (src/engine/scheduler.cpp, checked against the original).
+inline float round_once(double p, double e) {
+    const float f = static_cast<float>(p);
+    if (static_cast<double>(f) == p || e == 0) return f;
+    const float lo = static_cast<double>(f) < p ? f : std::nextafter(f, -INFINITY);
+    const float hi = static_cast<double>(f) < p ? std::nextafter(f, INFINITY) : f;
+    if (p != (static_cast<double>(lo) + static_cast<double>(hi)) * 0.5) return f;
+    return e > 0 ? hi : lo;
+}
+}  // namespace detail
+
+template <>
+inline float ticks_to_seconds<float>(i64 ticks) {
+    const double x = static_cast<double>(ticks);
+    const double p = x * 1e-5;
+    return detail::round_once(p, std::fma(x, 1e-5, -p));
+}
+template <>
+inline float ratio<float>(i64 a, i64 b) {
+    const double x = static_cast<double>(a), y = static_cast<double>(b);
+    const double q = x / y;
+    const double r = std::fma(-q, y, x);
+    return detail::round_once(q, (r > 0) == (y > 0) ? (r == 0 ? 0 : 1) : -1);
+}
+#endif
+
+#ifndef CC_PORTABLE
+template <>
+inline float ticks_to_seconds<long double>(i64 ticks) {
+    return F(static_cast<long double>(ticks) * static_cast<long double>(1e-5));
+}
+template <>
+inline long double ratio<long double>(i64 a, i64 b) {
+    return static_cast<long double>(a) / static_cast<long double>(b);
+}
+#endif
+
+}  // namespace pux::game

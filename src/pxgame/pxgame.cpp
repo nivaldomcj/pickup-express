@@ -1,0 +1,83 @@
+// pxgame.dll: the ported game code (src/game) inside the original Pickup.exe.
+// The dinput proxy (src/pxrec) loads it when PXGAME is set and calls
+// pxgame_install, which writes a jump to our function at the entry of each
+// original function chosen (docs/game-port.md, "Substitution"). Our
+// functions have the originals' calling conventions; methods are thiscall.
+#include "game/frame.h"
+
+typedef int BOOL;
+extern "C" {
+__declspec(dllimport) BOOL __stdcall VirtualProtect(void*, unsigned long, unsigned long, unsigned long*);
+__declspec(dllimport) BOOL __stdcall FlushInstructionCache(void*, const void*, unsigned long);
+__declspec(dllimport) void* __stdcall GetCurrentProcess();
+__declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
+}
+
+namespace {
+
+using namespace pux::game;
+
+// ---- the substitutes (one per original function) ----
+void PUX_THISCALL clock_reset_0x41cdd0(Game* g) { clock_reset(g); }
+void PUX_THISCALL clock_tick_0x41ceb0(Game* g, bool paused) { clock_tick<long double>(g, paused); }
+void PUX_THISCALL frame_tick_0x419980(Game* g) { frame_tick<long double>(g); }
+
+struct Entry {
+    u32 addr;
+    void* fn;
+    const char* name;
+};
+const Entry kTable[] = {
+    {0x41cdd0, reinterpret_cast<void*>(&clock_reset_0x41cdd0), "clock reset"},
+    {0x41ceb0, reinterpret_cast<void*>(&clock_tick_0x41ceb0), "clock tick"},
+    {0x419980, reinterpret_cast<void*>(&frame_tick_0x419980), "frame tick"},
+};
+
+bool chosen(const char* which, u32 addr) {
+    if (which[0] == 'a' && which[1] == 'l' && which[2] == 'l' && !which[3]) return true;
+    for (const char* p = which; *p;) {
+        u32 v = 0;
+        if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
+        for (;; ++p) {
+            const char c = *p;
+            const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            if (d < 0) break;
+            v = v * 16 + u32(d);
+        }
+        if (v == addr) return true;
+        while (*p && *p != ',') ++p;
+        if (*p == ',') ++p;
+    }
+    return false;
+}
+
+void jump(u32 from, void* to) {
+    unsigned long old;
+    u8* p = reinterpret_cast<u8*>(from);
+    VirtualProtect(p, 5, 0x40 /* PAGE_EXECUTE_READWRITE */, &old);
+    p[0] = 0xe9;
+    const u32 rel = reinterpret_cast<u32>(to) - (from + 5);
+    __builtin_memcpy(p + 1, &rel, 4);
+    VirtualProtect(p, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), p, 5);
+}
+
+}  // namespace
+
+extern "C" {
+__declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(const char*)) {
+    int n = 0;
+    for (const Entry& e : kTable) {
+        if (!chosen(which, e.addr)) continue;
+        jump(e.addr, e.fn);
+        char line[100];
+        wsprintfA(line, "PXGAME: 0x%x %s -> ours\r\n", e.addr, e.name);
+        log(line);
+        ++n;
+    }
+    return n;
+}
+BOOL __stdcall DllMainCRTStartup(void*, unsigned long, void*) { return 1; }
+// The compiler's x87 control-word helpers are not needed (no float-to-int casts yet).
+int _fltused = 0;
+}

@@ -835,7 +835,7 @@ void open_files(const char* spec) {
     log(line);
 }
 
-void setup() {
+void setup_rec() {
     g_main_thread = GetCurrentThreadId();  // static imports load on the main thread
     char sys[260];
     const u32 n = GetSystemDirectoryA(sys, 240);
@@ -906,6 +906,61 @@ void setup() {
     char script[300];
     const u32 sl = GetEnvironmentVariableA("PXSCRIPT", script, sizeof script);
     if (g_mode == M_RECORD && sl && sl < sizeof script) load_script(script);
+}
+
+// PXGAME=all | <hex address>,...: our ported game code (pxgame.dll, beside the
+// game; src/pxgame) replaces those functions of Pickup.exe (docs/game-port.md).
+void install_game() {
+    char which[400];
+    const u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);
+    if (!n || n >= sizeof which) return;
+    void* dll = LoadLibraryA("pxgame.dll");
+    using Install = int(__cdecl*)(const char*, void (*)(const char*));
+    const Install install = reinterpret_cast<Install>(dll ? GetProcAddress(dll, "pxgame_install") : nullptr);
+    if (!install) return log("PXGAME: pxgame.dll or pxgame_install missing\r\n");
+    char line[80];
+    wsprintfA(line, "PXGAME: %d functions substituted\r\n", install(which, &log));
+    log(line);
+}
+
+// pxgame.dll cannot be loaded from DllMain (the loader lock: LoadLibraryA hangs
+// there), so the exe's entry point jumps to entry_stub first: it puts the
+// entry's bytes back, installs the game code, and goes on to the entry.
+u32 g_entry;
+u8 g_entry_bytes[5];
+void __stdcall entry_hook() {
+    u32 old;
+    VirtualProtect(reinterpret_cast<void*>(g_entry), 5, 0x40, &old);
+    __builtin_memcpy(reinterpret_cast<void*>(g_entry), g_entry_bytes, 5);
+    VirtualProtect(reinterpret_cast<void*>(g_entry), 5, old, &old);
+    install_game();
+}
+__declspec(naked) void entry_stub() {
+    __asm {
+        call entry_hook
+        jmp dword ptr [g_entry]
+    }
+}
+void hook_entry() {
+    char which[4];
+    const u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);
+    if (!n) return;
+    const u8* image = reinterpret_cast<const u8*>(0x400000);
+    const u32 pe = *reinterpret_cast<const u32*>(image + 0x3c);
+    g_entry = 0x400000 + *reinterpret_cast<const u32*>(image + pe + 0x28);  // OptionalHeader.AddressOfEntryPoint
+    u8* p = reinterpret_cast<u8*>(g_entry);
+    __builtin_memcpy(g_entry_bytes, p, 5);
+    u32 old;
+    VirtualProtect(p, 5, 0x40, &old);
+    p[0] = 0xe9;
+    const u32 rel = reinterpret_cast<u32>(&entry_stub) - (g_entry + 5);
+    __builtin_memcpy(p + 1, &rel, 4);
+    VirtualProtect(p, 5, old, &old);
+}
+
+void setup() {
+    setup_rec();
+    hook_entry();
 }
 
 void finish() {
