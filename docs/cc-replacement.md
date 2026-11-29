@@ -2039,9 +2039,60 @@ regression (3,045 lines, the 316 scene loads
 and 71 saves included) is exact and exits with 0. With them **1,079 of 1,125 exports are
 ours**; the 46 left are `GtDevice`'s.
 
+### Step 4.6.4: the device base (46 exports)
+
+`src/cc/gtdevice.h`, `gtdevice.cpp`: `GtDevice`, `GtEnumDevices`, `GtOpenDevice`; what they
+do is in [engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin). With
+them **all 1,125 exports are ours**; `defs/ccorig.def` still imports
+`CcObject::GetCurrentRadius` from `CcOrig.dll`, so `CcOrig.dll` stays next to ours. New
+imports: kernel32's `FreeLibrary`, msvcrt's `_strlwr`, and user32's `MessageBoxA`
+(`defs/user32.def`; `Cc.dll` now links `user32.lib`). `GT_ALPHA` moved to `gt.h` with names of
+ours.
+
+Details the port keeps:
+
+- The vftable is the original's 49 slots. clang-cl puts overloads in reverse declaration
+  order, as MSVC does, so the four `Blit`s (and the other overload groups) land in the
+  original's slots. The pure slots are stubs calling msvcrt's `_purecall`, not pure
+  declarations: an abstract `GtDevice` gets a deleting destructor that is a bare `ud2` from
+  clang (it can never be called on an abstract class), while the original's slot 46 is a
+  real one. Ours is the scalar form behind the vector deleting destructor's name; only
+  flag 1 is used (`Release`, the test).
+- The blits' slips: the X/Y corrections added to w and h, `BlitRotate`'s U correction on y
+  and X correction on u0, the dropped U/V corrections of the `BlitStretchRotate`s without a
+  rectangle, `Fill` passing 0 as the flag, the rounded and unrounded texel scales.
+- `GtOpenDevice`'s create-failure message has a second `%s` the original gives no argument
+  (it prints whatever is on the stack); ours prints the file name there.
+- **NaN results depend on the operand form.** The original reads raw inputs (arguments,
+  vertex fields, the device's fields) as memory operands of `fadd`/`fsub`/`fmul`, or loads
+  them with `fld` first. A signalling NaN read from memory meets the other operand still
+  signalling, and the x87 returns the other (quiet) NaN. Loaded first, it is already quiet,
+  and the NaN with the larger significand wins. clang picks either form, so the port spells
+  these steps out (`src/cc/x87mem.h`: `ld`, `add`, `sub`, `mul`, `lerp`, one instruction each)
+  where the original computes with raw inputs, and copies pass-through floats as bits.
+  `GtVertex::ClipFrom` (step 4.6.1) had the same fault: it loaded `a`'s value once for both
+  uses. Its own test never fed signalling NaNs; the clipping here does.
+
+Test (`src/cc/test/gtdevice.inc`): each case builds a device with the DLL's own constructor
+and gives it a vftable of the test's. That table keeps the DLL's own slots but replaces the
+pure ones (Begin, End, DrawPoint, DrawLine, DrawTriangle, ...) and the X/Y/U/V corrections
+with functions that log each call. A triangle is logged by the fields its vertices define:
+uv when `has_uv`, the rhw-scaled set when projected; the rest is stack garbage in the
+original too. The corrections are 0, the Direct3D plugins' 0.5 for U and V, small values or
+special ones. Positions, sizes, uv and angles include signalling NaNs, infinities and -0,
+and the clip window, the screen size and the blit depth vary. `GtEnumDevices` lists the
+plugins in the test folder (gt3dfx, gtDirect3D, gtDirect3D2, gtModern, gtSoftware).
+`GtOpenDevice` is left to the game (step 4.6.5): it shows message boxes and makes a real
+device. Compared: the arena (the vftables as tokens), the deletes, the log, the result (80
+bits of ST(0) for the corrections). The first run at 400 calls crashed on the `ud2`. Once
+that was fixed it was exact, but at 20,000 calls 15 ops differed now and then in the NaN
+payloads of clipped vertices, which is how the operand-form rule was found. **All 45 tested
+exports are bit-identical at the three precisions**; the full regression (3,183 lines,
+the 316 scene loads and 71 saves included) is exact and exits with 0.
+
 ## Next steps
 
-1. Step 4.6.4: the device base (`GtDevice`, `GtOpenDevice`, `GtEnumDevices`); see
+1. Step 4.6.5: the game on gtDirect3D and gtModern with every export ours; see
    [Step 4.6](#step-46-the-gt-side-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.

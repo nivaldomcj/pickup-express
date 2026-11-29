@@ -14,6 +14,7 @@ EXPORTS
   memcmp
   atoi
   strstr
+  _strlwr
   fflush
   exit
   ??2@YAPAXI@Z

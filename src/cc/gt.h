@@ -13,6 +13,9 @@ enum GT_FMT {
     GT_FMT_COUNT
 };
 
+// The blend mode (docs/engine-cc.md, "GT_ALPHA"; the names are ours).
+enum GT_ALPHA { GT_ALPHA_NONE, GT_ALPHA_SCREEN, GT_ALPHA_MULTIPLY, GT_ALPHA_BLEND };
+
 namespace pux::cc::gt {
 // One format (the original keeps two copies of the table, 0x100584d8 with
 // the index first and 0x10058c74; same contents).

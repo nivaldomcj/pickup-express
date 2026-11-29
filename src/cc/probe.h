@@ -680,7 +680,22 @@
     X(CameraRenderMirror, "CcCamera::RenderRoom (a mirror)")                                                        \
     X(CameraRender, "CcCamera::Render")                                                                            \
     X(GtConvert, "GtConvert")                                                                                      \
-    X(GtImageResize, "GtImage::Resize")
+    X(GtImageResize, "GtImage::Resize")                                                                            \
+    X(GtImageLoadAs, "GtImage::LoadAs")                                                                            \
+    X(GtTgaLoad, "GtTga::Load")                                                                                    \
+    X(GtTextureLoadTexture, "GtTextureGroup::LoadTexture")                                                         \
+    X(GtTextureRefDelete, "GtTextureReference::~GtTextureReference")                                               \
+    X(GtFontRead, "GtFont::Read")                                                                                  \
+    X(GtFontPrint, "GtFont::Print")                                                                                \
+    X(GtFontPutChar, "GtFont::PutChar")                                                                            \
+    X(GtDeviceStretch, "GtDevice::BlitStretch (the quad)")                                                         \
+    X(GtDeviceStretchRotate, "GtDevice::BlitStretchRotate (the turned quad)")                                      \
+    X(GtDeviceFill, "GtDevice::Fill (the quad)")                                                                   \
+    X(GtDeviceClipPoly, "GtDevice::ClipPoly")                                                                      \
+    X(GtDeviceProcessPoly, "GtDevice::ProcessPoly")                                                                \
+    X(GtDeviceSetClipWindow, "GtDevice::SetClipWindow")                                                            \
+    X(GtOpenDevice, "GtOpenDevice")                                                                                \
+    X(GtEnumDevices, "GtEnumDevices")
 
 namespace pux::cc::probe {
 

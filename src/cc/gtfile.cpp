@@ -4,6 +4,7 @@
 #include "gtimage.h"
 
 #include "ccstream.h"
+#include "probe.h"
 
 extern "C" {
 FILE* __cdecl fopen(const char* path, const char* mode);
@@ -250,6 +251,7 @@ unsigned GtImage::LoadChecksum(char* file) {
 // converted. A missing checksum is then generated (check), with a debug
 // message.
 bool GtImage::LoadAs(char* file, GT_FMT f, bool check, bool any) {
+    CC_PROBE(GtImageLoadAs);
     in = fopen(file, "rb");
     if (!in) return false;
     if (!header_ok(in)) {
@@ -465,6 +467,7 @@ void GtTga::WritePacked() {
 // subtracted), true-colour (2, 10: 16, 24, 32 bits) and grey (3, 11: P8 with
 // a grey palette) images, flipped unless the origin is at the top.
 bool GtTga::Load(char* file) {
+    CC_PROBE(GtTgaLoad);
     in = fopen(file, "rb");
     if (!in) return false;
     Free();

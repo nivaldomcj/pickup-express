@@ -4,6 +4,7 @@ LIBRARY kernel32.dll
 EXPORTS
   LoadLibraryA@4
   GetProcAddress@8
+  FreeLibrary@4
   GetCommandLineA@0
   SetErrorMode@4
   SetUnhandledExceptionFilter@4

@@ -2,6 +2,7 @@
 // (gt.h, clip.h), following the original's code (addresses below;
 // docs/cc-replacement.md, "Step 4.6.1"; docs/engine-cc.md, "Pixel formats").
 #include "gt.h"
+#include "x87mem.h"
 
 #include "camera.h"
 #include "ccmath_impl.h"
@@ -142,32 +143,31 @@ GtVertex& GtVertex::operator=(const GtVertex& b) {  // 0x100053d0
 // 0x1003a680: each sum in one x87 expression, the reads in the original's
 // order (this may be b).
 void GtVertex::ClipFrom(GtVertex& a, GtVertex& b, float t) {
-    using X = long double;
     using pux::cc::F;
-    volatile float* const self = &r;
+    using pux::cc::x87::lerp;  // every operand from memory, as the original (x87mem.h)
     put_u(&r, &a.r), put_u(&g, &a.g), put_u(&this->b, &a.b), put_u(&this->a, &a.a);
     const unsigned char both = b.projected && a.projected;
     projected = both;
     has_uv = a.has_uv;
     if (a.has_uv) {
-        u = F((X(b.u) - a.u) * t + a.u);
-        v = F((X(b.v) - a.v) * t + a.v);
+        u = F(lerp(b.u, a.u, t, a.u));
+        v = F(lerp(b.v, a.v, t, a.v));
     }
     gouraud = a.gouraud;
     if (a.gouraud) {
-        self[0] = F((X(b.r) - a.r) * t + self[0]);
-        self[1] = F((X(b.g) - a.g) * t + self[1]);
-        self[2] = F((X(b.b) - a.b) * t + self[2]);
+        r = F(lerp(b.r, a.r, t, r));
+        g = F(lerp(b.g, a.g, t, g));
+        this->b = F(lerp(b.b, a.b, t, this->b));
     }
     alpha = a.alpha;
-    if (a.alpha) self[3] = F((X(b.a) - a.a) * t + self[3]);
+    if (a.alpha) this->a = F(lerp(b.a, a.a, t, this->a));
     if (both) {
-        uw = F((X(b.uw) - a.uw) * t + a.uw);
-        vw = F((X(b.vw) - a.vw) * t + a.vw);
-        rw = F((X(b.rw) - a.rw) * t + a.rw);
-        gw = F((X(b.gw) - a.gw) * t + a.gw);
-        bw = F((X(b.bw) - a.bw) * t + a.bw);
-        aw = F((X(b.aw) - a.aw) * t + a.aw);
+        uw = F(lerp(b.uw, a.uw, t, a.uw));
+        vw = F(lerp(b.vw, a.vw, t, a.vw));
+        rw = F(lerp(b.rw, a.rw, t, a.rw));
+        gw = F(lerp(b.gw, a.gw, t, a.gw));
+        bw = F(lerp(b.bw, a.bw, t, a.bw));
+        aw = F(lerp(b.aw, a.aw, t, a.aw));
     }
 }
 

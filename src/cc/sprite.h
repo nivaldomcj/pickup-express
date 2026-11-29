@@ -7,6 +7,7 @@
 // is in renderlist.cpp.
 #pragma once
 
+#include "gt.h"       // GT_ALPHA
 #include "object.h"   // CcSortObject
 #include "srtnode.h"  // CcPosNode
 
@@ -15,7 +16,6 @@ class CcRoom;
 class CcWorld;
 class GtTexture;
 
-enum GT_ALPHA {};
 
 // A sprite's material (0x10): "SpriteTemplate", not Gouraud, blend 1.
 class CcSpriteTemplate {

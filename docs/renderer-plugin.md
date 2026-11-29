@@ -93,7 +93,7 @@ the argument size):
 | 27–30 | +0x6c–0x78 | `BlitRotate` ×4 | | export | implemented | (inherited) |
 | 31–34 | +0x7c–0x88 | `BlitStretch` ×4 | | export | implemented | (inherited) |
 | 35–38 | +0x8c–0x98 | `BlitStretchRotate` ×4 | | export | implemented | (inherited) |
-| 39–40 | +0x9c–0xa0 | `Fill(CcColorInt, x0, y0, x1, y1, [GT_ALPHA], bool)` | | export | implemented | (inherited) |
+| 39–40 | +0x9c–0xa0 | `Fill(CcColorInt, x, y, w, h, [GT_ALPHA], bool)` | | export | implemented | (inherited) |
 | 41 | +0xa4 | **`GetScreenFormat() → GT_FMT`** | 0 | export + caller | implemented | returns the format of the screen surface (`[+0x78]+0xc`) |
 | 42 | +0xa8 | **`ReadScreen(GtImage*) → GtImage*`** | 4 | export + caller | implemented | locks the primary surface / window and copies it into the image |
 | 43 | +0xac | **`WriteScreen(GtImage*, int x, int y) → bool`** | 12 | export + caller | implemented | points a "copy buffer" surface at the image pixels (`SetSurfaceDesc`) and `Blt`s it to the back buffer |

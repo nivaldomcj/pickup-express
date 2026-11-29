@@ -4,6 +4,7 @@
 #include "gttexture.h"
 
 #include "ccmath_impl.h"
+#include "probe.h"
 
 extern "C" {
 void __cdecl free(void* p);
@@ -129,6 +130,7 @@ GtTextureReference::GtTextureReference(GtTextureGroup* g, GtTexture* t) {  // 0x
     tprev = nullptr;
 }
 GtTextureReference::~GtTextureReference() {  // 0x10045800
+    CC_PROBE(GtTextureRefDelete);
     if (tnext) tnext->tprev = tprev;
     if (!tprev) texture->refs = tnext;
     else tprev->tnext = tnext;
@@ -207,6 +209,7 @@ void GtTextureGroup::SetFlipParameters(bool h, bool v) { flip_h = h, flip_v = v;
 void GtTextureGroup::SetRotateParameters(bool a, bool b) { rotate_a = a, rotate_b = b; }  // 0x100459f0
 void GtTextureGroup::ResetParameters() { flip_h = flip_v = rotate_a = rotate_b = false; }  // 0x10045a10
 GtTextureReference* GtTextureGroup::LoadTexture(char* fmt, ...) {  // 0x10045a20
+    CC_PROBE(GtTextureLoadTexture);
     char name[260], file[260];
     __builtin_va_list ap;
     __builtin_va_start(ap, fmt);

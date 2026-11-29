@@ -4,6 +4,7 @@
 #include "ccmath_impl.h"
 #include "gttexture.h"
 #include "mesh.h"  // CcMaterial
+#include "probe.h"
 
 extern "C" {
 FILE* __cdecl fopen(const char* path, const char* mode);
@@ -239,6 +240,7 @@ char* GtFont::ReadLine(char* p, char* end, char* line) { return read_line(p, end
 // up to a line whose key is "[...]". True once the file is read. Tokens
 // past the 16th overwrite the line's first bytes, as in the original's frame.
 bool GtFont::Read(char* file) {
+    CC_PROBE(GtFontRead);
     FILE* f = fopen(file, "rb");
     if (!f) return false;
     fseek(f, 0, 2);
@@ -334,6 +336,7 @@ done:
 // scaled, +0xa0); the advance added to x. A material is made and destroyed
 // on the way, unused.
 float GtFont::PutChar(float x, float y, int c) {
+    CC_PROBE(GtFontPutChar);
     CcMaterial unused;
     float r;
     if (Glyph* g = glyph(this, unsigned(c))) {
@@ -376,6 +379,7 @@ float GtFont::PutChar(float x, float y, int c) {
 // the character after the previous line's start (the original's slip), and
 // every measure takes the text as its format.
 void GtFont::Print(float x, float y, char* s) {
+    CC_PROBE(GtFontPrint);
     float dx = 0;
     float lh = F(gtfont_line_height(this, s));
     if (halign == GTFONTALIGN_CENTRE) dx = F(gtfont_line_width(this, s) * X(-0.5f));

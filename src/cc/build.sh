@@ -50,7 +50,7 @@ python3 -I "$ROOT/tools/re/cc_def.py" def "$ORIG" "$OUT/Cc.def" "$OUT/implemente
 # shellcheck disable=SC2086
 "$LLD/lld-link" /nologo /dll /nodefaultlib /entry:DllMainCRTStartup /machine:x86 /OPT:NOICF \
   /subsystem:windows "/def:$OUT/Cc.def" "/out:$OUT/Cc.dll" "/map:$OUT/Cc.map" $OBJS \
-  "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib" "$OUT/lib/ccorig.lib"
+  "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib" "$OUT/lib/user32.lib" "$OUT/lib/ccorig.lib"
 python3 -I "$ROOT/tools/re/cc_def.py" check "$ORIG" "$OUT/Cc.dll" "$OUT/implemented.txt"
 echo "built $OUT/Cc.dll"
 

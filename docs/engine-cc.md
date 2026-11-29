@@ -38,38 +38,85 @@ used: `CcSrtNode` 24, `CcCamera` 14, `CcProjector` 9, `GtImage` 9, `GtFont` 9,
 
 ## `GtDevice` base: how 2D drawing reaches the plugin
 
-- `Blit(tex, x, y, …)` and `Blit(tex, x, y, u0, v0, u1, v1, …)` add the X/Y/U/V
-  corrections (slots 9–12) unless their last `bool` is set, then call
-  `BlitStretch`. All roads end in `BlitStretch(tex, x, y, w, h, u0, v0, u1, v1,
-  CcColorInt colour, bool)` (`0x1003dd10`):
-  1. builds four `GtVertex` (0x48 bytes each); colour `0xAARRGGBB` → floats /255;
-     u, v in texels divided by the image width/height (`tex+0x68`, `+0x6c`);
+Code: `src/cc/gtdevice.h`, `gtdevice.cpp` (step 4.6.4). `GtDevice` (0x58 bytes) derives from
+`CcPolyProcess`: it is the last stage of the clipping chain (slot 0, `ProcessPoly`, hands the
+`GtVertex` inside each corner to `DrawTriangle`). Its 49-slot vftable is in
+[renderer-plugin.md](renderer-plugin.md#gtdevice-vtable-49-slots).
+
+| Offset | Field |
+|---|---|
+| +0x0c, +0x10 | the mode's width and height (ints, the plugin's) |
+| +0x14, +0x18 | the screen's width and height (floats) |
+| +0x1c, +0x20 | `SetZRange`'s near and far (0.01, 200) |
+| +0x24..+0x30 | the clip window: x0, x1, y0, y1 |
+| +0x34, +0x38 | the plugin's `HINSTANCE` (freed by `Release`), the window |
+| +0x3c | the textures; +0x40 a second list of objects (both deleted by the destructor) |
+| +0x44, +0x48 | the blit depth z and rhw (0, 1) |
+| +0x4c, +0x50, +0x54 | fog on, its colour (0xffffff), its density |
+
+- `Blit`, `BlitRotate`, `BlitStretch` and `BlitStretchRotate` (four overloads each: with or
+  without a texel rectangle, with or without a colour) add the X/Y/U/V corrections (slots
+  9-12) unless their last `bool` is set, then pass the call on with the flag set. A missing
+  rectangle is the texture's whole size as loaded (`tex+0x68`, `+0x6c`); a missing colour
+  is white (0xffffffff). An angle of exactly 0 (or -0) drops the rotation.
+- All roads end in `BlitStretch(tex, x, y, w, h, u0, v0, u1, v1, colour, bool)`
+  (`0x1003dd10`) or, rotated, `BlitStretchRotate(..., angle, colour, bool)`
+  (`0x1003e5d0`):
+  1. four `GtVertex` (0x48 bytes each) for (x, y), (x + w, y), (x + w, y + h), (x, y + h);
+     colour `0xAARRGGBB` -> each byte / 255; u, v in texels divided by the size as loaded;
   2. material = `{flat, IsAlpha(tex) ? GT_ALPHA 3 : 0, tex}`;
-  3. if blit depth is on (`EnableBlitDepth(z, rhw)` stores `+0x44`/`+0x48`, `> 0`),
-     every vertex gets that z/rhw, the "projected" flag, and `zmode` 1 (test+write);
-     otherwise `zmode` 4 (no Z) and rhw 1;
-  4. `Begin(material, zmode, 3)`, `ClipPoly` ×2 (two triangles, clipped to the clip
+  3. if blit depth is on (`EnableBlitDepth(z, rhw)` stores `+0x44`/`+0x48`; on unless
+     z <= 0), every vertex gets that z/rhw, the "projected" flag, and the colour and uv
+     times rhw, and `zmode` 1 (test+write); otherwise `zmode` 4 (no Z) and rhw 1;
+  4. `Begin(material, zmode, 3)`, `ClipPoly` x2 (two triangles, clipped to the clip
      window, then `DrawTriangle`), `End()`.
 
-  So **each 2D blit is its own batch of two triangles**.
-- `Fill(colour, x, y, w, h, GT_ALPHA, bool)` (`0x1003eca0`) does the same without a
-  texture and passes its `GT_ALPHA` argument as the blend mode; the overload
-  without `GT_ALPHA` uses 0.
-- `ProcessPoly(a, b, c, int)` forwards the `GtVertex` inside each `CcPolyVertex`
-  (`+0xc`) to `DrawTriangle`.
+  So **each 2D blit is its own batch of two triangles**. The rotated quad turns about its
+  centre: its corners are at the half-diagonal's length r = sqrt((h/2)^2 + (w/2)^2), at
+  angle + pi/4 (`fsin`, `fcos`).
+- Slips the port keeps: `BlitStretch` adds the X and Y corrections to w and h too;
+  `BlitRotate(tex, x, y, u0, v0, u1, v1, angle, colour, bool)` adds the U correction to y
+  and the X correction to u0 (the plugins' X correction is 0, so only y moves, by U); the
+  `BlitStretchRotate` overloads without a rectangle read the U and V corrections and drop
+  them. One texel scale is rounded to a float before its multiply and the other not (u1
+  against u0).
+- `Fill(colour, x, y, w, h, GT_ALPHA, bool)` (`0x1003eca0`) draws the quad without a
+  texture, the corrections or a use for its flag, with its `GT_ALPHA` argument as the
+  blend mode; the overload without `GT_ALPHA` passes 0 and a flag of 0.
+- `ClipPoly(a, b, c, plane)` clips against x0, x1, y0, y1 in turn (a vertex is out when
+  strictly beyond the edge, so a NaN position is in), recursing with one or two triangles;
+  `ClipLine` makes the cut vertex (position by the ratio on the cut axis, z and rhw, then
+  `GtVertex::ClipFrom`).
+- `SetClipWindow(x0, y0, x1, y1)` adds the X and Y corrections and keeps the window on the
+  screen ([X, X + screen width] by [Y, Y + screen height]), the second edge not before the
+  first; `ResetClipWindow` takes the whole screen.
 - `FogEnable`/`FogDisable` only store the flag/colour/density (`+0x4c`/`+0x50`/`+0x54`).
   No caller of the fog slots was found in `Pickup.exe` or `Cc.dll` (every call
   through `+0x34`/`+0x38` there is a COM call or another class), so **the game
   seems never to enable fog**.
 - `~GtDevice` (`0x1003d2c0`) deletes the objects on its lists at `+0x40` and `+0x3c`
-  (the texture list, next pointer at `tex+0x50`).
+  (the texture list, next pointer at `tex+0x50`), each through its own deleting
+  destructor; `Release` deletes the device and then frees the plugin's library.
+
+## Plugins: `GtEnumDevices`, `GtOpenDevice`
+
+- `GtEnumDevices(cb, user)` lists `gt*.dll` in the current directory, skipping
+  `*_profile.dll` and `*_debug.dll` (by the lowercased name), loads each and calls
+  `cb(file, dllName, user)` for those whose `dllVer` export is 0x10b, while `cb` returns
+  true. False only when no file matches.
+- `GtOpenDevice(file, hwnd)` loads the plugin and calls its `dllCreate(HINSTANCE, HWND)`.
+  A wrong version or a failed create shows a message box ("GtDevice load failure") and
+  returns 0. The version message prints the driver's version as `v >> 8` and `v != 0`
+  (always "1" and "01" for a 1.xx driver), the system's as 1 and 1; the create message's
+  second `%s` has no argument in the original (it reads the stack; ours prints the file).
 
 ### `GT_ALPHA` (the blend mode)
 
 The plugin's `Begin` maps it to D3D blend states
 ([renderer-plugin.md](renderer-plugin.md#batches-slot-16-begin-in-detail)):
 0 opaque, 1 "screen" (INVDESTCOLOR, ONE), 2 multiply (ZERO, SRCCOLOR), 3 alpha
-(SRCALPHA, INVSRCALPHA). Enumerator names are not in the binary.
+(SRCALPHA, INVSRCALPHA). Enumerator names are not in the binary; ours (`src/cc/gt.h`) are
+`GT_ALPHA_NONE`, `_SCREEN`, `_MULTIPLY`, `_BLEND`.
 
 ### `GtMaterial` (inferred)
 
@@ -218,9 +265,7 @@ the device's `EnableBlitDepth(a, b)` and `DisableBlitDepth()`):
   line, everything else is a character: a glyph is blitted at the pen (the device's
   `Blit` with its texture rectangle, or `BlitStretch` to w·scale x h·scale when the scale
   is not exactly 1; the colour variants unless the colour is 0xffffffff). A code without a
-  glyph draws `Fill(colour, x, y, 4·scale, 4·scale, no blend)`, a box 4·scale a side if
-  `Fill` takes a size as above ([renderer-plugin.md](renderer-plugin.md) calls the two
-  x1, y1; to settle with `GtDevice` in step 4.6.4), and advances `hspace + 4`; a glyph advances its width plus `hspace`, times the scale.
+  glyph draws `Fill(colour, x, y, 4·scale, 4·scale)`, a box 4·scale a side, and advances `hspace + 4`; a glyph advances its width plus `hspace`, times the scale.
 - Alignment 1 centres and 2 right-aligns each line on its own width; vertically, 1 centres
   and 2 bottom-aligns the text on its whole height. Without `EnableSubpixel` the start and
   each line's start are floored to whole pixels.
