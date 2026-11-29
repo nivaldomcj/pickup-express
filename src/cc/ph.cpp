@@ -204,9 +204,9 @@ namespace {
 // 0x10166698, rooms 0x10166f98, counters 0x10167198), so that an overflow
 // (there is no bounds check) runs into the same neighbour.
 struct Pools {
-    alignas(4) unsigned char poly[2048][0x8c];
-    unsigned char list[32][0x48];
-    unsigned char room[32][0x10];
+    alignas(4) unsigned char poly[2048][0x8c + pux::cc::kVptrExtra];  // sizes: the classes have a vtable
+    unsigned char list[32][0x48 + pux::cc::kVptrExtra];
+    unsigned char room[32][0x10 + pux::cc::kVptrExtra];
     // live objects, slots in use below the top, high-water mark (never read)
     int list_live, list_top, list_max;
     int poly_live, poly_top, poly_max;
@@ -291,11 +291,11 @@ PhCollidedPolyList& PhCollidedPolyList::operator=(const PhCollidedPolyList& b) {
 }
 void* PhCollidedPolyList::operator new(decltype(sizeof 0)) {
     CC_PROBE(PolyListNew);
-    return pool_new(g_list_next, 0x48, g_pools.list_live, g_pools.list_top, g_pools.list_max);
+    return pool_new(g_list_next, 0x48 + pux::cc::kVptrExtra, g_pools.list_live, g_pools.list_top, g_pools.list_max);
 }
 void PhCollidedPolyList::operator delete(void* p) {
     CC_PROBE(PolyListDelete);
-    pool_delete(p, g_list_next, g_pools.list[0], 0x48, g_pools.list_live, g_pools.list_top);
+    pool_delete(p, g_list_next, g_pools.list[0], 0x48 + pux::cc::kVptrExtra, g_pools.list_live, g_pools.list_top);
 }
 PhCollidedPoly* PhCollidedPolyList::GetNextPoly(PhCollidedPoly* p) {
     CC_PROBE(PolyListNextPoly);
@@ -359,11 +359,11 @@ PhCollidedPoly& PhCollidedPoly::operator=(const PhCollidedPoly& b) {
 }
 void* PhCollidedPoly::operator new(decltype(sizeof 0)) {
     CC_PROBE(PolyNew);
-    return pool_new(g_poly_next, 0x8c, g_pools.poly_live, g_pools.poly_top, g_pools.poly_max);
+    return pool_new(g_poly_next, 0x8c + pux::cc::kVptrExtra, g_pools.poly_live, g_pools.poly_top, g_pools.poly_max);
 }
 void PhCollidedPoly::operator delete(void* p) {
     CC_PROBE(PolyDelete);
-    pool_delete(p, g_poly_next, g_pools.poly[0], 0x8c, g_pools.poly_live, g_pools.poly_top);
+    pool_delete(p, g_poly_next, g_pools.poly[0], 0x8c + pux::cc::kVptrExtra, g_pools.poly_live, g_pools.poly_top);
 }
 PhCollidedPoly* PhCollidedPoly::GetNext() {
     CC_PROBE(PolyNext);
@@ -407,11 +407,11 @@ PhCollidedRoom& PhCollidedRoom::operator=(const PhCollidedRoom& b) {
 }
 void* PhCollidedRoom::operator new(decltype(sizeof 0)) {
     CC_PROBE(RoomNew);
-    return pool_new(g_room_next, 0x10, g_pools.room_live, g_pools.room_top, g_pools.room_max);
+    return pool_new(g_room_next, 0x10 + pux::cc::kVptrExtra, g_pools.room_live, g_pools.room_top, g_pools.room_max);
 }
 void PhCollidedRoom::operator delete(void* p) {
     CC_PROBE(RoomDelete);
-    pool_delete(p, g_room_next, g_pools.room[0], 0x10, g_pools.room_live, g_pools.room_top);
+    pool_delete(p, g_room_next, g_pools.room[0], 0x10 + pux::cc::kVptrExtra, g_pools.room_live, g_pools.room_top);
 }
 PhCollidedRoom* PhCollidedRoom::GetRoomFromList(CcRoom* r) {
     CC_PROBE(RoomFromList);

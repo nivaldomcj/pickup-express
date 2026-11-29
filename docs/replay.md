@@ -50,6 +50,10 @@ Once: 17 `ROOMS` (each `CcRoom*` of the world, the world first, with its file re
 and the gear table (9, `0x443a20`, 16 bytes). Set it like `PXZERO`:
 `cmd /c set PXSNAP=6000&& c:\tools\pxrec.bat record …`. About 30-40 KB per update with
 three cars.
+`PXSNAP=events:<n>` keeps only the updates with an event (the car touched an object,
+refuelled, or jumped: a restart's teleport), staging each update's records until it is
+known; for long runs such as `tools/xp/scripts/idle1.txt` (the player waits at the start
+while the AI cars drive).
 
 ## On the XP VM
 

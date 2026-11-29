@@ -120,8 +120,8 @@ def diff(a, b):
     return bad
 
 
-MEM_TAGS = {1: "wheel", 2: "object", 3: "driver", 4: "game", 5: "level", 6: "record", 7: "pump node",
-            8: "pump", 9: "gears"}
+MEM_TAGS = {1: "wheel", 2: "object", 3: "driver", 4: "game", 5: "level", 6: "record", 7: "pump (CcSrtNode)",
+            8: "pump node", 9: "gears"}
 
 
 def snaps(path):

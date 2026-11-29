@@ -55,7 +55,8 @@ Rebuilt rebuild(const std::vector<uint8_t>& bytes, const Update& u, const Snapsh
     // The rigid body's fields (not its vtable pointer, ODE count and state offset).
     for (unsigned off = kBody + 0xc; off < kBodyEnd; off += 4) field<uint32_t>(c, off) = word(bytes, off);
     const uint32_t room = word(bytes, 0x123c);
-    if (auto it = s.room_refs.find(room); it != s.room_refs.end()) c.room = t.scene->GetRoomByReference(it->second);
+    if (room == s.world) c.room = t.world;  // the world has no file reference (-1)
+    else if (auto it = s.room_refs.find(room); it != s.room_refs.end()) c.room = t.scene->GetRoomByReference(it->second);
     if (auto it = s.records.find(word(bytes, 0xf0)); it != s.records.end()) c.record = it->second.data();
     if (const Block* d = u.find(Mem::Driver, word(bytes, 0xf4))) std::memcpy(r.driver.raw, d->bytes.data(), std::min<size_t>(kDriverSize, d->bytes.size()));
     c.driver = &r.driver;

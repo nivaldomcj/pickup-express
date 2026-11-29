@@ -264,6 +264,28 @@ over 1 m from 50 s. The other cars are not simulated in this check (none touched
 player's car before the difference). AI cars, car–car collisions, restarts and refuelling
 are left for the snapshots.
 
+## Checked against the original: snapshots (2026-11-29)
+
+`snap1.pxr`: the scripted race of `race2.txt` recorded with `PXSNAP=6000` (all three
+cars, about 2,000 updates each, 192 MB). `pux-vehicle-snapshot-check <disc>
+Towns/Country/country-express.ccf captures/pxrec/snap1.pxr` rebuilds each car from its
+bytes before the update and runs the port, the other cars being real cars, then compares
+everything the update writes (the car, its wheels, the other cars, the driver, the zoom):
+
+| | Updates |
+|---|---:|
+| compared (AI cars included) | 6,000 |
+| **bit for bit** | **5,790** |
+| momentum / angular momentum (+0x11ac..+0x11c0) in the last bits | up to 43 per field: the integrator's float against the x87 (decision B) |
+| +0x1100 (the consumption display value, a division) | 101 |
+| +0xf8, +0xfc, +0x15c, +0x160 (packages) | 2: the harness does not model the package objects |
+
+Largest relative difference 0.000244. What the race exercised: world contact (5,981
+updates), two package pickups; **no** car–car contact, refuelling, boost or restart (a
+short scripted race). The first run also found the fourth 64-bit bug: the physics
+collision pools (`ph.cpp`: polygons, polygon lists, rooms) had 32-bit slot sizes for
+classes with a vtable, so neighbours overwrote each other's vtable pointer.
+
 ## What offline verification has to capture
 
 From the list above:

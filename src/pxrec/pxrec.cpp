@@ -14,6 +14,8 @@
 // PXSNAP=<n>             (with record) snapshot the first n vehicle updates: the
 //                        car before and after, and what the update reads or
 //                        writes outside it (docs/vehicle.md)
+// PXSNAP=events:<n>      the same for the first n updates with an event (an
+//                        object touched, refuelling, a teleport)
 //
 // What is recorded, in call order (the game's main thread only; other threads
 // get the real values):
@@ -95,8 +97,18 @@ void flush_rec() {
     if (g_rec != kInvalid && g_used) WriteFile(g_rec, g_buf, g_used, &n, nullptr);
     g_used = 0;
 }
+// Staging (PXSNAP=events): records go to a side buffer until the update is
+// known to be worth keeping (vehicle snapshots).
+u8* g_stage;
+u32 g_stage_used, g_stage_size;
+bool g_staging;
 void put(const void* p, u32 n) {
     if (g_rec == kInvalid) return;
+    if (g_staging) {
+        if (g_stage_used + n <= g_stage_size) __builtin_memcpy(g_stage + g_stage_used, p, n);
+        g_stage_used += n;  // past the end: dropped below
+        return;
+    }
     if (g_used + n > sizeof g_buf) flush_rec();
     if (n > sizeof g_buf) {
         u32 w;
@@ -587,6 +599,7 @@ u32 g_vehin, g_vehin_mismatches;
 // pairs) and the gear table.
 enum MemTag : u8 { MT_WHEEL = 1, MT_OBJECT, MT_DRIVER, MT_GAME, MT_LEVEL, MT_RECORD, MT_PUMP, MT_PUMPNODE, MT_GEARS, MT_POST = 0x80 };
 u32 g_snap_left;  // updates still to snapshot
+bool g_snap_events;  // PXSNAP=events:<n>: keep only updates with an event
 bool g_snap_rooms_done;
 u32 g_snap_records[8];  // vehicle records already written
 int g_snap_nrecords;
@@ -663,9 +676,12 @@ void snap_blocks(u32 car, bool post) {
 void hook_vupdate_impl(void* self, void* edx) {
     const u32 car = reinterpret_cast<u32>(self);
     const bool snap = main_thread() && g_mode == M_RECORD && g_snap_left;
+    float pre_pos[3];
     if (snap) {
+        __builtin_memcpy(pre_pos, reinterpret_cast<const u8*>(car) + 0x1190, 12);
         const bool first = !g_snap_rooms_done;
-        if (first) snap_rooms(car);
+        if (first) snap_rooms(car);  // written directly, once
+        if (g_snap_events) g_staging = true, g_stage_used = 0;
         record(R_VEHPRE, 0, car, self, 0x1250);
         snap_blocks(car, false);
         if (first) log("snapshot: first blocks done\r\n");
@@ -695,7 +711,23 @@ void hook_vupdate_impl(void* self, void* edx) {
     if (snap) {
         record(R_VEHPOST, 0, car, self, 0x1250);
         snap_blocks(car, true);
-        --g_snap_left;
+        if (!g_snap_events) {
+            --g_snap_left;
+        } else {
+            // An event: touched an object (car-car, package, boost: +0x15c), refuelling
+            // (+0x15e), or a jump of the body (a restart's teleport).
+            g_staging = false;
+            const u8* c = reinterpret_cast<const u8*>(car);
+            float post_pos[3];
+            __builtin_memcpy(post_pos, c + 0x1190, 12);
+            float d2 = 0;
+            for (int i = 0; i < 3; ++i) d2 += (post_pos[i] - pre_pos[i]) * (post_pos[i] - pre_pos[i]);
+            const bool event = c[0x15c] || c[0x15e] || d2 > 25.0f;
+            if (event && g_stage_used <= g_stage_size) {
+                put(g_stage, g_stage_used);
+                --g_snap_left;
+            }
+        }
     }
 }
 void __fastcall hook_vupdate(void* self, void* edx) {
@@ -814,9 +846,17 @@ void setup() {
     char snapn[16];
     const u32 snl = GetEnvironmentVariableA("PXSNAP", snapn, sizeof snapn);
     if (g_mode == M_RECORD && snl && snl < sizeof snapn) {
-        for (u32 k = 0; k < snl && snapn[k] >= '0' && snapn[k] <= '9'; ++k) g_snap_left = g_snap_left * 10 + u32(snapn[k] - '0');
+        u32 k = 0;
+        if (snl > 7 && !__builtin_memcmp(snapn, "events:", 7)) {
+            g_snap_events = true;
+            k = 7;
+            g_stage_size = 1u << 20;
+            g_stage = static_cast<u8*>(VirtualAlloc(nullptr, g_stage_size, 0x3000, 4));  // MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
+            if (!g_stage) g_snap_events = false, g_snap_left = 0, k = snl;
+        }
+        for (; k < snl && snapn[k] >= '0' && snapn[k] <= '9'; ++k) g_snap_left = g_snap_left * 10 + u32(snapn[k] - '0');
         char line[80];
-        wsprintfA(line, "vehicle snapshots: the first %u updates\r\n", g_snap_left);
+        wsprintfA(line, g_snap_events ? "vehicle snapshots: the first %u updates with an event\r\n" : "vehicle snapshots: the first %u updates\r\n", g_snap_left);
         log(line);
     }
     const u32 zl = GetEnvironmentVariableA("PXZERO", zero, sizeof zero);
