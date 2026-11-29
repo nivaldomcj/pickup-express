@@ -125,3 +125,13 @@ Alternatives, if you prefer:
   ABI drop-in path for `Cc.dll`.
 - **Rust + wgpu/miniquad clean port**: same as SkiFree. Nothing is playable until
   late, and validation is harder.
+
+## Decisions for milestone 3 (2026-11-29)
+
+Taken by the project owner when milestone 3 (driving) started:
+
+| Question | Decision | Consequence |
+|---|---|---|
+| How the vehicle code (`Pickup.exe`, about 28 KB of x87: the 100 Hz vehicle body, wheel forces, steering) is ported and verified | **Shared templated code, tested inside the real game, then by replays.** Same pattern as the collision code (`ph_impl.h`): an x87 instance checked against the original, a `float` instance for the port. `Pickup.exe` cannot be loaded into a test process (relocations stripped, fixed at 0x400000), so the function-level test runs inside the game on the XP VM. Our `Cc.dll`, which `Pickup.exe` loads, starts it when an environment variable is set, and calls the original vehicle functions and ours on the same states. Whole races are then compared through the replay harness. | A test entry point in our `Cc.dll`; the vehicle's functions need decompiling first (Ghidra never analysed the vtable-only methods) |
+| How the native engine gets physics, collision and the vehicle | **It links all of `src/cc`** (built with `CC_PORTABLE`) as its core: `CcWorld`, `CcRoom`, `CcObject`, the clip chain and the rest, replacing `src/engine`'s own loader and line test. | Every class must work with compiler-chosen layouts before the engine runs natively on 64-bit (the arm64 Mac): all 1,282 layout checks ([cc-replacement.md](cc-replacement.md#portable-build-check-2026-11-29)). wasm32 already compiles |
+| How recording and replay hook into the original game | **A `dinput.dll` proxy** in `C:\PickupProxy` beside `Pickup.exe`. It records or replays DirectInput device state, and patches `Pickup.exe`'s imports of `Cc.dll`'s integrator to log every body's state per 100 Hz step. | The reference runs on the original `Cc.dll`, so it is fully original; nothing is installed or modified |
