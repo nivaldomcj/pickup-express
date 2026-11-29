@@ -337,7 +337,7 @@ static int run_sprites(void* orig, void* ours, unsigned short cw, int iterations
             printf("%-42s missing export\n", kSpOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kSpOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kSpOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     static const char* const vft[3] = {"??_7CcSprite@@6B@", "??_7CcTempSprite@@6B@", "??_7CcSortObject@@6B@"};
@@ -363,7 +363,7 @@ static int run_sprites(void* orig, void* ours, unsigned short cw, int iterations
     }
     int failures = 0;
     for (int op = 0; op < SP_COUNT; ++op) {
-        if (filter && !strstr(kSpOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kSpOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kSpOps[op].label);
         fflush(nullptr);

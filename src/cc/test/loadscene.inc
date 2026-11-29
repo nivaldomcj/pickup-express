@@ -485,7 +485,7 @@ static int run_loaded(void* orig, void* ours, unsigned short cw, int iterations,
             printf("%-42s missing export\n", kLdOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kLdOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kLdOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d) {
@@ -504,7 +504,7 @@ static int run_loaded(void* orig, void* ours, unsigned short cw, int iterations,
     int failures = 0;
     for (int op = 0; op < LD_COUNT; ++op) {
         const LdOp& o = kLdOps[op];
-        if (filter && !strstr(o.label, filter)) continue;
+        if (filter && !filter_hit(o.label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", o.label);
         fflush(nullptr);

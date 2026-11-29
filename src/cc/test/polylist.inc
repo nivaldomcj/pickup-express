@@ -185,7 +185,7 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
     for (int op = 0; op < Q_COUNT; ++op) {
         const void* fo = GetProcAddress(orig, kListNames[op]);
         const void* fn = GetProcAddress(ours, kListNames[op]);
-        if (fo && fn && fo != fn && (!filter || strstr(kListLabels[op], filter))) any = true;
+        if (fo && fn && fo != fn && (!filter || filter_hit(kListLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!find_pools(orig, ours)) {
@@ -194,7 +194,7 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
     }
     int failures = 0;
     for (int op = 0; op < Q_COUNT; ++op) {
-        if (filter && !strstr(kListLabels[op], filter)) continue;
+        if (filter && !filter_hit(kListLabels[op], filter)) continue;
         const void* fo = GetProcAddress(orig, kListNames[op]);
         const void* fn = GetProcAddress(ours, kListNames[op]);
         if (!fo || !fn || fo == fn) continue;

@@ -321,7 +321,7 @@ static int run_geometry(void* orig, void* ours, unsigned short cw, int iteration
             printf("%-42s missing export\n", kGeoOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kGeoOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kGeoOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d)
@@ -339,7 +339,7 @@ static int run_geometry(void* orig, void* ours, unsigned short cw, int iteration
     find_mesh_objects();
     int failures = 0;
     for (int op = 0; op < GEO_COUNT; ++op) {
-        if (filter && !strstr(kGeoOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kGeoOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kGeoOps[op].label);
         fflush(nullptr);

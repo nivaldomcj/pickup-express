@@ -799,7 +799,7 @@ static int run_srtnodes(void* orig, void* ours, unsigned short cw, int iteration
             printf("%-42s missing export\n", kSrtOps[op].label);
             return 1;
         }
-        if (fns[0][op] != fns[1][op] && (!filter || strstr(kSrtOps[op].label, filter))) any = true;
+        if (fns[0][op] != fns[1][op] && (!filter || filter_hit(kSrtOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d)
@@ -836,7 +836,7 @@ static int run_srtnodes(void* orig, void* ours, unsigned short cw, int iteration
     int failures = 0;
     for (int op = 0; op < SRT_COUNT; ++op) {
         const SrtOpDef& o = kSrtOps[op];
-        if (filter && !strstr(o.label, filter)) continue;
+        if (filter && !filter_hit(o.label, filter)) continue;
         if (fns[0][op] == fns[1][op]) continue;
         printf("%-42s ", o.label);
         fflush(nullptr);

@@ -144,6 +144,44 @@ original D3D textures were 8- or 16-bit. Confirmed: the full order is in
   texture size, pads it to a power of two, and keeps `used / padded` as the u/v
   scale (`tex+0x88`, `+0x8c`).
 
+## Images: `GtImage`
+
+`GtImage` (0x50, vftable `0x1004a154`: slot 0 `Save`, slot 1 `Resize`; the destructor is not
+virtual) holds up to 9 mip levels in one `GT_FMT`, each its own heap block or all in one
+("merged", `+0x1c`), and a palette for P4/AP44 (16 entries) or P8/AP88 (256). Fields: `+4`
+format, `+8` levels, `+0xc` palette entries, `+0x10` palette (b, g, r, a bytes), `+0x14`
+width, `+0x18` height, `+0x1c` merged, `+0x1d` mapped (pixels not owned: `Map`), `+0x20`
+checksum (0 = not computed), `+0x24` level pointers. Layout as code: `src/cc/gtimage.h`
+(step 4.6.2.1).
+
+- Level k is `w >> k` by `h >> k`; `GetImageSize(k)` is the level-0 byte count shifted right
+  by 2k, and a negative `-n` sums the first n levels (`-0x100`: all of them).
+- `GetChecksum` is the CRC-32 (table built on first use) of the pixels as ARGB8888: an image
+  in another format is duplicated and converted first. Most changes recompute a kept checksum.
+- `Convert(fmt, force)`: refused for a mapped image, or between alpha and no alpha without
+  `force`. Two formats without a palette go through `GtConvert` level by level; anything
+  with a palette goes through ARGB8888 (`ConvertToARGB8888`, then `ConvertTo`). The
+  three-argument `Convert` checks its colour count and then passes 0 (all 256).
+- To P8/AP88, `ConvertTo` quantises all levels together, each tiled back to full size,
+  with a pairwise-nearest-neighbour quantiser (0x100398d0): a 15-bit histogram of 24-byte
+  bins merged two at a time by the cheapest cost (each bin's distance to the merged mean,
+  √(sum of squares) × count, truncated), then each pixel's nearest entry (no dithering,
+  though the mapper has a dithered path). Entries past the bins found keep earlier calls'
+  values (static arrays). The bins (`calloc(0x18, 0x8000)`) are scratch: the merge loop
+  leaves the last bin's partner as an uninitialised stack value. There is no AP44 path: an image converted back to AP44 keeps its
+  pixels zeroed and no palette, and the next conversion of it crashes.
+- `Optimize` (P8/AP88): drops unused and repeated palette entries, then sorts the rest by
+  brightness (`qsort` on the channel sum × 1/3 × 256, truncated); always true.
+- `Resize(w, h, filter)`: without filter each level is tiled (larger) or cropped (smaller);
+  with filter the image goes to ARGB8888, every level is resampled by averaging boxes
+  (0x10041cd0: each source pixel weighted by its overlap, the sum divided by the pixel count,
+  not by the weights), and it goes back to its format.
+- `CreateMipmapLevels(n)` (at most 9, each level above 4 pixels and a power-of-two fraction
+  of the size) makes levels 1..n-1 by filtered `Resize` of ARGB8888 copies.
+- `Rotate` writes outside its buffer: the clockwise turn steps by `h` bytes (not `h ×` pixel
+  size) per column, the counter-clockwise one starts a row past the end. `Flip`'s horizontal
+  pass for 4-bit pixels never moves its pointers, and does nothing for 1-2 bits.
+
 ## Open
 
 - ~~Camera → room/portal rendering path, sorting, projectors~~: done in

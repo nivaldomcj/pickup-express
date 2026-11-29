@@ -130,6 +130,9 @@ cd /d C:\PickupProxy
 ccdiff [calls per function and mode, default 20000] [label filter] [-v]
 ```
 
+The filter matches labels by substring; `"a|b"` (quoted) runs the labels matching
+either, which helps to pair a test with one that runs before it in the full run.
+
 For every implemented export it generates random inputs (uniform values, small
 exact values, unit vectors, rotation matrices with and without scale, quaternions,
 specials: ±0, ±1, ±inf, quiet NaN, denormals, ±1e30) and, for each x87 precision
@@ -1864,6 +1867,8 @@ session) and no sprite: what the scene test adds for those has no counterpart in
 |---|---|---|
 | 4.6.1 | pixel formats and leaves: `GtConvert`, `GtGetPixelSize`, `GtGetFormatName`, `GtVertex`, `GtMaterial`, `GtMappingCoord`, `GtFontChar`, `CcCamera::SetDevice` | 11 |
 | 4.6.2 | images: `GtImage`, `GtTga`, `GtPict` | 81 |
+| 4.6.2.1 | the image core: memory, pixels, conversions (the palette quantiser), `Resize`, `Flip`, `Rotate`, mip levels | 42 |
+| 4.6.2.2 | the image files: `.gti` load and save, checksums, the stream helpers, `GtTga`, `GtPict` | 39 |
 | 4.6.3 | textures and fonts: `GtTexture`, `GtTextureGroup`, `GtTexturePath`, `GtTextureReference`, `GtFont` | 52 |
 | 4.6.4 | the device base: `GtDevice`, `GtOpenDevice`, `GtEnumDevices` | 46 |
 | 4.6.5 | the game runs, on gtDirect3D and gtModern | |
@@ -1893,9 +1898,56 @@ patterned (no `hook_heap`), so the first cases saw different slack bytes. **All 
 are bit-identical at the three precisions**; the full regression (2,652 lines, the 316 scene loads and 71 saves included) is exact and exits with 0. With them **945
 of 1,125 exports are ours**.
 
+### Step 4.6.2.1: the image core (42 exports)
+
+`src/cc/gtimage.h`, `gtimage.cpp`: `GtImage` but its file functions; what it does is in
+[engine-cc.md](engine-cc.md#images-gtimage). The vftable is ours; its slot 0, `Save`, is
+`CcOrig.dll`'s until step 4.6.2.2 (imported through `defs/ccorig.def`). `GtImage::operator=`
+shares its code with `GtTga`'s and `GtPict`'s, which stay forwarded until then. msvcrt's
+`calloc`, `malloc` and `qsort` are imported now (the quantiser and `Optimize`).
+
+Details the port keeps:
+
+- The quantiser's statics (bins, the square table, the palette arrays) are ours, with the
+  same reuse across calls.
+- The box sampler and the filtered `Resize` keep the original's x87 order: box edges
+  rounded where stored, the weights and sums unrounded, the count stored as a float before
+  the divisions, `_ftol` for every truncation; the PNN cost the same.
+- The original's slips (`Rotate`'s writes out of bounds, `Flip`'s 4-bit pass, no AP44 in
+  `ConvertTo`) are kept.
+
+Test (`src/cc/test/gtimage.inc`): images made in the arena by the original's constructor
+and `Create`, random formats (P4 and AP44 left out: no pixel size, and no way back to AP44),
+8-32 pixels a side, pixels often from a few colours (so that the quantiser stays quick),
+random palettes, mip levels as separate blocks or merged by the original's `Merge`, a
+checksum or not. Compared: the arena (the vftables as tokens), the deletes, the result
+(`GetPixel`'s colour through its hidden pointer). Both DLLs run the same sequence of
+conversions, so the quantiser's leftovers agree. One harness fault showed: `Rotate`'s
+writes past the used arena survived `arena_reset` (which restores only the used part) and
+came back in the next run's buffers; the test now clears a margin past the used part after
+each run.
+
+The full regression found one more, at the second and third precision only, after the
+scene-loading test. That test routes both DLLs' `malloc`, `calloc` and `realloc` into the
+arena and leaves the hooks in place, so from then on the quantiser's 768 KB of bins (freed
+scratch memory) were part of what is compared. One bin field differed: the original keeps
+the partner found by its merge loop's recomputes in a stack slot of its own, never
+initialised and shared by every recompute. The last bin, which has no partner after it,
+gets whatever that slot holds. Its cost stays 0xffffffff, so the value is never read back
+and no result changes. The port now keeps a variable of its own for it, starting at 0,
+which is what the slot held in these cases (it is really whatever the stack had). Also, the
+scene-loading tests load textures with both DLLs, but ours are still `CcOrig.dll`'s, whose
+quantiser has its own leftover palette entries. So each precision's image tests now start
+by quantising a 256-colour image (256 bins, no merges) in both DLLs, which sets every
+entry the same.
+
+ccdiff's filter now also takes alternatives, `a|b` (quoted on the command line). Pairing
+the scene loading with the failing ops is how this one was found. **All 42 exports are bit-identical at the three precisions**; the full regression
+(2,776 lines, the 316 scene loads and 71 saves included) is exact and exits with 0. With them **987 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.6.2: the images (`GtImage`, `GtTga`, `GtPict`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
+1. Step 4.6.2.2: the image files (`.gti`, `GtTga`, `GtPict`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

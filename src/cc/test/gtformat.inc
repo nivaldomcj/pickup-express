@@ -152,7 +152,7 @@ static int run_gtformat(void* orig, void* ours, unsigned short cw, int iteration
             printf("%-42s missing export\n", kGfOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kGfOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kGfOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     if (!hook_heap(orig, ours)) {  // (also fills the arena with its pattern)
@@ -161,7 +161,7 @@ static int run_gtformat(void* orig, void* ours, unsigned short cw, int iteration
     }
     int failures = 0;
     for (int op = 0; op < GF_COUNT; ++op) {
-        if (filter && !strstr(kGfOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kGfOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kGfOps[op].label);
         fflush(nullptr);

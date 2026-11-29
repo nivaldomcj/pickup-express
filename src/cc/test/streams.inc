@@ -289,7 +289,7 @@ static int stream_run(const StreamApi& a, int d, const StreamCase& c, u32* out) 
 }
 
 static int run_streams(void* orig, void* ours, unsigned short cw, int iterations, const char* filter, int examples) {
-    if (filter && !strstr("CcChunkReadStream CcChunkWriteStream", filter)) return 0;
+    if (filter && !filter_hit("CcChunkReadStream CcChunkWriteStream", filter)) return 0;
     static StreamApi a[2];
     if (!a[0].load(orig) || !a[1].load(ours)) {
         printf("%-42s missing exports\n", "CcChunk*Stream");

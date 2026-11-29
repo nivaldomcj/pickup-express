@@ -128,7 +128,7 @@ static int run_paints(void* orig, void* ours, unsigned short cw, int iterations,
             printf("%-42s missing export\n", kPaintOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kPaintOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kPaintOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d)
@@ -136,7 +136,7 @@ static int run_paints(void* orig, void* ours, unsigned short cw, int iterations,
     if (!hook_heap(orig, ours)) return 1;
     int failures = 0;
     for (int op = 0; op < PAINT_COUNT; ++op) {
-        if (filter && !strstr(kPaintOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kPaintOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kPaintOps[op].label);
         fflush(nullptr);

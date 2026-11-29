@@ -261,7 +261,7 @@ static int run_constraints(void* orig, void* ours, unsigned short cw, int iterat
     if (!ao.load(orig) || !an.load(ours) || ao.attempt == an.attempt) return 0;
     int failures = 0;
     for (int op = 0; op < C_COUNT; ++op) {
-        if (filter && !strstr(kConLabels[op], filter)) continue;
+        if (filter && !filter_hit(kConLabels[op], filter)) continue;
         printf("%-42s ", kConLabels[op]);
         fflush(nullptr);
         g_rng = 0xc0115u ^ cw ^ ((u64)op << 36);

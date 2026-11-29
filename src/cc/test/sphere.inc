@@ -372,7 +372,7 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
     for (int op = 0; op < S_COUNT; ++op) {
         const void* fo = GetProcAddress(orig, kSphereNames[op]);
         const void* fn = GetProcAddress(ours, kSphereNames[op]);
-        if (fo && fn && fo != fn && (!filter || strstr(kSphereLabels[op], filter))) any = true;
+        if (fo && fn && fo != fn && (!filter || filter_hit(kSphereLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!load_scene(orig)) {
@@ -387,7 +387,7 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
     g_sphere_vft[1] = (u32)GetProcAddress(ours, "??_7PhSphere@@6B@");
     int failures = 0;
     for (int op = 0; op < S_COUNT; ++op) {
-        if (filter && !strstr(kSphereLabels[op], filter)) continue;
+        if (filter && !filter_hit(kSphereLabels[op], filter)) continue;
         const void* fo = GetProcAddress(orig, kSphereNames[op]);
         const void* fn = GetProcAddress(ours, kSphereNames[op]);
         if (!fo || !fn || fo == fn) continue;

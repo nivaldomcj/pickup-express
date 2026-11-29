@@ -199,7 +199,7 @@ static int run_load(void* orig, void* ours, int examples, const char* filter) {
     g_save[0] = GetProcAddress(orig, "?SaveScene@CcRoom@@QAEHPADH@Z");
     g_save[1] = GetProcAddress(ours, "?SaveScene@CcRoom@@QAEHPADH@Z");
     if (g_load[0] == g_load[1] && g_save[0] == g_save[1]) return 0;
-    if (filter && !strstr("CcRoom::LoadScene", filter) && !strstr("CcRoom::SaveScene", filter)) return 0;
+    if (filter && !filter_hit("CcRoom::LoadScene", filter) && !filter_hit("CcRoom::SaveScene", filter)) return 0;
     g_world_ctor = GetProcAddress(orig, "??0CcWorld@@QAE@XZ");
     g_group_ctor = GetProcAddress(orig, "??0GtTextureGroup@@QAE@PAVGtDevice@@@Z");
     for (int d = 0; d < 2; ++d)

@@ -373,7 +373,7 @@ static int run_lines(void* orig, void* ours, unsigned short cw, int iterations, 
     for (int op = 0; op < L_COUNT; ++op) {
         const void* fo = GetProcAddress(orig, kLineNames[op]);
         const void* fn = GetProcAddress(ours, kLineNames[op]);
-        if (fo && fn && fo != fn && (!filter || strstr(kLineLabels[op], filter))) any = true;
+        if (fo && fn && fo != fn && (!filter || filter_hit(kLineLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!load_scene(orig)) {
@@ -382,7 +382,7 @@ static int run_lines(void* orig, void* ours, unsigned short cw, int iterations, 
     }
     int failures = 0;
     for (int op = 0; op < L_COUNT; ++op) {
-        if (filter && !strstr(kLineLabels[op], filter)) continue;
+        if (filter && !filter_hit(kLineLabels[op], filter)) continue;
         const void* fo = GetProcAddress(orig, kLineNames[op]);
         const void* fn = GetProcAddress(ours, kLineNames[op]);
         if (!fo || !fn || fo == fn) continue;

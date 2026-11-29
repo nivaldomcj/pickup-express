@@ -286,7 +286,7 @@ static int run_bsp(void* orig, void* ours, unsigned short cw, int iterations, co
             printf("%-42s missing export\n", kBspOps[op].label);
             return 1;
         }
-        if (fns[0][op] != fns[1][op] && (!filter || strstr(kBspOps[op].label, filter))) any = true;
+        if (fns[0][op] != fns[1][op] && (!filter || filter_hit(kBspOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d) {
@@ -303,7 +303,7 @@ static int run_bsp(void* orig, void* ours, unsigned short cw, int iterations, co
     int failures = 0;
     for (int op = 0; op < B_COUNT; ++op) {
         const BspOpDef& o = kBspOps[op];
-        if (filter && !strstr(o.label, filter)) continue;
+        if (filter && !filter_hit(o.label, filter)) continue;
         if (fns[0][op] == fns[1][op]) continue;
         printf("%-42s ", o.label);
         fflush(nullptr);

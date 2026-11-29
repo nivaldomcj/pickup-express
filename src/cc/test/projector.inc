@@ -424,7 +424,7 @@ static int run_projectors(void* orig, void* ours, unsigned short cw, int iterati
             printf("%-42s missing export\n", kPjOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kPjOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kPjOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     if (!hook_heap(orig, ours) || !hook_strings(orig, ours)) {
@@ -436,7 +436,7 @@ static int run_projectors(void* orig, void* ours, unsigned short cw, int iterati
     for (u32& t : g_tex) t = 0x7a000000u | (rnd() & 0xfff0);
     int failures = 0;
     for (int op = 0; op < PJ_COUNT; ++op) {
-        if (filter && !strstr(kPjOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kPjOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         if (op == PJ_PAINTPROJ && !town) {
             printf("%-42s no town: skipped\n", kPjOps[op].label);

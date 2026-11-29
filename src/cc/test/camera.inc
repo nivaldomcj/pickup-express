@@ -547,7 +547,7 @@ static int run_camera(void* orig_dll, void* ours, unsigned short cw, int iterati
             printf("%-42s missing export\n", kCamOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kCamOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kCamOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d) {
@@ -579,7 +579,7 @@ static int run_camera(void* orig_dll, void* ours, unsigned short cw, int iterati
     if (g_scene) add_flare(orig_dll);
     int failures = 0;
     for (int op = 0; op < CAM_COUNT; ++op) {
-        if (filter && !strstr(kCamOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kCamOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         const bool scene = op == C_TRACE || op == C_ROOM || op == C_RENDER;
         if (scene && !g_scene) {

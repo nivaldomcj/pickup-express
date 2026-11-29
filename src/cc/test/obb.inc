@@ -260,7 +260,7 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
     for (int op = 0; op < O_COUNT; ++op) {
         const void* fo = GetProcAddress(orig, kObbNames[op]);
         const void* fn = GetProcAddress(ours, kObbNames[op]);
-        if (fo && fn && fo != fn && (!filter || strstr(kObbLabels[op], filter))) any = true;
+        if (fo && fn && fo != fn && (!filter || filter_hit(kObbLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!load_scene(orig)) {
@@ -275,7 +275,7 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
     g_obb_vft[1] = (u32)GetProcAddress(ours, "??_7PhOBB@@6B@");
     int failures = 0;
     for (int op = 0; op < O_COUNT; ++op) {
-        if (filter && !strstr(kObbLabels[op], filter)) continue;
+        if (filter && !filter_hit(kObbLabels[op], filter)) continue;
         const void* fo = GetProcAddress(orig, kObbNames[op]);
         const void* fn = GetProcAddress(ours, kObbNames[op]);
         if (!fo || !fn || fo == fn) continue;

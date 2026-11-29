@@ -738,7 +738,7 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
     for (int op = 0; op < MS_COUNT; ++op) {
         const void* fo = GetProcAddress(orig, kMeshNames[op]);
         const void* fn = GetProcAddress(ours, kMeshNames[op]);
-        if (fo && fn && fo != fn && (!filter || strstr(kMeshLabels[op], filter))) any = true;
+        if (fo && fn && fo != fn && (!filter || filter_hit(kMeshLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!api[0].load(orig) || !api[1].load(ours)) {
@@ -769,7 +769,7 @@ static int run_meshes(void* orig, void* ours, unsigned short cw, int iterations,
     }
     int failures = 0;
     for (int op = 0; op < MS_COUNT; ++op) {
-        if (filter && !strstr(kMeshLabels[op], filter)) continue;
+        if (filter && !filter_hit(kMeshLabels[op], filter)) continue;
         const void* fo = api[0].fn[op];
         const void* fn = api[1].fn[op];
         if (fo == fn) continue;

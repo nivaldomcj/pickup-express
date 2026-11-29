@@ -88,6 +88,21 @@ _call_thiscall:
 
 // ---- FPU ------------------------------------------------------------------
 
+// The filter: substrings separated by '|', any of which may match.
+static bool filter_hit(const char* label, const char* filter) {
+    for (const char* f = filter;;) {
+        const char* e = f;
+        while (*e && *e != '|') ++e;
+        for (const char* l = label; *l; ++l) {
+            const char* x = l;
+            const char* y = f;
+            while (y < e && *x == *y) ++x, ++y;
+            if (y == e) return true;
+        }
+        if (!*e) return false;
+        f = e + 1;
+    }
+}
 static void set_cw(unsigned short cw) { __asm__ volatile("fldcw %0" : : "m"(cw)); }
 static unsigned short fpu_tags() {  // tag word: 0xffff = x87 stack empty
     u32 env[7];
@@ -752,6 +767,7 @@ static void normalize_vft(Call& c) {
 #include "lens.inc"
 #include "camera.inc"
 #include "gtformat.inc"
+#include "gtimage.inc"
 #include "loadtest.inc"
 
 // A crash: the exception code and address (EXCEPTION_POINTERS ->
@@ -809,7 +825,7 @@ static int run() {
                "float: exact >1ulp max");
         for (int ti = 0; ti < kNumTests; ++ti) {
             const Test& t = kTests[ti];
-            if (filter && !strstr(t.label, filter)) continue;
+            if (filter && !filter_hit(t.label, filter)) continue;
             const void* fo = GetProcAddress(orig, t.name);
             const void* fn = GetProcAddress(ours, t.name);
             if (!fo || !fn) {
@@ -885,7 +901,7 @@ static int run() {
                    s1.max_ulp);
             fflush(nullptr);
         }
-        if (!filter || strstr("simulation", filter)) failures += run_simulations(orig, ours, mode.cw);
+        if (!filter || filter_hit("simulation", filter)) failures += run_simulations(orig, ours, mode.cw);
         failures += run_constraints(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_collided(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_lines(orig, ours, mode.cw, iterations, filter, examples);
@@ -911,6 +927,7 @@ static int run() {
         failures += run_lens(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_camera(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_gtformat(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_gtimage(orig, ours, mode.cw, iterations, filter, examples);
         if (mode.cw == 0x027f) failures += run_load(orig, ours, examples, filter);  // no float maths to speak of
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");

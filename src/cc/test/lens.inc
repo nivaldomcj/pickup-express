@@ -328,7 +328,7 @@ static int run_lens(void* orig, void* ours, unsigned short cw, int iterations, c
             printf("%-42s missing export\n", kLeOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kLeOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kLeOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     {
@@ -346,7 +346,7 @@ static int run_lens(void* orig, void* ours, unsigned short cw, int iterations, c
     }
     int failures = 0;
     for (int op = 0; op < LE_COUNT; ++op) {
-        if (filter && !strstr(kLeOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kLeOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kLeOps[op].label);
         fflush(nullptr);

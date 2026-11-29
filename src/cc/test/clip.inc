@@ -496,7 +496,7 @@ static int run_clip(void* orig, void* ours, unsigned short cw, int iterations, c
             printf("%-42s missing export\n", kClipOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kClipOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kClipOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int d = 0; d < 2; ++d)
@@ -518,7 +518,7 @@ static int run_clip(void* orig, void* ours, unsigned short cw, int iterations, c
     }
     int failures = 0;
     for (int op = 0; op < CLIP_COUNT; ++op) {
-        if (filter && !strstr(kClipOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kClipOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kClipOps[op].label);
         fflush(nullptr);

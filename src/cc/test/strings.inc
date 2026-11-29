@@ -252,7 +252,7 @@ static int run_strings(void* orig, void* ours, unsigned short cw, int iterations
             printf("%-42s missing export\n", kStrLabels[op]);
             return 1;
         }
-        if (fns[0][op] != fns[1][op] && (!filter || strstr(kStrLabels[op], filter))) any = true;
+        if (fns[0][op] != fns[1][op] && (!filter || filter_hit(kStrLabels[op], filter))) any = true;
     }
     if (!any) return 0;
     if (!hook_heap(orig, ours) || !hook_strings(orig, ours)) {
@@ -261,7 +261,7 @@ static int run_strings(void* orig, void* ours, unsigned short cw, int iterations
     }
     int failures = 0;
     for (int op = 0; op < T_COUNT; ++op) {
-        if (filter && !strstr(kStrLabels[op], filter)) continue;
+        if (filter && !filter_hit(kStrLabels[op], filter)) continue;
         if (fns[0][op] == fns[1][op]) continue;
         printf("%-42s ", kStrLabels[op]);
         fflush(nullptr);

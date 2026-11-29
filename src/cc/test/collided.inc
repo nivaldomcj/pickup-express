@@ -409,7 +409,7 @@ static int run_collided(void* orig, void* ours, unsigned short cw, int iteration
     static CollApi ao, an;
     if (!ao.load(orig) || !an.load(ours) || ao.ctor[1] == an.ctor[1]) return 0;
     bool any = !filter;
-    for (const char* l : kCollLabels) any = any || strstr(l, filter);
+    for (const char* l : kCollLabels) any = any || filter_hit(l, filter);
     if (!any) return 0;
     if (!find_pools(orig, ours)) {
         printf("%-42s pools not found: skipped\n", "PhCollided*");
@@ -492,7 +492,7 @@ static int run_collided(void* orig, void* ours, unsigned short cw, int iteration
     }
     for (int op = 0; op <= K_COUNT; ++op) {
         const char* label = op < K_COUNT ? kCollLabels[op] : "PhCollided* pools: emptied, leaks";
-        if (filter && !strstr(label, filter)) continue;
+        if (filter && !filter_hit(label, filter)) continue;
         const bool ok = !bad[op];
         if (!ok) ++failures;
         printf("%-42s %8u %12s", label, count[op], ok ? "exact" : "DIFF");

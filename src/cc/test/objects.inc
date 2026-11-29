@@ -440,7 +440,7 @@ static int run_objects(void* orig, void* ours, unsigned short cw, int iterations
             printf("%-42s missing export\n", kObjOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kObjOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kObjOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     for (int b = 0; b < B_COUNT; ++b)
@@ -458,7 +458,7 @@ static int run_objects(void* orig, void* ours, unsigned short cw, int iterations
     find_mesh_objects();
     int failures = 0;
     for (int op = 0; op < OBJ_COUNT; ++op) {
-        if (filter && !strstr(kObjOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kObjOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kObjOps[op].label);
         fflush(nullptr);

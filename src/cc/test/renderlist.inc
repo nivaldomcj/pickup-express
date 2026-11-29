@@ -628,7 +628,7 @@ static int run_renderlist(void* orig, void* ours, unsigned short cw, int iterati
             printf("%-42s missing export\n", kRlOps[op].label);
             return 1;
         }
-        if (g_fn[0][op] != g_fn[1][op] && (!filter || strstr(kRlOps[op].label, filter))) any = true;
+        if (g_fn[0][op] != g_fn[1][op] && (!filter || filter_hit(kRlOps[op].label, filter))) any = true;
     }
     if (!any) return 0;
     {
@@ -658,7 +658,7 @@ static int run_renderlist(void* orig, void* ours, unsigned short cw, int iterati
     }
     int failures = 0;
     for (int op = 0; op < RL_COUNT; ++op) {
-        if (filter && !strstr(kRlOps[op].label, filter)) continue;
+        if (filter && !filter_hit(kRlOps[op].label, filter)) continue;
         if (g_fn[0][op] == g_fn[1][op]) continue;
         printf("%-42s ", kRlOps[op].label);
         fflush(nullptr);
