@@ -37,3 +37,8 @@ TODO.md
 
 # Wine prefix for running the original game with gtModern.dll (holds a game copy) — local only
 /.wine/
+
+# generated include lists of the game port (tools/re/game_lists.py)
+src/game/pending/all.def
+src/pxgame/subst/all.inc
+src/pxgame/subst/tables.inc

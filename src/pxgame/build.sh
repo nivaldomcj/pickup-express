@@ -18,6 +18,7 @@ OUT=${OUT:-$ROOT/build-pxgame}
 LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
 LLD=${LLD:-$(brew --prefix lld 2>/dev/null || echo /usr)/bin}
 mkdir -p "$OUT/lib"
+python3 -I "$ROOT/tools/re/game_lists.py"
 python3 -I "$ROOT/tools/re/exe_imports.py" "$EXE" "$OUT/imports.s"
 "$LLVM/llvm-mc" -triple i686-pc-windows-msvc -filetype=obj -o "$OUT/imports.obj" "$OUT/imports.s"
 for def in "$SRC"/*.def; do
