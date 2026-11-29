@@ -289,7 +289,7 @@ void CcMesh::ResetMembers() {
 // +0x124 is cleared (twice).
 __attribute__((noinline)) void CcMesh::DestroyMembers() {
     CC_PROBE(MeshDestroyMembers);
-    while (CcObject* o = *reinterpret_cast<CcObject* volatile*>(&objects)) cc_object_detach_from_mesh(o);
+    while (CcObject* o = load_volatile(objects)) cc_object_detach_from_mesh(o);
     if (!build) {
         ::operator delete(poly_end);
         poly_end = nullptr;

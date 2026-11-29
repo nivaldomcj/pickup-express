@@ -139,7 +139,7 @@ GtTextureReference::~GtTextureReference() {  // 0x10045800
     if (tnext) tnext->tprev = tprev;
     if (!tprev) texture->refs = tnext;
     else tprev->tnext = tnext;
-    GtTexture* t = self(texture);
+    GtTexture* t = self(raw(texture));
     if (!t->refs && t) delete t;  // the vftable's deleting destructor (1)
     if (next) next->prev = prev;
     if (!prev) group->refs = next;

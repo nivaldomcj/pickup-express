@@ -110,7 +110,7 @@ CcLensEffect::~CcLensEffect() {
         n->~CcLensEffect();
         operator delete(n);
     }
-    *reinterpret_cast<CcLensEffect* volatile*>(&next) = nullptr;
+    store_volatile(next, static_cast<CcLensEffect*>(nullptr));
 }
 CcLensEffect& CcLensEffect::operator=(const CcLensEffect& b) {  // 0x10001990
     movn(this, &b, 11);

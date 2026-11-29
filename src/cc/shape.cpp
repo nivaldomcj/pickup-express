@@ -40,10 +40,10 @@ struct Pools {
 Pools g_pools;
 // The next slots (the original's .data 0x1005923c..0x10059248, same order).
 struct Next {
-    unsigned char* shape;
-    unsigned char* edge;
-    unsigned char* vert;
-    unsigned char* point;
+    Ptr32<unsigned char> shape;
+    Ptr32<unsigned char> edge;
+    Ptr32<unsigned char> vert;
+    Ptr32<unsigned char> point;
 };
 Next g_next = {g_pools.shapes[0], g_pools.edges[0], g_pools.verts[0], g_pools.points[0]};
 
@@ -408,7 +408,7 @@ void CcClippingShape::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVert
         after = q->next;
     }
     const bool b = d[1] > 0.0f, c = d[2] > 0.0f;
-    const int n = reinterpret_cast<int>(after);
+    const int n = static_cast<int>(ptr_bits(after));
     clip_split(
         v1, v2, v3, a, b, c,
         [&](CcPolyVertex& out, CcPolyVertex& in, CcPolyVertex& dst, int o, int i) {

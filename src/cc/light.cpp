@@ -57,12 +57,12 @@ inline Ptr32<CcLight>& first_light(CcRoom* r) { return r->lights; }
 
 // CcLoadedEntity (0x18), in its scene's list (srtnode.cpp).
 struct LoadedEntity {
-    LoadedEntity* prev;   // +0x00
-    LoadedEntity** head;  // +0x04
-    void** owner;         // +0x08
-    void* object;         // +0x0c  the light's CcName
+    Ptr32<LoadedEntity> prev;   // +0x00
+    Ptr32<Ptr32<LoadedEntity>> head;  // +0x04
+    Ptr32<Ptr32<void>> owner;         // +0x08
+    Ptr32<void> object;         // +0x0c  the light's CcName
     int reference;        // +0x10
-    LoadedEntity* next;   // +0x14
+    Ptr32<LoadedEntity> next;   // +0x14
 };
 void unlink(LoadedEntity* e) {  // 0x1001d9e0, inlined
     if (e->head) {
@@ -239,7 +239,7 @@ void CcLight::CreateLoadedEntity(CcLoadedScene* s, int ref) {
         ::operator delete(old);
     }
     *e->owner = e;
-    auto** head = reinterpret_cast<LoadedEntity**>(reinterpret_cast<char*>(s) + 0x20);
+    auto* head = &at_off<Ptr32<LoadedEntity>>(s, 0x20);
     e->object = name_raw;
     e->head = head;
     e->next = *head;

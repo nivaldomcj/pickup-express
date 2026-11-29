@@ -551,7 +551,7 @@ bool GtTga::Save(char* file) {
 
 namespace {
 struct Channel {  // operator new(8); never freed
-    Channel* next;
+    Ptr32<Channel> next;
     u8 type;      // 0 raw, 1 run-length, 2 mixed (only 2 is decoded as packed)
     u8 channels;  // 0x80 r, 0x40 g, 0x20 b, 0x10 a
 };

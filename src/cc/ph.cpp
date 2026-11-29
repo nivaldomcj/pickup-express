@@ -28,7 +28,7 @@ struct OrigEnv {
     static pux::cc::CollidedPolyList* new_poly_list() {
         return reinterpret_cast<pux::cc::CollidedPolyList*>(new PhCollidedPolyList);
     }
-    static pux::cc::CollidedRoom* new_room(CcRoom* r, pux::cc::CollidedRoom** head) {
+    static pux::cc::CollidedRoom* new_room(CcRoom* r, Ptr32<pux::cc::CollidedRoom>* head) {
         return reinterpret_cast<pux::cc::CollidedRoom*>(
             new PhCollidedRoom(r, *reinterpret_cast<PhCollidedRoom**>(head)));
     }

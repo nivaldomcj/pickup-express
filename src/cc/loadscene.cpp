@@ -56,13 +56,13 @@ using Stream = CcChunkReadStream;
 
 // The two global fix-up lists (0x10120690, 0x10120694).
 struct ParentFix {
-    ParentFix* next;
+    Ptr32<ParentFix> next;
     int child;   // reference
     int parent;  // reference
 };
 struct PolyFix {
-    PolyFix* next;
-    CcBspNodePoly* poly;
+    Ptr32<PolyFix> next;
+    Ptr32<CcBspNodePoly> poly;
     int index;   // the object polygon
     int object;  // the object's reference
 };

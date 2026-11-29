@@ -35,7 +35,7 @@ using Out = CcChunkWriteStream;
 
 inline char* at(void* p, unsigned off) { return static_cast<char*>(p) + off; }
 template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_cast<T*>(at(p, off)); }
-inline unsigned ref(const void* p) { return reinterpret_cast<unsigned>(p); }
+inline unsigned ref(const void* p) { return ptr_bits(p); }  // the address as the reference (an arena offset on 64-bit)
 
 // A string chunk (f020): the length with the terminator (0 for none), then
 // the bytes.

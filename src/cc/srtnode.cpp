@@ -7,6 +7,7 @@
 // the x87); arithmetic is done in 80-bit long double with the original's
 // grouping (ccmath_impl.h). Objects live on the msvcrt heap.
 #include "srtnode.h"
+#include "loaded.h"
 
 #include "ccmath_impl.h"
 #include "scene_impl.h"
@@ -44,12 +45,12 @@ inline CcWorld* world_of(CcRoom* r) { return *reinterpret_cast<CcWorld**>(reinte
 
 // CcLoadedEntity (0x18), in its scene's list (head at CcLoadedScene + 0x1c).
 struct LoadedEntity {
-    LoadedEntity* prev;   // +0x00
-    LoadedEntity** head;  // +0x04  the list's head, or 0
-    void** owner;         // +0x08  the CcLoadableEntity pointing at it, or 0
-    void* object;         // +0x0c  for a null: its CcName
+    Ptr32<LoadedEntity> prev;   // +0x00
+    Ptr32<Ptr32<LoadedEntity>> head;  // +0x04  the list's head, or 0
+    Ptr32<Ptr32<void>> owner;         // +0x08  the CcLoadableEntity pointing at it, or 0
+    Ptr32<void> object;         // +0x0c  for a null: its CcName
     int reference;        // +0x10
-    LoadedEntity* next;   // +0x14
+    Ptr32<LoadedEntity> next;   // +0x14
 };
 // 0x1001d9e0 ~CcLoadedEntity, inlined by ~CcNull and CreateLoadedEntity.
 void unlink(LoadedEntity* e) {
@@ -642,7 +643,7 @@ void CcNull::CreateLoadedEntity(CcLoadedScene* s, int ref) {
         ::operator delete(old);
     }
     *e->owner = e;
-    auto** head = reinterpret_cast<LoadedEntity**>(reinterpret_cast<char*>(s) + 0x1c);
+    auto* head = &at_off<Ptr32<LoadedEntity>>(s, 0x1c);
     e->object = name_raw;
     e->head = head;
     e->next = *head;

@@ -75,7 +75,7 @@ unsigned short read_short(CcChunkReadStream* s) {
 }
 // The link that points at the innermost header (the head or a next field),
 // and the header before it.
-CcReadHeaderData** last_link(CcChunkReadStream* s) {
+Ptr32<CcReadHeaderData>* last_link(CcChunkReadStream* s) {
     Ptr32<CcReadHeaderData>* l = &s->headers;
     while ((*l)->next) l = &(*l)->next;
     return l;
@@ -126,7 +126,7 @@ int CcChunkReadStream::ChunkLen() {
 void CcChunkReadStream::CloseChunk() {
     CC_PROBE(ReadStreamCloseChunk);
     if (!file || !headers) return;
-    CcReadHeaderData** l = last_link(this);
+    Ptr32<CcReadHeaderData>* l = last_link(this);
     pos = (*l)->len + (*l)->start;
     ::operator delete(*l);
     *l = nullptr;

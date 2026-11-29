@@ -158,11 +158,11 @@ void CcRoom::ClearPaint() {  // 0x1001c7b0
 // green and +255 for blue (as the original).
 void CcWorld::SmoothAll(CcCallback* cb) {
     CC_PROBE(CcWorldSmoothAll);
-    while (CcListVertex* v = *reinterpret_cast<CcListVertex* volatile*>(&list_vertices)) {
+    while (CcListVertex* v = load_volatile(list_vertices)) {
         v->~CcListVertex();
         ::operator delete(v);
     }
-    while (CcListVertex* v = *reinterpret_cast<CcListVertex* volatile*>(&temp_vertices)) {
+    while (CcListVertex* v = load_volatile(temp_vertices)) {
         v->~CcListVertex();
         ::operator delete(v);
     }
@@ -227,7 +227,7 @@ void CcWorld::SmoothAll(CcCallback* cb) {
                 *v->packed = (unsigned)(ftol(X(B) * 255.0) - hi);
             }
         }
-        while (CcListVertex* v = *reinterpret_cast<CcListVertex* volatile*>(&temp_vertices)) {
+        while (CcListVertex* v = load_volatile(temp_vertices)) {
             v->Unlink();
             ::operator delete(v);
             ++done;

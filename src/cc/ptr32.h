@@ -137,9 +137,33 @@ inline void store_volatile(Ptr32<T>& field, T* v) {
 #endif
 }
 
+// The matching load.
+template <class T>
+inline T* load_volatile(const Ptr32<T>& field) {
+#if __SIZEOF_POINTER__ == 4
+    return *reinterpret_cast<T* const volatile*>(&field);
+#else
+    return ptr_from_bits<T>(*reinterpret_cast<const volatile unsigned*>(&field));
+#endif
+}
+
+// A field at one of the original's byte offsets in an object of class O: on
+// 64-bit, past the vtable pointer of a class that has one, kVptrExtra later.
+// (CcCustomObject's second vtable pointer is not handled here.)
+template <class O>
+constexpr unsigned vshift(unsigned off) {
+    return (__is_polymorphic(O) && off >= 4) ? kVptrExtra : 0;
+}
+template <class T, class O>
+inline T& at_off(O* o, unsigned off) {
+    return *reinterpret_cast<T*>(reinterpret_cast<char*>(o) + off + vshift<O>(off));
+}
+
 }  // namespace pux::cc
 
 using pux::cc::Ptr32;
+using pux::cc::at_off;
+using pux::cc::load_volatile;
 using pux::cc::ptr_as;
 using pux::cc::store_volatile;
 using pux::cc::kVptrWords;

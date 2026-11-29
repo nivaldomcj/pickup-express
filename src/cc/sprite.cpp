@@ -300,7 +300,7 @@ void CcSprite::PostSort(void* camera_data) {
 // ---- CcTempSprite (0x84) -----------------------------------------------------------
 
 // 0x10014dc0: a sprite pushed on the list, then put in r.
-CcTempSprite::CcTempSprite(CcTempSprite*& list, CcRoom* r) {
+CcTempSprite::CcTempSprite(Ptr32<CcTempSprite>& list, CcRoom* r) {
     CC_PROBE(TempSpriteCtor);
     next_temp = list;
     list = this;

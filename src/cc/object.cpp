@@ -51,9 +51,9 @@ inline CcObject*& type_head(CcRoom* r, const CcMesh* m) {
 // flat normal (+0x14, 3 floats), a list of links (+0x18).
 // CcObjVertex (0x1c): +0x10 index, +0x14 (u8), +0x18 normal (3 floats).
 struct PolyLink {  // a CcObjPolygon's texture layers (CcTexLayerPoly, render path)
-    PolyLink* next;  // +0x00
-    PolyLink* prev;  // +0x04
-    char* owner;     // +0x08  the CcObjPolygon whose list holds it, or 0
+    Ptr32<PolyLink> next;  // +0x00
+    Ptr32<PolyLink> prev;  // +0x04
+    Ptr32<char> owner;     // +0x08  the CcObjPolygon whose list holds it, or 0
     int refs;        // +0x0c  deleted at 0 or less
 };
 
@@ -357,7 +357,7 @@ int CcObject::SetMesh(CcMesh* m) {
     movn(&rot, &m->world, 11);
     name() = m->name();
     vampire = m->vampire;
-    vertices = static_cast<CcObjVertex**>(::operator new((unsigned)m->nvertices << 2));
+    vertices = static_cast<Ptr32<CcObjVertex>*>(::operator new((unsigned)m->nvertices << 2));
     for (int i = 0; i < m->nvertices; ++i) {
         char* v = static_cast<char*>(::operator new(0x1c));
         if (v) {
@@ -367,7 +367,7 @@ int CcObject::SetMesh(CcMesh* m) {
         }
         vertices[i] = reinterpret_cast<CcObjVertex*>(v);
     }
-    polygons = static_cast<CcObjPolygon**>(::operator new((unsigned)m->npolygons << 2));
+    polygons = static_cast<Ptr32<CcObjPolygon>*>(::operator new((unsigned)m->npolygons << 2));
     for (int i = 0; i < m->npolygons; ++i) {
         char* p = static_cast<char*>(::operator new(0x1c));
         if (p) {

@@ -86,7 +86,7 @@ public:
 // in a room; the destructor deletes the rest of the list.
 class CcTempSprite : public CcSprite {
 public:
-    CcTempSprite(CcTempSprite*& list, CcRoom* r);
+    CcTempSprite(Ptr32<CcTempSprite>& list, CcRoom* r);
     CcTempSprite(const CcTempSprite& b);
     ~CcTempSprite();
     CcTempSprite& operator=(const CcTempSprite& b);

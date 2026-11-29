@@ -11,6 +11,8 @@
 #include "probe.h"
 #include "runtime.h"
 #include "srtnode.h"
+#include "room.h"
+#include "sprite.h"
 
 extern "C" {
 char* __cdecl _strdup(const char* s);
@@ -88,7 +90,7 @@ CcLoadedEntity& CcLoadedEntity::operator=(const CcLoadedEntity& b) {  // 0x10005
     for (int i = 0; i < 6; ++i) mov32(reinterpret_cast<unsigned*>(this) + i, reinterpret_cast<const unsigned*>(&b) + i);
     return *this;
 }
-void CcLoadedEntity::Link(CcLoadedEntity** h) {  // 0x1001da20: at the head
+void CcLoadedEntity::Link(Ptr32<CcLoadedEntity>* h) {  // 0x1001da20: at the head
     CC_PROBE(LoadedEntityLink);
     head = h;
     next = *h;
@@ -229,7 +231,7 @@ CcLoadedScene::~CcLoadedScene() {
     else prev->next = next;
     if (name) free(name);
     Ptr32<CcLoadedEntity>* const lists[7] = {&objects, &meshes, &lights, &nulls, &materials, &rooms, &blueprints};
-    for (CcLoadedEntity** l : lists)
+    for (Ptr32<CcLoadedEntity>* l : lists)
         while (CcLoadedEntity* e = *l) {
             e->~CcLoadedEntity();
             ::operator delete(e);
@@ -492,15 +494,19 @@ CcObjectContainer::~CcObjectContainer() {
     CC_PROBE(ObjectContainerDtor);
     for (int k = 1; k < 7; ++k) {
         if (k == 4) {
-            while (unsigned* s = static_cast<unsigned*>(*reinterpret_cast<void* volatile*>(&list[4]))) {
-                s[0] = reinterpret_cast<unsigned>(cc_sprite_vftable);
-                if (s[0xe] && !*reinterpret_cast<unsigned char*>(s + 0x13)) {
-                    if (s[0xc]) field<unsigned>(reinterpret_cast<void*>(s[0xc]), 0x34) = s[0xd];
-                    if (s[0xd]) field<unsigned>(reinterpret_cast<void*>(s[0xd]), 0x30) = s[0xc];
-                    else field<unsigned>(reinterpret_cast<void*>(s[0xe]), 0x14) = s[0xc];
-                    s[0xe] = 0;
+            // The sprite as words, as the original's inlined destructor writes it; on
+            // 64-bit the words after the vtable pointer are kVptrWords later, and the
+            // pointer words (prev 0xc, next 0xd, room 0xe) are arena offsets.
+            while (unsigned* s = static_cast<unsigned*>(load_volatile(list[4]))) {
+                unsigned* const w = s + kVptrWords;  // w[i] = the original's word i (i >= 1)
+                set_vptr(s, cc_sprite_vftable);
+                if (w[0xe] && !*reinterpret_cast<unsigned char*>(w + 0x13)) {
+                    if (w[0xc]) at_off<unsigned>(ptr_from_bits<CcSprite>(w[0xc]), 0x34) = w[0xd];
+                    if (w[0xd]) at_off<unsigned>(ptr_from_bits<CcSprite>(w[0xd]), 0x30) = w[0xc];
+                    else at_off<unsigned>(ptr_from_bits<CcRoom>(w[0xe]), 0x14) = w[0xc];
+                    w[0xe] = 0;
                 }
-                volatile unsigned* v = s;
+                volatile unsigned* v = w;
                 v[9] = 0;
                 v[10] = 0;
                 v[0xb] = 0;
@@ -509,9 +515,9 @@ CcObjectContainer::~CcObjectContainer() {
                 v[0x1a] = 0;
                 v[0x11] = 0x40a00000;
                 v[0x12] = 0x40a00000;
-                reinterpret_cast<volatile unsigned char*>(s)[0x5d] = 1;
-                reinterpret_cast<volatile unsigned char*>(s)[0x4c] = 1;
-                reinterpret_cast<volatile unsigned char*>(s)[0x5c] = 0;
+                reinterpret_cast<volatile unsigned char*>(w)[0x5d] = 1;
+                reinterpret_cast<volatile unsigned char*>(w)[0x4c] = 1;
+                reinterpret_cast<volatile unsigned char*>(w)[0x5c] = 0;
                 v[0xe] = 0;
                 v[0xc] = 0;
                 v[0xd] = 0;
@@ -522,7 +528,7 @@ CcObjectContainer::~CcObjectContainer() {
             }
             continue;
         }
-        while (void* p = *reinterpret_cast<void* volatile*>(&list[k])) pux::cc::vdelete(p);
+        while (void* p = load_volatile(list[k])) pux::cc::vdelete(p);
     }
 }
 CcObjectContainer& CcObjectContainer::operator=(const CcObjectContainer& b) {  // 0x10002480

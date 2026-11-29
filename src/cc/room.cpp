@@ -54,8 +54,8 @@ inline void delete_tree(Ptr32<CcBspTree>& t) {
 // The lights delete themselves out of the list; projectors (~CcProjector,
 // inlined by the room: out of the list, its material deleted) are freed.
 void delete_lights_and_projectors(CcRoom* r) {
-    while (CcLight* l = *reinterpret_cast<CcLight* volatile*>(&r->lights)) pux::cc::vdelete(l);
-    while (CcProjector* p = *reinterpret_cast<CcProjector* volatile*>(&r->projectors)) {
+    while (CcLight* l = load_volatile(r->lights)) pux::cc::vdelete(l);
+    while (CcProjector* p = load_volatile(r->projectors)) {
         cc_projector_dtor(p);
         ::operator delete(p);
     }
@@ -377,48 +377,48 @@ CcWorld::~CcWorld() {
     if (next_world) next_world->prev_world = prev_world;
     if (!prev_world) g_worlds = next_world;
     else prev_world->next_world = next_world;
-    while (CcLight* l = *reinterpret_cast<CcLight* volatile*>(&lights)) pux::cc::vdelete(l);
-    while (CcProjector* p = *reinterpret_cast<CcProjector* volatile*>(&projectors)) {
+    while (CcLight* l = load_volatile(lights)) pux::cc::vdelete(l);
+    while (CcProjector* p = load_volatile(projectors)) {
         if (field<void*>(p, 8)) cc_projector_dtor(p);
         ::operator delete(p);
     }
     delete_tree(static_bsp);
     delete_tree(portal_bsp);
-    while (CcRoom* r = *reinterpret_cast<CcRoom* volatile*>(&rooms)) {
+    while (CcRoom* r = load_volatile(rooms)) {
         r->CcRoom::~CcRoom();
         ::operator delete(r);
     }
-    while (CcLoadedScene* s = *reinterpret_cast<CcLoadedScene* volatile*>(&scenes)) {
+    while (CcLoadedScene* s = load_volatile(scenes)) {
         s->~CcLoadedScene();
         ::operator delete(s);
     }
-    while (CcBlueprint* b = *reinterpret_cast<CcBlueprint* volatile*>(&blueprints)) pux::cc::vdelete(b);
-    while (CcLensFlare* f = *reinterpret_cast<CcLensFlare* volatile*>(&lens_flares)) {
+    while (CcBlueprint* b = load_volatile(blueprints)) pux::cc::vdelete(b);
+    while (CcLensFlare* f = load_volatile(lens_flares)) {
         cc_lens_flare_dtor(f);
         ::operator delete(f);
     }
     // ~CcSpriteTemplate, inlined (sprite.h)
-    while (void** n = *reinterpret_cast<void** volatile*>(&sprite_templates)) {
-        void** const nx = static_cast<void**>(n[0]);
-        void** const pv = static_cast<void**>(n[1]);
+    while (Ptr32<void>* n = ptr_as<Ptr32<void>>(load_volatile(sprite_templates))) {
+        Ptr32<void>* const nx = ptr_as<Ptr32<void>>(n[0]);
+        Ptr32<void>* const pv = ptr_as<Ptr32<void>>(n[1]);
         if (nx) nx[1] = pv;
-        if (!pv) field<void*>(n[2], 0x68) = nx;
+        if (!pv) at_off<Ptr32<void>>(ptr_as<CcWorld>(n[2]), 0x68) = nx;
         else pv[0] = nx;
-        if (CcMaterial* m = static_cast<CcMaterial*>(n[3])) {
+        if (CcMaterial* m = ptr_as<CcMaterial>(n[3])) {
             m->~CcMaterial();
             ::operator delete(m);
         }
         ::operator delete(n);
     }
-    while (CcMaterial* m = *reinterpret_cast<CcMaterial* volatile*>(&materials)) {
+    while (CcMaterial* m = load_volatile(materials)) {
         m->~CcMaterial();
         ::operator delete(m);
     }
-    while (CcListVertex* v = *reinterpret_cast<CcListVertex* volatile*>(&list_vertices)) {
+    while (CcListVertex* v = load_volatile(list_vertices)) {
         v->~CcListVertex();
         ::operator delete(v);
     }
-    while (CcListVertex* v = *reinterpret_cast<CcListVertex* volatile*>(&temp_vertices)) {
+    while (CcListVertex* v = load_volatile(temp_vertices)) {
         v->~CcListVertex();
         ::operator delete(v);
     }

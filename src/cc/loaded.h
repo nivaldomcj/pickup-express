@@ -42,7 +42,7 @@ public:
 protected:
     CcLoadedEntity();
     ~CcLoadedEntity();  // unlinked, the entity's pointer cleared
-    void Link(CcLoadedEntity** head);
+    void Link(Ptr32<CcLoadedEntity>* head);
 
 public:
     Ptr32<CcLoadedEntity> prev;       // +0x00

@@ -28,7 +28,7 @@ using u8 = unsigned char;
 
 struct Glyph {  // GtFontChar's fields
     int x, y, w, h;
-    GtTextureReference* ref;
+    Ptr32<GtTextureReference> ref;
 };
 inline Glyph* glyph(GtFont* f, unsigned c) { return ptr_as<Glyph>(f->chars[c]); }
 inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }
