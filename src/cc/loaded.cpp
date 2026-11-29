@@ -15,20 +15,13 @@
 #include "sprite.h"
 #include "mesh.h"
 #include "light.h"
+#include "ccsyms.h"
 
 extern "C" {
 char* __cdecl _strdup(const char* s);
 void __cdecl free(void* p);
 // Ours, by name (object.cpp, light.cpp, mesh.cpp).
-void __thiscall cc_object_ctor(void* self) __asm__("??0CcObject@@QAE@XZ");
-void __thiscall cc_object_dtor(void* self) __asm__("??1CcObject@@UAE@XZ");
-int __thiscall cc_object_set_mesh(void* self, CcMesh* m) __asm__("?SetMesh@CcObject@@QAEHPAVCcMesh@@@Z");
-void* __thiscall cc_object_add_to_room(void* self, CcRoom* r) __asm__("?AddToRoom@CcObject@@QAEPAV1@PAVCcRoom@@@Z");
-void* __thiscall cc_light_clone(CcLight* self, CcRoom* r) __asm__("?Clone@CcLight@@QAEPAV1@PAVCcRoom@@@Z");
-bool __thiscall cc_material_eq(CcMaterial* self, CcMaterial* b) __asm__("??8CcMaterial@@QAE_NAAV0@@Z");
-void __thiscall cc_material_dtor(CcMaterial* self) __asm__("??1CcMaterial@@QAE@XZ");
 // Ours (sprite.cpp).
-extern const void* const cc_sprite_vftable[] __asm__("??_7CcSprite@@6B@");
 }
 
 namespace {
@@ -41,11 +34,12 @@ inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
 }
 
-// The entity a record belongs to: its CcLoadableEntity minus the offset.
+// The entity a record belongs to: its CcLoadableEntity minus the offset (the
+// original's, plus the vtable pointer's extra bytes on 64-bit, as base_of adds).
 template <class T>
 T* owner_of(CcLoadedEntity* e, unsigned off) {
     if (!e || !e->owner) return nullptr;
-    return reinterpret_cast<T*>(at(e->owner, 0u - off));
+    return reinterpret_cast<T*>(reinterpret_cast<char*>(raw(e->owner)) - (off + pux::cc::vshift<T>(off)));
 }
 
 }  // namespace

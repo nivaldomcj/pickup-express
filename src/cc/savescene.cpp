@@ -20,14 +20,12 @@
 #include "srtnode.h"
 #include "objpoly.h"
 #include "light.h"
+#include "ccsyms.h"
 
 class GtTexture;
 
 extern "C" {
 // Ours (gttexture.cpp, projector.cpp).
-char* __thiscall cc_texture_name(GtTexture* t) __asm__("?GetName@GtTexture@@QAEPADXZ");
-GtTexture* __thiscall cc_flare_star(CcLensFlare* f) __asm__("?GetStarTexture@CcLensFlare@@QAEPAVGtTexture@@XZ");
-GtTexture* __thiscall cc_flare_flare(CcLensFlare* f) __asm__("?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ");
 }
 
 namespace {
@@ -131,7 +129,7 @@ void write_colour_int(Out& o, const unsigned char* c) {
 }
 inline int paint_type(void* paint) {
     using Fn = int(__thiscall*)(void*);
-    return (*reinterpret_cast<Fn*>(*static_cast<char**>(paint) + 8))(paint);
+    return (*reinterpret_cast<Fn*>(*static_cast<char**>(paint) + vslot(2)))(paint);
 }
 
 // 0x10020bee: a mesh blueprint (0x3100).

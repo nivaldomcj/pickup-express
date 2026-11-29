@@ -14,11 +14,11 @@
 #include "room.h"
 #include "runtime.h"
 #include "x87mem.h"
+#include "ccsyms.h"
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
 // Ours (loaded.cpp; protected).
-void* __thiscall cc_blueprint_light_ctor(void* self, CcLight* l, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcLight@@PAVCcWorld@@@Z");
 }
 
 namespace {

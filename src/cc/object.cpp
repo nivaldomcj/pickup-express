@@ -14,13 +14,12 @@
 #include "runtime.h"
 #include "objpoly.h"
 #include "room.h"
+#include "ccsyms.h"
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
 // Ours (objpoly.cpp; the constructor and destructor are inlined here, as in the original).
-extern const void* const cc_objpolygon_vftable[] __asm__("??_7CcObjPolygon@@6B@");
 // Ours (protected).
-void* __thiscall cc_blueprint_mesh_ctor2(void* self, CcMesh* m, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
 }
 
 namespace {
@@ -69,8 +68,8 @@ void copy_object_fields(CcObject* d, const CcObject* s) {
 
 using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
 
-inline CcVertex* mesh_vertex(CcMesh* m, int i) { return ptr_as<CcVertex*>(m->vert_end)[i]; }
-inline CcPolygon* mesh_polygon(CcMesh* m, int i) { return ptr_as<CcPolygon*>(m->poly_end)[i]; }
+inline CcVertex* mesh_vertex(CcMesh* m, int i) { return ptr_as<Ptr32<CcVertex>>(m->vert_end)[i]; }
+inline CcPolygon* mesh_polygon(CcMesh* m, int i) { return ptr_as<Ptr32<CcPolygon>>(m->poly_end)[i]; }
 
 }  // namespace
 
@@ -475,7 +474,7 @@ CcSrtNode* CcObject::Duplicate(CcSrtNode* p, bool recurse, char* suffix) {
     CcWorld* const w = world_of(room);
     m->SetBuildState(false);
     void* bp = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
-    m->blueprint = bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor2(bp, m, w)) : nullptr;
+    m->blueprint = bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor(bp, m, w)) : nullptr;
     n->SetMesh(m);
     n->AttachToRoom(room);
     if (suffix) {
@@ -587,7 +586,7 @@ CcBspTree* CcObject::GetDynamicBsp() {  // 0x1000f020
 
 // 0x1001bdf0: the mesh's radius times the world scale, kept rounded at +0x138
 // and returned unrounded in ST(0).
-extern "C" pux::cc::Real __thiscall cc_object_get_current_radius(CcObject* o) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
+extern "C" pux::cc::Real __thiscall cc_object_get_current_radius(CcObject* o) CC_MSVC_NAME("?GetCurrentRadius@CcObject@@QAEMXZ");
 extern "C" pux::cc::Real __thiscall cc_object_get_current_radius(CcObject* o) {
     CC_PROBE(ObjectGetCurrentRadius);
     const X r = X(o->mesh->radius) * o->world.scale;

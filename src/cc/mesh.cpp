@@ -11,17 +11,13 @@
 #include "probe.h"
 #include "runtime.h"
 #include "room.h"
+#include "ccsyms.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 extern "C" {
 // Ours (object.cpp, polypaint.cpp), by name.
-void __thiscall cc_object_detach_from_mesh(CcObject* o) __asm__("?DetachFromMesh@CcObject@@IAEXXZ");
-extern const void* const cc_paint_flat_vftable[] __asm__("??_7CcPolyPaintFlat@@6B@");  // polypaint.cpp
-extern const void* const cc_paint_tri_vftable[] __asm__("??_7CcPolyPaintTri@@6B@");
-extern const void* const cc_paint_trif_vftable[] __asm__("??_7CcPolyPaintTriF@@6B@");
 // Ours (protected).
-void* __thiscall cc_blueprint_mesh_ctor(void* self, CcMesh* m, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
 }
 
 namespace {
@@ -54,8 +50,8 @@ void copy_mesh_fields(CcMesh* d, const CcMesh* s) {
 }
 
 // Index arrays outside build state.
-inline CcVertex** varr(CcMesh* m) { return ptr_as<CcVertex*>(m->vert_end); }
-inline CcPolygon** parr(CcMesh* m) { return ptr_as<CcPolygon*>(m->poly_end); }
+inline Ptr32<CcVertex>* varr(CcMesh* m) { return ptr_as<Ptr32<CcVertex>>(m->vert_end); }
+inline Ptr32<CcPolygon>* parr(CcMesh* m) { return ptr_as<Ptr32<CcPolygon>>(m->poly_end); }
 
 }  // namespace
 
@@ -232,7 +228,7 @@ void CcMaterial::AttachToWorld(CcWorld* w) {  // 0x1000d200
     Ptr32<CcMaterial>& head = field<Ptr32<CcMaterial>>(w, 0x60);
     next = head;
     if (next) next->prev = this;
-    *reinterpret_cast<CcMaterial**>(at(world, 0x60)) = this;
+    field<Ptr32<CcMaterial>>(world, 0x60) = this;
     prev = nullptr;
 }
 
@@ -467,7 +463,7 @@ void CcMesh::RecalcVertexNormals() {
         for (CcPolygon* p = polygons; p; p = p->next) {
             if (p->a != i && p->b != i && p->c != i) continue;
             if (p->material->unknown_50 != 1 || !p->material->flag) continue;
-            CcVertex** arr = varr(this);
+            Ptr32<CcVertex>* arr = varr(this);
             float v0[3], v1[3], v2[3];
             movn(v0, arr[p->a], 3);
             movn(v1, arr[p->b], 3);

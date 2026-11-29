@@ -76,6 +76,7 @@ public:
 
 // CcObject (0x16c).
 class CcObject : public CcLoadableEntity, public CcNamedSrtNode {
+    friend struct CcNative;  // native/syms.cpp: the export names of protected members
     friend class CcCamera;
 public:
     CcObject();

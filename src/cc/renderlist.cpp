@@ -17,14 +17,13 @@
 #include "camera.h"
 #include "light.h"
 #include "gttexture.h"
+#include "ccsyms.h"
 
 extern "C" {
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
 extern void* const cc_imp_ftol __asm__("__imp___ftol");
 // Ours (projector.cpp, protected).
-void __thiscall cc_projector_camera_relation(void* p, CcCamera* c) __asm__("?GetCameraRelation@CcProjector@@IAEXPAVCcCamera@@@Z");
 // Ours (sprite.cpp).
-void __thiscall cc_temp_sprite_dtor(CcTempSprite* s) __asm__("??1CcTempSprite@@QAE@XZ");
 }
 
 namespace pux::cc::pool {

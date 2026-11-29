@@ -31,7 +31,7 @@ inline int ftol(X v) {  // msvcrt's _ftol: truncation, ST(0) popped
 #endif
 }
 // The device's list of textures (GtDevice + 0x3c) and its vftable.
-inline GtTexture*& textures_of(GtDevice* d) { return *reinterpret_cast<GtTexture**>(reinterpret_cast<char*>(d) + 0x3c); }
+inline Ptr32<GtTexture>& textures_of(GtDevice* d) { return vfield<Ptr32<GtTexture>>(d, 0x3c); }
 inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }
 // A load the compiler can't see through (the original's reads of 0 and 0xc).
 inline GtTextureReference* load_at(unsigned a) {

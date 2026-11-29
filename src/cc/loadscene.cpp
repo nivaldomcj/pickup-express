@@ -22,6 +22,7 @@
 #include "runtime.h"
 #include "srtnode.h"
 #include "light.h"
+#include "ccsyms.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
@@ -31,19 +32,8 @@ class GtTexture;
 
 extern "C" {
 // Ours (light.cpp, projector.cpp; by name, without light.h).
-void* __thiscall cc_light_ctor(void* self) __asm__("??0CcLight@@QAE@XZ");
-void __thiscall cc_light_dtor(void* self) __asm__("??1CcLight@@UAE@XZ");
-CcLight* __thiscall cc_light_add_to_room(void* self, CcRoom* r) __asm__("?AddToRoom@CcLight@@QAEPAV1@PAVCcRoom@@@Z");
-CcBlueprint* __thiscall cc_light_make_blueprint(void* self, CcWorld* w) __asm__("?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z");
-void __thiscall cc_light_set_light_map(void* self, GtTexture* t) __asm__("?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z");
-CcLensFlare* __cdecl cc_lens_flare_create(CcWorld* w, GtTexture* a, GtTexture* b) __asm__("?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z");
 // Ours (gttexture.cpp; by name, without gttexture.h).
-GtTextureReference* __cdecl cc_load_texture(GtTextureGroup* g, char* fmt, ...) __asm__("?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ");
-GtTexture* __thiscall cc_texture_of(GtTextureReference* r) __asm__("?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ");
 // Ours (polypaint.cpp).
-void* __thiscall cc_paint_flat_ctor(void* self, float* c) __asm__("??0CcPolyPaintFlat@@QAE@AAVCcColorFlt@@@Z");
-void* __thiscall cc_paint_tri_ctor(void* self, float* a, float* b, float* c) __asm__("??0CcPolyPaintTri@@QAE@AAVCcColorFlt@@00@Z");
-void* __thiscall cc_paint_trif_ctor(void* self, float* a, float* b, float* c) __asm__("??0CcPolyPaintTriF@@QAE@AAVCcColorFlt@@00@Z");
 }
 
 namespace {

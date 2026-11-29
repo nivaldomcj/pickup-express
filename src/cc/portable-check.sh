@@ -14,7 +14,8 @@ TARGET=${1:-wasm32-unknown-unknown}
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 FLAGS="--target=$TARGET -std=c++20 -O2 -ffreestanding -fno-exceptions -fno-rtti -fno-math-errno
-  -ffp-contract=off -DCC_PORTABLE -Wno-ignored-attributes -Wno-unknown-attributes"
+  -ffp-contract=off -DCC_PORTABLE -Wno-ignored-attributes -Wno-unknown-attributes
+  -include native/crt_names.h"
 bad=0
 total=0
 for f in *.cpp; do

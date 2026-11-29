@@ -15,13 +15,13 @@
 #include "ph.h"
 #include "probe.h"
 #include "runtime.h"
+#include "ccsyms.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 extern "C" {
 int __cdecl sprintf(char* buf, const char* fmt, ...);
 // The original's CcBlueprint(CcNull*, CcWorld*) (protected).
-void* __thiscall cc_blueprint_ctor(void* self, CcNull* n, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcNull@@PAVCcWorld@@@Z");
 }
 
 namespace {
@@ -40,8 +40,8 @@ inline CcMatrixRot& rot_of(CcSRT& s) { return reinterpret_cast<CcMatrixRot&>(s);
 
 // ---- the original's objects --------------------------------------------------
 
-inline CcNull*& first_null(CcRoom* r) { return *reinterpret_cast<CcNull**>(reinterpret_cast<char*>(r) + 0x1c); }
-inline CcWorld* world_of(CcRoom* r) { return *reinterpret_cast<CcWorld**>(reinterpret_cast<char*>(r) + 0x2c); }
+inline Ptr32<CcNull>& first_null(CcRoom* r) { return vfield<Ptr32<CcNull>>(r, 0x1c); }
+inline CcWorld* world_of(CcRoom* r) { return vfield<Ptr32<CcWorld>>(r, 0x2c); }
 
 // CcLoadedEntity (0x18), in its scene's list (head at CcLoadedScene + 0x1c).
 struct LoadedEntity {

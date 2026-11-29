@@ -13,11 +13,10 @@
 #include "camera.h"
 #include "light.h"
 #include "renderlist.h"
+#include "ccsyms.h"
 
 extern "C" {
 // Ours (the destructors put them back as the original does).
-extern const void* const cc_objpolygon_vft[] __asm__("??_7CcObjPolygon@@6B@");
-extern const void* const cc_projector_poly_vft[] __asm__("??_7CcProjectorPoly@@6B@");
 }
 
 namespace pux::cc::pool {
@@ -115,7 +114,7 @@ void CcObjVertex::GetOow(CcCamera* c) {
 }
 // 0x1000d300
 void CcObjVertex::PrepAsVisible(CcCamera*, CcObject* o) {
-    CcVertex* const mv = ptr_as<CcVertex*>(o->mesh->vert_end)[index];
+    CcVertex* const mv = ptr_as<Ptr32<CcVertex>>(o->mesh->vert_end)[index];
     if (!mv->normal || !shade) return;
     if (const float* s = mv->extra) {
         put_u(&shade[0], &s[0]), put_u(&shade[1], &s[1]), put_u(&shade[2], &s[2]);
@@ -139,7 +138,7 @@ CcObjPolygon& CcObjPolygon::operator=(const CcObjPolygon& b) {
 // 0x10017220
 CcObjPolygon::~CcObjPolygon() {
     CcObjPolygon* volatile self = this;
-    *reinterpret_cast<const void* volatile*>(self) = cc_objpolygon_vft;
+    *reinterpret_cast<const void* volatile*>(self) = cc_objpolygon_vftable;
     ::operator delete(normal);
     for (CcTexLayer* q = layers; q;) {
         CcTexLayer* const n = q->next;
@@ -155,9 +154,9 @@ CcObjPolygon::~CcObjPolygon() {
 }
 // 0x10017290
 void CcObjPolygon::PostSort(void* camera_data) {
-    begin(*static_cast<void**>(camera_data), poly->material, 3, 3);
+    begin(raw_field<Ptr32<void>>(camera_data, 0), poly->material, 3, 3);
     Render(reinterpret_cast<CcCamera*>(static_cast<char*>(camera_data) - 0xf8), 0);
-    end(*static_cast<void**>(camera_data));
+    end(raw_field<Ptr32<void>>(camera_data, 0));
 }
 // 0x100172d0, 0x10017300, 0x10017320, 0x10017330, 0x10041ae0, 0x10001520
 // The mesh's flags as bytes (the original tests the whole byte, a bool
@@ -322,7 +321,7 @@ CcProjectorPoly& CcProjectorPoly::operator=(const CcProjectorPoly& b) {
 // 0x100029e0 (also CcTexLayerPoly's)
 CcProjectorPoly::~CcProjectorPoly() {
     CcProjectorPoly* volatile self = this;
-    *reinterpret_cast<const void* volatile*>(self) = cc_projector_poly_vft;
+    *reinterpret_cast<const void* volatile*>(self) = cc_projector_poly_vftable;
 }
 // 0x100029f0: each through its deleting destructor (slot 0, its own pool).
 void CcProjectorPoly::DeleteAll() {

@@ -130,8 +130,8 @@ struct MeshColl {
     // vertex indices (+0x8, +0xc, +0x10) into its vertex pointers (+0x128),
     // added as (v[+8], v[+0x10], v[+0xc]), floats moved as integers.
     static void add_scene_polys(MeshView& m, char* mesh) {
-        char* const* verts = *reinterpret_cast<char* const* const*>(mesh + 0x128);
-        for (char* p = *reinterpret_cast<char**>(mesh + 0x11c); p; p = *reinterpret_cast<char**>(p)) {
+        const Ptr32<char>* verts = vfield<Ptr32<Ptr32<char>>>(mesh, 0x128);
+        for (char* p = vfield<Ptr32<char>>(mesh, 0x11c); p; p = raw_field<Ptr32<char>>(p, 0)) {
             const int* idx = reinterpret_cast<const int*>(p);
             float v[9];
             mov96(v, verts[idx[2]]);
@@ -144,10 +144,10 @@ struct MeshColl {
     // 0x1001de60 CcMesh::CreatePhysMesh: 0 if +0x108 is set; the SRT from
     // the mesh's +0xa0 (rotation, scale) and +0x94 (translation).
     static MeshView* create_from_mesh(char* mesh) {
-        if (mesh[0x108]) return nullptr;
+        if (vfield<char>(mesh, 0x108)) return nullptr;
         MeshView* m = Env::new_mesh();
-        for (int i = 0; i < 11; ++i) mov32(m->rot + i, mesh + 0xa0 + 4 * i);
-        mov96(&m->pos, mesh + 0x94);
+        for (int i = 0; i < 11; ++i) mov32(m->rot + i, vat(mesh, 0xa0 + 4 * i));
+        mov96(&m->pos, vat(mesh, 0x94));
         add_scene_polys(*m, mesh);
         return m;
     }
@@ -156,11 +156,11 @@ struct MeshColl {
     // (+0x118), 0 without one; the object's world SRT, and the object as the
     // node to refresh it from when follow is set.
     static MeshView* create_from_object(char* o, bool follow) {
-        char* mesh = *reinterpret_cast<char**>(o + 0x118);
+        char* mesh = vfield<Ptr32<char>>(o, 0x118);
         if (!mesh) return nullptr;
         MeshView* m = Env::new_mesh();
         Env::world_relation(o);
-        for (int i = 0; i < 14; ++i) mov32(m->rot + i, o + 0x58 + 4 * i);
+        for (int i = 0; i < 14; ++i) mov32(m->rot + i, vat(o, 0x58 + 4 * i));
         if (follow) m->node = o;
         add_scene_polys(*m, mesh);
         return m;

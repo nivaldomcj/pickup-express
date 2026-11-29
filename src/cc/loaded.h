@@ -166,6 +166,7 @@ public:
 
 // A template node outside the rooms (0x20), in its world's list (world + 0x5c).
 class CcBlueprint {
+    friend struct CcNative;  // native/syms.cpp: the export names of protected members
 public:
     CcBlueprint(const CcBlueprint& b);
     CcBlueprint& operator=(const CcBlueprint& b);

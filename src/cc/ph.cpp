@@ -4,16 +4,12 @@
 
 #include "ph_impl.h"
 #include "probe.h"
+#include "ccsyms.h"
 
 // Functions declared as free thiscall functions under their mangled names:
 // GetCurrentRadius so that it can return its unrounded ST(0) as long double,
 // all ours (object.cpp, objpoly.cpp, srtnode.cpp).
 extern "C" {
-int __thiscall cc_portal_type(CcObjPolygon*) __asm__("?GetPortalType@CcObjPolygon@@QAE?AW4CC_PORTALTYPE@@XZ");
-CcRoom* __thiscall cc_portal_room(CcObjPolygon*) __asm__("?GetPortalRoom@CcObjPolygon@@QAEPAVCcRoom@@XZ");
-bool __thiscall cc_object_visible(CcObjPolygon*) __asm__("?GetObjectVisible@CcObjPolygon@@QAE_NXZ");
-pux::cc::Real __thiscall cc_current_radius(char*) __asm__("?GetCurrentRadius@CcObject@@QAEMXZ");
-bool __thiscall cc_world_relation(char*) __asm__("?GetWorldRelation@CcSrtNode@@QAE_NXZ");
 }
 
 namespace {
@@ -30,7 +26,7 @@ struct OrigEnv {
     }
     static pux::cc::CollidedRoom* new_room(CcRoom* r, Ptr32<pux::cc::CollidedRoom>* head) {
         return reinterpret_cast<pux::cc::CollidedRoom*>(
-            new PhCollidedRoom(r, *reinterpret_cast<PhCollidedRoom**>(head)));
+            new PhCollidedRoom(r, *reinterpret_cast<Ptr32<PhCollidedRoom>*>(head)));
     }
     static void best_axis(int, bool) {}
     static pux::cc::CollidedPoly* new_poly(pux::cc::CollidedPolyList* l) {
@@ -389,7 +385,7 @@ void PhCollidedPoly::Unlink() {
 }
 
 PhCollidedRoom::PhCollidedRoom() : next(nullptr), room(nullptr), processed(false) { CC_PROBE(RoomCtor); }
-PhCollidedRoom::PhCollidedRoom(CcRoom* r, PhCollidedRoom*& head) : next(head), room(r), processed(false) {
+PhCollidedRoom::PhCollidedRoom(CcRoom* r, Ptr32<PhCollidedRoom>& head) : next(head), room(r), processed(false) {
     CC_PROBE(RoomCtorList);
     head = this;
 }

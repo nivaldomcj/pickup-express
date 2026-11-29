@@ -16,6 +16,8 @@
 // helpers and layout checks add it.
 #pragma once
 
+#include "ccabi.h"
+
 namespace pux::cc {
 
 #if __SIZEOF_POINTER__ == 4
@@ -206,6 +208,17 @@ inline unsigned char byte_of(const Ptr32<O>& o, unsigned off) {
 }
 #endif
 
+// A field of an object whose class has one vtable pointer, at offset 0, for
+// code that only has a forward declaration of the class (CcObject, CcMesh,
+// CcRoom in the collision views): kVptrExtra later past the vtable pointer.
+template <class T>
+inline T& vfield(const void* p, unsigned off) {
+    return *reinterpret_cast<T*>(const_cast<char*>(static_cast<const char*>(p)) + off + (off >= 4 ? kVptrExtra : 0));
+}
+inline char* vat(const void* p, unsigned off) {
+    return const_cast<char*>(static_cast<const char*>(p)) + off + (off >= 4 ? kVptrExtra : 0);
+}
+
 // A field at a byte offset that never moves: raw storage, and classes without a
 // vtable reached through an untyped pointer (the caller vouches for it).
 template <class T>
@@ -224,6 +237,8 @@ using pux::cc::at;
 using pux::cc::at_off;
 using pux::cc::field;
 using pux::cc::raw_field;
+using pux::cc::vat;
+using pux::cc::vfield;
 using pux::cc::byte_of;
 using pux::cc::load_volatile;
 using pux::cc::ptr_as;

@@ -128,6 +128,7 @@ enum GTFONTALIGN { GTFONTALIGN_START, GTFONTALIGN_CENTRE, GTFONTALIGN_END };
 // GetLineHeight) return their ST(0) unrounded, so they are defined in
 // gtfont.cpp as functions returning long double under the mangled names.
 class GtFont {
+    friend struct CcNative;  // native/syms.cpp: the export names of protected members
 public:
     GtFont(GtDevice* d, char* path);  // a texture group with path (as a format) as its search path
     ~GtFont();

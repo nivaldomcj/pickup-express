@@ -5,6 +5,7 @@
 #include "gttexture.h"
 #include "mesh.h"  // CcMaterial
 #include "probe.h"
+#include "ccsyms.h"
 
 extern "C" {
 FILE* __cdecl fopen(const char* path, const char* mode);
@@ -67,16 +68,16 @@ char* read_line(char* p, char* end, char* q) {
 // The measures, cdecl with a format; each returns its ST(0) unrounded. Over
 // the formatted text (256 bytes on the stack): a glyph advances by its width
 // plus the font's hspace, a code above 7 without a glyph by hspace + 4.
-extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) __asm__("?GetStringWidth@GtFont@@QAAMPADZZ");
-extern "C" pux::cc::Real __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) __asm__("?GetLineWidth@GtFont@@IAAMPADZZ");
-extern "C" pux::cc::Real __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) __asm__("?GetStringHeight@GtFont@@QAAMPADZZ");
-extern "C" pux::cc::Real __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) __asm__("?GetLineHeight@GtFont@@IAAMPADZZ");
 
 // Print and PutChar called with their floats as bits (see bits()).
-extern "C" void __thiscall gtfont_print(GtFont* f, unsigned x, unsigned y, char* s) __asm__("?Print@GtFont@@QAEXMMPAD@Z");
-extern "C" float __thiscall gtfont_put_char(GtFont* f, float x, unsigned y, int c) __asm__("?PutChar@GtFont@@IAEMMMH@Z");
 
 // 0x1003fc30: the widest line, times the scale.
+// The measures are exports defined here (gttexture.h: they return ST(0) unrounded).
+extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) CC_MSVC_NAME("?GetStringWidth@GtFont@@QAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_line_width(GtFont* f, char* fmt, ...) CC_MSVC_NAME("?GetLineWidth@GtFont@@IAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_string_height(GtFont* f, char* fmt, ...) CC_MSVC_NAME("?GetStringHeight@GtFont@@QAAMPADZZ");
+extern "C" pux::cc::Real __cdecl gtfont_line_height(GtFont* f, char* fmt, ...) CC_MSVC_NAME("?GetLineHeight@GtFont@@IAAMPADZZ");
+
 extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) {
     if (!fmt) return 0;
     u8 buf[256];

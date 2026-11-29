@@ -99,6 +99,7 @@ public:
 // along the rotation's rows (u, v, projection direction), half sizes sx, sy,
 // depth. Its material "Projector" lives while it is in a room.
 class CcProjector {
+    friend struct CcNative;  // native/syms.cpp: the export names of protected members
 public:
     CcProjector();
     ~CcProjector();  // DetachFromRoom (the same code)

@@ -55,22 +55,22 @@ struct BspTree {
 
 // The CcRoom fields the collision code reads.
 struct RoomView {
-    static char* dynamic_objects(CcRoom* r) { return *reinterpret_cast<char**>(reinterpret_cast<char*>(r) + 0x04); }
-    static BspTree* static_bsp(CcRoom* r) { return *reinterpret_cast<BspTree**>(reinterpret_cast<char*>(r) + 0x3c); }
-    static BspTree* portal_bsp(CcRoom* r) { return *reinterpret_cast<BspTree**>(reinterpret_cast<char*>(r) + 0x40); }
+    static char* dynamic_objects(CcRoom* r) { return vfield<Ptr32<char>>(r, 0x04); }
+    static BspTree* static_bsp(CcRoom* r) { return vfield<Ptr32<BspTree>>(r, 0x3c); }
+    static BspTree* portal_bsp(CcRoom* r) { return vfield<Ptr32<BspTree>>(r, 0x40); }
 };
 
 // The CcObject fields the collision code reads (a CcSrtNode underneath).
 struct ObjectView {
     // The world CcSRT at +0x58: rows = rotation x scale (+0x58), 1/scale^2
     // (+0x80), translation (+0x84). World to object space: m (p - pos) / scale^2.
-    static const float* rot(char* o) { return reinterpret_cast<const float*>(o + 0x58); }
-    static float inv_scale2(char* o) { return *reinterpret_cast<const float*>(o + 0x80); }
-    static const CcCoord3d& pos(char* o) { return *reinterpret_cast<const CcCoord3d*>(o + 0x84); }
-    static float scale(char* o) { return *reinterpret_cast<const float*>(o + 0x7c); }
-    static char* next_dynamic(char* o) { return *reinterpret_cast<char**>(o + 0x10c); }
-    static BspTree* dynamic_bsp(char* o) { return *reinterpret_cast<BspTree**>(o + 0x144); }
-    static bool dynamic_bsp_enabled(char* o) { return o[0x164] != 0; }
+    static const float* rot(char* o) { return &vfield<const float>(o, 0x58); }
+    static float inv_scale2(char* o) { return vfield<const float>(o, 0x80); }
+    static const CcCoord3d& pos(char* o) { return vfield<const CcCoord3d>(o, 0x84); }
+    static float scale(char* o) { return vfield<const float>(o, 0x7c); }
+    static char* next_dynamic(char* o) { return vfield<Ptr32<char>>(o, 0x10c); }
+    static BspTree* dynamic_bsp(char* o) { return vfield<Ptr32<BspTree>>(o, 0x144); }
+    static bool dynamic_bsp_enabled(char* o) { return vfield<char>(o, 0x164) != 0; }
 };
 
 // Views of PhCollidedRoom, PhCollidedPoly and PhCollidedPolyList (the
@@ -130,12 +130,6 @@ struct ObbView {
     bool follow, dynamic; // +0x68, +0x69
 };
 
-// Deletes one of the original's objects through its vftable (slot 0, the
-// deleting destructor), as the original does.
-inline void vdelete(void* p) {
-    using Fn = void(__thiscall*)(void*, int);
-    (*reinterpret_cast<Fn*>(*reinterpret_cast<void**>(p)))(p, 1);
-}
 
 }  // namespace pux::cc
 
@@ -196,7 +190,7 @@ public:
 class PhCollidedRoom {
 public:
     PhCollidedRoom();                                        // next = room = 0, processed = 0
-    PhCollidedRoom(CcRoom* room, PhCollidedRoom*& head);     // pushed at *head
+    PhCollidedRoom(CcRoom* room, Ptr32<PhCollidedRoom>& head);  // pushed at *head
     PhCollidedRoom(const PhCollidedRoom& b);
     virtual ~PhCollidedRoom();  // deletes the rest of the list (next)
     PhCollidedRoom& operator=(const PhCollidedRoom& b);

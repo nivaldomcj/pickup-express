@@ -31,6 +31,28 @@ add_library(pux_engine STATIC
   src/engine/ai_graph.cpp)
 target_link_libraries(pux_engine PUBLIC pux_formats)
 
+# Cc.dll's code (src/cc) as a native 64-bit library: CC_PORTABLE arithmetic,
+# pointers as 32-bit offsets in an arena (src/cc/ptr32.h, src/cc/native/).
+# The sources are checked freestanding, as for the drop-in DLL; their C
+# runtime and Win32 calls go to the platform layer (native/crt_names.h).
+file(GLOB PUX_CC_SOURCES CONFIGURE_DEPENDS src/cc/*.cpp)
+list(REMOVE_ITEM PUX_CC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/cc/dllmain.cpp)
+add_library(pux_cc STATIC ${PUX_CC_SOURCES}
+  src/cc/native/arena.cpp
+  src/cc/native/platform.cpp
+  src/cc/native/syms.cpp
+  src/cc/native/vtables.cpp)
+target_include_directories(pux_cc PUBLIC src)
+target_compile_definitions(pux_cc PUBLIC CC_PORTABLE)
+# No RTTI on either side: the classes' vtables come from src/cc.
+target_compile_options(pux_cc PUBLIC -fno-rtti PRIVATE -w -fno-exceptions -fno-math-errno -ffp-contract=off)
+set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
+  COMPILE_OPTIONS "-ffreestanding;-include;${CMAKE_CURRENT_SOURCE_DIR}/src/cc/native/crt_names.h")
+
+# Runs src/cc natively on a disc (loads a town as the Windows test does)
+add_executable(pux-cc-native-check tests/cc_native_check.cpp)
+target_link_libraries(pux-cc-native-check PRIVATE pux_cc)
+
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)
 target_link_libraries(pux-engine-check PRIVATE pux_engine)

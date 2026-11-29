@@ -12,7 +12,6 @@
 
 CC_LAYOUT_BEGIN
 
-struct FILE;
 class CcChunkReadStream;
 
 class GtImage {
@@ -96,8 +95,8 @@ public:
     unsigned char pad_1e[2];
     unsigned checksum;        // +0x20 0: not computed
     Ptr32<unsigned char> level[9];  // +0x24
-    Ptr32<FILE> in;                 // +0x48 the file being read
-    Ptr32<FILE> out;                // +0x4c the file being written
+    Ptr32<CcFileT> in;                 // +0x48 the file being read
+    Ptr32<CcFileT> out;                // +0x4c the file being written
 };
 
 static_assert(sizeof(GtImage) == 0x50 + pux::cc::kVptrExtra);

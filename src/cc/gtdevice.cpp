@@ -127,9 +127,8 @@ GtDevice& GtDevice::operator=(const GtDevice& b) {  // 0x100062c0
     return *this;
 }
 GtDevice::~GtDevice() {  // 0x1003d2c0: each through its deleting destructor (slot 4), which unlinks it
-    using Delete = void(__thiscall*)(void*, int);
-    while (void* o = objects) reinterpret_cast<Delete>((*reinterpret_cast<void***>(o))[4])(o, 1);
-    while (GtTexture* t = textures) reinterpret_cast<Delete>((*reinterpret_cast<void***>(t))[4])(t, 1);
+    while (void* o = objects) pux::cc::vdelete_at(o, 4);
+    while (GtTexture* t = textures) pux::cc::vdelete_at(t, 4);
 }
 void GtDevice::Release() {  // 0x1003d300
     GtDevice* d = this;
@@ -140,8 +139,7 @@ void GtDevice::Release() {  // 0x1003d300
     if (l) FreeLibrary(l);
 }
 void GtDevice::FlushTextures() {  // 0x10006100
-    using Delete = void(__thiscall*)(void*, int);
-    while (GtTexture* t = textures) reinterpret_cast<Delete>((*reinterpret_cast<void***>(t))[4])(t, 1);
+    while (GtTexture* t = textures) pux::cc::vdelete_at(t, 4);
 }
 GtTexture* GtDevice::GetNextTexture(GtTexture* t) { return t ? t->next : textures; }  // 0x1003f770
 GtTexture* GtDevice::CreateTexture(int, int, GT_FMT) { return nullptr; }               // 0x10009f40

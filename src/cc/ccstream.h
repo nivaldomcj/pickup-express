@@ -7,7 +7,6 @@
 
 CC_LAYOUT_BEGIN
 
-struct FILE;
 
 // A chunk header on the reader's stack (operator new(0xc)).
 class CcReadHeaderData {
@@ -48,7 +47,7 @@ public:
     Ptr32<unsigned char> buf;         // +0x04
     int loaded;                 // +0x08  bytes read from the file so far
     int pos;                    // +0x0c
-    Ptr32<FILE> file;                 // +0x10  0 if the file is missing or empty
+    Ptr32<CcFileT> file;                 // +0x10  0 if the file is missing or empty
     int swap;                   // +0x14
     int size;                   // +0x18
 };
@@ -85,7 +84,7 @@ public:
     int pos;                     // +0x08
     int size;                    // +0x0c  bytes to write
     int cap;                     // +0x10
-    Ptr32<FILE> file;                  // +0x14
+    Ptr32<CcFileT> file;                  // +0x14
 };
 
 static_assert(sizeof(CcChunkReadStream) == 0x1c);

@@ -22,7 +22,7 @@ namespace pux::cc::matbuild {
 // The material fields set here: Gouraud flag +0, blend +4, texture +8.
 inline unsigned char& gouraud(CcMaterial* m) { return m->flag; }
 inline int& blend_of(CcMaterial* m) { return m->unknown_04; }
-inline GtTexture*& texture_of(CcMaterial* m) { return *reinterpret_cast<GtTexture**>(reinterpret_cast<char*>(m) + 8); }
+inline Ptr32<GtTexture>& texture_of(CcMaterial* m) { return raw_field<Ptr32<GtTexture>>(m, 8); }  // no vtable
 // 0x10003a20 CcColorFlt(CcColorInt): bytes 2, 1, 0 times the float 1/255.
 inline void color_from_int(float* c, unsigned v) {
     using X = pux::cc::Real;

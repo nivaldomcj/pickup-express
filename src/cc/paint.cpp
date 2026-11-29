@@ -16,13 +16,13 @@
 #include "srtnode.h"
 #include "x87mem.h"
 #include "light.h"
+#include "ccsyms.h"
 
 extern "C" {
 int __cdecl printf(const char* fmt, ...);
 // msvcrt's float-to-integer conversion (truncates; takes ST(0)).
 extern void* const cc_imp_ftol __asm__("__imp___ftol");
 // Ours (light.cpp), by name.
-void __thiscall cc_light_paint_room(CcLight* l, CcRoom* r, bool rebuild) __asm__("?PaintRoom@CcLight@@QAEXPAVCcRoom@@_N@Z");
 }
 
 namespace {
@@ -54,7 +54,7 @@ void clear_paint(CcObject* list) {
         CcMesh* const m = o->mesh;
         if (!m) continue;
         for (int i = 0; i < m->npolygons; ++i) {
-            CcPolygon* const p = ptr_as<CcPolygon*>(m->poly_end)[i];
+            CcPolygon* const p = ptr_as<Ptr32<CcPolygon>>(m->poly_end)[i];
             if (p->material->unknown_50) {
                 ::operator delete(p->paint);
                 p->paint = nullptr;
@@ -66,7 +66,7 @@ void clear_paint(CcObject* list) {
 // The paint object's type (vftable slot 2): 3 Gouraud, 4 textured.
 inline int paint_type(void* paint) {
     using Fn = int(__thiscall*)(void*);
-    return (*reinterpret_cast<Fn*>(*static_cast<char**>(paint) + 8))(paint);
+    return (*reinterpret_cast<Fn*>(*static_cast<char**>(paint) + vslot(2)))(paint);
 }
 
 // A vertex in the object's world space, two groupings (ListVertices).
@@ -108,7 +108,7 @@ void CcObject::ListVertices(CcWorld* w) {
     for (CcPolygon* p = mesh->polygons; p; p = p->next) {
         CcMaterial* const mat = p->material;
         if (!mat->flag || mat->unknown_50 != 1) continue;
-        CcVertex** const va = ptr_as<CcVertex*>(mesh->vert_end);
+        Ptr32<CcVertex>* const va = ptr_as<Ptr32<CcVertex>>(mesh->vert_end);
         char* const paint = ptr_as<char>(p->paint);
         if (paint_type(paint) == 4) {
             CcListVertex* v = new CcListVertex(w);

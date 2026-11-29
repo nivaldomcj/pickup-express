@@ -8,9 +8,9 @@
 
 #include "phmesh_impl.h"
 #include "probe.h"
+#include "ccsyms.h"
 
 extern "C" {
-bool __thiscall cc_world_relation(char*) __asm__("?GetWorldRelation@CcSrtNode@@QAE_NXZ");
 }
 
 namespace {

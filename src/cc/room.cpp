@@ -14,15 +14,13 @@
 #include "runtime.h"
 #include "srtnode.h"
 #include "light.h"
+#include "ccsyms.h"
 
 inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 extern "C" {
 // Ours (projector.cpp; named so as not to pull in light.h).
-void __thiscall cc_projector_dtor(CcProjector* p) __asm__("??1CcProjector@@QAE@XZ");
-void __thiscall cc_lens_flare_dtor(CcLensFlare* l) __asm__("??1CcLensFlare@@QAE@XZ");
 // Ours (protected).
-void* __thiscall cc_blueprint_mesh_ctor3(void* self, CcMesh* m, CcWorld* w) __asm__("??0CcBlueprint@@IAE@PAVCcMesh@@PAVCcWorld@@@Z");
 }
 
 namespace {
@@ -266,7 +264,7 @@ void CcRoom::ClearPosFromPortals(CcCoord3d& p, float radius) {
         float l[3], r;
         if (!SM::portal_near(l, r, p, radius, s)) continue;
         for (CcPolygon* t = m->polygons; t; t = t->next) {
-            CcVertex** va = ptr_as<CcVertex*>(m->vert_end);
+            Ptr32<CcVertex>* va = ptr_as<Ptr32<CcVertex>>(m->vert_end);
             float v0[3], v1[3], v2[3];
             movn(v0, va[t->a], 3);
             movn(v1, va[t->b], 3);
@@ -633,5 +631,5 @@ CcBlueprint* CcWorld::CreateBox(float sx, float sy, float sz) {
     mesh.SetBuildState(false);
     CcMesh* const added = mesh.AddToWorld(this);
     void* bp = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
-    return bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor3(bp, added, this)) : nullptr;
+    return bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor(bp, added, this)) : nullptr;
 }

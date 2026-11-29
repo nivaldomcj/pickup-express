@@ -382,8 +382,9 @@ rendering only has to look the same.
 #### Portable build check (2026-11-29)
 
 `src/cc/portable-check.sh [target]` compiles every `src/cc` source with `CC_PORTABLE`
-for a target without an x87 (default `wasm32-unknown-unknown`, the browser build),
-objects only: nothing links yet, since the platform layer does not exist. Since
+for a target without an x87 (default `wasm32-unknown-unknown`, the browser build;
+`arm64-apple-macos` for the native port), objects only; the native link is the CMake
+library ([64-bit native build](#64-bit-native-build-2026-11-29)). Since
 2026-11-29 **all 33 sources compile for wasm32**, with no x87 code and no `long double`
 arithmetic left: no 128-bit soft-float helper (`__multf3` and the like) among the
 objects' undefined symbols. The drop-in `Cc.dll` stayed byte-identical apart from its
@@ -415,18 +416,67 @@ What `CC_PORTABLE` changes:
 | `acos_pc24` vs `_CIacos` | 100% | 93% at pc53/pc64: msvcrt's result depends on the caller's precision, and the port copies pc24 |
 | `tan_portable` vs `fptan` | 99.9% | 100% with `-nospecial`: an out-of-range `fptan` (|x| ≥ 2^63, inf, NaN) leaves its operand, and the original then pops it, so its result is whatever was below on the stack |
 
-**64-bit targets are a separate, larger job.** For arm64 (Apple Silicon) the same check
-fails on 1,282 `static_assert`s of class sizes and offsets. The classes copy the
-original's 32-bit layout, with pointers as 4-byte fields, because `Pickup.exe` reads,
-allocates and subclasses them. Much of the code relies on that layout too: raw offsets
-(`field<T>(p, 0x168)`), copies of n dwords, pointers cast to `unsigned`. wasm32 keeps
-4-byte pointers, so the layout holds there unchanged. A 64-bit build needs the
-classes laid out by the compiler instead. Only the drop-in `Cc.dll` must keep the
-original's layout, because `Pickup.exe` uses it; our own engine does not. So the layout
-checks have to become drop-in-only, and every layout-dependent spot needs an audit.
-`ccmath.cpp` already compiles for arm64. The physics and collision sources do not
-(`ph.h` 448 of the failures, `ccphys.h` 10), and they come first, since driving in our
-engine on the Mac needs them.
+#### 64-bit native build (2026-11-29)
+
+**All of `src/cc` builds and runs natively on arm64 (Apple Silicon)** as the CMake
+library `pux_cc`, with the decision "32-bit pointers in an arena"
+([stack-research.md](stack-research.md#decisions-for-milestone-3-2026-11-29)). The
+classes keep the original's layout: pointers stay 4-byte fields, so raw offsets,
+dword copies and pointer words still work. The arm64 check first failed on 1,282 layout
+`static_assert`s; now `portable-check.sh arm64-apple-macos` compiles all 33 sources,
+and through every change the drop-in `Cc.dll` stayed byte-identical apart from its
+timestamp (compared after each batch).
+
+| Piece | What it does |
+|---|---|
+| `Ptr32<T>` (`ptr32.h`) | every pointer field. `T*` on 32-bit targets; on 64-bit a 32-bit offset from `arena::g_base`, and storing a pointer from outside the 4 GB window is a fatal error (`arena::outside`) |
+| 4-byte packing (`CC_LAYOUT_BEGIN`/`END`) | on 64-bit only: the 8-byte vtable pointer shifts the fields of a class with virtual functions by 4 bytes (`kVptrExtra`), without padding; `CcCustomObject`'s second vtable pointer (at 0xf8) shifts what follows by 4 more |
+| `field<T>(obj, off)`, `at`, `byte_of` | the original's byte offsets, typed on the object's class: past a vtable pointer they add the shift. On 64-bit an offset into `void*`/`char*` is a compile error, which listed every site to type; `raw_field` is for raw storage, `vfield` for a class with one vtable pointer known only by a forward declaration (the collision views) |
+| `ptr_as`, `ptr_bits`, `ptr_from_bits`, `load_volatile`, `store_volatile`, `set_vptr`, `vslot` | casts of pointer fields, pointers kept in 32-bit words, the destructors' kept stores, objects built word by word |
+| sizes | allocations and pool slots of classes with a vtable add `kVptrExtra` (`CcBlueprint`, the polygon paints, `CcProjectorPoly`, `CcTexLayerPoly`, `CcClippingShape`, `CcObjPolygon`, `CcLight`), as do copy constructors' literal word ranges |
+| `ccsyms.h` | the calls between our own classes made through export names (the drop-in keeps the original's calls): `__asm__` labels on the MSVC target, plain C functions defined on the classes elsewhere (`native/syms.cpp`); the six vftables built by hand are the Itanium ones there (`native/vtables.cpp`, two entries past `_ZTV…`) |
+| `vdelete_at` (`ccabi.h`) | deletes through the vftable: MSVC's scalar deleting destructor with flag 1, or Itanium's deleting destructor, the slot after the complete one |
+| `native/crt_names.h` | forced into each source on native builds: the C runtime and Win32 functions the sources declare with the original's 32-bit signatures get the platform layer's names (`native/platform.cpp`). Memory comes from the arena, a `FILE` is an arena handle around the host's (`CcFileT` in the class headers), and the renderer plugins (`gt*.dll`) are built into the program (`native/platform.h`: `add_device`) |
+| `native/arena.cpp` | `g_base` is the first byte of the program's image (a link-time constant), so statics, the original's pools and string literals are inside the window as they are. The heap is reserved above the image at a fixed address (the largest of 1.5 GB to 512 MB that fits: on macOS arm64 the dyld shared cache starts at 0x180000000), with size-class free lists; it serves `src/cc`'s `malloc` family and the global `operator new` |
+
+`tests/cc_native_check.cpp` (`pux-cc-native-check <disc>`) loads every town scene the
+way `src/cc/test/line.inc` loads Country with the original `Cc.dll`, counts rooms and
+BSPs, and deletes each world. On the Mac (arm64, 2026-11-29) all 11 scenes load and
+are destroyed, and **Country's counts equal the Windows test's with the original**: 15
+rooms, 13 with BSPs, 17,750 BSP nodes, 27,234 node polygons.
+
+| Scene | Rooms | With BSPs | BSP nodes | Node polygons |
+|---|---:|---:|---:|---:|
+| chinatown-express | 33 | 31 | 10,313 | 18,687 |
+| chinatown-bomb | 33 | 31 | 10,352 | 18,732 |
+| country-express | 15 | 13 | 17,750 | 27,234 |
+| country-bomb | 15 | 13 | 16,256 | 25,326 |
+| docks-express | 49 | 46 | 13,405 | 25,232 |
+| docks-bomb | 49 | 46 | 13,405 | 25,232 |
+| downtown-express | 47 | 43 | 14,311 | 22,055 |
+| downtown-bomb | 47 | 43 | 14,229 | 21,926 |
+| downtown-stunt | 47 | 43 | 14,185 | 21,557 |
+| UpnDownTown-express | 41 | 40 | 5,272 | 12,895 |
+| UpnDownTown-bomb | 41 | 40 | 5,314 | 13,006 |
+
+Bugs the first runs found: `owner_of` subtracted an offset as a 32-bit `0u - off`, which
+no longer wraps on a 64-bit pointer; the mesh's vertex and polygon pointer arrays (4-byte
+words, `n << 2`) were read as `T**`; the camera data's device pointer was read as a full
+pointer.
+
+Not done yet:
+
+- `GtDevice`'s blits call their own slots by MSVC byte offset with floats passed as
+  32-bit words (`vcall`, `slot()` in `gtdevice.cpp`, `gtfont.cpp`): that relies on the
+  x86 stack. On arm64 floats travel in FP registers, and MSVC also orders overloaded
+  virtual functions (the `Blit` family) differently from Itanium. The native build
+  needs a table from each offset to the member, with the arguments converted. Nothing in
+  the check above draws.
+- A window handle (`GtDevice`'s `Ptr32<HWND__>`) from SDL is outside the arena: the
+  engine will pass an arena-side stand-in.
+- On macOS the main thread's stack (about 0x16b000000) lies within the window too, so a
+  stack object stored in a `Ptr32` round-trips there instead of failing; on Linux it
+  would stop at `outside`.
 
 ## Step 3.1: the rigid-body integrator (`CcODE`, `CcRigidBody`)
 
