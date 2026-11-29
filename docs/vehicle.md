@@ -286,6 +286,18 @@ short scripted race). The first run also found the fourth 64-bit bug: the physic
 collision pools (`ph.cpp`: polygons, polygon lists, rooms) had 32-bit slot sizes for
 classes with a vtable, so neighbours overwrote each other's vtable pointer.
 
+**Events** (`events2.pxr`: `PXSNAP=events:3000` on `idle1.txt`, the player waiting at the
+start for about 150 s while the AI cars drive; 685 updates with an event):
+
+| Event | Updates | Bit for bit | Differences |
+|---|---:|---:|---|
+| car–car contact (both cars compared: impulses, moves) | 9 | 8 | one update: the horn flag +0x15b, which the AI's reaction to the hit sets (the AI hook; milestone 4) |
+| refuelling (fuel, money, +0x15e) | 42 | **42** | none |
+| contact with the third body class (0x120-byte objects: packages, boosts) | 634 | 0 | the gameplay flags (+0x15c, packages carried +0xf8 / +0xfc, +0x160): the harness does not model those objects; physics within two ulps |
+
+No restart (teleport) happened in either recording: the restart path (`0x42c470`, the
+game's spawn choice `0x41d470`, the car's spawn slot) is ported but not yet compared.
+
 ## What offline verification has to capture
 
 From the list above:

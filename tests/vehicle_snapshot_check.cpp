@@ -12,6 +12,7 @@
 // updates that match bit for bit and the largest differences otherwise.
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -179,6 +180,12 @@ int main(int argc, char** argv) {
     int exact = 0, restarts = 0, compared = 0, no_record = 0;
     Diff total;
     std::map<unsigned, int> offsets;  // car offsets that differ, and how often
+    // Per kind of update (from the snapshots): how many, how many exact, the car offsets that differ.
+    struct Kind {
+        int n = 0, exact = 0;
+        std::map<unsigned, int> offs;
+    };
+    std::map<std::string, Kind> kinds;
     for (size_t i = 0; i < s.updates.size(); ++i) {
         const Update& u = s.updates[i];
         if (u.post.size() != kCarSize) continue;
@@ -224,6 +231,35 @@ int main(int argc, char** argv) {
             }
         if (const Block* b = u.find(Mem::Driver, word(u.pre, 0xf4), true)) compare_words(self.driver.raw, b->bytes.data(), unsigned(std::min<size_t>(kDriverSize, b->bytes.size())), false, d);
         exact += d.words == 0;
+        {
+            std::string k;
+            bool car_hit = false;
+            for (const Block& b : u.before)
+                if (b.tag == Mem::Object && b.bytes.size() == kCarSize)
+                    if (const Block* a = u.find(Mem::Object, b.addr, true); a && a->bytes != b.bytes) car_hit = true;
+            float d2 = 0;
+            for (unsigned c = 0; c < 3; ++c) {
+                float x, y;
+                std::memcpy(&x, &u.pre[0x1190 + 4 * c], 4);
+                std::memcpy(&y, &u.post[0x1190 + 4 * c], 4);
+                d2 += (x - y) * (x - y);
+            }
+            if (car_hit) k += "car-car contact ";
+            if (car_hit && std::getenv("PUX_SNAP_SHOW"))
+                for (unsigned off = 0; off < kCarSize; off += 4)
+                    if (!pointer_word(off) && std::memcmp(&ours[off], &u.post[off], 4))
+                        std::printf("    car-car update %zu car %08x +0x%x: ours %08x, the original's %08x (before %08x); controls %08x %08x %08x %08x\n", i, u.car, off,
+                                    word(ours, off), word(u.post, off), word(u.pre, off), word(u.pre, 0x104), word(u.pre, 0x108), word(u.pre, 0x10c), word(u.pre, 0x110));
+            if (u.post[0x15e]) k += "refuelling ";
+            if (d2 > 25) k += "teleport ";
+            if (u.post[0x15c] && !car_hit) k += "other object ";
+            if (k.empty()) k = "no event ";
+            Kind& kd = kinds[k];
+            ++kd.n;
+            kd.exact += d.words == 0;
+            for (unsigned off = 0; off < kCarSize; off += 4)
+                if (!pointer_word(off) && std::memcmp(&ours[off], &u.post[off], 4)) ++kd.offs[off];
+        }
         total.words += d.words;
         if (d.worst > total.worst) total.worst = d.worst, total.worst_off = d.worst_off;
         if (d.words && i < 2000 && compared <= 5)
@@ -234,6 +270,11 @@ int main(int argc, char** argv) {
     int shown = 0;
     for (const auto& [off, n] : offsets)
         if (shown++ < 24) std::printf("  car +0x%04x differs in %d updates\n", off, n);
+    for (const auto& [k, kd] : kinds) {
+        std::printf("  %-28s %5d updates, %5d bit for bit; car fields differing:", k.c_str(), kd.n, kd.exact);
+        for (const auto& [off, n] : kd.offs) std::printf(" +0x%x (%d)", off, n);
+        std::printf("\n");
+    }
     // Gross errors (a wrong field or a wrong formula) are far above float rounding.
     const bool ok = compared > 0 && total.worst < 1e-3;
     std::printf(ok ? "ok\n" : "FAILED\n");
