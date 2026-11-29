@@ -51,6 +51,9 @@ Details learnt setting it up:
   XP's `msvcrt.dll` does not export them (`Pickup.exe` links its own copies, `0x43ca90`,
   `0x43cb40`). A missing import shows a system "Entry Point Not Found" box that blocks the
   game until it is dismissed (Enter, over VNC).
+- Calls into `Cc.dll` and `msvcrt.dll` are plain C++ (`cam->Reset()`, `::operator
+  delete`): in the substitution build they resolve to thunks generated from the player's
+  `Pickup.exe` (`tools/re/exe_imports.py`), each a `jmp` through the exe's own import slot.
 - System calls go through the original's import slots (`QueryPerformanceCounter` at
   `0x43d2c0`, `QueryPerformanceFrequency` at `0x43d2ac`; `src/game/sys.h`), so `pxrec`'s
   record and replay patches of those slots still apply to our code.
@@ -79,6 +82,9 @@ port will pass the value explicitly when the AI is ported.
 | `0x41cdd0` | the game clock's reset | `clock_reset` (`src/game/clock.h`) | race6 replay: 19,032 / 19,032 steps, 235,811 / 235,811 forces |
 | `0x41ceb0` | the clock's tick and the task scheduler | `clock_tick<X>` | race6 replay (same run); natively against the engine's earlier port (`pux-game-clock-check`) |
 | `0x419980` | the per-frame tick and the state machine | `frame_tick<X>` (`src/game/frame.h`) | race6 replay with the three substituted: 19,032 / 19,032 steps, 235,811 forces, every `rand` and AI stack value |
+| `0x429c00`, `0x4088a0`, `0x4296c0` | frontend object helpers (`src/game/modes.h`) | race6 replay, 9 functions substituted: identical |
+| `0x406910`, `0x4052f0` | leaving Thunder Race and the attract demo | builds; not reached by race6 |
+| `0x42c470` | a driver's restart | race6 replay (no restart in it; covered by the vehicle snapshots' forced restart only through the original) |
 
 The tick also does what the earlier port in `src/engine/scheduler.cpp` left out: a value
 at game `+0x78` decays at 5 per second and, during the first 5 s of frame time

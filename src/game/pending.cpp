@@ -41,8 +41,19 @@ extern "C" __declspec(naked) void __cdecl pux_call_loop_edi(void*, void*) {
 #ifndef PENDING_LOOP_EDI
 #define PENDING_LOOP_EDI PENDING
 #endif
+#ifdef PUX_SUBST
+#define PENDING_BOOL(name, addr, params, args)          \
+    bool name params {                                 \
+        using Fn = u8(PUX_THISCALL*) params;           \
+        return orig<Fn>(addr) args != 0;               \
+    }
+#else
+#define PENDING_BOOL(name, addr, params, args) \
+    bool name params { not_ported(addr, #name); }
+#endif
 #include "game/pending.def"
 #undef PENDING
 #undef PENDING_LOOP_EDI
+#undef PENDING_BOOL
 
 }  // namespace pux::game

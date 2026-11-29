@@ -17,6 +17,7 @@
 #pragma once
 
 #include "game/clock.h"
+#include "game/modes.h"
 #include "game/pending.h"
 
 namespace pux::game {
@@ -33,10 +34,10 @@ void frame_tick(Game* g) {
         sys::sleep(50);
         return;
     }
-    input_update(g, at<u32>(g, 0x10b8));
-    input_update(g, at<u32>(g, 0x10bc));
-    input_update(g, at<u32>(g, 0x10b0));
-    input_update(g, at<u32>(g, 0x10b4));
+    net_poll(g, at<u32>(g, 0x10b8));
+    net_poll(g, at<u32>(g, 0x10bc));
+    net_poll(g, at<u32>(g, 0x10b0));
+    net_poll(g, at<u32>(g, 0x10b4));
     clock_tick<X>(g, at<u8>(g, kPaused) != 0);
     game_update_0x41e680(g, at<u32>(g, 0x6c));
     game_update_0x41e680(g, at<u32>(g, 0x68));
@@ -110,7 +111,7 @@ void frame_tick(Game* g) {
         if (!at<u8>(d, 0x2c)) continue;
         const u32 left = at<u32>(d, 0x30) - at<u32>(g, clock::kFrameTicks);  // sub; jns
         at<u32>(d, 0x30) = left;
-        if (left >> 31) driver_restart(d, 0.0f);
+        if (left >> 31) driver_restart<X>(d, 0.0f);
     }
     switch (at<u32>(g, kMode)) {
     case 1: mode1_frame(g); break;

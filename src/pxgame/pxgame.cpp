@@ -21,6 +21,12 @@ using namespace pux::game;
 void PUX_THISCALL clock_reset_0x41cdd0(Game* g) { clock_reset(g); }
 void PUX_THISCALL clock_tick_0x41ceb0(Game* g, bool paused) { clock_tick<long double>(g, paused); }
 void PUX_THISCALL frame_tick_impl(Game* g) { frame_tick<long double>(g); }
+void PUX_THISCALL s_0x429c00(void* o) { obj_0x429c00(o); }
+void PUX_THISCALL s_0x4088a0(void* o) { obj_0x4088a0(o); }
+void PUX_THISCALL s_0x4296c0(Game* g) { game_0x4296c0(g); }
+void PUX_THISCALL s_0x406910(Game* g) { mode3_leave(g); }
+void PUX_THISCALL s_0x4052f0(Game* g) { mode4_leave(g); }
+void PUX_THISCALL s_0x42c470(void* d, float s) { driver_restart<long double>(d, s); }
 }  // namespace
 // The tick's entry: keep the main loop's EDI for the mode frame functions
 // (pending.cpp, PENDING_LOOP_EDI), then the port.
@@ -42,6 +48,12 @@ const Entry kTable[] = {
     {0x41cdd0, reinterpret_cast<void*>(&clock_reset_0x41cdd0), "clock reset"},
     {0x41ceb0, reinterpret_cast<void*>(&clock_tick_0x41ceb0), "clock tick"},
     {0x419980, reinterpret_cast<void*>(&frame_tick_0x419980), "frame tick"},
+    {0x429c00, reinterpret_cast<void*>(&s_0x429c00), "frontend object +0x50 = 0"},
+    {0x4088a0, reinterpret_cast<void*>(&s_0x4088a0), "free list +0x78"},
+    {0x4296c0, reinterpret_cast<void*>(&s_0x4296c0), "release frontend images"},
+    {0x406910, reinterpret_cast<void*>(&s_0x406910), "leave Thunder Race"},
+    {0x4052f0, reinterpret_cast<void*>(&s_0x4052f0), "leave mode 4"},
+    {0x42c470, reinterpret_cast<void*>(&s_0x42c470), "driver restart"},
 };
 
 bool chosen(const char* which, u32 addr) {

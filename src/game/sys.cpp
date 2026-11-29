@@ -30,6 +30,9 @@ void steady_qpf(i64* v) { *v = 1000000000; }
 void (*qpc_hook)(i64*) = steady_qpc;
 void (*qpf_hook)(i64*) = steady_qpf;
 
+bool quit_posted = false;
+int quit_code = 0;
+void post_quit(int code) { quit_posted = true, quit_code = code; }
 void sleep(u32 ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
 void log(void*, const char* fmt, ...) {

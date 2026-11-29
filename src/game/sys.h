@@ -12,9 +12,13 @@ namespace pux::game::sys {
 // Pickup.exe's IAT: QueryPerformanceCounter 0x43d2c0, QueryPerformanceFrequency 0x43d2ac.
 inline void qpc(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2c0))(v); }
 inline void qpf(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2ac))(v); }
+inline void post_quit(int code) { (**reinterpret_cast<void(__stdcall**)(int)>(0x43d41c))(code); }  // PostQuitMessage
 inline void sleep(u32 ms) { (**reinterpret_cast<void(__stdcall**)(u32)>(0x43d2bc))(ms); }  // Sleep
 #else
 void sleep(u32 ms);
+void post_quit(int code);  // the native main loop ends
+extern bool quit_posted;
+extern int quit_code;
 extern void (*qpc_hook)(i64*);
 extern void (*qpf_hook)(i64*);
 inline void qpc(i64* v) { qpc_hook(v); }
