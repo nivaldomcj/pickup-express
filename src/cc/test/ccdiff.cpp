@@ -144,15 +144,18 @@ static u32 bits_of(float f) {
     return b;
 }
 
+// -nospecial: gen_float and gen_angle give no special values, and special()
+// (which the tests also call directly, to inject them) gives an ordinary one,
+// to tell what the portable float variants miss on ordinary inputs from what
+// the x87's range does.
+static bool g_no_special;
 static float special() {
+    if (g_no_special) return uniform(-2, 2);
     static const u32 k[] = {0x00000000, 0x80000000, 0x3f800000, 0xbf800000, 0x3f000000, 0x40000000,
                             0x7f800000, 0xff800000, 0x7fc00000, 0x00000001, 0x00800000, 0x3f3504f3,
                             0x7149f2ca, 0xf149f2ca, 0x0001c3f8};
     return bits(k[rnd() % (sizeof(k) / 4)]);
 }
-// -nospecial: gen_float and gen_angle give no special values (to tell what the
-// portable float variants miss on ordinary inputs from what the x87's range does).
-static bool g_no_special;
 static float gen_float() {
     const u32 r = rnd() % (g_no_special ? 95 : 100);
     if (r < 60) return uniform(-2, 2);

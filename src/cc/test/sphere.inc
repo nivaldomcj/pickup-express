@@ -395,7 +395,7 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
         fflush(nullptr);
         g_rng = 0x5bea7u ^ cw ^ ((u64)op << 40);
         Stat sd = {}, s2 = {}, s1 = {};
-        int shown = 0, hits = 0;
+        int shown = 0, shown_float = 0, hits = 0;
         u32 most = 0;
         const int n = (op == S_BSP || op == S_TRACE) ? iterations / 4 : iterations;
         for (int it = 0; it < n; ++it) {
@@ -417,7 +417,21 @@ static int run_spheres(void* orig, void* ours, unsigned short cw, int iterations
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);
             add(s2, con_diff(wa, na, wx, nx));
-            add(s1, con_diff(wa, na, wy, ny));
+            const Diff df = con_diff(wa, na, wy, ny);
+            add(s1, df);
+            if (!df.exact && dd.exact && shown_float < examples && cw == 0x007f) {  // the float variant's misses at pc24
+                ++shown_float;
+                printf("\n  float variant miss %d:\n    in   ", it);
+                for (int i = 0; i < 14; ++i) printf(" %08x", sc.s[i]);
+                printf("\n    box  ");
+                for (int i = 0; i < 27; ++i) printf(" %08x", sc.b[i]);
+                printf("\n    v     %08x %08x %08x", bits_of(sc.v[0].x), bits_of(sc.v[0].y), bits_of(sc.v[0].z));
+                printf("\n    orig ");
+                for (int i = 0; i < na && i < 16; ++i) printf(" %08x", wa[i]);
+                printf("\n    float");
+                for (int i = 0; i < ny && i < 16; ++i) printf(" %08x", wy[i]);
+                printf("\n");
+            }
             if (!dd.exact && shown < examples) {
                 ++shown;
                 printf("  mismatch %d (%d vs %d words):\n    in  ", it, na, nb);

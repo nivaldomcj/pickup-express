@@ -283,7 +283,7 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
         fflush(nullptr);
         g_rng = 0x0bb5u ^ cw ^ ((u64)op << 40);
         Stat sd = {}, s2 = {}, s1 = {};
-        int shown = 0, hits = 0;
+        int shown = 0, shown_float = 0, hits = 0;
         u32 most = 0;
         const int n = (op == O_BSP || op == O_TRACE) ? iterations / 4 : iterations;
         for (int it = 0; it < n; ++it) {
@@ -305,7 +305,17 @@ static int run_obbs(void* orig, void* ours, unsigned short cw, int iterations, c
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);
             add(s2, con_diff(wa, na, wx, nx));
-            add(s1, con_diff(wa, na, wy, ny));
+            const Diff df = con_diff(wa, na, wy, ny);
+            add(s1, df);
+            if (!df.exact && dd.exact && shown_float < examples && cw == 0x007f) {  // the float variant's misses at pc24
+                ++shown_float;
+                printf("\n  float variant miss %d (%d vs %d words):", it, na, ny);
+                for (int i = 0, m = 0; i < na && i < ny && m < 8; ++i)
+                    if (wa[i] != wy[i]) printf(" [%d] %08x/%08x", i, wa[i], wy[i]), ++m;
+                printf("\n    orig ");
+                for (int i = 0; i < na && i < 28; ++i) printf(" %08x", wa[i]);
+                printf("\n");
+            }
             if (!dd.exact && shown < examples) {
                 ++shown;
                 printf("  mismatch %d (%d vs %d words):\n    in  ", it, na, nb);

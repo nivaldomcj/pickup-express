@@ -283,6 +283,25 @@ portable `atan2`), and `GetAxisRotation` is back to 100% at pc24 without special
 (98.9% with them, the same as through msvcrt). The function is msvcrt's on the reference
 system (XP); other Windows versions' msvcrt may differ (not checked).
 
+**Collision (2026-11-29).** With `-nospecial` (which now also covers the special values
+the tests inject directly with `special()`), the `float` variant of every collision query
+is 100% identical at pc24 except three, and those three were traced too. Every miss
+examined comes from a value beyond `float`'s range, never from the port's arithmetic:
+
+| Query | `float`, pc24 | Misses come from |
+|---|---:|---|
+| `PhLine::GetBspCollision` | 99.99% → 100% | the two misses had ±1e30 in the segment |
+| `PhCollidedPolyList::GetCollisionAndBestFree` | 98.3% → 100% | a polygon whose area normal the test set to a special value: its squared length overflows, `1/sqrt` gives 0, and the plane wins with distance 0 and direction (0, 0, -0) |
+| `PhSphere::GetCollisionAndFree` | 92.8% (no specials) | a zero movement: no axis sets the direction, and the function normalises the field's random bits (e.g. -1.3e35); the x87 squares them, `float` overflows to (-0, -0, -0) |
+| `PhOBB::GetCollisionAndFree` | 93.9% (no specials) | the same, for the box |
+| `PhOBB::GetBspCollision` | 99.86% (no specials) | the box's `scale` and `inv_scale2` holding random bits (6.4e27, -9.6e36): the products overflow, more polygons pass |
+
+In the game none of these happen: normals, scales and the direction field hold real
+values. The x87 keeps its 15-bit exponent at every precision, so it never overflows
+where `float` does. A port that wanted to match even these could test for the overflow
+and fall back to `double` there; not planned. The tests' `-v` now also prints the
+`float` variant's misses at pc24 (line, sphere, box and poly-list tests).
+
 #### Decision (2026-11-29): faithful, with the x87 build as the oracle
 
 The native port (Windows, macOS on ARM, Linux, browsers through WebAssembly) computes
@@ -297,7 +316,7 @@ with IEEE `float` intermediates, which reproduce the reference precision (gtDire
 - The matching type already gets very close: 97-100% of the maths calls identical
   outside the trig products, 99.9-100% of the collision calls (98.3% for
   `GetCollisionAndBestFree` at pc24), the integrator 14 of 20 runs exact over 200
-  steps with 0.011 mm at worst.
+  steps with 0.011 mm at worst. (Since then: on ordinary inputs, 100%; see below.)
 
 How:
 
@@ -526,7 +545,7 @@ SSE variants (share of calls with the whole `PhLine` and the result identical):
 | | `TraceBspNode` | `GetBspCollision` | `GetPortalBspCollision` |
 |---|---|---|---|
 | pc53, SSE `double` | 100% | 100% | 100% |
-| pc24, SSE `float` | 100% | 99.99% (2 of 20,000) | 100% |
+| pc24, SSE `float` | 100% | 99.99% (2 of 20,000; both with ±1e30 inputs) | 100% |
 | pc64, SSE `double` | 99.95% | 99.75% | 100% |
 | pc53, SSE `float` | 91% | 80% | 99% |
 
@@ -766,7 +785,9 @@ so every contact-point case runs.
 about 14,000 segments hit something, 18,500 lists had polys in reach, 18,000 box cases
 touched a poly, for each of the three box queries). The SSE port is exact at the matching precision (`double` at pc53 and
 pc64, `float` at pc24), except `GetCollisionAndBestFree` at pc24, where the SSE `float`
-port matches 98.3% (*why: not examined*); with the other type only 17-50% of the segment
+port matches 98.3% (with polygons whose area normal the test set to a special value, whose
+square overflows `float`; 100% without them, see "Collision" under
+[x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact)); with the other type only 17-50% of the segment
 and free-distance calls match.
 
 In the game (gtDirect3D at `007f`, a Delivery Express race of 15,843 `EulerODE`, clean
@@ -2209,7 +2230,6 @@ step 3.3 answered (none; see [Loading a town in the test](#loading-a-town-in-the
 Classes that `Pickup.exe` allocates or subclasses (e.g. `CcCamera`, `new(0x9e4)`) must
 keep the original's sizes and field offsets.
 
-What is left belongs to the native port (milestone 3): the two SSE-float questions of
-step 3.3 (`GetBspCollision`: 2 of 20,000 at pc24; `GetCollisionAndBestFree`: 98.3% at
-pc24) feed the "bit-exact or faithful" decision, together with
-[x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact).
+What is left belongs to the native port (milestone 3): the portable value type through
+the render path and the `Gt*` code ([x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact)
+and its decision).

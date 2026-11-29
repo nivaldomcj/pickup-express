@@ -390,7 +390,7 @@ static int run_lines(void* orig, void* ours, unsigned short cw, int iterations, 
         fflush(nullptr);
         g_rng = 0x11e5u ^ cw ^ ((u64)op << 40);
         Stat sd = {}, s2 = {}, s1 = {};
-        int shown = 0, hits = 0, moved = 0, dyn = 0;
+        int shown = 0, shown_float = 0, hits = 0, moved = 0, dyn = 0;
         for (int it = 0; it < iterations; ++it) {
             static LineCase lc;
             gen_line_case((LineOp)op, lc);
@@ -409,7 +409,18 @@ static int run_lines(void* orig, void* ours, unsigned short cw, int iterations, 
             const Diff dd = con_diff(wa, 20, wb, 20);
             add(sd, dd);
             add(s2, con_diff(wa, 20, wx, 20));
-            add(s1, con_diff(wa, 20, wy, 20));
+            const Diff df = con_diff(wa, 20, wy, 20);
+            add(s1, df);
+            if (!df.exact && dd.exact && shown_float < examples && cw == 0x007f) {  // the float variant's misses at pc24
+                ++shown_float;
+                printf("\n  float variant miss %d:\n    in   ", it);
+                for (int i = 0; i < 19; ++i) printf(" %08x", lc.line[i]);
+                printf("\n    orig ");
+                for (int i = 0; i < 20; ++i) printf(" %08x", wa[i]);
+                printf("\n    float");
+                for (int i = 0; i < 20; ++i) printf(" %08x", wy[i]);
+                printf("\n");
+            }
             if (!dd.exact && shown < examples) {
                 ++shown;
                 printf("  mismatch %d:\n    in  ", it);

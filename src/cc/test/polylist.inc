@@ -203,7 +203,7 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
         g_rng = 0x1157u ^ cw ^ ((u64)op << 40);
         memset(g_best_axis, 0, sizeof g_best_axis);
         Stat sd = {}, s2 = {}, s1 = {};
-        int shown = 0, hits = 0;
+        int shown = 0, shown_float = 0, hits = 0;
         for (int it = 0; it < iterations; ++it) {
             static ListCase lc;
             gen_list_case((ListOp)op, lc);
@@ -225,7 +225,17 @@ static int run_polylists(void* orig, void* ours, unsigned short cw, int iteratio
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);
             add(s2, con_diff(wa, na, wx, nx));
-            add(s1, con_diff(wa, na, wy, ny));
+            const Diff df = con_diff(wa, na, wy, ny);
+            add(s1, df);
+            if (!df.exact && dd.exact && shown_float < examples && cw == 0x007f) {  // the float variant's misses at pc24
+                ++shown_float;
+                printf("\n  float variant miss %d (%d polys; %d vs %d words):", it, lc.n, na, ny);
+                for (int i = 0, m = 0; i < na && i < ny && m < 6; ++i)
+                    if (wa[i] != wy[i]) printf(" [%d] %08x/%08x", i, wa[i], wy[i]), ++m;
+                printf("\n    box");
+                for (int i = 0; i < 27; ++i) printf(" %08x", lc.box[i]);
+                printf("\n");
+            }
             if (!dd.exact && shown < examples) {
                 ++shown;
                 printf("  mismatch %d (%d vs %d words, %d polys):\n", it, na, nb, lc.n);
