@@ -11,6 +11,9 @@
 //                        lines "<frame> down|up|tap <DIK code, hex>", frame =
 //                        the count of the keyboard's GetDeviceData calls (one
 //                        per game frame); '#' starts a comment
+// PXSNAP=<n>             (with record) snapshot the first n vehicle updates: the
+//                        car before and after, and what the update reads or
+//                        writes outside it (docs/vehicle.md)
 //
 // What is recorded, in call order (the game's main thread only; other threads
 // get the real values):
@@ -111,7 +114,8 @@ void log(const char* text) {
 // ---- the recording ---------------------------------------------------------------
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
-enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA };
+enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -573,7 +577,78 @@ void __fastcall hook_static(void* self, void* edx, const float* p, const float* 
 void(__fastcall* real_vupdate)(void*, void*);
 u32 g_vehin, g_vehin_mismatches;
 
+// ---- vehicle snapshots (PXSNAP=<n>, record mode) ---------------------------------------
+// For offline verification of the vehicle port (docs/vehicle.md, "What offline
+// verification has to capture"): around each of the first n vehicle updates, the
+// car (R_VEHPRE / R_VEHPOST, value = its address) and, as R_MEM records (value =
+// the address, device = what it is; | 0x80 after the update), everything the update
+// reads or writes outside it. Once: the room map (R_ROOMS: CcRoom*, file reference
+// pairs) and the gear table.
+enum MemTag : u8 { MT_WHEEL = 1, MT_OBJECT, MT_DRIVER, MT_GAME, MT_LEVEL, MT_RECORD, MT_PUMP, MT_PUMPNODE, MT_GEARS, MT_POST = 0x80 };
+u32 g_snap_left;  // updates still to snapshot
+bool g_snap_rooms_done;
+u32 g_snap_records[8];  // vehicle records already written
+int g_snap_nrecords;
+
+u32 rd(u32 a) { return *reinterpret_cast<const u32*>(a); }
+void mem(u8 tag, u32 addr, u32 size) {
+    if (addr) record(R_MEM, tag, addr, reinterpret_cast<const void*>(addr), size);
+}
+u32 object_size(u32 o) {  // by vftable: car, animated prop, the third body class
+    const u32 vft = rd(o);
+    return vft == 0x43dbb0 ? 0x1250 : vft == 0x43da68 ? 0x120 : 0x100;
+}
+void snap_rooms(u32 car) {
+    g_snap_rooms_done = true;
+    void* cc = GetModuleHandleA("Cc.dll");
+    using First = u32(__thiscall*)(u32);
+    const First first = reinterpret_cast<First>(GetProcAddress(cc, "?GetFirstRoom@CcWorld@@QAEPAVCcRoom@@XZ"));
+    const First next = reinterpret_cast<First>(GetProcAddress(cc, "?GetNextRoom@CcRoom@@QAEPAV1@XZ"));
+    const u32 room = rd(car + 0x123c);
+    const u32 world = room ? rd(room + 0x2c) : 0;
+    if (!first || !next || !world) return;
+    u32 pairs[2 * 256];
+    u32 n = 0;
+    for (u32 r = world; r && n < 256; r = r == world ? first(world) : next(r)) {
+        const u32 entity = rd(r + 0x20);
+        pairs[2 * n] = r, pairs[2 * n + 1] = entity ? rd(entity + 0x10) : 0xffffffffu;
+        ++n;
+    }
+    record(R_ROOMS, 0, n, pairs, 8 * n);
+    mem(MT_GEARS, 0x443a20, 0x10);
+}
+// The blocks around the car; post = after the update (only what it can change).
+void snap_blocks(u32 car, bool post) {
+    const u8 p = post ? MT_POST : 0;
+    for (u32 w = rd(car + 0x100), k = 0; w && k < 8; w = rd(w), ++k) mem(MT_WHEEL | p, w, 0x4c);
+    const u32 level = rd(car + 0x60), game = rd(car + 0x10), driver = rd(car + 0xf4);
+    if (level)
+        for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
+            if (o != car && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
+    mem(MT_DRIVER | p, driver, 0x50);
+    if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + 0x12b0, 4), mem(MT_GAME | p, game + 0x12e0, 4);
+    if (post) return;
+    if (level) {
+        mem(MT_LEVEL, level + 0x140, 4);
+        for (u32 n = rd(level + 0x1c4), k = 0; n && k < 64; n = rd(n + 8), ++k) {
+            mem(MT_PUMPNODE, n, 0x10);
+            mem(MT_PUMP, rd(n + 4), 0x100);  // its CcSrtNode (position +0x84)
+        }
+    }
+    const u32 rec = rd(car + 0xf0);
+    bool seen = false;
+    for (int i = 0; i < g_snap_nrecords; ++i) seen = seen || g_snap_records[i] == rec;
+    if (!seen && g_snap_nrecords < 8) g_snap_records[g_snap_nrecords++] = rec, mem(MT_RECORD, rec, 0xe8);
+}
+
 void hook_vupdate_impl(void* self, void* edx) {
+    const u32 car = reinterpret_cast<u32>(self);
+    const bool snap = main_thread() && g_mode == M_RECORD && g_snap_left;
+    if (snap) {
+        if (!g_snap_rooms_done) snap_rooms(car);
+        record(R_VEHPRE, 0, car, self, 0x1250);
+        snap_blocks(car, false);
+    }
     if (main_thread() && g_mode != M_OFF) {
         const u8* c = static_cast<const u8*>(self) + 0x104;
         if (g_mode == M_RECORD) {
@@ -596,6 +671,11 @@ void hook_vupdate_impl(void* self, void* edx) {
         }
     }
     real_vupdate(self, edx);
+    if (snap) {
+        record(R_VEHPOST, 0, car, self, 0x1250);
+        snap_blocks(car, true);
+        --g_snap_left;
+    }
 }
 void __fastcall hook_vupdate(void* self, void* edx) {
     hook_vupdate_impl(self, edx);
@@ -710,6 +790,14 @@ void setup() {
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
     char zero[8];
+    char snapn[16];
+    const u32 snl = GetEnvironmentVariableA("PXSNAP", snapn, sizeof snapn);
+    if (g_mode == M_RECORD && snl && snl < sizeof snapn) {
+        for (u32 k = 0; k < snl && snapn[k] >= '0' && snapn[k] <= '9'; ++k) g_snap_left = g_snap_left * 10 + u32(snapn[k] - '0');
+        char line[80];
+        wsprintfA(line, "vehicle snapshots: the first %u updates\r\n", g_snap_left);
+        log(line);
+    }
     const u32 zl = GetEnvironmentVariableA("PXZERO", zero, sizeof zero);
     if (zl == 1 && zero[0] == '1') {
         real_new_exe = reinterpret_cast<decltype(real_new_exe)>(patch_import("msvcrt.dll", "??2@YAPAXI@Z", reinterpret_cast<void*>(&zero_new_exe)));

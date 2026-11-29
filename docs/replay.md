@@ -38,6 +38,19 @@ call (the game polls once per frame). The injected events are recorded like real
 so a replay does not need the script. For races without a person at the VM, since VNC
 can only tap keys.
 
+`PXSNAP=<n>` (record mode) snapshots the first n vehicle updates, for the offline
+verification of the vehicle port ([vehicle.md](vehicle.md)): around each update the car
+(record 14 `VEHPRE`, 15 `VEHPOST`: the whole 0x1250-byte object, value = its address)
+and, as 16 `MEM` records (value = the address, device = what it is, `| 0x80` after the
+update), its wheel nodes (1), every other collidable object of the level's list (2: 0x1250
+bytes for a car, 0x100 for an animated prop, 0x120 for the third body class), the driver
+(3, 0x50 bytes), game +0x2a0 / +0x12b0 / +0x12e0 (4), level +0x140 (5), the vehicle record
+the first time it is seen (6, 0xe8 bytes), the fuel pumps (8: node; 7: its `CcSrtNode`).
+Once: 17 `ROOMS` (each `CcRoom*` of the world, the world first, with its file reference)
+and the gear table (9, `0x443a20`, 16 bytes). Set it like `PXZERO`:
+`cmd /c set PXSNAP=6000&& c:\tools\pxrec.bat record …`. About 30-40 KB per update with
+three cars.
+
 ## On the XP VM
 
 `C:\PickupRec` is a fresh copy of the installed game (original `cc.dll`, untouched)
