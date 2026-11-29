@@ -2043,8 +2043,10 @@ ours**; the 46 left are `GtDevice`'s.
 
 `src/cc/gtdevice.h`, `gtdevice.cpp`: `GtDevice`, `GtEnumDevices`, `GtOpenDevice`; what they
 do is in [engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin). With
-them **all 1,125 exports are ours**; `defs/ccorig.def` still imports
-`CcObject::GetCurrentRadius` from `CcOrig.dll`, so `CcOrig.dll` stays next to ours. New
+them **all 1,125 exports are ours**, and our `Cc.dll` imports nothing from `CcOrig.dll`
+(only msvcrt, kernel32 and user32): `defs/ccorig.def` still lists
+`CcObject::GetCurrentRadius`, but the linker resolves it to our own (`object.cpp`, since
+step 4.4.4). `CcOrig.dll` is now needed only by the differential test. New
 imports: kernel32's `FreeLibrary`, msvcrt's `_strlwr`, and user32's `MessageBoxA`
 (`defs/user32.def`; `Cc.dll` now links `user32.lib`). `GT_ALPHA` moved to `gt.h` with names of
 ours.
@@ -2090,10 +2092,40 @@ payloads of clipped vertices, which is how the operand-form rule was found. **Al
 exports are bit-identical at the three precisions**; the full regression (3,183 lines,
 the 316 scene loads and 71 saves included) is exact and exits with 0.
 
+### Step 4.6.5: in the game (2026-11-29), every export ours
+
+`build-cc/Cc.dll` of step 4.6.4 in `C:\PickupProxy` (`c:\tools\proxy.bat <driver>`), a Delivery
+Express quick race each: on gtDirect3D in Country, on gtModern in Downtown. Both runs covered
+the menus, three minutes with the two computer players, the bonus and results screens, back
+through the menus and out with "Finalizar Game" → "Sair". There was no crash, the exits were
+clean, the HUD, the fonts and the menus were drawn as before, and gtModern logged
+`Shutdown` with no GL error. Nothing of the game's runs in `CcOrig.dll` any more. The probe, all at pc24 but
+`GtOpenDevice`, which runs before the plugin sets the precision:
+
+| Function | gtDirect3D | gtModern |
+|---|---:|---:|
+| `GtOpenDevice` | 1 (pc53) | 1 (pc53) |
+| `GtImage::LoadAs` | 331 | 331 |
+| `GtTextureGroup::LoadTexture` | 3,016 | 3,016 |
+| `GtTextureReference::~GtTextureReference` | 2,969 | 2,969 |
+| `GtFont::Read` | 20 | 20 |
+| `GtFont::Print` | 123,777 | 189,606 |
+| `GtFont::PutChar` | 827,038 | 1,078,090 |
+| `GtDevice::BlitStretch` (the quad) | 919,130 | 1,242,509 |
+| `GtDevice::Fill` (the quad) | 1,602 | 1,758 |
+| `GtDevice::ProcessPoly` | 3,587,700 | 8,869,419 |
+| `GtDevice::ClipPoly` | 9,218,659 | 12,120,026 |
+| `GtDevice::SetClipWindow` | 406 | 332 |
+
+Neither plugin overrides the blits: every 2D quad of the game went through our
+`BlitStretch` and `ClipPoly`. The rotated blit (`BlitStretchRotate`'s quad), `GtTga::Load`
+and `GtEnumDevices` were not called in these sessions; the launcher, not the game, lists the
+plugins. **Step 4.6 is done: our `Cc.dll` implements all 1,125 exports.**
+
 ## Next steps
 
-1. Step 4.6.5: the game on gtDirect3D and gtModern with every export ours; see
-   [Step 4.6](#step-46-the-gt-side-in-five-parts).
+1. `defs/ccorig.def` and the `ccorig.lib` link are left over (nothing resolves to them now)
+   and can go.
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
