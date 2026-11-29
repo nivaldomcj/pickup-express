@@ -7,8 +7,8 @@
 # An export we don't implement would be forwarded to the original, renamed
 # CcOrig.dll next to ours (docs/cc-replacement.md); all 1,125 are ours now, so
 # only the differential test needs CcOrig.dll. Output:
-# build-cc/Cc.dll (+ .map, Cc.def, implemented.txt) and build-cc/ccdiff.exe, the
-# differential test against the original. Same toolchain as
+# build-cc/Cc.dll (+ .map, Cc.def, implemented.txt), build-cc/ccdiff.exe, the
+# differential test against the original, and build-cc/linedump.exe. Same toolchain as
 # src/gtmodern/build.sh: clang-cl + lld-link, no Windows SDK, no MSVC runtime.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
@@ -63,3 +63,10 @@ echo "built $OUT/Cc.dll"
 "$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
   "/out:$OUT/ccdiff.exe" "$OUT/ccdiff.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
 echo "built $OUT/ccdiff.exe"
+# linedump.exe (src/cc/test/linedump.cpp): the original's PhLine results on a
+# segment list, the reference for the native build's check.
+# shellcheck disable=SC2086
+"$LLVM/clang-cl" $COMMON /arch:IA32 /c "/Fo$OUT/linedump.obj" -- "$SRC/test/linedump.cpp"
+"$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
+  "/out:$OUT/linedump.exe" "$OUT/linedump.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
+echo "built $OUT/linedump.exe"

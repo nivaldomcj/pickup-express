@@ -49,9 +49,10 @@ target_compile_options(pux_cc PUBLIC -fno-rtti PRIVATE -w -fno-exceptions -fno-m
 set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-ffreestanding;-include;${CMAKE_CURRENT_SOURCE_DIR}/src/cc/native/crt_names.h")
 
-# Runs src/cc natively on a disc (loads a town as the Windows test does)
+# Runs src/cc natively on a disc: loads the towns as the Windows test does,
+# draws through a built-in renderer, compares PhLine with src/engine's LineTest
 add_executable(pux-cc-native-check tests/cc_native_check.cpp)
-target_link_libraries(pux-cc-native-check PRIVATE pux_cc)
+target_link_libraries(pux-cc-native-check PRIVATE pux_cc pux_engine)
 
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)

@@ -35,7 +35,6 @@ inline void movn(void* d, const void* s, int n) {
 inline void mov8(void* d, const void* s) {
     *static_cast<volatile unsigned char*>(d) = *static_cast<const volatile unsigned char*>(s);
 }
-inline const char* at(const void* p, unsigned off) { return static_cast<const char*>(p) + off; }
 
 // The room's lists.
 inline Ptr32<CcObject>& bsp_head(CcRoom* r) { return field<Ptr32<CcObject>>(r, 4); }

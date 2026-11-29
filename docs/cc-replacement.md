@@ -472,6 +472,34 @@ recording renderer, finds it with `GtEnumDevices`, opens it with `GtOpenDevice`,
 `Fill(c, 10, 20, 30, 40)` reaches it as one batch of the two expected triangles (slot 40,
 then 39 by offset, `Begin`, `DrawTriangle` twice, `End`); `Release` deletes it.
 
+**Collision against the original.** The check builds `src/engine`'s AI graph for each
+scene and tests every pair of its points with `PhLine::GetBspCollision` (portals
+followed, no dynamic objects, the way `Pickup.exe` tests the graph): 446,042 segments over
+the 11 scenes. `--segments <dir>` writes them; `build-cc/linedump.exe` (`src/cc/test/linedump.cpp`),
+run in the game folder so that `Cc.dll` is the original, loads the scene, runs the
+original's `PhLine` on each one at an x87 precision and writes the results; `--reference
+<dir>` compares them. On the Mac the original runs under Wine (32-bit code through
+Rosetta 2; `WINEPREFIX=.wine`):
+
+```sh
+build/pux-cc-native-check <disc> --segments <dir>
+cd <disc> && wine 'Z:\…\build-cc\linedump.exe' 'Towns\Country\country-express.ccf' 'Z:\<dir>\country-express.seg' 'Z:\<dir>\country-express.res' pc24
+build/pux-cc-native-check <disc> --reference <dir>
+```
+
+Results (2026-11-29):
+
+| Original at | Result differs | `t` or normal differs |
+|---|---:|---:|
+| pc24 (the game's precision under gtDirect3D) | **0** of 446,042 | **0** |
+| pc53, pc64 (Country and UpnDownTown-express only) | 0 of 117,248 | 28,595 (last bits) |
+
+So the native 64-bit `PhLine` (float arithmetic, `Ptr32` offsets) returns exactly what the
+original returns in the game, field for field. `src/engine`'s `LineTest`, the engine's
+own reimplementation, disagrees with both on 43 of the 446,042 segments (0.01%, segments
+that touch portal planes or polygon edges exactly): another reason to replace it with
+`src/cc`, as planned.
+
 Bugs the first runs found: `owner_of` subtracted an offset as a 32-bit `0u - off`, which
 no longer wraps on a 64-bit pointer; the mesh's vertex and polygon pointer arrays (4-byte
 words, `n << 2`) were read as `T**`; the camera data's device pointer was read as a full

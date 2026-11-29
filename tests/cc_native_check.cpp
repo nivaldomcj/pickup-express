@@ -7,9 +7,23 @@
 // built into the program goes through the plugin loader, and a Fill reaches it
 // through GtDevice's slots called by MSVC offset (gtvcall.h).
 //
-//   pux-cc-native-check <disc-dir>
+// Collision: on every pair of the scene's AI graph points (built by src/engine,
+// as pux-engine-check does), src/cc's PhLine::GetBspCollision (portals followed,
+// no dynamic objects) against the original Cc.dll's results when given
+// (linedump.exe under Wine or on Windows), and against src/engine's
+// LineTest::hits as information.
+//
+//   pux-cc-native-check <disc-dir> [--segments <dir>] [--reference <dir>]
+//
+// --segments writes each scene's segments for linedump.exe; --reference reads
+// the original's results it wrote (<dir>/<scene>.res) and requires PhLine to
+// return the same bool, t and normal on every segment.
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
+#include <new>
+#include <string>
+#include <vector>
 
 #include "cc/clip.h"
 #include "cc/gtdevice.h"
@@ -18,6 +32,10 @@
 #include "cc/native/platform.h"
 #include "cc/ph.h"
 #include "cc/room.h"
+#include "engine/ai_graph.h"
+#include "engine/line_test.h"
+#include "formats/ccf.h"
+#include "formats/files.h"
 
 using pux::cc::BspNode;
 using pux::cc::BspNodePoly;
@@ -44,6 +62,103 @@ void count_room(CcRoom* r, Counts& c) {
     for (BspTree* t = RoomView::static_bsp(r); t; t = t->next) count_node(t->root, c);
     for (BspTree* t = RoomView::portal_bsp(r); t; t = t->next) count_node(t->root, c);
     if (c.nodes > before) ++c.rooms_with_bsp;
+}
+
+// The segments: every pair of the scene's AI graph points, in the start
+// point's room. Files for linedump.exe (src/cc/test/linedump.cpp), which runs
+// the original Cc.dll on them: "PXL1", count, records.
+struct Segment {
+    uint32_t room_ref;
+    float a[3], b[3];
+};
+struct Result {  // linedump's
+    unsigned char hit, pad[3];
+    float t;
+    float normal[3];
+};
+const char* g_segment_dir;    // --segments: write <dir>/<scene>.seg
+const char* g_reference_dir;  // --reference: compare with <dir>/<scene>.res
+
+template <class T>
+std::vector<T> read_records(const std::string& path) {
+    std::vector<T> v;
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return v;
+    char magic[4];
+    uint32_t n = 0;
+    if (std::fread(magic, 4, 1, f) == 1 && std::fread(&n, 4, 1, f) == 1 && !std::memcmp(magic, "PXL1", 4)) {
+        v.resize(n);
+        if (std::fread(v.data(), sizeof(T), n, f) != n) v.clear();
+    }
+    std::fclose(f);
+    return v;
+}
+
+// PhLine::GetBspCollision (portals followed, no dynamic objects) on every
+// segment: against the original's results when there are some (a failure if
+// any field differs), and against src/engine's LineTest::hits as information.
+int check_lines(const char* name, const std::string& path, CcLoadedScene* loaded) {
+    const auto data = pux::read_file(path);
+    const auto scene = pux::ccf::parse(data, name);
+    const pux::engine::LineTest lines(scene);
+    const auto graph = pux::engine::build_ai_graph(scene, lines);
+    std::vector<Segment> segs;
+    std::vector<int> engine_room;
+    for (const auto& a : graph.points) {
+        if (a.room < 0) continue;
+        for (const auto& b : graph.points) {
+            if (&a == &b) continue;
+            Segment s{scene.rooms[size_t(a.room)].ref, {a.pos[0], a.pos[1], a.pos[2]}, {b.pos[0], b.pos[1], b.pos[2]}};
+            segs.push_back(s);
+            engine_room.push_back(a.room);
+        }
+    }
+    if (g_segment_dir) {
+        const std::string out = std::string(g_segment_dir) + "/" + name + ".seg";
+        if (std::FILE* f = std::fopen(out.c_str(), "wb")) {
+            const auto n = uint32_t(segs.size());
+            std::fwrite("PXL1", 4, 1, f);
+            std::fwrite(&n, 4, 1, f);
+            std::fwrite(segs.data(), sizeof(Segment), n, f);
+            std::fclose(f);
+        }
+    }
+    std::vector<Result> ref;
+    if (g_reference_dir) ref = read_records<Result>(std::string(g_reference_dir) + "/" + name + ".res");
+    const bool have_ref = ref.size() == segs.size() && !segs.empty();
+
+    size_t hits = 0, vs_engine = 0, vs_orig_hit = 0, vs_orig_fields = 0, no_room = 0;
+    for (size_t i = 0; i < segs.size(); ++i) {
+        const Segment& s = segs[i];
+        CcRoom* const room = loaded->GetRoomByReference(int(s.room_ref));
+        if (!room) {
+            ++no_room;
+            continue;
+        }
+        alignas(PhLine) unsigned char block[sizeof(PhLine)] = {};  // zeroed, as linedump's
+        PhLine& l = *new (block) PhLine;
+        std::memcpy(&l.start, s.a, 12);
+        std::memcpy(&l.end, s.b, 12);
+        l.room = room;
+        l.follow = true;
+        l.dynamic = false;
+        const bool cc = l.GetBspCollision();
+        hits += cc;
+        const pux::engine::Vec3 a{s.a[0], s.a[1], s.a[2]}, b{s.b[0], s.b[1], s.b[2]};
+        vs_engine += cc != lines.hits(engine_room[i], a, b);
+        if (have_ref) {
+            const Result& r = ref[i];
+            if (cc != (r.hit != 0)) {
+                ++vs_orig_hit;
+            } else if (std::memcmp(&l.t, &r.t, 4) || std::memcmp(&l.normal, r.normal, 12)) {
+                ++vs_orig_fields;
+            }
+        }
+    }
+    std::printf("    PhLine: %zu segments, %zu hit; vs src/engine's LineTest %zu differ", segs.size(), hits, vs_engine);
+    if (have_ref) std::printf("; vs the original %zu differ in the result, %zu more in t or the normal", vs_orig_hit, vs_orig_fields);
+    std::printf("%s\n", no_room ? "  (rooms not found)" : "");
+    return no_room || vs_orig_hit || vs_orig_fields ? 1 : 0;
 }
 
 int check(const char* what, int got, int want) {
@@ -124,8 +239,12 @@ const char* const kScenes[][2] = {
 };
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: %s <disc-dir>\n", argv[0]);
+    for (int i = 2; i + 1 < argc; i += 2) {
+        if (!std::strcmp(argv[i], "--segments")) g_segment_dir = argv[i + 1];
+        else if (!std::strcmp(argv[i], "--reference")) g_reference_dir = argv[i + 1];
+    }
+    if (argc < 2 || argc % 2) {
+        std::fprintf(stderr, "usage: %s <disc-dir> [--segments <dir>] [--reference <dir>]\n", argv[0]);
         return 2;
     }
     int bad = 0;
@@ -141,7 +260,8 @@ int main(int argc, char** argv) {
         }
         CcWorld* const world = new CcWorld;
         GtTextureGroup* const textures = new GtTextureGroup(nullptr);
-        if (!world->LoadScene(path, textures, 0, nullptr)) {
+        CcLoadedScene* const loaded = world->LoadScene(path, textures, 0, nullptr);
+        if (!loaded) {
             std::printf("%-20s LoadScene failed\n", sc[1]);
             ++bad;
             continue;
@@ -157,6 +277,7 @@ int main(int argc, char** argv) {
             bad += check("BSP nodes", c.nodes, 17750);
             bad += check("BSP node polygons", c.node_polys, 27234);
         }
+        bad += check_lines(sc[1], path, loaded);
         delete world;  // the rooms, objects, lights, BSPs and the loaded scene
         delete textures;
         delete[] path;

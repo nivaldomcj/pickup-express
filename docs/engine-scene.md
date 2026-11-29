@@ -827,6 +827,12 @@ only if the segment goes from the negative to the positive side (`n·dir ≥ 0`,
 `≤ 1e-6`, end at `≥ −1e-6`; `TraceBspNode` 0x10035380). In plain terms: **a line hits only
 the visible side of a surface**, and passes through a portal only toward its destination.
 
+*Check against the original (2026-11-29):* on the 446,042 AI-graph segments of the 11 town
+scenes, `src/engine`'s `LineTest::hits` differs from the original `Cc.dll`'s
+`PhLine::GetBspCollision` (pc24) on 43 (0.01%; segments touching portal planes or polygon
+edges exactly), while `src/cc`'s port matches the original on all of them
+([cc-replacement.md](cc-replacement.md#64-bit-native-build-2026-11-29)).
+
 **Building** (`CcBspPolyList::CreateBspTree` 0x1001ef80, tool-side): for each candidate
 splitter count, over the other polygons, `front`, `back` and spanning (`+1` to both) with
 a 1e-6 epsilon; pick the maximum of `(2 − (front+back)/n) · (2 − |front − back|/n)`; make a
