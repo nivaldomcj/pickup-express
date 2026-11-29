@@ -92,7 +92,7 @@ struct Phys {
     // 0x100253f0: the quaternion, the auxiliaries and +0xec are not set.
     static void rb_construct(CcRigidBody& b) {
         b.count = 13;
-        b.state_offset = 0x40;
+        b.state_offset = 0x40 + pux::cc::kVptrExtra;  // pos (past the 64-bit vtable pointer's extra bytes)
         b.mass = 0;
         for (float& v : b.inertia.m) v = 0;
         b.angular_damping = 0;
@@ -185,8 +185,8 @@ struct Phys {
     // inverse inertia, velocity and angular velocity in the body. Fields are
     // read at y - state_offset + (field offset), as the original does.
     static void rb_derive(CcRigidBody& b, float* y, float* ydot) {
-        const State& s = *reinterpret_cast<const State*>(reinterpret_cast<char*>(y) - b.state_offset + 0x40);
-        State& d = *reinterpret_cast<State*>(reinterpret_cast<char*>(ydot) - b.state_offset + 0x40);
+        const State& s = *reinterpret_cast<const State*>(reinterpret_cast<char*>(y) - b.state_offset + (0x40 + pux::cc::kVptrExtra));
+        State& d = *reinterpret_cast<State*>(reinterpret_cast<char*>(ydot) - b.state_offset + (0x40 + pux::cc::kVptrExtra));
         copy_dwords(b.R, M::quat_to_matrix(s.rot));
         rb_velocity(b, s.momentum);
         rb_world_inertia(b);

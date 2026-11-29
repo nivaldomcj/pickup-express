@@ -11,13 +11,16 @@
 // as pux-engine-check does), src/cc's PhLine::GetBspCollision (portals followed,
 // no dynamic objects) against the original Cc.dll's results when given
 // (linedump.exe under Wine or on Windows), and against src/engine's
-// LineTest::hits as information.
+// LineTest::hits as information. Rigid bodies: CcRigidBody simulations as
+// ccdiff's sim.inc runs them, against the original's.
 //
-//   pux-cc-native-check <disc-dir> [--segments <dir>] [--reference <dir>]
+//   pux-cc-native-check <disc-dir> [--inputs <dir>] [--reference <dir>]
 //
-// --segments writes each scene's segments for linedump.exe; --reference reads
-// the original's results it wrote (<dir>/<scene>.res) and requires PhLine to
-// return the same bool, t and normal on every segment.
+// --inputs writes each scene's segments for linedump.exe and the rigid-body
+// simulations for simdump.exe; --reference reads what they wrote with the
+// original Cc.dll (<dir>/<scene>.res, <dir>/sims.res): PhLine must return the
+// same bool, t and normal on every segment, and the bodies must stay within a
+// millimetre of the original's (float arithmetic: decision B).
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
@@ -25,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "cc/ccphys.h"
 #include "cc/clip.h"
 #include "cc/gtdevice.h"
 #include "cc/gttexture.h"
@@ -76,17 +80,17 @@ struct Result {  // linedump's
     float t;
     float normal[3];
 };
-const char* g_segment_dir;    // --segments: write <dir>/<scene>.seg
-const char* g_reference_dir;  // --reference: compare with <dir>/<scene>.res
+const char* g_input_dir;      // --inputs: write <dir>/<scene>.seg and <dir>/sims.sim
+const char* g_reference_dir;  // --reference: compare with <dir>/<scene>.res and <dir>/sims.res
 
 template <class T>
-std::vector<T> read_records(const std::string& path) {
+std::vector<T> read_records(const std::string& path, const char* want) {
     std::vector<T> v;
     std::FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return v;
     char magic[4];
     uint32_t n = 0;
-    if (std::fread(magic, 4, 1, f) == 1 && std::fread(&n, 4, 1, f) == 1 && !std::memcmp(magic, "PXL1", 4)) {
+    if (std::fread(magic, 4, 1, f) == 1 && std::fread(&n, 4, 1, f) == 1 && !std::memcmp(magic, want, 4)) {
         v.resize(n);
         if (std::fread(v.data(), sizeof(T), n, f) != n) v.clear();
     }
@@ -113,8 +117,8 @@ int check_lines(const char* name, const std::string& path, CcLoadedScene* loaded
             engine_room.push_back(a.room);
         }
     }
-    if (g_segment_dir) {
-        const std::string out = std::string(g_segment_dir) + "/" + name + ".seg";
+    if (g_input_dir) {
+        const std::string out = std::string(g_input_dir) + "/" + name + ".seg";
         if (std::FILE* f = std::fopen(out.c_str(), "wb")) {
             const auto n = uint32_t(segs.size());
             std::fwrite("PXL1", 4, 1, f);
@@ -124,7 +128,7 @@ int check_lines(const char* name, const std::string& path, CcLoadedScene* loaded
         }
     }
     std::vector<Result> ref;
-    if (g_reference_dir) ref = read_records<Result>(std::string(g_reference_dir) + "/" + name + ".res");
+    if (g_reference_dir) ref = read_records<Result>(std::string(g_reference_dir) + "/" + name + ".res", "PXL1");
     const bool have_ref = ref.size() == segs.size() && !segs.empty();
 
     size_t hits = 0, vs_engine = 0, vs_orig_hit = 0, vs_orig_fields = 0, no_room = 0;
@@ -159,6 +163,184 @@ int check_lines(const char* name, const std::string& path, CcLoadedScene* loaded
     if (have_ref) std::printf("; vs the original %zu differ in the result, %zu more in t or the normal", vs_orig_hit, vs_orig_fields);
     std::printf("%s\n", no_room ? "  (rooms not found)" : "");
     return no_room || vs_orig_hit || vs_orig_fields ? 1 : 0;
+}
+
+// ---- rigid bodies --------------------------------------------------------------
+// The simulations of src/cc/test/sim.inc (a car-sized body, 200 steps of
+// gravity, a thrust at a body point, an Euler or Runge step, a contact every
+// third step on average), generated here and run by simdump.exe on the
+// original. The native build computes in float (CC_PORTABLE); at pc24 ccdiff
+// found the float variant bit-exact on 14 of 20 Euler and 9 of 20 Runge
+// simulations of its own, within 1.1e-5 m (docs/cc-replacement.md, step 3.1).
+struct SimBody {
+    double mass;
+    float inertia[9];
+    float damping;
+    float state[13];
+    float R[9];
+    float gravity;
+};
+struct SimStep {
+    float dt;
+    float f[3], p[3], cp[3], cn[3];
+    float e;
+    uint32_t collide;
+};
+struct SimOut {
+    float state[13];
+    float vel[3];
+};
+constexpr uint32_t kSims = 20, kSimSteps = 200;
+
+struct Rng {
+    uint32_t s = 0x2545f491u;
+    uint32_t next() {
+        s ^= s << 13, s ^= s >> 17, s ^= s << 5;
+        return s;
+    }
+    double unit() { return (next() >> 8) / 16777216.0; }
+    float uniform(double a, double b) { return float(a + (b - a) * unit()); }
+};
+
+void gen_sims(std::vector<SimBody>& bodies, std::vector<SimStep>& steps) {
+    Rng r;
+    bodies.assign(kSims, SimBody{});
+    steps.assign(size_t(kSims) * kSimSteps, SimStep{});
+    for (uint32_t i = 0; i < kSims; ++i) {
+        SimBody& b = bodies[i];
+        b.mass = 800 + 1500 * r.unit();
+        const double x = 4.0, y = 1.5, z = 2.0;  // a car-sized box: inverse inertia
+        b.inertia[0] = float(12 / (b.mass * (y * y + z * z)));
+        b.inertia[4] = float(12 / (b.mass * (x * x + z * z)));
+        b.inertia[8] = float(12 / (b.mass * (x * x + y * y)));
+        b.damping = 0.3f;
+        b.state[0] = r.uniform(-100, 100), b.state[1] = 2, b.state[2] = r.uniform(-100, 100);
+        double q[4], len = 0;
+        for (double& v : q) v = r.uniform(-1, 1), len += v * v;
+        len = __builtin_sqrt(len);
+        for (int k = 0; k < 4; ++k) b.state[3 + k] = float(q[k] / len);
+        b.state[7] = float(b.mass * r.uniform(-20, 20)), b.state[8] = float(b.mass * r.uniform(-2, 2));
+        b.state[9] = float(b.mass * r.uniform(-20, 20));
+        for (int k = 10; k < 13; ++k) b.state[k] = r.uniform(-3000, 3000);
+        const double w = b.state[3], qx = b.state[4], qy = b.state[5], qz = b.state[6];  // R of (w, x, y, z)
+        const double m[9] = {1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - w * qz), 2 * (qx * qz + w * qy),
+                             2 * (qx * qy + w * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - w * qx),
+                             2 * (qx * qz - w * qy), 2 * (qy * qz + w * qx), 1 - 2 * (qx * qx + qy * qy)};
+        for (int k = 0; k < 9; ++k) b.R[k] = float(m[k]);
+        b.gravity = float(-9.81 * b.mass);
+        for (uint32_t k = 0; k < kSimSteps; ++k) {
+            SimStep& s = steps[size_t(i) * kSimSteps + k];
+            s.dt = r.uniform(0.01, 0.03);
+            s.f[0] = r.uniform(-5e3, 5e3), s.f[1] = r.uniform(-1e3, 1e3), s.f[2] = r.uniform(-1e4, 1e4);
+            s.p[0] = r.uniform(-2, 2), s.p[1] = r.uniform(-0.7, 0.7), s.p[2] = r.uniform(-1, 1);
+            s.cp[0] = (r.next() & 1) ? 1.8f : -1.8f, s.cp[1] = -0.7f, s.cp[2] = (r.next() & 1) ? 1.0f : -1.0f;
+            double n[3] = {r.unit() * 0.2 - 0.1, 1, r.unit() * 0.2 - 0.1}, nl = 0;
+            for (double v : n) nl += v * v;
+            nl = __builtin_sqrt(nl);
+            for (int c = 0; c < 3; ++c) s.cn[c] = float(n[c] / nl);
+            s.e = r.uniform(0, 0.5);
+            s.collide = (r.next() % 3) == 0;
+        }
+    }
+}
+
+// The same sequence on our CcRigidBody, built on a zeroed block, fields from
+// inv_inertia on zeroed, as simdump.exe does on the original.
+void run_sim(const SimBody& body, const SimStep* steps, bool runge, SimOut* out) {
+    alignas(CcRigidBody) unsigned char block[sizeof(CcRigidBody)] = {};
+    CcRigidBody& b = *new (block) CcRigidBody;
+    b.mass = body.mass;
+    std::memcpy(&b.inertia, body.inertia, 36);
+    b.angular_damping = body.damping;
+    std::memcpy(&b.pos, body.state, 52);  // pos, rot, momentum, angular momentum
+    std::memcpy(&b.R, body.R, 36);
+    std::memset(&b.inv_inertia, 0, size_t(reinterpret_cast<char*>(&b.unknown_ec + 1) - reinterpret_cast<char*>(&b.inv_inertia)));
+    for (uint32_t k = 0; k < kSimSteps; ++k) {
+        const SimStep& t = steps[k];
+        b.ResetForceAndTorque();
+        CcCoord3d g = {0, body.gravity, 0}, gp = {0, 0, 0};
+        b.ApplyForce(g, gp, 0);
+        CcCoord3d f = {t.f[0], t.f[1], t.f[2]}, p = {t.p[0], t.p[1], t.p[2]};
+        b.ApplyForce(f, p, 1);
+        if (runge)
+            b.RungeODE(t.dt);
+        else
+            b.EulerODE(t.dt);
+        b.CalcAuxiliary();
+        if (t.collide) {
+            CcCoord3d cp = {t.cp[0], t.cp[1], t.cp[2]}, cn = {t.cn[0], t.cn[1], t.cn[2]};
+            b.StaticCollision(cp, cn, t.e);
+        }
+        CcCoord3d cp = {t.cp[0], t.cp[1], t.cp[2]};
+        const CcCoord3d v = b.GetPointVel(cp);
+        std::memcpy(out[k].state, &b.pos, 52);
+        std::memcpy(out[k].vel, &v, 12);
+    }
+}
+
+int check_sims() {
+    std::vector<SimBody> bodies;
+    std::vector<SimStep> steps;
+    gen_sims(bodies, steps);
+    if (g_input_dir) {
+        const std::string out = std::string(g_input_dir) + "/sims.sim";
+        if (std::FILE* f = std::fopen(out.c_str(), "wb")) {
+            std::fwrite("PXS1", 4, 1, f);
+            std::fwrite(&kSims, 4, 1, f);
+            std::fwrite(&kSimSteps, 4, 1, f);
+            for (uint32_t i = 0; i < kSims; ++i) {
+                std::fwrite(&bodies[i], sizeof(SimBody), 1, f);
+                std::fwrite(&steps[size_t(i) * kSimSteps], sizeof(SimStep), kSimSteps, f);
+            }
+            std::fclose(f);
+        }
+    }
+    std::vector<SimOut> ours(size_t(kSims) * 2 * kSimSteps);
+    for (uint32_t i = 0; i < kSims; ++i)
+        for (int m = 0; m < 2; ++m) run_sim(bodies[i], &steps[size_t(i) * kSimSteps], m == 1, &ours[(size_t(i) * 2 + size_t(m)) * kSimSteps]);
+    if (g_input_dir) {  // ours, in simdump's format, to look at a difference
+        const std::string out = std::string(g_input_dir) + "/sims.ours";
+        if (std::FILE* f = std::fopen(out.c_str(), "wb")) {
+            const auto n = uint32_t(ours.size());
+            std::fwrite("PXS1", 4, 1, f);
+            std::fwrite(&n, 4, 1, f);
+            std::fwrite(ours.data(), sizeof(SimOut), n, f);
+            std::fclose(f);
+        }
+    }
+    std::printf("rigid bodies: %u simulations x %u steps, EulerODE and RungeODE\n", kSims, kSimSteps);
+    std::vector<SimOut> ref;
+    if (g_reference_dir) ref = read_records<SimOut>(std::string(g_reference_dir) + "/sims.res", "PXS1");
+    if (ref.size() != ours.size()) {
+        std::printf("    (no reference from simdump.exe)\n");
+        return 0;
+    }
+    int bad = 0;
+    for (int m = 0; m < 2; ++m) {
+        int exact = 0;
+        double worst = 0;
+        bool finite = true;
+        for (uint32_t i = 0; i < kSims; ++i) {
+            bool same = true;
+            for (uint32_t k = 0; k < kSimSteps; ++k) {
+                const size_t at = (size_t(i) * 2 + size_t(m)) * kSimSteps + k;
+                const SimOut &a = ours[at], &b = ref[at];
+                same = same && !std::memcmp(&a, &b, sizeof a);
+                double d = 0;
+                for (int c = 0; c < 3; ++c) d += (double(a.state[c]) - b.state[c]) * (double(a.state[c]) - b.state[c]);
+                d = __builtin_sqrt(d);
+                if (!(d == d)) finite = false;
+                if (d > worst) worst = d;
+            }
+            exact += same;
+        }
+        // Gross errors (a wrong field, a wrong offset) move the body by metres.
+        const bool ok = finite && worst <= 1e-3;
+        std::printf("    %s: %d/%u bit-exact over all steps, position error <= %.2g m%s\n", m ? "RungeODE" : "EulerODE", exact, kSims,
+                    worst, ok ? "" : "  MISMATCH");
+        bad += !ok;
+    }
+    return bad;
 }
 
 int check(const char* what, int got, int want) {
@@ -240,11 +422,11 @@ const char* const kScenes[][2] = {
 
 int main(int argc, char** argv) {
     for (int i = 2; i + 1 < argc; i += 2) {
-        if (!std::strcmp(argv[i], "--segments")) g_segment_dir = argv[i + 1];
+        if (!std::strcmp(argv[i], "--inputs")) g_input_dir = argv[i + 1];
         else if (!std::strcmp(argv[i], "--reference")) g_reference_dir = argv[i + 1];
     }
     if (argc < 2 || argc % 2) {
-        std::fprintf(stderr, "usage: %s <disc-dir> [--segments <dir>] [--reference <dir>]\n", argv[0]);
+        std::fprintf(stderr, "usage: %s <disc-dir> [--inputs <dir>] [--reference <dir>]\n", argv[0]);
         return 2;
     }
     int bad = 0;
@@ -283,6 +465,7 @@ int main(int argc, char** argv) {
         delete[] path;
     }
     bad += check_device();
+    bad += check_sims();
     std::printf(bad ? "FAILED\n" : "ok\n");
     return bad ? 1 : 0;
 }

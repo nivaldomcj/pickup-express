@@ -475,14 +475,14 @@ then 39 by offset, `Begin`, `DrawTriangle` twice, `End`); `Release` deletes it.
 **Collision against the original.** The check builds `src/engine`'s AI graph for each
 scene and tests every pair of its points with `PhLine::GetBspCollision` (portals
 followed, no dynamic objects, the way `Pickup.exe` tests the graph): 446,042 segments over
-the 11 scenes. `--segments <dir>` writes them; `build-cc/linedump.exe` (`src/cc/test/linedump.cpp`),
+the 11 scenes. `--inputs <dir>` writes them; `build-cc/linedump.exe` (`src/cc/test/linedump.cpp`),
 run in the game folder so that `Cc.dll` is the original, loads the scene, runs the
 original's `PhLine` on each one at an x87 precision and writes the results; `--reference
 <dir>` compares them. On the Mac the original runs under Wine (32-bit code through
 Rosetta 2; `WINEPREFIX=.wine`):
 
 ```sh
-build/pux-cc-native-check <disc> --segments <dir>
+build/pux-cc-native-check <disc> --inputs <dir>
 cd <disc> && wine 'Z:\…\build-cc\linedump.exe' 'Towns\Country\country-express.ccf' 'Z:\<dir>\country-express.seg' 'Z:\<dir>\country-express.res' pc24
 build/pux-cc-native-check <disc> --reference <dir>
 ```
@@ -499,6 +499,26 @@ original returns in the game, field for field. `src/engine`'s `LineTest`, the en
 own reimplementation, disagrees with both on 43 of the 446,042 segments (0.01%, segments
 that touch portal planes or polygon edges exactly): another reason to replace it with
 `src/cc`, as planned.
+
+**Rigid bodies against the original.** `--inputs` also writes 20 simulations of the kind
+`ccdiff`'s `sim.inc` runs (a car-sized body, 200 steps of `ResetForceAndTorque`, gravity, a
+thrust at a body point, `EulerODE` or `RungeODE`, `CalcAuxiliary`, a `StaticCollision`
+every third step on average, `GetPointVel`); `build-cc/simdump.exe <dir>\sims.sim
+<dir>\sims.res pc24` runs them through the original, and `--reference` compares every
+step. The native build computes in float (decision B), so it is held to the float
+variant's behaviour, not to bit-exactness:
+
+| Method | Bit-exact over all 200 steps | Largest position error |
+|---|---:|---:|
+| `EulerODE` | 9 of 20 | 1.1e-5 m |
+| `RungeODE` | 11 of 20 | 1.7e-5 m |
+
+`ccdiff` found 14/20 and 9/20, within 1.1e-5 m, for the float variant on its own scenarios
+(step 3.1), so the 64-bit build behaves like the portable code on 32-bit. The first run
+found a 64-bit bug the layout checks could not: `CcODE` keeps the state array's position
+as a byte offset from `this` (+8), and the `CcRigidBody` constructor stored the original's
+0x40 instead of `pos`'s 64-bit offset (0x44), so the integrator ran one float early
+(150 m off after 200 steps, NaNs with `RungeODE`). The check fails beyond a millimetre.
 
 Bugs the first runs found: `owner_of` subtracted an offset as a 32-bit `0u - off`, which
 no longer wraps on a 64-bit pointer; the mesh's vertex and polygon pointer arrays (4-byte

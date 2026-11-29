@@ -8,7 +8,8 @@
 # CcOrig.dll next to ours (docs/cc-replacement.md); all 1,125 are ours now, so
 # only the differential test needs CcOrig.dll. Output:
 # build-cc/Cc.dll (+ .map, Cc.def, implemented.txt), build-cc/ccdiff.exe, the
-# differential test against the original, and build-cc/linedump.exe. Same toolchain as
+# differential test against the original, and build-cc/linedump.exe and
+# simdump.exe, references for the native build's check. Same toolchain as
 # src/gtmodern/build.sh: clang-cl + lld-link, no Windows SDK, no MSVC runtime.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
@@ -70,3 +71,10 @@ echo "built $OUT/ccdiff.exe"
 "$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
   "/out:$OUT/linedump.exe" "$OUT/linedump.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
 echo "built $OUT/linedump.exe"
+# simdump.exe (src/cc/test/simdump.cpp): the original's rigid-body steps on
+# generated simulations, the same reference for the physics.
+# shellcheck disable=SC2086
+"$LLVM/clang-cl" $COMMON /arch:IA32 /c "/Fo$OUT/simdump.obj" -- "$SRC/test/simdump.cpp"
+"$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
+  "/out:$OUT/simdump.exe" "$OUT/simdump.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
+echo "built $OUT/simdump.exe"
