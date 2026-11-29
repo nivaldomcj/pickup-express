@@ -84,7 +84,7 @@ says internet play was never supported. Options, increasing in effort:
 6. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
 7. **Variants**: SV PUE1 / PUE2 data, web build.
 
-## Definition of done for every milestone (2026-11-29)
+## Final goal (2026-11-29; the last milestone's deliverable)
 
 The repository is public (our code only). A player clones it, has their own copy of the
 game (ISO, CD or a folder), and runs one script that takes that copy and an output folder
