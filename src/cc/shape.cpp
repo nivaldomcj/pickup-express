@@ -34,7 +34,7 @@ struct Pools {
     alignas(4) unsigned char edges[256][0x10];
     unsigned char points[512][0x28];
     unsigned char verts[256][0x10];
-    unsigned char shapes[32][0x44];
+    unsigned char shapes[32][0x44 + pux::cc::kVptrExtra];  // CcClippingShape has a vtable
     Counter shape, edge, vert, point;
 };
 Pools g_pools;
@@ -146,12 +146,12 @@ CcClippingShape::CcClippingShape(CcCamera* c)
 CcClippingShape::CcClippingShape() : verts(nullptr), edges(nullptr), points(nullptr) {}
 // 0x10004940: dwords +0x04..+0x3c and the byte at +0x40 (not the padding)
 CcClippingShape::CcClippingShape(const CcClippingShape& o) : CcScreenClip(o) {
-    copy_words(this, &o, 0xc, 0x40);
+    copy_words(this, &o, 0xc + pux::cc::kVptrExtra, 0x40 + pux::cc::kVptrExtra);
     no_plane = o.no_plane;
 }
 // 0x10005270
 CcClippingShape& CcClippingShape::operator=(const CcClippingShape& o) {
-    copy_words(this, &o, 4, 0x40);
+    copy_words(this, &o, 4 + pux::cc::kVptrExtra, 0x40 + pux::cc::kVptrExtra);
     no_plane = o.no_plane;
     return *this;
 }
@@ -166,8 +166,8 @@ CcClippingShape::~CcClippingShape() {
     self->edges = nullptr;
 }
 // 0x10047410, 0x10047450
-void* CcClippingShape::operator new(decltype(sizeof 0)) { return take(g_next.shape, 0x44, g_pools.shape); }
-void CcClippingShape::operator delete(void* p) { give(p, g_next.shape, g_pools.shapes[0], 0x44, g_pools.shape); }
+void* CcClippingShape::operator new(decltype(sizeof 0)) { return take(g_next.shape, 0x44 + pux::cc::kVptrExtra, g_pools.shape); }
+void CcClippingShape::operator delete(void* p) { give(p, g_next.shape, g_pools.shapes[0], 0x44 + pux::cc::kVptrExtra, g_pools.shape); }
 
 namespace {
 // A corner at p (the pool slot is assumed, as in the original).
@@ -376,7 +376,7 @@ bool CcClippingShape::IsPointVisible(CcCoord3d& c) {
 // 0x100488f0
 void CcClippingShape::CopyPlaneClippingTo(CcClippingShape* s) {
     s->no_plane = no_plane;
-    copy_words(s, this, 0x1c, 0x3c);
+    copy_words(s, this, 0x1c + pux::cc::kVptrExtra, 0x3c + pux::cc::kVptrExtra);
 }
 // 0x10048940
 void CcClippingShape::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVertex& v3, int stage) {

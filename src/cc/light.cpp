@@ -214,7 +214,7 @@ CcBlueprint* CcLight::GetBlueprint() {  // 0x100067a0
 CcBlueprint* CcLight::MakeBlueprint(CcWorld* w) {
     CC_PROBE(LightMakeBlueprint);
     if (room) return nullptr;
-    void* m = ::operator new(0x20);
+    void* m = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     blueprint = m ? static_cast<CcBlueprint*>(cc_blueprint_light_ctor(m, this, w)) : nullptr;
     return blueprint;
 }

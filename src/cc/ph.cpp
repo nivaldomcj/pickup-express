@@ -281,7 +281,7 @@ void pux::cc::pools_exit() {  // the atexit destructors in reverse: 0x10034bb0, 
 PhCollidedPolyList::PhCollidedPolyList() : head(nullptr), count(0) { CC_PROBE(PolyListCtor); }
 PhCollidedPolyList::PhCollidedPolyList(const PhCollidedPolyList& b) {
     CC_PROBE(PolyListCopyCtor);
-    copy_words(this, &b, 4, 0x48);
+    copy_words(this, &b, 4 + pux::cc::kVptrExtra, 0x48 + pux::cc::kVptrExtra);
 }
 PhCollidedPolyList::~PhCollidedPolyList() {
     CC_PROBE(PolyListDtor);
@@ -290,7 +290,7 @@ PhCollidedPolyList::~PhCollidedPolyList() {
 }
 PhCollidedPolyList& PhCollidedPolyList::operator=(const PhCollidedPolyList& b) {
     CC_PROBE(PolyListAssign);
-    copy_words(this, &b, 4, 0x48);
+    copy_words(this, &b, 4 + pux::cc::kVptrExtra, 0x48 + pux::cc::kVptrExtra);
     return *this;
 }
 void* PhCollidedPolyList::operator new(decltype(sizeof 0)) {
@@ -345,9 +345,9 @@ PhCollidedPoly::PhCollidedPoly(PhCollidedPolyList* l) : next(l->head), prev(null
 // the byte at +0x80) are not copied.
 PhCollidedPoly::PhCollidedPoly(const PhCollidedPoly& b) {
     CC_PROBE(PolyCopyCtor);
-    copy_words(this, &b, 4, 0x80);
+    copy_words(this, &b, 4 + pux::cc::kVptrExtra, 0x80 + pux::cc::kVptrExtra);
     reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
-    copy_words(this, &b, 0x84, 0x8c);
+    copy_words(this, &b, 0x84 + pux::cc::kVptrExtra, 0x8c + pux::cc::kVptrExtra);
 }
 PhCollidedPoly::~PhCollidedPoly() {
     CC_PROBE(PolyDtor);
@@ -356,9 +356,9 @@ PhCollidedPoly::~PhCollidedPoly() {
 // The links stay; +0x10..+0x88 as in the copy constructor.
 PhCollidedPoly& PhCollidedPoly::operator=(const PhCollidedPoly& b) {
     CC_PROBE(PolyAssign);
-    copy_words(this, &b, 0x10, 0x80);
+    copy_words(this, &b, 0x10 + pux::cc::kVptrExtra, 0x80 + pux::cc::kVptrExtra);
     reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
-    copy_words(this, &b, 0x84, 0x8c);
+    copy_words(this, &b, 0x84 + pux::cc::kVptrExtra, 0x8c + pux::cc::kVptrExtra);
     return *this;
 }
 void* PhCollidedPoly::operator new(decltype(sizeof 0)) {

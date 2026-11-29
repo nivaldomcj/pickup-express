@@ -474,7 +474,7 @@ CcSrtNode* CcObject::Duplicate(CcSrtNode* p, bool recurse, char* suffix) {
     CcMesh* const m = mesh->Clone();
     CcWorld* const w = world_of(room);
     m->SetBuildState(false);
-    void* bp = ::operator new(0x20);
+    void* bp = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     m->blueprint = bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor2(bp, m, w)) : nullptr;
     n->SetMesh(m);
     n->AttachToRoom(room);

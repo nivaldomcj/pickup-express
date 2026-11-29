@@ -370,15 +370,15 @@ CcLoadedScene* CcRoom::LoadScene(char* path, GtTextureGroup* group, int flags, C
                                         const unsigned type = s.ReadInt();
                                         if (type == 1) {
                                             read_vec_chunk(s, 0xf030, pc.flat);
-                                            void* q = ::operator new(8);
+                                            void* q = ::operator new(8 + pux::cc::kVptrExtra);  // a CcPolyPaint has a vtable
                                             p.paint = q ? cc_paint_flat_ctor(q, pc.flat) : nullptr;
                                         } else if (type == 3) {
                                             for (int i = 0; i < 3; ++i) read_vec_chunk(s, 0xf030, pc.tri[i]);
-                                            void* q = ::operator new(0x10);
+                                            void* q = ::operator new(0x10 + pux::cc::kVptrExtra);  // a CcPolyPaint has a vtable
                                             p.paint = q ? cc_paint_tri_ctor(q, pc.tri[0], pc.tri[1], pc.tri[2]) : nullptr;
                                         } else if (type == 4) {
                                             for (int i = 0; i < 3; ++i) read_vec_chunk(s, 0xf030, pc.trif[i]);
-                                            void* q = ::operator new(0x34);
+                                            void* q = ::operator new(0x34 + pux::cc::kVptrExtra);  // a CcPolyPaint has a vtable
                                             p.paint = q ? cc_paint_trif_ctor(q, pc.trif[0], pc.trif[1], pc.trif[2]) : nullptr;
                                         }
                                     }

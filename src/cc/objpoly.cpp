@@ -129,11 +129,11 @@ void CcObjVertex::PrepAsVisible(CcCamera*, CcObject* o) {
 // 0x10017200
 CcObjPolygon::CcObjPolygon(CcPolygon* p) : owner(nullptr), poly(p), normal(nullptr), layers(nullptr) {}
 // 0x1000f8a0
-CcObjPolygon::CcObjPolygon(const CcObjPolygon& b) : CcSortObject(b) { copy_words(this, &b, 0xc, sizeof *this); }
+CcObjPolygon::CcObjPolygon(const CcObjPolygon& b) : CcSortObject(b) { copy_words(this, &b, 0xc + pux::cc::kVptrExtra, sizeof *this); }
 // 0x1000f930
 CcObjPolygon& CcObjPolygon::operator=(const CcObjPolygon& b) {
     CcSortObject::operator=(b);
-    copy_words(this, &b, 0xc, sizeof *this);
+    copy_words(this, &b, 0xc + pux::cc::kVptrExtra, sizeof *this);
     return *this;
 }
 // 0x10017220
@@ -306,17 +306,17 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
 
 // 0x10002940, 0x10002980
 void* CcProjectorPoly::operator new(decltype(sizeof 0)) {
-    return take(g_render_next.projector_poly, 0x54, g_render.projector_poly);
+    return take(g_render_next.projector_poly, 0x54 + pux::cc::kVptrExtra, g_render.projector_poly);
 }
 void CcProjectorPoly::operator delete(void* p) {
-    give(p, g_render_next.projector_poly, g_render.projector_polys[0], 0x54, g_render.projector_poly);
+    give(p, g_render_next.projector_poly, g_render.projector_polys[0], 0x54 + pux::cc::kVptrExtra, g_render.projector_poly);
 }
 // 0x100029d0
 CcProjectorPoly::CcProjectorPoly() : next(nullptr) {}
 // 0x1000de50, 0x1000df40
-CcProjectorPoly::CcProjectorPoly(const CcProjectorPoly& b) { copy_words(this, &b, 4, sizeof *this); }
+CcProjectorPoly::CcProjectorPoly(const CcProjectorPoly& b) { copy_words(this, &b, 4 + pux::cc::kVptrExtra, sizeof *this); }
 CcProjectorPoly& CcProjectorPoly::operator=(const CcProjectorPoly& b) {
-    copy_words(this, &b, 4, sizeof *this);
+    copy_words(this, &b, 4 + pux::cc::kVptrExtra, sizeof *this);
     return *this;
 }
 // 0x100029e0 (also CcTexLayerPoly's)
@@ -437,17 +437,17 @@ void CcProjectorPoly::Render(CcCamera* c, CcColorFlt& col) {
 
 // 0x10003580, 0x100035c0
 void* CcTexLayerPoly::operator new(decltype(sizeof 0)) {
-    return take(g_render_next.texlayer_poly, 0x68, g_render.texlayer_poly);
+    return take(g_render_next.texlayer_poly, 0x68 + pux::cc::kVptrExtra, g_render.texlayer_poly);
 }
 void CcTexLayerPoly::operator delete(void* p) {
-    give(p, g_render_next.texlayer_poly, g_render.texlayer_polys[0], 0x68, g_render.texlayer_poly);
+    give(p, g_render_next.texlayer_poly, g_render.texlayer_polys[0], 0x68 + pux::cc::kVptrExtra, g_render.texlayer_poly);
 }
 // 0x10003610
 CcTexLayerPoly::CcTexLayerPoly() {}
 // 0x1000fab0, 0x1000fb80
-CcTexLayerPoly::CcTexLayerPoly(const CcTexLayerPoly& b) : CcProjectorPoly(b) { copy_words(this, &b, 0x54, sizeof *this); }
+CcTexLayerPoly::CcTexLayerPoly(const CcTexLayerPoly& b) : CcProjectorPoly(b) { copy_words(this, &b, 0x54 + pux::cc::kVptrExtra, sizeof *this); }
 CcTexLayerPoly& CcTexLayerPoly::operator=(const CcTexLayerPoly& b) {
-    copy_words(this, &b, 4, sizeof *this);
+    copy_words(this, &b, 4 + pux::cc::kVptrExtra, sizeof *this);
     return *this;
 }
 // 0x100029e0: the base's code (the vftable becomes CcProjectorPoly's).

@@ -632,6 +632,6 @@ CcBlueprint* CcWorld::CreateBox(float sx, float sy, float sz) {
     }
     mesh.SetBuildState(false);
     CcMesh* const added = mesh.AddToWorld(this);
-    void* bp = ::operator new(0x20);
+    void* bp = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     return bp ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor3(bp, added, this)) : nullptr;
 }

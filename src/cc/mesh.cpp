@@ -616,13 +616,13 @@ CcMesh* CcMesh::AddToWorld(CcWorld* w) {
     copy_mesh_fields(n, this);
     ResetMembers();
     n->SetBuildState(false);
-    void* m = ::operator new(0x20);
+    void* m = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     n->blueprint = m ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor(m, n, w)) : nullptr;
     return n;
 }
 void CcMesh::AttachToWorld(CcWorld* w) {  // 0x100134c0
     CC_PROBE(MeshAttachToWorld);
     SetBuildState(false);
-    void* m = ::operator new(0x20);
+    void* m = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     blueprint = m ? static_cast<CcBlueprint*>(cc_blueprint_mesh_ctor(m, this, w)) : nullptr;
 }

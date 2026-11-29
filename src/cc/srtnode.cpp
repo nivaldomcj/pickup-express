@@ -680,7 +680,7 @@ CcSrtNode* CcNull::Duplicate(CcSrtNode* p, bool recurse, char* suffix) {
     }
     CcWorld* const w = world_of(room);
     if (!n->room) {
-        void* m = ::operator new(0x20);
+        void* m = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
         n->blueprint = m ? static_cast<CcBlueprint*>(cc_blueprint_ctor(m, n, w)) : nullptr;
     }
     if (!n->blueprint) {
@@ -726,7 +726,7 @@ CcNull* CcNull::AddToRoom(CcRoom* r) {
 CcBlueprint* CcNull::MakeBlueprint(CcWorld* w) {
     CC_PROBE(NullMakeBlueprint);
     if (room) return nullptr;
-    void* m = ::operator new(0x20);
+    void* m = ::operator new(0x20 + pux::cc::kVptrExtra)  /* sizeof(CcBlueprint) */;
     if (!m) {
         blueprint = nullptr;
         return nullptr;

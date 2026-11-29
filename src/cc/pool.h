@@ -42,11 +42,11 @@ inline void give(void* p, Ptr32<unsigned char>& next, unsigned char* base, unsig
 // lists); nothing reads a slot before its operator new and constructor, so
 // ours are left as they are.
 struct RenderPools {
-    alignas(4) unsigned char projector_polys[0x1000][0x54];  // 0x10059250  CcProjectorPoly
+    alignas(4) unsigned char projector_polys[0x1000][0x54 + pux::cc::kVptrExtra];  // 0x10059250  CcProjectorPoly
     unsigned char affecting_lights[0x1000][8];               // 0x100ad250  CcAffectingLight (step 4.5.4.2)
     unsigned char affecting_projectors[0x100][8];            // 0x100b5250  CcAffectingProjector (step 4.5.4.2)
     unsigned char lens_effects[0x100][0x2c];                 // 0x100b5a50  CcLensEffect (step 4.5.7)
-    unsigned char texlayer_polys[0x1000][0x68];              // 0x100b8650  CcTexLayerPoly
+    unsigned char texlayer_polys[0x1000][0x68 + pux::cc::kVptrExtra];              // 0x100b8650  CcTexLayerPoly
     unsigned world_list;  // 0x10120650: the original's list of worlds (ours is g_worlds, room.cpp)
     Counter projector_poly;      // 0x10120654
     Counter texlayer_poly;       // 0x10120660
