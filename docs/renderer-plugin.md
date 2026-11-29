@@ -4,6 +4,11 @@ Static analysis (REA + Ghidra 12.2, objdump) of the PT-BR renderer plugins, main
 `gtDirect3D.dll` (68 KB, sha256 `12f2f719…ab1c5`), the plugin behind the launcher's
 "Placa 3D aceleradora". Decompiler output: `analysis/gtdirect3d-dll/` (git-ignored).
 This is the blueprint for our own plugin, `gtModern.dll` ([gtmodern.md](gtmodern.md)).
+The other side of the interface, `Cc.dll`'s `GtDevice` base class (the blits, the clip
+window, triangle clipping, plugin loading), is described in
+[engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin) and is
+reimplemented bit for bit in our `Cc.dll` (`src/cc/gtdevice.cpp`, step 4.6.4 of
+[cc-replacement.md](cc-replacement.md)).
 
 Slot names come from three sources, marked in the table:
 **export** = the name of `Cc.dll`'s base implementation in its exported
@@ -51,10 +56,13 @@ The interface is a **C++ class hierarchy exported by `Cc.dll`** (MSVC 6 ABI,
 `thiscall`: `this` in `ecx`, callee pops the stack arguments, so `ret N` gives
 the argument size):
 
-- `GtDevice`: base device, constructor `GtDevice(HINSTANCE, HWND)`. `Cc.dll`
-  implements the 2D blitters, fog/Z-range defaults and the screen helpers; slots
-  2–8, 16–20 and 47 are pure virtual (`_purecall` in the base vftable), so every
-  plugin must implement them.
+- `GtDevice` (0x58 bytes, derives from `CcPolyProcess`, the clipping chain's stage
+  class, so the device is the chain's last stage): base device, constructor
+  `GtDevice(HINSTANCE, HWND)`. `Cc.dll` implements the 2D blitters, fog/Z-range
+  defaults and the screen helpers; slots 2–8, 16–20 and 47 are pure virtual
+  (`_purecall` in the base vftable), so every plugin must implement them. Its fields
+  (screen size, clip window, blit depth, fog, the texture list) are listed in
+  [engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin).
 - `GtTexture` (derives from `GtImage`): texture. The `gtDirect3D` subclass object
   is 0xa0 bytes, vtable `0x10007214`.
 - Helpers from `Cc.dll`: `GtImage` (formats `GT_FMT`, `Convert`, `LoadAs`, mipmaps,
@@ -68,7 +76,7 @@ the argument size):
 | Slot | Offset | Name | args | Source | Base (`Cc.dll`) | What the D3D7 plugin does |
 |---|---|---|---|---|---|---|
 | 0 | +0x00 | `ProcessPoly(CcPolyVertex&, CcPolyVertex&, CcPolyVertex&, int)` | 16 | export | implemented | (inherited) forwards the three embedded `GtVertex` to slot 20 |
-| 1 | +0x04 | `DiscardPoly(...)` (from `CcPolyProcess`) | | export | implemented | (inherited) |
+| 1 | +0x04 | `DiscardPoly(...)` (from `CcPolyProcess`) | 12 | export | returns false | (inherited) |
 | 2 | +0x08 | **`SetMode(int width, int height, bool fullscreen) → bool`** | 12 | caller + D3D | pure | creates surfaces, Z buffer, D3D device, vertex buffer; sets the fixed states below. Returns at once if the mode is unchanged (`+0xc`, `+0x10`, `+0x59`). `true` logs `Fullscreen`, `false` `Windowed` |
 | 3 | +0x0c | **`Init() → bool`** | 0 | caller + D3D | pure | `DirectDrawEnumerateEx`, `DirectDrawCreateEx`, find a D3D7 device; "Failed to enumerate DirectDraw Drivers…DirectX 7.0…", "Unable to open a Direct3D screen…" |
 | 4 | +0x10 | `Shutdown()` (ours) | 0 | D3D | pure | free textures, release surfaces, `RestoreDisplayMode`, show cursor |
@@ -98,7 +106,7 @@ the argument size):
 | 42 | +0xa8 | **`ReadScreen(GtImage*) → GtImage*`** | 4 | export + caller | implemented | locks the primary surface / window and copies it into the image |
 | 43 | +0xac | **`WriteScreen(GtImage*, int x, int y) → bool`** | 12 | export + caller | implemented | points a "copy buffer" surface at the image pixels (`SetSurfaceDesc`) and `Blt`s it to the back buffer |
 | 44–45 | +0xb0–0xb4 | `SetClipWindow(x0, y0, x1, y1)`, `ResetClipWindow()` | | export | implemented | (inherited) |
-| 46 | +0xb8 | deleting destructor (`flags`) | 4 | `Release()` | not exported | |
+| 46 | +0xb8 | deleting destructor (`flags`; the vector form) | 4 | `Release()` | not exported | |
 | 47 | +0xbc | **`LoadTexture(char* name, char* file, bool flipA, bool flipB, bool rotate, bool rotateDir) → GtTexture*`** (ours) | 24 | caller + code | pure | new `GtTexture`, copies both strings, loads the `.gti` image in the device format `gtDirect3D` prefers (`P8` if palettized textures exist, else 16-bit `ARGB4444` / `RGB565`; full order in [gtmodern.md](gtmodern.md#texture-formats)), flips/rotates, fits and pads to a power of two; `+0x85` = has alpha. Only caller: `GtTextureGroup::LoadTexture` ([engine-cc.md](engine-cc.md#textures-gttexturegroup)) |
 | 48 | +0xc0 | **`CreateTexture(int w, int h, GT_FMT) → GtTexture*`** | 12 | export | implemented (returns null) | empty texture named `$Internal` |
 
@@ -106,6 +114,10 @@ the argument size):
 to the screen x, slot 10 to y, slot 11 to u and slot 12 to v (all four skipped
 when the bool is set). The Direct3D plugins return 0, 0, 0.5, 0.5: a half-texel
 shift so 2D sprites sample texel centres. `gtSoftware` and `gt3DFX` return 0 for all four.
+Every blit overload does the same, with a few slips of the original (the X and Y
+corrections also added to the size in `BlitStretch`, the U correction added to y in one
+`BlitRotate`); `Fill` takes none. The full list:
+[engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin).
 
 `GtTexture` subclass vtable: slots 0–2 inherited (`GtImage::Save`, `GtTexture::Resize`,
 `GtTexture::Scale`); slot 3 `0x10006210` (upload to a D3D texture surface:
@@ -130,7 +142,8 @@ and draw nothing in the wrong batch type.
 | 3 | LESSEQUAL | FALSE |
 | 4 | ALWAYS | FALSE |
 
-`state` struct (probably `GtMaterial`, 16 bytes, see [engine-cc.md](engine-cc.md#gtmaterial-inferred)):
+`state` struct (probably `GtMaterial`, 16 bytes, see [engine-cc.md](engine-cc.md#gtmaterial-inferred);
+`GtBatchMaterial` in our code; the fourth dword is always 0):
 
 | Offset | Type | Meaning | D3D |
 |---|---|---|---|
@@ -157,10 +170,15 @@ DISCARDCONTENTS)`) and resets the vertex count. Example from `Pickup.exe`
 
 ## `GtVertex` and the D3D vertex
 
-`GtVertex` (inferred from the conversion `0x10004800` / `0x10004930`):
+`GtVertex` (0x48 bytes; from the plugin's conversion `0x10004800` / `0x10004930` and
+`Cc.dll`'s own `GtVertex::ClipFrom` and `CcPolyVertex::Project`, ported in step 4.6.1):
 
 | Offset | Type | Meaning |
 |---|---|---|
+| +0x00 | u8 | Gouraud: interpolate r, g, b when clipping |
+| +0x01 | u8 | alpha: interpolate a when clipping |
+| +0x02 | u8 | has uv (the blits set it; `Fill` does not) |
+| +0x03 | u8 | rhw valid (set by `Project`) |
 | +0x04 | u8 | "projected" flag: the second attribute set is pre-multiplied by `rhw` |
 | +0x08, +0x0c | f32 | screen x, y |
 | +0x10 | f32 | z (ignored by the plugin, which writes `1 − rhw`) |
@@ -196,7 +214,10 @@ no Z buffer, the maximum texture size is under 64, or alpha texturing is unsuppo
   which forwards each triangle to slot 20 between `Begin`/`End`. Fog and the
   projection are device state (slots 13–15).
 - **2D sprites, HUD, text:** `Cc.dll`'s `Blit*`/`Fill`/`GtFont` draw textured quads
-  through the same batches, with the X/Y/U/V corrections.
+  through the same batches, with the X/Y/U/V corrections: each quad is its own batch
+  (`Begin`, two triangles clipped to the clip window by `GtDevice::ClipPoly`, `End`),
+  with Z off unless `EnableBlitDepth` set a depth. Only `gtSoftware` overrides the
+  blits; on the other plugins every 2D quad goes through `Cc.dll`'s `BlitStretch`.
 - **Full-screen images** (menu backgrounds, `Menu\Intro.gti`): loaded with
   `GtImage::LoadAs(file, GetScreenFormat())`, then `WriteScreen(image, x, y)` copies
   them to the back buffer. This is the per-frame `SetSurfaceDesc` + `Blt` seen in
@@ -264,6 +285,11 @@ Resolved in the `Cc.dll` pass ([engine-cc.md](engine-cc.md)):
 - Slot 4 `Shutdown` is called directly (not through the vtable) by the plugin's own
   destructor.
 - `Begin`'s state struct is probably `GtMaterial`, and its blend field is `GT_ALPHA`.
+- `Fill`'s last four floats are x, y, width, height (its quad runs from x to x + w).
+- Every `Cc.dll` slot's exact behaviour, including slot 40 passing 0 for its own flag
+  and the rotated blits turning the quad about its centre
+  ([engine-cc.md](engine-cc.md#gtdevice-base-how-2d-drawing-reaches-the-plugin)).
 
 Still open:
 - Confirm `-driver gtDirect3D8` works.
+- gt3DFX's x87 precision (it needs Glide to run).

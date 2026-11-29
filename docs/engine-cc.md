@@ -1,16 +1,139 @@
 # The engine: `Cc.dll`
 
-Static analysis (REA + Ghidra 12.2, objdump) of the PT-BR `Cc.dll`
-(376 KB, sha256 `579eb6a3…a18cee2`, PE timestamp 2002-05-15, imports only KERNEL32,
-USER32, MSVCRT). Decompiler output: `analysis/cc-dll/functions/` (1,041 functions,
-git-ignored). Pass 1: inventory, the `GtDevice` base, images/textures. The
-renderer-plugin side is in [renderer-plugin.md](renderer-plugin.md).
-
-`Cc.dll` is a general 3D engine (the "Cc" prefix) with a graphics layer ("Gt") and
-a physics layer ("Ph"). It exports **1,125 names**: 1,120 C++ members of **115
-classes** (52 with an exported vftable, so their virtual-slot names can be
+`Cc.dll` (PT-BR, 376 KB, sha256 `579eb6a3…a18cee2`, PE timestamp 2002-05-15, imports only
+KERNEL32, USER32 and MSVCRT) is a general 3D engine (the "Cc" prefix) with a graphics
+layer ("Gt") and a physics layer ("Ph"). It exports **1,125 names**: 1,120 C++ members of
+**115 classes** (52 with an exported vftable, so their virtual-slot names can be
 recovered with `tools/re/gtdevice.py vftable`) and 5 free functions. Inventory:
 `python3 -I tools/re/exports.py classes Cc.dll`.
+
+Every export is now understood and reimplemented bit for bit in `src/cc/`, our drop-in
+`Cc.dll` ([cc-replacement.md](cc-replacement.md)), and the game runs on it on gtDirect3D
+and gtModern. This page is the map: the layers, what one session does from start to exit,
+the conventions the code shares, and where each part is described in detail. It also
+holds the details of the `Gt*` side (device base, pixel formats, images, textures, fonts).
+The plugin side of the renderer interface is in [renderer-plugin.md](renderer-plugin.md),
+the scene engine in [engine-scene.md](engine-scene.md). Addresses are the original's;
+decompiler output is in `analysis/cc-dll/functions/` (git-ignored).
+
+## Overview
+
+### Layers
+
+```
+Pickup.exe   game logic, input, sound, menus, the 100 Hz task scheduler
+    |        153 imports from 39 classes (CcSrtNode, CcCamera, CcProjector, GtImage, GtFont, ...)
+    v
+Cc.dll
+    physics     CcRigidBody, CcODE (Euler, Runge-Kutta), CcConstraint*, Ph* collision
+    scene       CcWorld -> CcRoom (portals, BSP) -> CcObject -> CcMesh -> CcPolygon,
+                CcMaterial, CcPolyPaint; CcLight, CcProjector, CcTexLayer, CcSprite,
+                CcLensFlare; the node hierarchy CcSrtNode -> CcNamedSrtNode -> CcNull
+    loading     CcRoom::LoadScene (.ccf through CcChunkReadStream) -> CcLoadedScene,
+                CcBlueprint (instancing)
+    rendering   CcCamera -> CcRenderList (sorting) -> CcObjPolygon -> the clipping chain
+                (CcPolyProcess stages: CcDistClip, CcClippingRect, CcClippingShape)
+    graphics    GtDevice base (2D blits and fills, clip window, triangle clipping),
+                GtImage and .gti files, GtTexture/GtTextureGroup, GtFont
+    maths       CcMatrixRot, Cc3Matrix, CcQuaternion, CcCoord3d, CcSRT, ... (used by all)
+    |        the GtDevice vftable (49 slots), GtTexture, GtImage
+    v
+gt*.dll      renderer plugin (gtDirect3D, gtDirect3D2, gtSoftware, gt3DFX; our gtModern):
+             Init, SetMode, Begin/End, DrawTriangle, textures, ReadScreen/WriteScreen, Present
+```
+
+`Cc.dll` never draws by itself and never calls `Clear` or `Present`: it turns the scene and
+the 2D calls into clipped screen-space triangles and hands them to the plugin in batches.
+
+### A session, end to end
+
+1. **Startup.** The launcher dialog picks a plugin (`-driver <name>`); `GtOpenDevice`
+   loads it and calls its `dllCreate(HINSTANCE, HWND)`; the game calls `Init` and
+   `SetMode(640, 480, fullscreen)`. Creating a Direct3D device leaves the x87 at 24-bit
+   precision for the rest of the session, which is the precision the whole engine then
+   computes at ([cc-replacement.md](cc-replacement.md#probe-what-the-game-calls-and-at-which-fpu-precision)).
+   Details: [renderer-plugin.md](renderer-plugin.md#loading-and-choosing-a-plugin),
+   [Plugins](#plugins-gtenumdevices-gtopendevice) below.
+2. **Loading a town.** `CcRoom::LoadScene` reads the `.ccf` chunk file
+   ([formats/ccf.md](formats/ccf.md)) into a `CcWorld` (rooms with their portal and static
+   BSPs, objects, meshes, materials, corner paints, lights, nulls, blueprints) and a
+   `CcLoadedScene` the game queries by name. Material textures go through a
+   `GtTextureGroup` (search paths, reuse by file name or by the `.gti` checksum) to the
+   plugin's `LoadTexture`; cars are instanced from blueprints. Details:
+   [engine-scene.md](engine-scene.md#loading), [Textures](#textures-gttexturegroup) below.
+3. **Simulation, 100 times a second.** `Pickup.exe`'s scheduler
+   ([engine-timing.md](engine-timing.md)) steps the rigid bodies (`CcODE`, Euler or
+   Runge-Kutta), keeps them on planes with constraints, and collides them against the
+   rooms' BSPs with `PhSphere`, `PhOBB` and `PhLine`, the results in pooled
+   `PhCollidedPolyList`s. Nothing asks which room a point is in: the camera and each car
+   carry `{position, room}` and trace every move through the room's portal BSP.
+   Details: [cc-replacement.md](cc-replacement.md#step-31-the-rigid-body-integrator-ccode-ccrigidbody)
+   (steps 3.1 to 3.3 describe each function).
+4. **A frame.** The game places the camera and calls `CcCamera::Render`. Rooms are drawn
+   through their portals (each portal's screen rectangle clips the room behind it, 5
+   levels deep); objects are culled as spheres; visible polygons go into a render list,
+   the opaque ones batched per material, the blended ones radix-sorted back to front with
+   the sprites. Each `CcObjPolygon::Render` culls back faces, colours its corners (the
+   baked paint, or the material colour, times the object's ambience; there is no dynamic
+   lighting) and sends the triangle down the clipping chain (near and far planes, the
+   screen or portal rectangle or shape, projection) to `GtDevice::ProcessPoly`, which
+   hands it to the plugin's `DrawTriangle` inside `Begin`/`End`. Projector shadows and
+   texture layers (skid marks) are drawn over the opaque polygons. Then the HUD:
+   `GtFont::Print` and the `Blit`s, each quad its own batch of two triangles through
+   `BlitStretch` and `ClipPoly`; full-screen images go through `WriteScreen`. The game
+   calls `Present`. Details: [engine-scene.md](engine-scene.md#per-frame-flow),
+   [GtDevice base](#gtdevice-base-how-2d-drawing-reaches-the-plugin) and
+   [Fonts](#fonts-gtfont) below.
+5. **Exit.** The game frees the scene and calls `GtDevice::Release`, which deletes the
+   device (its textures with it) and frees the plugin's library.
+
+For scale: in two three-minute races on gtDirect3D our `Cc.dll` counted 3.3 million
+`CcObjPolygon::Render` calls (step 4.5.7.3), and 3.6 million triangles through
+`ProcessPoly`, 0.9 million 2D quads and 9.2 million `ClipPoly` calls (step 4.6.5;
+[cc-replacement.md](cc-replacement.md)).
+
+### Conventions the code shares
+
+- **x87 arithmetic, MSVC 6 style.** Intermediate values stay on the FPU stack in 80
+  bits and are rounded only where the code stores them to a float, at the precision the
+  game's FPU control word sets. Results depend on the order of operations, on which
+  temporaries are stored, and (for NaNs) on whether an operand is read from memory or
+  loaded first. A bit-exact port has to follow each function's x87 sequence; how ours
+  does it is in [cc-replacement.md](cc-replacement.md#what-is-ours) and step 4.6.4.
+- **Intrusive lists.** Objects carry their own next/prev links and the owner keeps the
+  head (the world's rooms, a room's objects and lights, a device's textures, a texture's
+  references, ...); most destructors unlink themselves, and some delete what still hangs
+  from them.
+- **Fixed pools.** The collision lists (`PhCollided*`), the clipping shapes and their
+  parts, the projector and texture-layer polygons, the affecting-light and -projector
+  nodes and the lens effects come from static arrays with a class `operator new`, handed
+  out in order with no bounds check and reset when the last one is freed.
+- **Thiscall C++ with exported vftables.** The game and the plugins subclass or call
+  `Cc.dll` classes directly, so sizes, field offsets and vftable slot orders are part of
+  the interface (for example `CcCamera`, `new(0x9e4)` in `Pickup.exe`, and the plugins'
+  `GtDevice` and `GtTexture` subclasses).
+- **The original's slips are behaviour.** Many functions have small bugs (a correction
+  added to the wrong value, a line height measured from the wrong line, a list never
+  freed); the game depends on what the code does, so the port keeps them, and each step
+  in [cc-replacement.md](cc-replacement.md) lists them.
+
+### Where each part is described
+
+| Part | Classes | Behaviour | Port: code and findings |
+|---|---|---|---|
+| Maths | `CcMatrixRot`, `Cc3Matrix`, `CcQuaternion`, `CcAxisRot`, `CcCoord3d`, `CcSRT`, ... | [cc-replacement.md](cc-replacement.md#what-is-ours) | `ccmath.cpp`; step 2 |
+| Rigid bodies, constraints | `CcRigidBody`, `CcODE`, `CcConstraint`, `CcConstraintPlane` | [cc-replacement.md](cc-replacement.md#step-31-the-rigid-body-integrator-ccode-ccrigidbody), [engine-timing.md](engine-timing.md) | `ccphys.cpp`; steps 3.1, 3.2 |
+| Collision | `Ph*` | [cc-replacement.md](cc-replacement.md#step-33-collision-ph) | `ph.cpp`, `phmesh.cpp`; step 3.3 |
+| Strings, chunk streams | `CcString`, `CcName`, `CcChunkReadStream`, `CcChunkWriteStream` | [formats/ccf.md](formats/ccf.md) | `ccstring.cpp`, `ccstream.cpp`; steps 4.1, 4.2 |
+| Node hierarchy | `CcPosition`, `CcOrientation`, `CcPosNode`, `CcSrtNode`, `CcNamedSrtNode`, `CcNull` | [engine-scene.md](engine-scene.md#scene-graph) | `srtnode.cpp`; step 4.3 |
+| World, rooms, portals, BSP | `CcWorld`, `CcRoom`, `CcBsp*`, `CcListVertex` | [engine-scene.md](engine-scene.md#world-rooms-portals-and-bsp) | `room.cpp`, `bsp.cpp`, `paint.cpp`; steps 4.4.1, 4.4.5 |
+| Objects, meshes, materials | `CcObject`, `CcCustomObject`, `CcMesh`, `CcPolygon`, `CcVertex`, `CcMaterial`, `CcPolyPaint*` | [engine-scene.md](engine-scene.md#objects-meshes-and-materials) | `object.cpp`, `mesh.cpp`, `polypaint.cpp`; steps 4.4.3, 4.4.4, 4.5.3 |
+| Loading | `CcLoaded*`, `CcLoadedScene`, `CcBlueprint`, `CcObjectContainer`, `LoadScene`, `SaveScene` | [engine-scene.md](engine-scene.md#loading), [formats/ccf.md](formats/ccf.md) | `loaded.cpp`, `loadscene.cpp`, `savescene.cpp`; steps 4.4.2, 4.4.5.3 |
+| Camera, render path | `CcCamera`, `CcRenderList`, `CcLinkSort`, `CcObjPolygon`, `CcPolyProcess` and its stages, `CcClippingShape` | [engine-scene.md](engine-scene.md#camera-and-render-path) | `camera.cpp`, `renderlist.cpp`, `objpoly.cpp`, `clip.cpp`, `shape.cpp`; steps 4.5.1, 4.5.2, 4.5.4, 4.5.7 |
+| Lights, projectors, effects | `CcLight`, `CcProjector`, `CcTexLayer*`, `CcSprite*`, `CcLensFlare`, `CcLensEffect` | [engine-scene.md](engine-scene.md#lights-projectors-and-lens-flares) | `light.cpp`, `projector.cpp`, `sprite.cpp`, `lens.cpp`; steps 4.5.5, 4.5.6, 4.5.7.1 |
+| Device base, plugins | `GtDevice`, `GtOpenDevice`, `GtEnumDevices` | [below](#gtdevice-base-how-2d-drawing-reaches-the-plugin), [renderer-plugin.md](renderer-plugin.md) | `gtdevice.cpp`; step 4.6.4 |
+| Pixel formats, images, image files | `GT_FMT`, `GtConvert`, `GtImage`, `GtTga`, `GtPict` | [below](#pixel-formats-gt_fmt), [formats/gti.md](formats/gti.md) | `gtformat.cpp`, `gtimage.cpp`, `gtfile.cpp`; steps 4.6.1, 4.6.2 |
+| Textures, fonts | `GtTexture*`, `GtFont` | [below](#textures-gttexturegroup), [formats/fnt.md](formats/fnt.md) | `gttexture.cpp`, `gtfont.cpp`; step 4.6.3 |
 
 ## Subsystems (from the export names)
 
@@ -23,11 +146,11 @@ recovered with `tools/re/gtdevice.py vftable`) and 5 free functions. Inventory:
 | Lighting / effects | `CcLight`, `CcAffectingLight`, `CcProjector` (+`Poly`, `CcAffectingProjector`), `CcLensFlare`, `CcLensEffect`, `CcTexLayer*` | projectors = projected textures (car shadow, `SetDarken`/`SetLighten`); vertex painting (`CcWorld::VertexPaint`); light maps |
 | Sprites | `CcSprite`, `CcSpriteTemplate`, `CcTempSprite` | |
 | Camera / rendering | `CcCamera` (`Render`, `RenderRoom`, `SetFov`, `SetWindow`, `SetDevice`), `CcCameraData`, `CcRenderList`, `CcObjPolygon`, `CcObjVertex`, `CcLinkSort`, `CcSortObject` | |
-| Polygon pipeline | `CcPolyProcess`, `CcPolyVertex` (`Project`), `CcClippingRect`, `CcClippingShape`, `CcDistClip`, `CcScreenClip`, `CcShapeBuilder`, `CcRectBuilder`, `CcPolyCounter`, `CcPolyPaint*` | clip/project chain ending in `GtDevice::ProcessPoly`; `CcPolyPaint*` look like software painters |
+| Polygon pipeline | `CcPolyProcess`, `CcPolyVertex` (`Project`), `CcClippingRect`, `CcClippingShape`, `CcDistClip`, `CcScreenClip`, `CcShapeBuilder`, `CcRectBuilder`, `CcPolyCounter`, `CcPolyPaint*` | clip/project chain ending in `GtDevice::ProcessPoly`; `CcPolyPaint*` hold the baked corner colours (`.ccf` chunk `0xF090`) |
 | Loading | `CcLoadedScene` (`Get*ByName`/`ByReference`), `CcLoaded*` (Room, Object, Mesh, Light, Material, Null, Blueprint, Entity), `CcChunkReadStream`/`CcChunkWriteStream`, `CcRead/WriteHeaderData` | chunked `.ccf` scenes, read by `CcRoom::LoadScene`: [formats/ccf.md](formats/ccf.md) |
 | Physics | `PhWorld`, `PhMesh`, `PhOBB`, `PhSphere`, `PhLine`, `PhPoint`, `PhEdge`, `PhPoly`, `PhCollided*`, `CcRigidBody`, `CcODE` (`EulerODE`, `RungeODE`), `CcConstraint`, `CcConstraintPlane` | collision against BSP/portal BSP; rigid bodies integrated by Euler or Runge-Kutta |
-| Graphics layer | `GtDevice`, `GtImage` (63), `GtTexture`, `GtTextureGroup`, `GtTextureReference`, `GtTexturePath`, `GtTga`, `GtPict`, `GtFont`, `GtFontChar`, `GtVertex`, `GtMaterial` | see below |
-| Utilities | `CcName`, `CcString`, `CcCallback`, `CcListVertex`, `CcCS*` | |
+| Graphics layer | `GtDevice`, `GtImage` (63), `GtTexture`, `GtTextureGroup`, `GtTextureReference`, `GtTexturePath`, `GtTga`, `GtPict`, `GtFont`, `GtFontChar`, `GtVertex`, `GtMaterial` | described from [GtDevice base](#gtdevice-base-how-2d-drawing-reaches-the-plugin) on |
+| Utilities | `CcName`, `CcString`, `CcCallback`, `CcListVertex`, `CcCS*` | `CcListVertex`: the world's vertex-smoothing lists; `CcCS*`: the parts of a clipping shape; `CcCallback`: formatted text to a slot-0 handler |
 | Free functions | `GtOpenDevice`, `GtEnumDevices`, `GtConvert`, `GtGetPixelSize`, `GtGetFormatName` | |
 
 **What the game uses.** `Pickup.exe` imports 153 of these from 39 classes. Most
@@ -380,7 +503,11 @@ Softimage `.pic` (`GtPict`, read only, through `CcChunkReadStream`, big-endian):
 
 ## Open
 
-- ~~Camera → room/portal rendering path, sorting, projectors~~: done in
-  [engine-scene.md](engine-scene.md).
-- Physics: `CcRigidBody` + `CcODE` integration, `PhOBB`/`PhSphere` collision (needed
-  for the 100 Hz simulation in [engine-timing.md](engine-timing.md)).
+- Which objects `Pickup.exe` gives dynamic BSPs (callers of `CreateDynamicBsp` /
+  `EnableDynamicBsp`).
+- Parts of the engine the game never exercises in the sessions measured, so known only
+  from the code and the differential tests: the rotated blits, lens flares, mirrors,
+  sprites, custom objects, dynamic lights and fog
+  ([engine-scene.md](engine-scene.md#what-the-port-needs-summary)).
+- gt3DFX's x87 precision (needs Glide) and whether `-driver gtDirect3D8` works
+  ([renderer-plugin.md](renderer-plugin.md#open)).
