@@ -451,7 +451,7 @@ CcNamedSrtNode* CcBlueprint::MakeInstance(CcRoom* r, bool recurse) {
     CC_PROBE(BlueprintMakeInstance);
     CcSrtNode* inst = nullptr;
     if (mesh) {
-        alignas(4) unsigned char obj[0x16c];
+        alignas(sizeof(void*)) unsigned char obj[0x16c + pux::cc::kVptrExtra];  // sizeof(CcObject)
         cc_object_ctor(obj);
         cc_object_set_mesh(obj, mesh);
         inst = static_cast<CcSrtNode*>(cc_object_add_to_room(obj, r));

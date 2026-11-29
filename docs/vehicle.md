@@ -210,6 +210,34 @@ above:
 - Car vftable: +0x34 = `0x40a680` (returns this), +0x38 / +0x3c = `0x42bee0` (return 0),
   +0x1c = `0x42ba40`.
 
+## Construction (`0x432d10`; port: `src/vehicle/build.h`, 2026-11-29)
+
+- The physics-body base (`0x4111c0`) holds a `PhOBB` at +0x68..+0xd3 (the "CcMatrixRot at
+  +0x88" of engine-timing.md is its rows; +0xb4..+0xbc its extents, +0xc0..+0xcc its centre
+  and room), +0x64 = 1 (collidable), and the spawn velocity at +0xd4..+0xdc.
+- Car fields: +0xe0 = the record's mass (+0x5c); gear +0x134 = 1 with ratio +0x138 and
+  +0x13c = 1.0; **+0x159 = 1**, **+0x160 = 1**; **fuel +0x1128 = record +0x64 (100.0)**, a
+  value only the record's constructor sets (not in the `.vcfg`); +0x1104 the shadow
+  projector, +0x1108 the engine sound (both visual / sound).
+- The rigid body's mass is **twice** the record's: the constructor stores it, then
+  `AddMassiveBlock(record+0x90, mass)` adds it again (4000 for a 2000 kg car); the inertia
+  is the box's at the record's mass, inverted in place. Angular damping +0x118c = 5.0.
+  The car's own f32 +0xe0 (2000) is what the forces use.
+- Position: `M·(record+0x9c) + spawn position` (record+0x9c is the centre-of-mass offset),
+  quaternion from M, room from the spawn point.
+- Wheels (`0x43b110`), from the model's nodes wheel0..wheel3: attach point = the node's
+  position relative to the model root + (0, record+0xcc, 0); suspension (0, record+0xd0,
+  0); radius record+0xd4; type 0 for wheel0/1 (steered), 1 for wheel2/3 (driven). Each is
+  inserted at the head of the list, so the list runs **wheel3, wheel2, wheel1, wheel0**.
+- Spawn (slot +0x14, `0x4343c0`): zeroes P and L, places the body as above (with its own
+  sum order), sets room and quaternion, `ResetForceAndTorque`, an `ApplyImpulse` that is
+  zero in practice, clears +0x124, +0x128 and the wheels' contact bytes, and driver +0x2d.
+
+A first native run (`pux-vehicle-drive-check`, Country, the Corolla at `start0_1`): the
+car settles on its four wheels, reaches 21 m/s in second gear, stops against a wall and
+reverses under the brake. That checks the integration, not the faithfulness (the
+snapshots will).
+
 ## What offline verification has to capture
 
 From the list above:

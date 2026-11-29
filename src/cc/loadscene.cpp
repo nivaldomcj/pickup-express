@@ -284,7 +284,7 @@ struct Temps {
     alignas(8) unsigned char mat[sizeof(CcMaterial)];
     alignas(8) unsigned char obj[sizeof(CcObject)];
     alignas(8) unsigned char null[sizeof(CcNull)];
-    alignas(8) unsigned char light[0x178];
+    alignas(8) unsigned char light[0x178 + pux::cc::kVptrExtra];  // sizeof(CcLight)
     alignas(8) unsigned char room_name[8];
     float flat[3], tri[3][3], trif[3][3];  // the paint chunks' colours
 };

@@ -63,13 +63,17 @@ target_link_libraries(pux-scheduler-check PRIVATE pux_engine)
 # The port of Pickup.exe's vehicle code (src/vehicle: header templates on
 # src/cc, docs/vehicle.md); users compile the arithmetic without fused
 # multiply-adds, as src/cc does.
-add_library(pux_vehicle STATIC src/vehicle/snapshots.cpp)
-target_link_libraries(pux_vehicle PUBLIC pux_cc)
+add_library(pux_vehicle STATIC src/vehicle/snapshots.cpp src/vehicle/build.cpp)
+target_link_libraries(pux_vehicle PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
 
 # The vehicle port against snapshots of the original (pxrec PXSNAP recordings)
 add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
+
+# The native chain without a window: town, car, scheduler, vehicle code
+add_executable(pux-vehicle-drive-check tests/vehicle_drive_check.cpp)
+target_link_libraries(pux-vehicle-drive-check PRIVATE pux_vehicle pux_engine)
 
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)
