@@ -190,7 +190,7 @@ void CcLinkSort::Sort(CcSortObject* list) {
     if (!list) return;
     for (CcSortObject* o = list; o;) {
         CcSortObject* const n = o->sort_next;
-        CcSortObject*& h = a[255 - o->key[0]];
+        Ptr32<CcSortObject>& h = a[255 - o->key[0]];
         o->sort_next = h, h = o;
         o = n;
     }
@@ -200,7 +200,7 @@ void CcLinkSort::Sort(CcSortObject* list) {
         a[i] = nullptr;
         while (o) {
             CcSortObject* const n = o->sort_next;
-            CcSortObject*& h = b[o->key[1]];
+            Ptr32<CcSortObject>& h = b[o->key[1]];
             o->sort_next = h, h = o;
             o = n;
         }
@@ -211,7 +211,7 @@ void CcLinkSort::Sort(CcSortObject* list) {
         b[i] = nullptr;
         while (o) {
             CcSortObject* const n = o->sort_next;
-            CcSortObject*& h = a[255 - o->key[2]];
+            Ptr32<CcSortObject>& h = a[255 - o->key[2]];
             o->sort_next = h, h = o;
             o = n;
         }
@@ -219,7 +219,7 @@ void CcLinkSort::Sort(CcSortObject* list) {
     for (int i = 0; i < 256; ++i)
         for (CcSortObject* o = a[i]; o;) {
             CcSortObject* const n = o->sort_next;
-            CcSortObject*& h = b[o->key[3]];
+            Ptr32<CcSortObject>& h = b[o->key[3]];
             o->sort_next = h, h = o;
             o = n;
         }
@@ -243,7 +243,7 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
     CcMesh* const m = mesh;
     int k = 0;
     for (CcVertex* v = m->vertices; v; v = v->next, ++k) {
-        float* const o = reinterpret_cast<float*>(vertices[k]);
+        float* const o = ptr_as<float>(vertices[k]);
         const float* const r = relative.m;
         o[0] = F(((X(v->x) * r[0] + X(v->z) * r[6]) + X(v->y) * r[3]) + relative.t.x);
         o[1] = F(((X(v->z) * r[7] + X(v->y) * r[4]) + X(v->x) * r[1]) + relative.t.y);
@@ -254,9 +254,9 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
     for (int i = 0; i < m->npolygons; ++i) {
         CcObjPolygon* const op = polygons[i];
         CcPolygon* const mp = op->poly;
-        const float* const a = reinterpret_cast<const float*>(vertices[mp->a]);
-        const float* p = reinterpret_cast<const float*>(vertices[mp->b]);
-        const float* q = reinterpret_cast<const float*>(vertices[mp->c]);
+        const float* const a = ptr_as<const float>(vertices[mp->a]);
+        const float* p = ptr_as<const float>(vertices[mp->b]);
+        const float* q = ptr_as<const float>(vertices[mp->c]);
         if (byte_of(c, cam::kMirror)) {
             const float* const t = p;
             p = q, q = t;
@@ -384,8 +384,8 @@ void CcRoom::AddVisibleObjectsToRenderList(CcCamera* c, CcRenderList& l, CcObjec
         if (!l.clip->IsObjectVisible(o->relative.t, o->current_radius)) continue;
         o->AddAffectingLights(lights, c);
         if (o->is_static) o->AddAffectingProjectors(projectors, c);
-        if (this != reinterpret_cast<CcRoom*>(world)) {
-            CcRoom* const w = reinterpret_cast<CcRoom*>(world);
+        if (this != ptr_as<CcRoom>(world)) {
+            CcRoom* const w = ptr_as<CcRoom>(world);
             o->AddAffectingLights(w->lights, c);
             if (o->is_static) o->AddAffectingProjectors(w->projectors, c);
         }
@@ -444,12 +444,12 @@ void CcRoom::InitializeForRendering() {
     CC_PROBE(RoomInitializeForRendering);
     for (unsigned off : kObjectLists)
         for (CcObject* o = room_list(this, off); o; o = o->room_next) RenderAccess::free_affecting(o);
-    for (char* L = reinterpret_cast<char*>(lights); L; L = field<char*>(L, 0x108)) {
+    for (char* L = ptr_as<char>(lights); L; L = field<char*>(L, 0x108)) {
         if (f(L, 0x140) > 1.0f) put(f(L, 0x140), 1.0f);
         f(L, 0x110) = F(X(1.0f) / (X(f(L, 0x148)) - f(L, 0x144)));
         if (f(L, 0x174) < 3.14159265f) f(L, 0x114) = F(X(1.0f) / (X(f(L, 0x174)) - f(L, 0x170)));
     }
-    for (char* p = reinterpret_cast<char*>(projectors); p; p = field<char*>(p, 0)) {
+    for (char* p = ptr_as<char>(projectors); p; p = field<char*>(p, 0)) {
         field<unsigned char>(p, 0x50) = 0;
         field<void*>(p, 0x4c) = nullptr;
     }

@@ -62,7 +62,7 @@ inline void copy_bytes(FILE* in, FILE* out, int n) {
 }
 // Opens a .gti file for rewriting: a valid one is read and a temporary
 // (its name + ".$$$") written, anything else is overwritten.
-bool open_rewrite(FILE*& in, FILE*& out, char* file, char* tmp) {
+bool open_rewrite(Ptr32<FILE>& in, Ptr32<FILE>& out, char* file, char* tmp) {
     in = fopen(file, "rb");
     FILE* o;
     if (!in) {
@@ -93,7 +93,7 @@ bool open_rewrite(FILE*& in, FILE*& out, char* file, char* tmp) {
     }
     return true;
 }
-void close_rewrite(FILE*& in, FILE*& out, char* file, char* tmp) {
+void close_rewrite(Ptr32<FILE>& in, Ptr32<FILE>& out, char* file, char* tmp) {
     if (!in) {
         fclose(out);
         out = nullptr;
@@ -107,7 +107,7 @@ void close_rewrite(FILE*& in, FILE*& out, char* file, char* tmp) {
     rename(tmp, file);
 }
 // Checks the header of the file just opened; closes it if wrong.
-bool header_ok(FILE*& in) {
+bool header_ok(Ptr32<FILE>& in) {
     unsigned m = 0;
     fread(&m, 4, 1, in);
     if (m == kMagic && in && (fread(&m, 4, 1, in), m == kVersion)) return true;
@@ -485,7 +485,7 @@ bool GtTga::Load(char* file) {
         levels = 1;
         level[0] = alloc(unsigned(height * width));
         unsigned c = unsigned(reinterpret_cast<unsigned long>(file));
-        u8* const pal = reinterpret_cast<u8*>(palette);
+        u8* const pal = ptr_as<u8>(palette);
         for (int i = 0; i < n; ++i) {
             fread(&c, 1, 3, in);
             pal[i * 4 + 2] = u8(c >> 16), pal[i * 4 + 1] = u8(c >> 8), pal[i * 4] = u8(c), pal[i * 4 + 3] = 0;
@@ -516,7 +516,7 @@ bool GtTga::Load(char* file) {
         palette = reinterpret_cast<CcColorInt*>(alloc(0x400));
         levels = 1;
         level[0] = alloc(unsigned(height * width));
-        u8* const pal = reinterpret_cast<u8*>(palette);
+        u8* const pal = ptr_as<u8>(palette);
         for (int i = 0; i < 0x100; ++i) pal[i * 4 + 2] = pal[i * 4 + 1] = pal[i * 4] = u8(i), pal[i * 4 + 3] = 0;
         if (h[2] == 11) ReadPacked();
         else fread(level[0], 1, unsigned(height * width), in);

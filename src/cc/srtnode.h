@@ -13,7 +13,11 @@
 // never run those constructors.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
+
+CC_LAYOUT_BEGIN
 
 class CcName;
 class CcRoom;
@@ -40,7 +44,7 @@ public:
     bool SetPosAndTracePortals(CcCoord3d& p, float unused);
 
     CcCoord3d pos;  // +0x00
-    CcRoom* room;   // +0x0c
+    Ptr32<CcRoom> room;   // +0x0c
 };
 
 // CcOrientation (0x3c): a point, its room and a rotation.
@@ -54,7 +58,7 @@ public:
     CcRoom* operator=(CcRoom* r);
 
     CcCoord3d pos;    // +0x00
-    CcRoom* room;     // +0x0c
+    Ptr32<CcRoom> room;     // +0x0c
     CcMatrixRot rot;  // +0x10
 };
 
@@ -72,7 +76,7 @@ public:
     void GetNodeRelation(CcSrtNode* n);     // world position in n's space, cached by hashes
     CcCoord3d RetNodeRelation(CcSrtNode* n, CcCoord3d& p);  // p (in the parent's space) in n's
 
-    CcSrtNode* node;   // +0x00  parent, or 0
+    Ptr32<CcSrtNode> node;   // +0x00  parent, or 0
     int rel_hash;      // +0x04  n's world hash GetNodeRelation last used (0: none)
     int parent_hash;   // +0x08  the parent's world hash at the last update
     CcCoord3d result;  // +0x0c  world position, or relative to a node
@@ -130,10 +134,10 @@ protected:
 public:
     CcAxisRot& axis() { return *reinterpret_cast<CcAxisRot*>(axis_raw); }
 
-    CcSrtNode* parent;      // +0x04
-    CcSrtNode* child;       // +0x08  first child
-    CcSrtNode* next;        // +0x0c  next sibling
-    CcSrtNode* prev;        // +0x10  previous sibling
+    Ptr32<CcSrtNode> parent;      // +0x04
+    Ptr32<CcSrtNode> child;       // +0x08  first child
+    Ptr32<CcSrtNode> next;        // +0x0c  next sibling
+    Ptr32<CcSrtNode> prev;        // +0x10  previous sibling
     int rel_hash;           // +0x14  world hash of the node GetNodeRelation last used
     int parent_hash;        // +0x18  the parent's world hash at the last update
     int world_hash;         // +0x1c  0: world transform out of date
@@ -147,7 +151,7 @@ public:
     CcQuaternion quat;      // +0xe0  (mode 2)
     bool unknown_f0;        // +0xf0  set by the constructor; Hide, Unhide and
                             //        SetVampireMode recurse only when clear
-    CcRoom* room;           // +0xf4
+    Ptr32<CcRoom> room;           // +0xf4
 };
 
 // CcNamedSrtNode (0x100): a node with a CcName.
@@ -192,17 +196,19 @@ protected:
     void DetachFromRoom();
 
 public:
-    void* entity;           // +0x100  CcLoadableEntity: its CcLoadedEntity, or 0
-    CcNull* room_next;      // +0x104  the room's list of nulls
-    CcNull* room_prev;      // +0x108
-    CcBlueprint* blueprint; // +0x10c
+    Ptr32<void> entity;           // +0x100  CcLoadableEntity: its CcLoadedEntity, or 0
+    Ptr32<CcNull> room_next;      // +0x104  the room's list of nulls
+    Ptr32<CcNull> room_prev;      // +0x108
+    Ptr32<CcBlueprint> blueprint; // +0x10c
     unsigned user_size;     // +0x110
-    void* user_data;        // +0x114  user_size bytes, copied by Clone and Duplicate
+    Ptr32<void> user_data;        // +0x114  user_size bytes, copied by Clone and Duplicate
 };
 
 static_assert(sizeof(CcPosition) == 0x10);
 static_assert(sizeof(CcOrientation) == 0x3c);
 static_assert(sizeof(CcPosNode) == 0x24);
-static_assert(sizeof(CcSrtNode) == 0xf8);
-static_assert(sizeof(CcNamedSrtNode) == 0x100);
-static_assert(sizeof(CcNull) == 0x118);
+static_assert(sizeof(CcSrtNode) == 0xf8 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcNamedSrtNode) == 0x100 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcNull) == 0x118 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

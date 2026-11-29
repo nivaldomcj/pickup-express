@@ -10,7 +10,7 @@
 //   void world_relation(char* object)   CcSrtNode::GetWorldRelation
 //   long double current_radius(char*)   CcObject::GetCurrentRadius (unrounded ST(0))
 //   CollidedPolyList* new_poly_list()   PhCollidedPolyList's pool operator new + constructor
-//   CollidedRoom* new_room(CcRoom*, CollidedRoom** head)   same, pushed at *head
+//   CollidedRoom* new_room(CcRoom*, Ptr32<CollidedRoom>* head)   same, pushed at *head
 //   CollidedPoly* new_poly(CollidedPolyList*)              same, pushed on the list
 //   void best_axis(int id, bool flip)   GetCollisionAndBestFree's winning axis (test coverage)
 #pragma once

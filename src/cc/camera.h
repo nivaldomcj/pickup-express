@@ -7,11 +7,15 @@
 // flow" and "Lens flares"). Definitions in camera.cpp and lens.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
 #include "clip.h"
 #include "polypaint.h"
 #include "renderlist.h"
 #include "srtnode.h"
+
+CC_LAYOUT_BEGIN
 
 class CcCamera;
 class CcCameraData;
@@ -73,7 +77,7 @@ protected:
     static void InitRooms(CcRoom* r);
 
 public:
-    GtDevice* device;            // +0x0f8 (CcCameraData from here)
+    Ptr32<GtDevice> device;            // +0x0f8 (CcCameraData from here)
     CcLinkSort sorter;           // +0x0fc
     float far_corner;            // +0x8fc distance to a far-plane corner
     float focal;                 // +0x900 pixels
@@ -87,15 +91,15 @@ public:
     unsigned char in_portal;     // +0x91d
     unsigned char in_mirror;     // +0x91e
     unsigned char with_world;    // +0x91f the world room joins the chain
-    CcRenderList* render_list;   // +0x920
+    Ptr32<CcRenderList> render_list;   // +0x920
     float roll;                  // +0x924
     float z_near, z_far;         // +0x928
     float fov;                   // +0x930 degrees
     float cx, cy;                // +0x934 screen centre
     float wnd[4];                // +0x93c CcClipWnd x0, y0, x1, y1
     int frame;                   // +0x94c batch stamp
-    CcClippingRect* rect;        // +0x950 the window's clip
-    CcDistClip* chain;           // +0x954 the chain's head
+    Ptr32<CcClippingRect> rect;        // +0x950 the window's clip
+    Ptr32<CcDistClip> chain;           // +0x954 the chain's head
     unsigned unknown_958;
     float ambient[3];            // +0x95c
     int polys_drawn;             // +0x968
@@ -123,8 +127,8 @@ public:
     void RenderLensFlare(CcCamera* c);  // 15 quads on the line through the screen centre
     void RenderLensStar(CcCamera* c);   // the directional quad, then the round one
 
-    CcLensEffect* next;  // +0x00
-    CcLight* light;      // +0x04
+    Ptr32<CcLensEffect> next;  // +0x00
+    Ptr32<CcLight> light;      // +0x04
     CcCoord3d pos;       // +0x08 camera space
     float sx, sy;        // +0x14 screen
     float rhw;           // +0x1c near / z
@@ -154,14 +158,16 @@ public:
     CcCameraData();  // nothing set
     CcCameraData& operator=(const CcCameraData& b);  // all 0x21c dwords
 
-    GtDevice* device;            // +0x000
+    Ptr32<GtDevice> device;            // +0x000
     unsigned char rest[0x86c];   // read by offset (step 4.5.7.2)
 };
 
-static_assert(sizeof(CcCamera) == 0x9e4);
-static_assert(__builtin_offsetof(CcCamera, far_corner) == 0x8fc && __builtin_offsetof(CcCamera, render_list) == 0x920 &&
-              __builtin_offsetof(CcCamera, ambient) == 0x95c && __builtin_offsetof(CcCamera, prev) == 0x970 &&
-              __builtin_offsetof(CcCamera, lod) == 0x9e0);
+static_assert(sizeof(CcCamera) == 0x9e4 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcCamera, far_corner) == 0x8fc + pux::cc::kVptrExtra && __builtin_offsetof(CcCamera, render_list) == 0x920 + pux::cc::kVptrExtra &&
+              __builtin_offsetof(CcCamera, ambient) == 0x95c + pux::cc::kVptrExtra && __builtin_offsetof(CcCamera, prev) == 0x970 + pux::cc::kVptrExtra &&
+              __builtin_offsetof(CcCamera, lod) == 0x9e0 + pux::cc::kVptrExtra);
 static_assert(sizeof(CcLensEffect) == 0x2c);
 static_assert(sizeof(CcSplineData) == 0x30);
 static_assert(sizeof(CcCameraData) == 0x870);
+
+CC_LAYOUT_END

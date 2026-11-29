@@ -69,8 +69,8 @@ void copy_object_fields(CcObject* d, const CcObject* s) {
 
 using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
 
-inline CcVertex* mesh_vertex(CcMesh* m, int i) { return static_cast<CcVertex**>(m->vert_end)[i]; }
-inline CcPolygon* mesh_polygon(CcMesh* m, int i) { return static_cast<CcPolygon**>(m->poly_end)[i]; }
+inline CcVertex* mesh_vertex(CcMesh* m, int i) { return ptr_as<CcVertex*>(m->vert_end)[i]; }
+inline CcPolygon* mesh_polygon(CcMesh* m, int i) { return ptr_as<CcPolygon*>(m->poly_end)[i]; }
 
 }  // namespace
 
@@ -210,7 +210,7 @@ void CcObject::DetachFromMesh() {
     if (vertices) {
         if (mesh)
             for (int i = 0; i < mesh->nvertices; ++i)
-                if (char* v = reinterpret_cast<char*>(vertices[i])) {
+                if (char* v = ptr_as<char>(vertices[i])) {
                     ::operator delete(field<void*>(v, 0x18));
                     ::operator delete(v);
                 }
@@ -220,7 +220,7 @@ void CcObject::DetachFromMesh() {
     if (polygons) {
         if (mesh)
             for (int i = 0; i < mesh->npolygons; ++i)
-                if (char* p = reinterpret_cast<char*>(polygons[i])) {
+                if (char* p = ptr_as<char>(polygons[i])) {
                     field<const void*>(p, 0) = cc_objpolygon_vftable;  // ~CcObjPolygon inlined
                     ::operator delete(field<void*>(p, 0x14));
                     for (PolyLink* q = field<PolyLink*>(p, 0x18); q;) {
@@ -379,7 +379,7 @@ int CcObject::SetMesh(CcMesh* m) {
             field<void*>(p, 0x18) = nullptr;
         }
         polygons[i] = reinterpret_cast<CcObjPolygon*>(p);
-        char* const op = reinterpret_cast<char*>(polygons[i]);
+        char* const op = ptr_as<char>(polygons[i]);
         CcPolygon* const mp = field<CcPolygon*>(op, 0x10);
         CcMaterial* const mat = mp->material;
         if (mat && mat->unknown_50) {
@@ -388,8 +388,8 @@ int CcObject::SetMesh(CcMesh* m) {
             } else {
                 const int idx[3] = {mp->a, mp->b, mp->c};
                 for (int k = 0; k < 3; ++k) {
-                    char* const v = reinterpret_cast<char*>(vertices[idx[k]]);
-                    if (!field<void*>(v, 0x18)) field<void*>(reinterpret_cast<char*>(vertices[idx[k]]), 0x18) = ::operator new(0xc);
+                    char* const v = ptr_as<char>(vertices[idx[k]]);
+                    if (!field<void*>(v, 0x18)) field<void*>(ptr_as<char>(vertices[idx[k]]), 0x18) = ::operator new(0xc);
                 }
             }
         }

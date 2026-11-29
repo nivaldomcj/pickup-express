@@ -46,7 +46,7 @@ struct TestEnv {
     static void world_relation(char* o) { g_world_relation(o); }
     static long double current_radius(char* o) { return g_current_radius(o); }
     static CollidedPolyList* new_poly_list() { return (CollidedPolyList*)g_poly_list_ctor(g_new_poly_list(0x48)); }
-    static CollidedRoom* new_room(CcRoom* r, CollidedRoom** head) {
+    static CollidedRoom* new_room(CcRoom* r, Ptr32<CollidedRoom>* head) {
         return (CollidedRoom*)g_room_ctor(g_new_room(0x10), r, (void**)head);
     }
     static CollidedPoly* new_poly(CollidedPolyList* l) { return (CollidedPoly*)g_poly_ctor(g_new_poly(0x8c), l); }

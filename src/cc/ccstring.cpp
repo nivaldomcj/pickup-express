@@ -182,7 +182,7 @@ void free_both(CcName* n) {
     self->name = nullptr;
     self->prefix = nullptr;
 }
-void set(char*& field, const char* s) {
+void set(Ptr32<char>& field, const char* s) {
     if (field) free(field), field = nullptr;
     if (s) field = _strdup(s);
 }

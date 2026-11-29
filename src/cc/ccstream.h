@@ -3,6 +3,10 @@
 // ccstream.cpp.
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 struct FILE;
 
 // A chunk header on the reader's stack (operator new(0xc)).
@@ -15,7 +19,7 @@ public:
 
     int start;               // +0x00  offset of the chunk's id
     int len;                 // +0x04  its length (id and length included)
-    CcReadHeaderData* next;  // +0x08  the next (inner) open chunk
+    Ptr32<CcReadHeaderData> next;  // +0x08  the next (inner) open chunk
 };
 
 // The reader (0x1c): the whole file in one buffer (operator new), read from the
@@ -40,11 +44,11 @@ public:
     float ReadFloat();
     void ReadBlock(char* dst, int n);
 
-    CcReadHeaderData* headers;  // +0x00
-    unsigned char* buf;         // +0x04
+    Ptr32<CcReadHeaderData> headers;  // +0x00
+    Ptr32<unsigned char> buf;         // +0x04
     int loaded;                 // +0x08  bytes read from the file so far
     int pos;                    // +0x0c
-    FILE* file;                 // +0x10  0 if the file is missing or empty
+    Ptr32<FILE> file;                 // +0x10  0 if the file is missing or empty
     int swap;                   // +0x14
     int size;                   // +0x18
 };
@@ -58,7 +62,7 @@ public:
     CcWriteHeaderData& operator=(const CcWriteHeaderData& b);
 
     int start;                // +0x00
-    CcWriteHeaderData* next;  // +0x04
+    Ptr32<CcWriteHeaderData> next;  // +0x04
 };
 
 // The writer (0x18): the file built in a buffer (realloc in 64 KB steps),
@@ -76,14 +80,16 @@ public:
     void WriteFloat(float v);
     void WriteBlock(char* src, int n);
 
-    CcWriteHeaderData* headers;  // +0x00
-    unsigned char* buf;          // +0x04
+    Ptr32<CcWriteHeaderData> headers;  // +0x00
+    Ptr32<unsigned char> buf;          // +0x04
     int pos;                     // +0x08
     int size;                    // +0x0c  bytes to write
     int cap;                     // +0x10
-    FILE* file;                  // +0x14
+    Ptr32<FILE> file;                  // +0x14
 };
 
 static_assert(sizeof(CcChunkReadStream) == 0x1c);
 static_assert(sizeof(CcChunkWriteStream) == 0x18);
 static_assert(sizeof(CcReadHeaderData) == 0xc && sizeof(CcWriteHeaderData) == 8);
+
+CC_LAYOUT_END

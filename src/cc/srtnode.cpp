@@ -566,7 +566,7 @@ CcNull::~CcNull() {
     DetachFromRoom();
     if (blueprint) pux::cc::vdelete(blueprint);
     ::operator delete(user_data);
-    if (auto* e = static_cast<LoadedEntity*>(entity)) {
+    if (auto* e = ptr_as<LoadedEntity>(entity)) {
         unlink(e);
         ::operator delete(e);
     }
@@ -637,7 +637,7 @@ void CcNull::CreateLoadedEntity(CcLoadedScene* s, int ref) {
     e->object = nullptr;
     e->reference = ref;
     e->owner = &entity;
-    if (auto* old = static_cast<LoadedEntity*>(entity)) {
+    if (auto* old = ptr_as<LoadedEntity>(entity)) {
         unlink(old);
         ::operator delete(old);
     }

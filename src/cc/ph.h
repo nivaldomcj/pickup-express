@@ -7,7 +7,11 @@
 // classes were still the original's).
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
+
+CC_LAYOUT_BEGIN
 
 class CcRoom;
 class CcObjPolygon;
@@ -22,31 +26,31 @@ namespace pux::cc {
 // CcBspNodePoly (0x4c): one whole triangle of a node, for ray tests.
 struct BspNodePoly {
     void* vftable;
-    BspNodePoly* next;      // +0x04
+    Ptr32<BspNodePoly> next;      // +0x04
     CcCoord3d area_normal;  // +0x08  e1 x (v2 - v0)
     CcCoord3d normal;       // +0x14  unit normal
     CcCoord3d v0;           // +0x20
     CcCoord3d e1;           // +0x2c  v1 - v0
     CcCoord3d e2;           // +0x38  v2 - v1
-    CcObjPolygon* poly;     // +0x44
+    Ptr32<CcObjPolygon> poly;     // +0x44
     int unknown_48;
 };
 
 // CcBspNode (0x28). Plane: (p - point) . normal; neg is the negative side.
 struct BspNode {
     void* vftable;
-    BspNode* neg;        // +0x04
-    BspNode* pos;        // +0x08
+    Ptr32<BspNode> neg;        // +0x04
+    Ptr32<BspNode> pos;        // +0x08
     CcCoord3d normal;    // +0x0c
     CcCoord3d point;     // +0x18
-    BspNodePoly* polys;  // +0x24
+    Ptr32<BspNodePoly> polys;  // +0x24
 };
 
 // CcBspTree (0xc): rooms hold chains of them.
 struct BspTree {
     void* vftable;
-    BspTree* next;  // +0x04
-    BspNode* root;  // +0x08
+    Ptr32<BspTree> next;  // +0x04
+    Ptr32<BspNode> root;  // +0x08
 };
 
 // The CcRoom fields the collision code reads.
@@ -73,16 +77,16 @@ struct ObjectView {
 // classes below) for ph_impl.h and the tests: same layouts, plain structs.
 struct CollidedRoom {
     void* vftable;
-    CollidedRoom* next;  // +0x04
-    CcRoom* room;        // +0x08
+    Ptr32<CollidedRoom> next;  // +0x04
+    Ptr32<CcRoom> room;        // +0x08
     bool processed;      // +0x0c
 };
 struct CollidedPoly {
     void* vftable;
-    CollidedPoly* next;      // +0x04
-    CollidedPoly* prev;      // +0x08
-    void* list;              // +0x0c  PhCollidedPolyList
-    CcObjPolygon* poly;      // +0x10
+    Ptr32<CollidedPoly> next;      // +0x04
+    Ptr32<CollidedPoly> prev;      // +0x08
+    Ptr32<void> list;              // +0x0c  PhCollidedPolyList
+    Ptr32<CcObjPolygon> poly;      // +0x10
     CcCoord3d v0;            // +0x14
     CcCoord3d e1;            // +0x20  v1 - v0
     CcCoord3d e12;           // +0x2c  v2 - v0
@@ -97,7 +101,7 @@ struct CollidedPoly {
 };
 struct CollidedPolyList {
     void* vftable;
-    CollidedPoly* head;      // +0x04
+    Ptr32<CollidedPoly> head;      // +0x04
     int count;               // +0x08
     int hits;                // +0x0c  GetPlaneCollisionAndFree: polys in reach
     CcCoord3d normal;        // +0x10  hit normal / last free direction
@@ -106,23 +110,23 @@ struct CollidedPolyList {
     float free_min;          // +0x24  smallest (from FLT_MAX)
     CcCoord3d dir_max;       // +0x28  their directions
     CcCoord3d dir_min;       // +0x34
-    CollidedPoly* poly_max;  // +0x40  and polys
-    CollidedPoly* poly_min;  // +0x44
+    Ptr32<CollidedPoly> poly_max;  // +0x40  and polys
+    Ptr32<CollidedPoly> poly_min;  // +0x44
 };
 
 // The PhOBB layout (0x6c) as the sphere tests read it.
 struct ObbView {
     void* vftable;
-    CollidedPolyList* polys;  // +0x04
-    CollidedRoom* rooms;      // +0x08
-    const float* srt;     // +0x0c
+    Ptr32<CollidedPolyList> polys;  // +0x04
+    Ptr32<CollidedRoom> rooms;      // +0x08
+    Ptr32<const float> srt;     // +0x0c
     float pen;            // +0x10
     CcCoord3d dir;        // +0x14
     float rows[9];        // +0x20  axes (rotation x scale rows)
     float scale, inv_scale2;  // +0x44, +0x48
     CcCoord3d ext;        // +0x4c  half extents
     CcCoord3d center;     // +0x58  (a CcPosition with the room at +0x64)
-    CcRoom* room;         // +0x64
+    Ptr32<CcRoom> room;         // +0x64
     bool follow, dynamic; // +0x68, +0x69
 };
 
@@ -157,7 +161,7 @@ public:
     int GetCollisionAndBestFree(PhOBB& b);  // per poly the shortest way out and a contact point
     int GetPlaneCollisionAndFree(PhOBB& b, CcCoord3d& v);  // per poly plane: distance to free the box along v
 
-    PhCollidedPoly* head;      // +0x04
+    Ptr32<PhCollidedPoly> head;      // +0x04
     int count;                 // +0x08
     unsigned char rest[0x3c];  // +0x0c
 };
@@ -180,10 +184,10 @@ protected:
     void Unlink();
 
 public:
-    PhCollidedPoly* next;      // +0x04
-    PhCollidedPoly* prev;      // +0x08
-    PhCollidedPolyList* list;  // +0x0c
-    CcObjPolygon* poly;        // +0x10
+    Ptr32<PhCollidedPoly> next;      // +0x04
+    Ptr32<PhCollidedPoly> prev;      // +0x08
+    Ptr32<PhCollidedPolyList> list;  // +0x0c
+    Ptr32<CcObjPolygon> poly;        // +0x10
     unsigned char data[0x78];  // +0x14..+0x8b (pux::cc::CollidedPoly)
 };
 
@@ -201,8 +205,8 @@ public:
     PhCollidedRoom* GetRoomFromList(CcRoom* room);  // this or a later entry for room, else 0
     PhCollidedRoom* GetUnprocessedRoom();           // this or a later unprocessed entry, else 0
 
-    PhCollidedRoom* next;  // +0x04
-    CcRoom* room;          // +0x08
+    Ptr32<PhCollidedRoom> next;  // +0x04
+    Ptr32<CcRoom> room;          // +0x08
     bool processed;        // +0x0c
 };
 
@@ -231,14 +235,14 @@ protected:
     bool TraceBspNode(CcBspNode* node);
 
 public:
-    pux::cc::CollidedPolyList* polys;  // +0x04
-    pux::cc::CollidedRoom* rooms;      // +0x08  work list during GetBspCollision
-    const float* srt;                  // +0x0c  CcSRT of the object whose dynamic BSP is traced
+    Ptr32<pux::cc::CollidedPolyList> polys;  // +0x04
+    Ptr32<pux::cc::CollidedRoom> rooms;      // +0x08  work list during GetBspCollision
+    Ptr32<const float> srt;                  // +0x0c  CcSRT of the object whose dynamic BSP is traced
     float pen;                         // +0x10  penetration depth / ratio
     CcCoord3d dir;                     // +0x14  separation direction
     CcCoord3d center;                  // +0x20
     float radius;                      // +0x2c
-    CcRoom* room;                      // +0x30
+    Ptr32<CcRoom> room;                      // +0x30
     bool follow;                       // +0x34  follow room portals
     bool dynamic;                      // +0x35  also test the objects' dynamic BSPs
 };
@@ -265,16 +269,16 @@ protected:
     bool TraceBspNode(CcBspNode* node);
 
 public:
-    pux::cc::CollidedPolyList* polys;  // +0x04
-    pux::cc::CollidedRoom* rooms;      // +0x08
-    const float* srt;                  // +0x0c
+    Ptr32<pux::cc::CollidedPolyList> polys;  // +0x04
+    Ptr32<pux::cc::CollidedRoom> rooms;      // +0x08
+    Ptr32<const float> srt;                  // +0x0c
     float pen;                         // +0x10
     CcCoord3d dir;                     // +0x14
     float rows[9];                     // +0x20
     float scale, inv_scale2;           // +0x44, +0x48
     CcCoord3d ext;                     // +0x4c
     CcCoord3d center;                  // +0x58
-    CcRoom* room;                      // +0x64
+    Ptr32<CcRoom> room;                      // +0x64
     bool follow, dynamic;              // +0x68, +0x69
 };
 
@@ -296,16 +300,16 @@ protected:
 public:
     CcCoord3d dir;       // +0x00  end - start (set by the queries)
     int unknown_0c;      // +0x0c
-    const float* rot;    // +0x10  rotation of the object whose dynamic BSP is traced, else 0
+    Ptr32<const float> rot;    // +0x10  rotation of the object whose dynamic BSP is traced, else 0
     CcCoord3d start;     // +0x14
     CcCoord3d end;       // +0x20
-    CcRoom* room;        // +0x2c
+    Ptr32<CcRoom> room;        // +0x2c
     bool follow;         // +0x30  follow room portals
     bool dynamic;        // +0x31  also test the objects' dynamic BSPs
     float t;             // +0x34  hit parameter along start -> end
     int unknown_38;      // +0x38
     CcCoord3d normal;    // +0x3c  hit node's plane normal (world space)
-    CcObjPolygon* poly;  // +0x48  hit polygon
+    Ptr32<CcObjPolygon> poly;  // +0x48  hit polygon
 };
 
 // ---- PhMesh and PhWorld ----------------------------------------------------
@@ -320,29 +324,29 @@ namespace pux::cc {
 struct MeshPoint {  // PhPoint (0x14)
     void* vftable;
     CcCoord3d p;      // +0x04
-    MeshPoint* next;  // +0x10  the mesh's point list
+    Ptr32<MeshPoint> next;  // +0x10  the mesh's point list
 };
 struct MeshEdge {  // PhEdge (0x24)
     void* vftable;
-    MeshPoint* a;    // +0x04
-    MeshPoint* b;    // +0x08
+    Ptr32<MeshPoint> a;    // +0x04
+    Ptr32<MeshPoint> b;    // +0x08
     CcCoord3d dir;   // +0x0c  (b - a) / |b - a|^2
     float len;       // +0x18  |dir|
     bool active;     // +0x1c  GetCollision(p, r): still to test (not set when created)
-    MeshEdge* next;  // +0x20  the mesh's edge list
+    Ptr32<MeshEdge> next;  // +0x20  the mesh's edge list
 };
 struct MeshPoly {  // PhPoly (0x44)
     void* vftable;
     CcCoord3d normal;  // +0x04  unit normal
     CcCoord3d u;       // +0x10  in-plane axes: (w . u, w . v) are the barycentric
     CcCoord3d v;       // +0x1c  coordinates of w = p - p0 along p0->p2, p0->p1
-    MeshEdge* e[3];    // +0x28  p0-p1, p1-p2, p2-p0
-    MeshPoint* p[3];   // +0x34
-    MeshPoly* next;    // +0x40  the mesh's poly list
+    Ptr32<MeshEdge> e[3];    // +0x28  p0-p1, p1-p2, p2-p0
+    Ptr32<MeshPoint> p[3];   // +0x34
+    Ptr32<MeshPoly> next;    // +0x40  the mesh's poly list
 };
 struct MeshView {  // PhMesh (0x68)
     void* vftable;
-    char* node;          // +0x04  CcSrtNode the SRT is refreshed from, or 0
+    Ptr32<char> node;          // +0x04  CcSrtNode the SRT is refreshed from, or 0
     float rot[9];        // +0x08  a CcSRT: rotation x scale rows,
     float scale;         // +0x2c
     float inv_scale2;    // +0x30
@@ -350,18 +354,18 @@ struct MeshView {  // PhMesh (0x68)
     float radius;        // +0x40  largest vertex distance from the mesh origin
     float pen;           // +0x44  GetCollision(p, r): penetration depth
     CcCoord3d dir;       // +0x48  and direction (world space)
-    MeshPoly* polys;     // +0x54
-    MeshEdge* edges;     // +0x58
-    MeshPoint* points;   // +0x5c
-    MeshView* next;      // +0x60  the world's mesh list
+    Ptr32<MeshPoly> polys;     // +0x54
+    Ptr32<MeshEdge> edges;     // +0x58
+    Ptr32<MeshPoint> points;   // +0x5c
+    Ptr32<MeshView> next;      // +0x60  the world's mesh list
     int count;           // +0x64  polys
 };
 struct WorldView {  // PhWorld (0x20)
     void* vftable;
-    MeshView* meshes;  // +0x04
+    Ptr32<MeshView> meshes;  // +0x04
     CcCoord3d normal;  // +0x08  hit normal / push direction
     float t;           // +0x14  hit parameter / penetration depth
-    MeshView* hit;     // +0x18  GetCollision(p, r): the mesh
+    Ptr32<MeshView> hit;     // +0x18  GetCollision(p, r): the mesh
     int unknown_1c;    // +0x1c  0 when created
 };
 }  // namespace pux::cc
@@ -376,7 +380,7 @@ public:
     PhPoint& operator=(const PhPoint& b);
 
     CcCoord3d p;    // +0x04
-    PhPoint* next;  // +0x10
+    Ptr32<PhPoint> next;  // +0x10
 };
 
 class PhEdge {
@@ -386,12 +390,12 @@ public:
     virtual ~PhEdge();           // deletes next
     PhEdge& operator=(const PhEdge& b);
 
-    PhPoint* pa;     // +0x04
-    PhPoint* pb;     // +0x08
+    Ptr32<PhPoint> pa;     // +0x04
+    Ptr32<PhPoint> pb;     // +0x08
     CcCoord3d dir;   // +0x0c
     float len;       // +0x18
     bool active;     // +0x1c
-    PhEdge* next;    // +0x20
+    Ptr32<PhEdge> next;    // +0x20
 };
 
 class PhPoly {
@@ -404,9 +408,9 @@ public:
 
     CcCoord3d normal;  // +0x04
     CcCoord3d u, v;    // +0x10, +0x1c
-    PhEdge* e[3];      // +0x28
-    PhPoint* p[3];     // +0x34
-    PhPoly* next;      // +0x40
+    Ptr32<PhEdge> e[3];      // +0x28
+    Ptr32<PhPoint> p[3];     // +0x34
+    Ptr32<PhPoly> next;      // +0x40
 };
 
 class PhMesh {
@@ -425,7 +429,7 @@ protected:
     void RefreshSrt();  // the SRT from the node, if any
 
 public:
-    CcSrtNode* node;   // +0x04
+    Ptr32<CcSrtNode> node;   // +0x04
     float rot[9];      // +0x08
     float scale;       // +0x2c
     float inv_scale2;  // +0x30
@@ -433,10 +437,10 @@ public:
     float radius;      // +0x40
     float pen;         // +0x44
     CcCoord3d dir;     // +0x48
-    PhPoly* polys;     // +0x54
-    PhEdge* edges;     // +0x58
-    PhPoint* points;   // +0x5c
-    PhMesh* next;      // +0x60
+    Ptr32<PhPoly> polys;     // +0x54
+    Ptr32<PhEdge> edges;     // +0x58
+    Ptr32<PhPoint> points;   // +0x5c
+    Ptr32<PhMesh> next;      // +0x60
     int count;         // +0x64
 };
 
@@ -452,10 +456,10 @@ public:
     int GetCollision(CcCoord3d a, CcCoord3d d);
     PhCollidedPolyList* GetCollisionList(CcSRT& box);  // 0 when nothing is touched
 
-    PhMesh* meshes;    // +0x04
+    Ptr32<PhMesh> meshes;    // +0x04
     CcCoord3d normal;  // +0x08
     float t;           // +0x14
-    PhMesh* hit;       // +0x18
+    Ptr32<PhMesh> hit;       // +0x18
     int unknown_1c;    // +0x1c
 };
 
@@ -464,36 +468,38 @@ public:
 class CcMesh;
 class CcObject;
 
-static_assert(sizeof(pux::cc::MeshPoint) == 0x14 && sizeof(PhPoint) == 0x14);
-static_assert(sizeof(pux::cc::MeshEdge) == 0x24 && sizeof(PhEdge) == 0x24);
-static_assert(__builtin_offsetof(pux::cc::MeshEdge, active) == 0x1c && __builtin_offsetof(PhEdge, next) == 0x20);
-static_assert(sizeof(pux::cc::MeshPoly) == 0x44 && sizeof(PhPoly) == 0x44);
-static_assert(sizeof(pux::cc::MeshView) == 0x68 && sizeof(PhMesh) == 0x68);
-static_assert(__builtin_offsetof(pux::cc::MeshView, pen) == 0x44 && __builtin_offsetof(PhMesh, count) == 0x64);
-static_assert(sizeof(pux::cc::WorldView) == 0x20 && sizeof(PhWorld) == 0x20);
+static_assert(sizeof(pux::cc::MeshPoint) == 0x14 + pux::cc::kVptrExtra && sizeof(PhPoint) == 0x14 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::MeshEdge) == 0x24 + pux::cc::kVptrExtra && sizeof(PhEdge) == 0x24 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::MeshEdge, active) == 0x1c + pux::cc::kVptrExtra && __builtin_offsetof(PhEdge, next) == 0x20 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::MeshPoly) == 0x44 + pux::cc::kVptrExtra && sizeof(PhPoly) == 0x44 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::MeshView) == 0x68 + pux::cc::kVptrExtra && sizeof(PhMesh) == 0x68 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::MeshView, pen) == 0x44 + pux::cc::kVptrExtra && __builtin_offsetof(PhMesh, count) == 0x64 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::WorldView) == 0x20 + pux::cc::kVptrExtra && sizeof(PhWorld) == 0x20 + pux::cc::kVptrExtra);
 
 static_assert(sizeof(PhLine) == 0x4c);
 static_assert(__builtin_offsetof(PhLine, room) == 0x2c);
 static_assert(__builtin_offsetof(PhLine, t) == 0x34);
 static_assert(__builtin_offsetof(PhLine, poly) == 0x48);
-static_assert(sizeof(pux::cc::BspNodePoly) == 0x4c);
-static_assert(sizeof(pux::cc::BspNode) == 0x28);
-static_assert(sizeof(PhSphere) == 0x38);
-static_assert(__builtin_offsetof(PhSphere, center) == 0x20);
-static_assert(__builtin_offsetof(PhSphere, dynamic) == 0x35);
-static_assert(sizeof(pux::cc::CollidedPoly) == 0x8c);
-static_assert(sizeof(pux::cc::ObbView) == 0x6c);
-static_assert(sizeof(PhOBB) == 0x6c);
-static_assert(__builtin_offsetof(PhOBB, rows) == 0x20);
-static_assert(__builtin_offsetof(PhOBB, center) == 0x58);
-static_assert(__builtin_offsetof(PhOBB, dynamic) == 0x69);
-static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58);
-static_assert(sizeof(PhCollidedPolyList) == 0x48);
-static_assert(sizeof(pux::cc::CollidedPolyList) == 0x48);
-static_assert(__builtin_offsetof(pux::cc::CollidedPolyList, poly_min) == 0x44);
-static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free) == 0x84);
-static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free_dir) == 0x68);
-static_assert(sizeof(PhCollidedPoly) == 0x8c);
-static_assert(__builtin_offsetof(PhCollidedPoly, poly) == 0x10);
-static_assert(sizeof(PhCollidedRoom) == 0x10);
-static_assert(__builtin_offsetof(PhCollidedRoom, processed) == 0x0c);
+static_assert(sizeof(pux::cc::BspNodePoly) == 0x4c + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::BspNode) == 0x28 + pux::cc::kVptrExtra);
+static_assert(sizeof(PhSphere) == 0x38 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhSphere, center) == 0x20 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhSphere, dynamic) == 0x35 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::CollidedPoly) == 0x8c + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::ObbView) == 0x6c + pux::cc::kVptrExtra);
+static_assert(sizeof(PhOBB) == 0x6c + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhOBB, rows) == 0x20 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhOBB, center) == 0x58 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhOBB, dynamic) == 0x69 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::ObbView, center) == 0x58 + pux::cc::kVptrExtra);
+static_assert(sizeof(PhCollidedPolyList) == 0x48 + pux::cc::kVptrExtra);
+static_assert(sizeof(pux::cc::CollidedPolyList) == 0x48 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::CollidedPolyList, poly_min) == 0x44 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free) == 0x84 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(pux::cc::CollidedPoly, free_dir) == 0x68 + pux::cc::kVptrExtra);
+static_assert(sizeof(PhCollidedPoly) == 0x8c + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhCollidedPoly, poly) == 0x10 + pux::cc::kVptrExtra);
+static_assert(sizeof(PhCollidedRoom) == 0x10 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(PhCollidedRoom, processed) == 0x0c + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

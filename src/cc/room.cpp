@@ -40,13 +40,13 @@ template <class T> inline T& field(void* p, unsigned off) { return *reinterpret_
 
 // The container's lists (at CcRoom + 4).
 enum { L_BSP = 0, L_OBJECTS = 1, L_BACKDROPS = 2, L_PORTALS = 3, L_SPRITES = 4, L_CUSTOM = 5, L_NULLS = 6 };
-inline CcObject* objects_of(CcRoom* r) { return static_cast<CcObject*>(r->list[L_OBJECTS]); }
-inline CcObject* portals_of(CcRoom* r) { return static_cast<CcObject*>(r->list[L_PORTALS]); }
-inline CcNull* nulls_of(CcRoom* r) { return static_cast<CcNull*>(r->list[L_NULLS]); }
+inline CcObject* objects_of(CcRoom* r) { return ptr_as<CcObject>(r->list[L_OBJECTS]); }
+inline CcObject* portals_of(CcRoom* r) { return ptr_as<CcObject>(r->list[L_PORTALS]); }
+inline CcNull* nulls_of(CcRoom* r) { return ptr_as<CcNull>(r->list[L_NULLS]); }
 inline CcLight* light_next(CcLight* l) { return field<CcLight*>(l, 0x108); }
 inline CcName& light_name(CcLight* l) { return field<CcName>(l, 0xf8); }
 
-inline void delete_tree(CcBspTree*& t) {
+inline void delete_tree(Ptr32<CcBspTree>& t) {
     if (t) pux::cc::vdelete(t);
     t = nullptr;
 }
@@ -227,15 +227,15 @@ CcBspTree* CcRoom::GetPortalBsp() {  // 0x1000c0e0
 }
 CcObject* CcRoom::GetNextObject(CcObject* o) {  // 0x100116e0
     CC_PROBE(CcRoomGetNextObject);
-    return o ? o->room_next : objects_of(this);
+    return o ? raw(o->room_next) : objects_of(this);
 }
 CcLight* CcRoom::GetNextLight(CcLight* l) {  // 0x10011700
     CC_PROBE(CcRoomGetNextLight);
-    return l ? light_next(l) : lights;
+    return l ? light_next(l) : raw(lights);
 }
 CcNull* CcRoom::GetNextNull(CcNull* n) {  // 0x10011720
     CC_PROBE(CcRoomGetNextNull);
-    return n ? n->room_next : nulls_of(this);
+    return n ? raw(n->room_next) : nulls_of(this);
 }
 CcRoom* CcRoom::GetNextRoom() {  // 0x10011740
     CC_PROBE(CcRoomGetNextRoom);
@@ -267,7 +267,7 @@ void CcRoom::ClearPosFromPortals(CcCoord3d& p, float radius) {
         float l[3], r;
         if (!SM::portal_near(l, r, p, radius, s)) continue;
         for (CcPolygon* t = m->polygons; t; t = t->next) {
-            CcVertex** va = static_cast<CcVertex**>(m->vert_end);
+            CcVertex** va = ptr_as<CcVertex*>(m->vert_end);
             float v0[3], v1[3], v2[3];
             movn(v0, va[t->a], 3);
             movn(v1, va[t->b], 3);
@@ -437,7 +437,7 @@ CcMaterial* CcWorld::GetNextMaterial(CcMaterial* m) {  // 0x10011ac0
 }
 CcBlueprint* CcWorld::GetNextBlueprint(CcBlueprint* b) {  // 0x10011ae0
     CC_PROBE(CcWorldGetNextBlueprint);
-    return b ? field<CcBlueprint*>(b, 8) : blueprints;
+    return b ? field<CcBlueprint*>(b, 8) : raw(blueprints);
 }
 // 0x10011b00: the world when the names match (CcName::Cmp), else the first
 // room whose name matches n's.
@@ -475,7 +475,7 @@ CcNull* CcWorld::GetNextGlobalNull(CcNull* n) {
     if (!rm) return r;
 walk:
     do {
-        r = n ? n->room_next : nulls_of(rm);
+        r = n ? raw(n->room_next) : nulls_of(rm);
         if (r) return r;
         rm = rm->next_room;
     } while (rm);
@@ -497,7 +497,7 @@ CcObject* CcWorld::GetNextGlobalObject(CcObject* o) {  // 0x10011bd0 (as GetNext
     if (!rm) return r;
 walk:
     do {
-        r = o ? o->room_next : objects_of(rm);
+        r = o ? raw(o->room_next) : objects_of(rm);
         if (r) return r;
         rm = rm->next_room;
     } while (rm);

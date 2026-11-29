@@ -2,6 +2,10 @@
 // (docs/cc-replacement.md, "Step 4.1"). Definitions in ccstring.cpp.
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 // CcString (0x10): a heap string (global operator new / delete, msvcrt) with
 // its length and a cached hash.
 class CcString {
@@ -38,7 +42,7 @@ public:
     bool hashed;  // +0x00
     int hash;     // +0x04
     int length;   // +0x08
-    char* str;    // +0x0c
+    Ptr32<char> str;    // +0x0c
 };
 
 // CcName (8): a name and a prefix, both _strdup copies (msvcrt malloc heap),
@@ -60,9 +64,11 @@ public:
     char* GetPrefix();
     bool IsVoid();
 
-    char* name;    // +0x00
-    char* prefix;  // +0x04
+    Ptr32<char> name;    // +0x00
+    Ptr32<char> prefix;  // +0x04
 };
 
 static_assert(sizeof(CcString) == 0x10);
 static_assert(sizeof(CcName) == 8);
+
+CC_LAYOUT_END

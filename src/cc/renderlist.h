@@ -7,7 +7,11 @@
 // CcRoom that fill the list.
 #pragma once
 
+#include "ptr32.h"
+
 #include "clip.h"
+
+CC_LAYOUT_BEGIN
 
 class CcLight;
 class CcMaterial;
@@ -28,16 +32,16 @@ public:
     ~CcRenderList();
     CcRenderList& operator=(const CcRenderList& b);  // all 10 dwords
 
-    CcObject* objects;           // +0x00 through CcObject + 0x11c
-    CcObject* backdrops;         // +0x04
-    CcObject* portals;           // +0x08
-    CcRoom* rooms;               // +0x0c through CcRoom + 0x38
-    void* textures;              // +0x10 the textures with opaque materials this frame (texture + 0x7c)
-    CcMaterial* materials;       // +0x14 opaque materials without a texture (material + 0x24)
-    CcSortObject* sorted;        // +0x18 transparent polygons, custom objects
-    CcScreenClip* clip;          // +0x1c
-    CcTexLayerPoly* layer_polys; // +0x20
-    CcTempSprite* temp_sprites;  // +0x24
+    Ptr32<CcObject> objects;           // +0x00 through CcObject + 0x11c
+    Ptr32<CcObject> backdrops;         // +0x04
+    Ptr32<CcObject> portals;           // +0x08
+    Ptr32<CcRoom> rooms;               // +0x0c through CcRoom + 0x38
+    Ptr32<void> textures;              // +0x10 the textures with opaque materials this frame (texture + 0x7c)
+    Ptr32<CcMaterial> materials;       // +0x14 opaque materials without a texture (material + 0x24)
+    Ptr32<CcSortObject> sorted;        // +0x18 transparent polygons, custom objects
+    Ptr32<CcScreenClip> clip;          // +0x1c
+    Ptr32<CcTexLayerPoly> layer_polys; // +0x20
+    Ptr32<CcTempSprite> temp_sprites;  // +0x24
 };
 
 // Two arrays of 256 buckets (0x800): Sort deals a list by the key's bytes 8,
@@ -49,8 +53,8 @@ public:
     void Sort(CcSortObject* list);
     void PostSort(void* camera_data);
 
-    CcSortObject* a[256];  // +0x000
-    CcSortObject* b[256];  // +0x400
+    Ptr32<CcSortObject> a[256];  // +0x000
+    Ptr32<CcSortObject> b[256];  // +0x400
 };
 
 // A light reaching an object this frame (8), from its pool.
@@ -59,8 +63,8 @@ public:
     CcAffectingLight();  // both 0
     CcAffectingLight& operator=(const CcAffectingLight& b);
 
-    CcAffectingLight* next;  // +0x00
-    CcLight* light;          // +0x04
+    Ptr32<CcAffectingLight> next;  // +0x00
+    Ptr32<CcLight> light;          // +0x04
 
 protected:
     friend class CcObject;
@@ -79,8 +83,8 @@ public:
     CcAffectingProjector();
     CcAffectingProjector& operator=(const CcAffectingProjector& b);
 
-    CcAffectingProjector* next;  // +0x00
-    CcProjector* projector;      // +0x04
+    Ptr32<CcAffectingProjector> next;  // +0x00
+    Ptr32<CcProjector> projector;      // +0x04
 
 protected:
     friend class CcObject;
@@ -97,3 +101,5 @@ static_assert(sizeof(CcRenderList) == 0x28);
 static_assert(sizeof(CcLinkSort) == 0x800);
 static_assert(sizeof(CcAffectingLight) == 8);
 static_assert(sizeof(CcAffectingProjector) == 8);
+
+CC_LAYOUT_END

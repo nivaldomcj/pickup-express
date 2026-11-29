@@ -76,7 +76,7 @@ unsigned short read_short(CcChunkReadStream* s) {
 // The link that points at the innermost header (the head or a next field),
 // and the header before it.
 CcReadHeaderData** last_link(CcChunkReadStream* s) {
-    CcReadHeaderData** l = &s->headers;
+    Ptr32<CcReadHeaderData>* l = &s->headers;
     while ((*l)->next) l = &(*l)->next;
     return l;
 }
@@ -108,7 +108,7 @@ CcChunkReadStream& CcChunkReadStream::operator=(const CcChunkReadStream& b) {
 unsigned short CcChunkReadStream::OpenChunk() {
     CC_PROBE(ReadStreamOpenChunk);
     if (!file) return 0;
-    CcReadHeaderData** l = &headers;
+    Ptr32<CcReadHeaderData>* l = &headers;
     while (*l) l = &(*l)->next;
     auto* h = static_cast<CcReadHeaderData*>(::operator new(0xc));
     *l = h;
@@ -225,7 +225,7 @@ CcChunkWriteStream& CcChunkWriteStream::operator=(const CcChunkWriteStream& b) {
 void CcChunkWriteStream::OpenHeader(unsigned short id) {
     CC_PROBE(WriteStreamOpenHeader);
     if (!file) return;
-    CcWriteHeaderData** l = &headers;
+    Ptr32<CcWriteHeaderData>* l = &headers;
     while (*l) l = &(*l)->next;
     auto* h = static_cast<CcWriteHeaderData*>(::operator new(8));
     *l = h;
@@ -245,7 +245,7 @@ void CcChunkWriteStream::OpenHeader(unsigned short id) {
 void CcChunkWriteStream::CloseHeader() {
     CC_PROBE(WriteStreamCloseHeader);
     if (!file || !headers) return;
-    CcWriteHeaderData** l = &headers;
+    Ptr32<CcWriteHeaderData>* l = &headers;
     while ((*l)->next) l = &(*l)->next;
     const int end = pos, start = (*l)->start;
     pos = start + 2;

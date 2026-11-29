@@ -53,7 +53,7 @@ inline unsigned bits(const float& f) { return __builtin_bit_cast(unsigned, f); }
 char kLightMap[] = "LightMap";
 const float kPi = __builtin_bit_cast(float, 0x40490fdbu);
 
-inline CcLight*& first_light(CcRoom* r) { return r->lights; }
+inline Ptr32<CcLight>& first_light(CcRoom* r) { return r->lights; }
 
 // CcLoadedEntity (0x18), in its scene's list (srtnode.cpp).
 struct LoadedEntity {
@@ -110,7 +110,7 @@ CcLight::~CcLight() {
     CC_PROBE(LightDtor);
     DetachFromRoom();
     if (blueprint) pux::cc::vdelete(blueprint);
-    if (auto* e = static_cast<LoadedEntity*>(entity)) {
+    if (auto* e = ptr_as<LoadedEntity>(entity)) {
         unlink(e);
         ::operator delete(e);
     }
@@ -234,7 +234,7 @@ void CcLight::CreateLoadedEntity(CcLoadedScene* s, int ref) {
     e->object = nullptr;
     e->reference = ref;
     e->owner = &entity;
-    if (auto* old = static_cast<LoadedEntity*>(entity)) {
+    if (auto* old = ptr_as<LoadedEntity>(entity)) {
         unlink(old);
         ::operator delete(old);
     }
@@ -431,7 +431,7 @@ int shadow_test(PhLine& l, CcLight* L, const float* p) {
 void shadow_line(PhLine& l, CcLight* L) {
     l.dynamic = false;
     l.follow = false;
-    l.room = L->room->world;
+    l.room = raw(L->room->world);
 }
 // 1 - x, rounded or not.
 inline X one_minus(X x) { return X(1.0f) - x; }
@@ -449,7 +449,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
     const float* const w = o->world.m;
     for (int i = 0; i < mesh->nvertices; ++i) {
         const float* v = field<float**>(mesh, 0x128)[i];
-        float* ov = reinterpret_cast<float*>(o->vertices[i]);
+        float* ov = ptr_as<float>(o->vertices[i]);
         ov[0] = F(((X(v[2]) * w[6] + X(w[0]) * v[0]) + X(v[1]) * w[3]) + o->world.t.x);
         ov[1] = F(((X(v[2]) * w[7] + X(v[1]) * w[4]) + X(v[0]) * w[1]) + o->world.t.y);
         ov[2] = F(((X(v[2]) * w[8] + X(v[1]) * w[5]) + X(v[0]) * w[2]) + o->world.t.z);

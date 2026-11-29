@@ -4,9 +4,13 @@
 // docs/engine-cc.md, "GtDevice base"). Definitions in gtdevice.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "clip.h"  // CcPolyProcess, CcPolyVertex, GtVertex
 #include "srtnode.h"  // CcColorInt
 #include "gt.h"
+
+CC_LAYOUT_BEGIN
 
 struct HINSTANCE__;
 struct HWND__;
@@ -17,7 +21,7 @@ class GtTexture;
 struct GtBatchMaterial {
     unsigned char gouraud;  // +0x00
     GT_ALPHA alpha;         // +0x04
-    GtTexture* texture;     // +0x08
+    Ptr32<GtTexture> texture;     // +0x08
     unsigned unknown_c;     // +0x0c 0
 };
 
@@ -104,10 +108,10 @@ public:
     float z_near, z_far;       // +0x1c 0.01, 200
     float clip_x0, clip_x1;    // +0x24
     float clip_y0, clip_y1;    // +0x2c
-    HINSTANCE__* lib;          // +0x34 the plugin (Release frees it)
-    HWND__* wnd;               // +0x38
-    GtTexture* textures;       // +0x3c
-    void* objects;             // +0x40 deleted by the destructor (vftable slot 4, deleting)
+    Ptr32<HINSTANCE__> lib;          // +0x34 the plugin (Release frees it)
+    Ptr32<HWND__> wnd;               // +0x38
+    Ptr32<GtTexture> textures;       // +0x3c
+    Ptr32<void> objects;             // +0x40 deleted by the destructor (vftable slot 4, deleting)
     float blit_z, blit_rhw;    // +0x44 0, 1
     bool fog;                  // +0x4c
     unsigned char pad_4d[3];
@@ -115,9 +119,11 @@ public:
     float fog_density;         // +0x54
 };
 
-static_assert(sizeof(GtDevice) == 0x58 && sizeof(GtBatchMaterial) == 0x10);
+static_assert(sizeof(GtDevice) == 0x58 + pux::cc::kVptrExtra && sizeof(GtBatchMaterial) == 0x10);
 
 // The plugins: gt*.dll next to the game (not *_profile.dll, *_debug.dll) with
 // dllName, dllVer (0x10b) and dllCreate(HINSTANCE, HWND).
 bool GtEnumDevices(bool (*cb)(char* file, char* name, void* user), void* user);
 GtDevice* GtOpenDevice(char* file, HWND__* wnd);
+
+CC_LAYOUT_END

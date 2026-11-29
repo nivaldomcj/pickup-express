@@ -30,7 +30,7 @@ struct Glyph {  // GtFontChar's fields
     int x, y, w, h;
     GtTextureReference* ref;
 };
-inline Glyph* glyph(GtFont* f, unsigned c) { return reinterpret_cast<Glyph*>(f->chars[c]); }
+inline Glyph* glyph(GtFont* f, unsigned c) { return ptr_as<Glyph>(f->chars[c]); }
 inline void* slot(GtDevice* d, unsigned off) { return (*reinterpret_cast<void***>(d))[off / 4]; }
 // A 32-bit move, as the original's (an x87 load and store would quieten a signalling NaN).
 inline void put_u(void* d, const void* s) {
@@ -206,7 +206,7 @@ GtFont::GtFont(GtDevice* d, char* path) {  // 0x1003f7b0
     group = m ? new (m) GtTextureGroup(device) : nullptr;
     if (path) group->AddSearchPath(path);
     hspace = 0;
-    for (GtFontChar*& c : chars) c = nullptr;
+    for (Ptr32<GtFontChar>& c : chars) c = nullptr;
 }
 GtFont::~GtFont() {  // 0x1003f820: the glyphs (not their references), then the group
     for (GtFontChar* c : chars) ::operator delete(c);
@@ -216,7 +216,7 @@ GtFont::~GtFont() {  // 0x1003f820: the glyphs (not their references), then the 
     }
 }
 int GtFont::Load(char* file) {  // 0x1003f860
-    for (GtFontChar*& c : chars) {
+    for (Ptr32<GtFontChar>& c : chars) {
         ::operator delete(c);
         c = nullptr;
     }
@@ -224,7 +224,7 @@ int GtFont::Load(char* file) {  // 0x1003f860
     return Read(file);
 }
 void GtFont::Unload() {  // 0x1003f8b0
-    for (GtFontChar*& c : chars) {
+    for (Ptr32<GtFontChar>& c : chars) {
         ::operator delete(c);
         c = nullptr;
     }

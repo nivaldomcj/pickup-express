@@ -9,6 +9,10 @@
 // for rooms, +0x10 for materials, +4 for blueprints) and at its name.
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 class CcName;
 class CcWorld;
 class CcRoom;
@@ -27,7 +31,7 @@ public:
     ~CcLoadableEntity();  // deletes the record, unlinked
     CcLoadableEntity& operator=(const CcLoadableEntity& b);
 
-    CcLoadedEntity* entity;
+    Ptr32<CcLoadedEntity> entity;
 };
 
 // A record of a scene's list (0x18).
@@ -41,12 +45,12 @@ protected:
     void Link(CcLoadedEntity** head);
 
 public:
-    CcLoadedEntity* prev;       // +0x00
-    CcLoadedEntity** head;      // +0x04  the scene's list, or 0
-    CcLoadableEntity* owner;    // +0x08  the entity's base, or 0
-    CcName* name;               // +0x0c  the entity's name
+    Ptr32<CcLoadedEntity> prev;       // +0x00
+    Ptr32<Ptr32<CcLoadedEntity>> head;      // +0x04  the scene's list, or 0
+    Ptr32<CcLoadableEntity> owner;    // +0x08  the entity's base, or 0
+    Ptr32<CcName> name;               // +0x0c  the entity's name
     int reference;              // +0x10  the .ccf reference number
-    CcLoadedEntity* next;       // +0x14
+    Ptr32<CcLoadedEntity> next;       // +0x14
 
     friend class CcLoadableEntity;
     friend class CcLoadedScene;
@@ -147,17 +151,17 @@ protected:
     CcLoadedEntity* GetEntityByReference(CcLoadedEntity* e, int ref);
 
 public:
-    CcLoadedScene* next;          // +0x00
-    CcLoadedScene* prev;          // +0x04
-    CcWorld* world;               // +0x08
-    CcLoadedEntity* meshes;       // +0x0c
-    CcLoadedEntity* objects;      // +0x10
-    CcLoadedEntity* materials;    // +0x14
-    CcLoadedEntity* rooms;        // +0x18
-    CcLoadedEntity* nulls;        // +0x1c
-    CcLoadedEntity* lights;       // +0x20
-    CcLoadedEntity* blueprints;   // +0x24
-    char* name;                   // +0x28  _strdup
+    Ptr32<CcLoadedScene> next;          // +0x00
+    Ptr32<CcLoadedScene> prev;          // +0x04
+    Ptr32<CcWorld> world;               // +0x08
+    Ptr32<CcLoadedEntity> meshes;       // +0x0c
+    Ptr32<CcLoadedEntity> objects;      // +0x10
+    Ptr32<CcLoadedEntity> materials;    // +0x14
+    Ptr32<CcLoadedEntity> rooms;        // +0x18
+    Ptr32<CcLoadedEntity> nulls;        // +0x1c
+    Ptr32<CcLoadedEntity> lights;       // +0x20
+    Ptr32<CcLoadedEntity> blueprints;   // +0x24
+    Ptr32<char> name;                   // +0x28  _strdup
 };
 
 // A template node outside the rooms (0x20), in its world's list (world + 0x5c).
@@ -187,12 +191,12 @@ protected:
 
 public:
     CcLoadableEntity loadable;  // +0x04
-    CcBlueprint* next;          // +0x08
-    CcBlueprint* prev;          // +0x0c
-    CcWorld* world;             // +0x10
-    CcMesh* mesh;               // +0x14
-    CcNull* null;               // +0x18
-    CcLight* light;             // +0x1c
+    Ptr32<CcBlueprint> next;          // +0x08
+    Ptr32<CcBlueprint> prev;          // +0x0c
+    Ptr32<CcWorld> world;             // +0x10
+    Ptr32<CcMesh> mesh;               // +0x14
+    Ptr32<CcNull> null;               // +0x18
+    Ptr32<CcLight> light;             // +0x1c
 };
 
 // Seven object lists of a room (at CcRoom + 4); the destructor deletes the
@@ -203,11 +207,13 @@ public:
     ~CcObjectContainer();
     CcObjectContainer& operator=(const CcObjectContainer& b);
 
-    void* list[7];
+    Ptr32<void> list[7];
 };
 
 static_assert(sizeof(CcLoadableEntity) == 4);
 static_assert(sizeof(CcLoadedEntity) == 0x18);
 static_assert(sizeof(CcLoadedScene) == 0x2c);
-static_assert(sizeof(CcBlueprint) == 0x20);
+static_assert(sizeof(CcBlueprint) == 0x20 + pux::cc::kVptrExtra);
 static_assert(sizeof(CcObjectContainer) == 0x1c);
+
+CC_LAYOUT_END

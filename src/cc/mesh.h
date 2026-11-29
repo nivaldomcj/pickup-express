@@ -8,8 +8,12 @@
 // computes the vertex normals.
 #pragma once
 
+#include "ptr32.h"
+
 #include "loaded.h"
 #include "srtnode.h"
+
+CC_LAYOUT_BEGIN
 
 class CcObject;
 class PhMesh;
@@ -32,9 +36,9 @@ public:
     int AddToMesh(CcMesh& m);
 
     float x, y, z;       // +0x00
-    CcVertex* next;      // +0x0c
-    float* normal;       // +0x10  CcCoord3d, operator new
-    float* extra;        // +0x14  3 floats, operator new
+    Ptr32<CcVertex> next;      // +0x0c
+    Ptr32<float> normal;       // +0x10  CcCoord3d, operator new
+    Ptr32<float> extra;        // +0x14  3 floats, operator new
 };
 
 // A mesh triangle (0x20).
@@ -52,11 +56,11 @@ protected:
     void ResetMembers();
 
 public:
-    CcPolygon* next;          // +0x00
-    CcMappingCoords* uv;      // +0x04
+    Ptr32<CcPolygon> next;          // +0x00
+    Ptr32<CcMappingCoords> uv;      // +0x04
     int a, b, c;              // +0x08  vertex indices
-    class CcMaterial* material;  // +0x14
-    void* paint;              // +0x18  CcPolyPaint*
+    Ptr32<class CcMaterial> material;  // +0x14
+    Ptr32<void> paint;              // +0x18  CcPolyPaint*
     int index;                // +0x1c
 };
 
@@ -83,9 +87,9 @@ public:
     int unknown_08;             // +0x08
     float unknown_0c;           // +0x0c
     CcLoadableEntity loadable;  // +0x10
-    CcMaterial* next;           // +0x14
-    CcMaterial* prev;           // +0x18
-    CcWorld* world;             // +0x1c
+    Ptr32<CcMaterial> next;           // +0x14
+    Ptr32<CcMaterial> prev;           // +0x18
+    Ptr32<CcWorld> world;             // +0x1c
     int unknown_20[3];          // +0x20
     unsigned char name_raw[8];  // +0x2c  CcName
     float colors[7];            // +0x34
@@ -138,7 +142,7 @@ protected:
     float CalcSphere();
 
 public:
-    CcObject* objects;        // +0x104  instances using the mesh
+    Ptr32<CcObject> objects;        // +0x104  instances using the mesh
     bool build;               // +0x108
     bool backdrop;            // +0x109
     bool portal;              // +0x10a
@@ -147,11 +151,11 @@ public:
     int next_index;           // +0x110
     float radius;             // +0x114
     int npolygons;            // +0x118
-    CcPolygon* polygons;      // +0x11c
-    CcVertex* vertices;       // +0x120
-    void* poly_end;           // +0x124  tail (building) or CcPolygon* array
-    void* vert_end;           // +0x128  tail (building) or CcVertex* array
-    CcBlueprint* blueprint;   // +0x12c
+    Ptr32<CcPolygon> polygons;      // +0x11c
+    Ptr32<CcVertex> vertices;       // +0x120
+    Ptr32<void> poly_end;           // +0x124  tail (building) or CcPolygon* array
+    Ptr32<void> vert_end;           // +0x128  tail (building) or CcVertex* array
+    Ptr32<CcBlueprint> blueprint;   // +0x12c
     int vampire;              // +0x130
     unsigned char lod_enabled;  // +0x134
     unsigned char pad_135[3];
@@ -165,7 +169,9 @@ static_assert(sizeof(CcMappingCoords) == 0x18);
 static_assert(sizeof(CcVertex) == 0x18);
 static_assert(sizeof(CcPolygon) == 0x20);
 static_assert(sizeof(CcMaterial) == 0x60);
-static_assert(sizeof(CcMesh) == 0x144);
-static_assert(__builtin_offsetof(CcMesh, entity) == 0x100 && __builtin_offsetof(CcMesh, objects) == 0x104 &&
-              __builtin_offsetof(CcMesh, visible) == 0x140);
+static_assert(sizeof(CcMesh) == 0x144 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcMesh, entity) == 0x100 + pux::cc::kVptrExtra && __builtin_offsetof(CcMesh, objects) == 0x104 + pux::cc::kVptrExtra &&
+              __builtin_offsetof(CcMesh, visible) == 0x140 + pux::cc::kVptrExtra);
 static_assert(__builtin_offsetof(CcMaterial, loadable) == 0x10 && __builtin_offsetof(CcMaterial, colors) == 0x34);
+
+CC_LAYOUT_END

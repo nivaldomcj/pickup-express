@@ -16,7 +16,11 @@
 //   +0xd4  force        +0xe0  torque  +0xec  (copied, not used here)
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
+
+CC_LAYOUT_BEGIN
 
 class CcODE {
 public:
@@ -88,7 +92,7 @@ public:
     void AddPlane(CcCoord3d& n);
     CcCoord3d AttemptMove(CcCoord3d v);
 
-    CcConstraintPlane* head;
+    Ptr32<CcConstraintPlane> head;
 };
 
 class CcConstraintPlane {
@@ -99,19 +103,21 @@ public:
     bool Overrides(CcConstraintPlane* other, CcCoord3d& v);
 
     CcCoord3d n;                      // +0x00
-    CcConstraint* owner;              // +0x0c
-    CcConstraintPlane* next;          // +0x10
-    CcConstraintPlane* prev;          // +0x14
-    CcConstraintPlane* active_next;   // +0x18 (AttemptMove)
+    Ptr32<CcConstraint> owner;              // +0x0c
+    Ptr32<CcConstraintPlane> next;          // +0x10
+    Ptr32<CcConstraintPlane> prev;          // +0x14
+    Ptr32<CcConstraintPlane> active_next;   // +0x18 (AttemptMove)
 };
 
 static_assert(sizeof(CcConstraint) == 4);
 static_assert(sizeof(CcConstraintPlane) == 0x1c);
-static_assert(sizeof(CcODE) == 12);
-static_assert(sizeof(CcRigidBody) == 0xf0);
-static_assert(__builtin_offsetof(CcRigidBody, mass) == 0x10);
-static_assert(__builtin_offsetof(CcRigidBody, angular_damping) == 0x3c);
-static_assert(__builtin_offsetof(CcRigidBody, pos) == 0x40);
-static_assert(__builtin_offsetof(CcRigidBody, R) == 0x74);
-static_assert(__builtin_offsetof(CcRigidBody, torque) == 0xe0);
-static_assert(__builtin_offsetof(CcRigidBody, unknown_ec) == 0xec);
+static_assert(sizeof(CcODE) == 12 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcRigidBody) == 0xf0 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, mass) == 0x10 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, angular_damping) == 0x3c + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, pos) == 0x40 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, R) == 0x74 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, torque) == 0xe0 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRigidBody, unknown_ec) == 0xec + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

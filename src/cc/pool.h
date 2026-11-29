@@ -4,6 +4,10 @@
 // the render path (objpoly.cpp; docs/cc-replacement.md, "Step 4.5").
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 namespace pux::cc::pool {
 
 struct Counter {
@@ -13,21 +17,22 @@ struct Counter {
 };
 
 // operator new: the next slot.
-inline void* take(unsigned char*& next, unsigned size, Counter& c) {
+inline void* take(Ptr32<unsigned char>& next, unsigned size, Counter& c) {
     ++c.live;
     if (++c.top > c.max) c.max = c.top;
     unsigned char* p = next;
-    next += size;
+    next = p + size;
     return p;
 }
 // operator delete: the last one out resets the pool; the top slot is popped.
-inline void give(void* p, unsigned char*& next, unsigned char* base, unsigned size, Counter& c) {
+inline void give(void* p, Ptr32<unsigned char>& next, unsigned char* base, unsigned size, Counter& c) {
     if (--c.live == 0) {
         next = base;
         c.top = 0;
         return;
     }
-    if (p == next - size) next -= size, --c.top;
+    unsigned char* n = next;
+    if (p == n - size) next = n - size, --c.top;
 }
 
 // The render path's pools, in the original's .bss order, so that an overflow
@@ -53,16 +58,18 @@ extern RenderPools g_render;
 
 // The next slots (the original's .data 0x10058088..0x10058090, same order).
 struct RenderNext {
-    unsigned char* projector_poly;
-    unsigned char* texlayer_poly;
-    unsigned char* lens_effect;  // step 4.5.7
+    Ptr32<unsigned char> projector_poly;
+    Ptr32<unsigned char> texlayer_poly;
+    Ptr32<unsigned char> lens_effect;  // step 4.5.7
 };
 extern RenderNext g_render_next;
 // The affecting lights' and projectors' next slots (.data 0x1005810c, 0x10058110).
 struct AffectingNext {
-    unsigned char* light;
-    unsigned char* projector;
+    Ptr32<unsigned char> light;
+    Ptr32<unsigned char> projector;
 };
 extern AffectingNext g_affecting_next;
 
 }  // namespace pux::cc::pool
+
+CC_LAYOUT_END

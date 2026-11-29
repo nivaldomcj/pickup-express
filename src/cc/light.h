@@ -6,9 +6,13 @@
 // projectors and lens flares"). Definitions in light.cpp and projector.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
 #include "polypaint.h"  // CcColorFlt
 #include "srtnode.h"
+
+CC_LAYOUT_BEGIN
 
 class CcBlueprint;
 class CcCamera;
@@ -67,17 +71,17 @@ protected:
     void PaintObject(CcObject* o, bool shadows);
 
 public:
-    void* entity;            // +0x100 CcLoadableEntity: its CcLoadedEntity, or 0
-    CcBlueprint* blueprint;  // +0x104
-    CcLight* room_next;      // +0x108 the room's list
-    CcLight* room_prev;      // +0x10c
+    Ptr32<void> entity;            // +0x100 CcLoadableEntity: its CcLoadedEntity, or 0
+    Ptr32<CcBlueprint> blueprint;  // +0x104
+    Ptr32<CcLight> room_next;      // +0x108 the room's list
+    Ptr32<CcLight> room_prev;      // +0x10c
     float inv_range;         // +0x110 1 / (outer - inner)
     float inv_cone;          // +0x114 1 / (outer cone - inner cone)
     CcCoord3d cam_dir;       // +0x118 the spot direction in camera space
     int unknown_124;         // +0x124
     int unknown_128;         // +0x128
-    GtTexture* light_map;    // +0x12c
-    CcMaterial* material;    // +0x130 "LightMap"
+    Ptr32<GtTexture> light_map;    // +0x12c
+    Ptr32<CcMaterial> material;    // +0x130 "LightMap"
     CcColorFlt color;        // +0x134
     float intensity;         // +0x140
     float inner, outer;      // +0x144 radii (outer FLT_MAX: no range)
@@ -85,7 +89,7 @@ public:
     unsigned char enabled;   // +0x14d
     unsigned char unknown_14e;
     unsigned char shadows;   // +0x14f casts shadows when painting
-    class CcLensFlare* flare;  // +0x150
+    Ptr32<class CcLensFlare> flare;  // +0x150
     float star_size, star_intensity, star_dir_size, flare_intensity;  // +0x154
     CcCoord3d dir;           // +0x164 spot direction
     float cone_inner, cone_outer;  // +0x170 (pi: no cone)
@@ -128,22 +132,22 @@ protected:
 public:
     CcAxisRot& axis() { return *reinterpret_cast<CcAxisRot*>(axis_raw); }
 
-    CcProjector* next;       // +0x00 the room's list
-    CcProjector* prev;       // +0x04
-    CcRoom* room;            // +0x08
+    Ptr32<CcProjector> next;       // +0x00 the room's list
+    Ptr32<CcProjector> prev;       // +0x04
+    Ptr32<CcRoom> room;            // +0x08
     float inv_sy;            // +0x0c GetCameraRelation, PaintProjection
     float inv_sx;            // +0x10
     float inv_depth;         // +0x14
     float radius;            // +0x18 |(sx, sy)|
     CcCoord3d cam_origin;    // +0x1c camera space
     CcCoord3d cam_axis[3];   // +0x28 u, v, projection direction
-    CcProjectorPoly* polys;  // +0x4c this frame's
+    Ptr32<CcProjectorPoly> polys;  // +0x4c this frame's
     unsigned char related;   // +0x50 GetCameraRelation done this frame
     unsigned char pad_51[3];
     int blend;               // +0x54 GT_ALPHA
-    GtTexture* texture;      // +0x58
+    Ptr32<GtTexture> texture;      // +0x58
     CcColorFlt color;        // +0x5c
-    CcMaterial* material;    // +0x68
+    Ptr32<CcMaterial> material;    // +0x68
     unsigned char use_axis;  // +0x6c the rotation from the axis angles
     unsigned char enabled;   // +0x6d
     unsigned char pad_6e[2];
@@ -168,17 +172,19 @@ public:
     // w's flare with this pair, else a new one.
     static CcLensFlare* Create(CcWorld* w, GtTexture* star, GtTexture* flare);
 
-    CcLensFlare* next;      // +0x00
-    CcLensFlare* prev;      // +0x04
-    CcWorld* world;         // +0x08
-    CcMaterial* flare;      // +0x0c
-    CcMaterial* star;       // +0x10
-    CcLensEffect* effects;  // +0x14 this frame's (step 4.5.7)
+    Ptr32<CcLensFlare> next;      // +0x00
+    Ptr32<CcLensFlare> prev;      // +0x04
+    Ptr32<CcWorld> world;         // +0x08
+    Ptr32<CcMaterial> flare;      // +0x0c
+    Ptr32<CcMaterial> star;       // +0x10
+    Ptr32<CcLensEffect> effects;  // +0x14 this frame's (step 4.5.7)
 };
 
-static_assert(sizeof(CcLight) == 0x178);
-static_assert(__builtin_offsetof(CcLight, entity) == 0x100 && __builtin_offsetof(CcLight, baked) == 0x14c &&
-              __builtin_offsetof(CcLight, cone_outer) == 0x174);
+static_assert(sizeof(CcLight) == 0x178 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcLight, entity) == 0x100 + pux::cc::kVptrExtra && __builtin_offsetof(CcLight, baked) == 0x14c + pux::cc::kVptrExtra &&
+              __builtin_offsetof(CcLight, cone_outer) == 0x174 + pux::cc::kVptrExtra);
 static_assert(sizeof(CcProjector) == 0xc8);
 static_assert(__builtin_offsetof(CcProjector, rot) == 0x7c && __builtin_offsetof(CcProjector, intensity) == 0xc4);
 static_assert(sizeof(CcLensFlare) == 0x18);
+
+CC_LAYOUT_END

@@ -13,6 +13,10 @@
 //   CcAxisRot     16 bytes  x, y, z angles (radians), order (+0xc; 0 = Z, X, Y; else Y, X, Z)
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 class Cc3Matrix;
 class CcMatrixRot;
 class CcQuaternion;
@@ -130,3 +134,5 @@ static_assert(sizeof(CcMatrixRot) == 44);
 static_assert(sizeof(CcSRT) == 56);
 static_assert(sizeof(CcQuaternion) == 16);
 static_assert(sizeof(CcAxisRot) == 16);
+
+CC_LAYOUT_END

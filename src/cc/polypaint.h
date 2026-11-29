@@ -5,8 +5,12 @@
 // "Lights"). Definitions in polypaint.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "clip.h"
 #include "srtnode.h"  // CcColorInt
+
+CC_LAYOUT_BEGIN
 
 class CcColorFlt {  // r, g, b in [0, 1]
 public:
@@ -71,6 +75,8 @@ public:
     float rgba[3][4];  // +0x04
 };
 
-static_assert(sizeof(CcPolyPaintFlat) == 8);
-static_assert(sizeof(CcPolyPaintTri) == 0x10);
-static_assert(sizeof(CcPolyPaintTriF) == 0x34);
+static_assert(sizeof(CcPolyPaintFlat) == 8 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcPolyPaintTri) == 0x10 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcPolyPaintTriF) == 0x34 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

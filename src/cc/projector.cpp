@@ -56,9 +56,9 @@ inline const CcSRT& world_of(void* node) { return field<CcSRT>(node, 0x58); }
 void add_layer(CcProjector* pj, CcTexLayer* l, const float* uvw, CcTexLayerReference** refs) {
     copy_words(l->uvw, uvw, 9);
     l->rgbi[3] = 0;
-    copy_words(l->rgbi, reinterpret_cast<char*>(pj->material) + 0x38, 3);
+    copy_words(l->rgbi, ptr_as<char>(pj->material) + 0x38, 3);
     put_u(&l->rgbi[3], &pj->intensity);
-    l->material = pj->material;
+    l->material = raw(pj->material);
     if (!refs) return;
     CcTexLayerReference* r = new CcTexLayerReference;
     r->layer = l;

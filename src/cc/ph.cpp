@@ -121,7 +121,7 @@ bool PhSphere::GetBspCollision() {
 }
 PhCollidedPolyList* PhSphere::GetPolyList() {
     CC_PROBE(SpherePolyList);
-    return reinterpret_cast<PhCollidedPolyList*>(polys);
+    return ptr_as<PhCollidedPolyList>(polys);
 }
 bool PhSphere::TraceBspNode(CcBspNode* node) {
     CC_PROBE(SphereTraceBspNode);
@@ -189,7 +189,7 @@ bool PhOBB::GetCollisionAndFree(PhOBB& b, CcCoord3d& v) {
 }
 PhCollidedPolyList* PhOBB::GetPolyList() {
     CC_PROBE(ObbPolyList);
-    return reinterpret_cast<PhCollidedPolyList*>(polys);
+    return ptr_as<PhCollidedPolyList>(polys);
 }
 bool PhOBB::TraceBspNode(CcBspNode* node) {
     CC_PROBE(ObbTraceBspNode);

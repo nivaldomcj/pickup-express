@@ -7,7 +7,11 @@
 // gtfont.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "gtimage.h"
+
+CC_LAYOUT_BEGIN
 
 class GtDevice;  // the renderer's device (step 4.6.4): its textures at +0x3c
 class GtTextureGroup;
@@ -35,14 +39,14 @@ protected:
     bool Resize(int w, int h, bool filter) override;  // filtered: the scaled size kept
 
 public:
-    GtTexture* next;           // +0x50 the device's list (device + 0x3c)
-    GtTexture* prev;           // +0x54
-    GtDevice* device;          // +0x58
-    GtTextureReference* refs;  // +0x5c
+    Ptr32<GtTexture> next;           // +0x50 the device's list (device + 0x3c)
+    Ptr32<GtTexture> prev;           // +0x54
+    Ptr32<GtDevice> device;          // +0x58
+    Ptr32<GtTextureReference> refs;  // +0x5c
     int scaled_w, scaled_h;    // +0x60 after LoadAs, a filtered Resize, Scale
     int orig_w, orig_h;        // +0x68 after LoadAs, scaled by Scale
-    char* name;                // +0x70 malloc'd (freed by the destructor)
-    char* filename;            // +0x74 malloc'd
+    Ptr32<char> name;                // +0x70 malloc'd (freed by the destructor)
+    Ptr32<char> filename;            // +0x74 malloc'd
     unsigned unknown_78[3];    // +0x78 zeroed
 };
 
@@ -59,12 +63,12 @@ protected:
     friend class GtTextureGroup;
 
 public:
-    GtTextureReference* next;   // +0x00 the group's list (group + 0x10)
-    GtTextureReference* prev;   // +0x04
-    GtTextureGroup* group;      // +0x08
-    GtTextureReference* tnext;  // +0x0c the texture's list (texture + 0x5c)
-    GtTextureReference* tprev;  // +0x10
-    GtTexture* texture;         // +0x14
+    Ptr32<GtTextureReference> next;   // +0x00 the group's list (group + 0x10)
+    Ptr32<GtTextureReference> prev;   // +0x04
+    Ptr32<GtTextureGroup> group;      // +0x08
+    Ptr32<GtTextureReference> tnext;  // +0x0c the texture's list (texture + 0x5c)
+    Ptr32<GtTextureReference> tprev;  // +0x10
+    Ptr32<GtTexture> texture;         // +0x14
 };
 
 // A search path of a group (in its list, last).
@@ -78,10 +82,10 @@ protected:
     friend class GtTextureGroup;
 
 public:
-    GtTexturePath* next;    // +0x00
-    GtTexturePath* prev;    // +0x04
-    GtTextureGroup* group;  // +0x08
-    char* path;             // +0x0c
+    Ptr32<GtTexturePath> next;    // +0x00
+    Ptr32<GtTexturePath> prev;    // +0x04
+    Ptr32<GtTextureGroup> group;  // +0x08
+    Ptr32<char> path;             // +0x0c
 };
 
 class GtTextureGroup {
@@ -103,17 +107,17 @@ public:
     GtTextureReference* GetNextReference(GtTextureReference* r);
 
     unsigned unknown_0, unknown_4;  // +0x00 zeroed
-    GtDevice* device;               // +0x08
+    Ptr32<GtDevice> device;               // +0x08
     bool flip_h, flip_v;            // +0x0c passed to the device's LoadTexture
     bool rotate_a, rotate_b;        // +0x0e
-    GtTextureReference* refs;       // +0x10
-    GtTexturePath* paths;           // +0x14
+    Ptr32<GtTextureReference> refs;       // +0x10
+    Ptr32<GtTexturePath> paths;           // +0x14
 
 private:
     GtTextureReference* make_reference(GtTexture* t);  // operator new(0x18), 0 if it fails
 };
 
-static_assert(sizeof(GtTexture) == 0x84 && sizeof(GtTextureReference) == 0x18);
+static_assert(sizeof(GtTexture) == 0x84 + pux::cc::kVptrExtra && sizeof(GtTextureReference) == 0x18);
 static_assert(sizeof(GtTexturePath) == 0x10 && sizeof(GtTextureGroup) == 0x18);
 
 enum GTFONTALIGN { GTFONTALIGN_START, GTFONTALIGN_CENTRE, GTFONTALIGN_END };
@@ -148,8 +152,8 @@ protected:
     bool Read(char* file);
 
 public:
-    GtDevice* device;          // +0x000
-    GtTextureGroup* group;     // +0x004
+    Ptr32<GtDevice> device;          // +0x000
+    Ptr32<GtTextureGroup> group;     // +0x004
     bool subpixel;             // +0x008
     unsigned char pad_9[3];
     float scale;               // +0x00c
@@ -157,7 +161,9 @@ public:
     GTFONTALIGN valign;        // +0x014
     CcColorInt colour;         // +0x018 0xffffffff: plain blits
     int hspace;                // +0x01c added to every advance
-    GtFontChar* chars[256];    // +0x020
+    Ptr32<GtFontChar> chars[256];    // +0x020
 };
 
 static_assert(sizeof(GtFont) == 0x420);
+
+CC_LAYOUT_END

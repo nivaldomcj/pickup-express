@@ -44,7 +44,7 @@ inline int ftol(X v) {
 #endif
 }
 
-inline CcObject* objects_of(CcRoom* r) { return static_cast<CcObject*>(r->list[1]); }
+inline CcObject* objects_of(CcRoom* r) { return ptr_as<CcObject>(r->list[1]); }
 inline CcLight* light_next(CcLight* l) { return field<CcLight*>(l, 0x108); }
 inline CcName& light_name(CcLight* l) { return field<CcName>(l, 0xf8); }
 
@@ -55,7 +55,7 @@ void clear_paint(CcObject* list) {
         CcMesh* const m = o->mesh;
         if (!m) continue;
         for (int i = 0; i < m->npolygons; ++i) {
-            CcPolygon* const p = static_cast<CcPolygon**>(m->poly_end)[i];
+            CcPolygon* const p = ptr_as<CcPolygon*>(m->poly_end)[i];
             if (p->material->unknown_50) {
                 ::operator delete(p->paint);
                 p->paint = nullptr;
@@ -109,8 +109,8 @@ void CcObject::ListVertices(CcWorld* w) {
     for (CcPolygon* p = mesh->polygons; p; p = p->next) {
         CcMaterial* const mat = p->material;
         if (!mat->flag || mat->unknown_50 != 1) continue;
-        CcVertex** const va = static_cast<CcVertex**>(mesh->vert_end);
-        char* const paint = static_cast<char*>(p->paint);
+        CcVertex** const va = ptr_as<CcVertex*>(mesh->vert_end);
+        char* const paint = ptr_as<char>(p->paint);
         if (paint_type(paint) == 4) {
             CcListVertex* v = new CcListVertex(w);
             world_g1(&v->x, &va[p->a]->x, world);

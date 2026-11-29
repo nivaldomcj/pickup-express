@@ -7,9 +7,13 @@
 // is in renderlist.cpp.
 #pragma once
 
+#include "ptr32.h"
+
 #include "gt.h"       // GT_ALPHA
 #include "object.h"   // CcSortObject
 #include "srtnode.h"  // CcPosNode
+
+CC_LAYOUT_BEGIN
 
 class CcMaterial;
 class CcRoom;
@@ -27,10 +31,10 @@ public:
     GtTexture* GetTexture();
     void SetAlphaMode(GT_ALPHA a);  // the material's blend
 
-    CcSpriteTemplate* next;  // +0x00
-    CcSpriteTemplate* prev;  // +0x04
-    CcWorld* world;          // +0x08
-    CcMaterial* material;    // +0x0c
+    Ptr32<CcSpriteTemplate> next;  // +0x00
+    Ptr32<CcSpriteTemplate> prev;  // +0x04
+    Ptr32<CcWorld> world;          // +0x08
+    Ptr32<CcMaterial> material;    // +0x0c
 };
 
 // A sprite (0x80): a sort object (drawn by PostSort) and a position node
@@ -61,10 +65,10 @@ protected:
     void PostSort(void* camera_data) override;
 
 public:
-    CcSprite* room_next;          // +0x30
-    CcSprite* room_prev;          // +0x34
-    CcRoom* room;                 // +0x38
-    CcSpriteTemplate* tmpl;       // +0x3c
+    Ptr32<CcSprite> room_next;          // +0x30
+    Ptr32<CcSprite> room_prev;          // +0x34
+    Ptr32<CcRoom> room;                 // +0x38
+    Ptr32<CcSpriteTemplate> tmpl;       // +0x3c
     float radius;                 // +0x40 |(half_w, half_h)|
     float half_w, half_h;         // +0x44
     unsigned char detached;       // +0x4c not in a room's list
@@ -87,10 +91,12 @@ public:
     ~CcTempSprite();
     CcTempSprite& operator=(const CcTempSprite& b);
 
-    CcTempSprite* next_temp;  // +0x80
+    Ptr32<CcTempSprite> next_temp;  // +0x80
 };
 
 static_assert(sizeof(CcSpriteTemplate) == 0x10);
-static_assert(sizeof(CcSprite) == 0x80);
-static_assert(__builtin_offsetof(CcSprite, room_next) == 0x30 && __builtin_offsetof(CcSprite, roll) == 0x7c);
-static_assert(sizeof(CcTempSprite) == 0x84);
+static_assert(sizeof(CcSprite) == 0x80 + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcSprite, room_next) == 0x30 + pux::cc::kVptrExtra && __builtin_offsetof(CcSprite, roll) == 0x7c + pux::cc::kVptrExtra);
+static_assert(sizeof(CcTempSprite) == 0x84 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

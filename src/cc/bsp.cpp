@@ -22,8 +22,8 @@ inline void movn(void* d, const void* s, int n) {  // n dwords
 // A store the compiler must keep even when the object is freed right after
 // (the destructors end with them).
 template <class T>
-inline void keep_store(T*& field, T* v) {
-    *reinterpret_cast<T* volatile*>(&field) = v;
+inline void keep_store(Ptr32<T>& field, T* v) {
+    store_volatile(field, v);
 }
 
 // 0x100200e0: a x b, each component rounded.

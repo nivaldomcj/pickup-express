@@ -12,9 +12,13 @@
 // render list.
 #pragma once
 
+#include "ptr32.h"
+
 #include "clip.h"
 #include "mesh.h"    // CC_MESHTYPE
 #include "object.h"  // CcSortObject, CC_PORTALTYPE
+
+CC_LAYOUT_BEGIN
 
 class CcCamera;
 class CcColorFlt;
@@ -42,7 +46,7 @@ public:
     int index;             // +0x10 the mesh vertex
     unsigned char visible; // +0x14 oow valid
     unsigned char pad[3];
-    float* shade;          // +0x18 3 floats (smooth materials), or 0
+    Ptr32<float> shade;          // +0x18 3 floats (smooth materials), or 0
 };
 
 // The object's polygon (0x1c), sorted by the render list (CcSortObject).
@@ -71,10 +75,10 @@ protected:
     void Render(CcCamera* c, int mode);
 
 public:
-    CcObject* owner;     // +0x0c
-    CcPolygon* poly;     // +0x10 the mesh polygon
-    float* normal;       // +0x14 3 floats (smooth materials), or 0
-    CcTexLayer* layers;  // +0x18
+    Ptr32<CcObject> owner;     // +0x0c
+    Ptr32<CcPolygon> poly;     // +0x10 the mesh polygon
+    Ptr32<float> normal;       // +0x14 3 floats (smooth materials), or 0
+    Ptr32<CcTexLayer> layers;  // +0x18
 };
 
 // A triangle in projector space (0x54), on its projector's list (+0x4c).
@@ -100,7 +104,7 @@ public:
     // (1 - w) x intensity, colour col; clipped.
     void Render(CcCamera* c, CcColorFlt& col);
 
-    CcProjectorPoly* next;  // +0x04
+    Ptr32<CcProjectorPoly> next;  // +0x04
     CcCoord3d p[3];         // +0x08 camera space
     CcCoord3d uvw[3];       // +0x2c projector space
     float intensity;        // +0x50
@@ -122,7 +126,7 @@ public:
     // w x intensity, colour rgb; Begin(material, 3, 3), clipped, End().
     void Render(CcCamera* c);
 
-    void* material;   // +0x54 a device material
+    Ptr32<void> material;   // +0x54 a device material
     float rgbi[4];    // +0x58 r, g, b, intensity
 };
 
@@ -139,11 +143,11 @@ protected:
     void AttemptDelete();  // out of the polygon's list; deleted if unreferenced
 
 public:
-    CcTexLayer* next;      // +0x00
-    CcTexLayer* prev;      // +0x04
-    CcObjPolygon* owner;   // +0x08 or 0
+    Ptr32<CcTexLayer> next;      // +0x00
+    Ptr32<CcTexLayer> prev;      // +0x04
+    Ptr32<CcObjPolygon> owner;   // +0x08 or 0
     int refs;              // +0x0c
-    void* material;        // +0x10 a device material
+    Ptr32<void> material;        // +0x10 a device material
     CcCoord3d uvw[3];      // +0x14
     float rgbi[4];         // +0x38 r, g, b, intensity
 };
@@ -155,13 +159,15 @@ public:
     ~CcTexLayerReference();
     CcTexLayerReference& operator=(const CcTexLayerReference& b);
 
-    CcTexLayerReference* next;  // +0x00
-    CcTexLayer* layer;          // +0x04
+    Ptr32<CcTexLayerReference> next;  // +0x00
+    Ptr32<CcTexLayer> layer;          // +0x04
 };
 
 static_assert(sizeof(CcObjVertex) == 0x1c);
-static_assert(sizeof(CcObjPolygon) == 0x1c);
-static_assert(sizeof(CcProjectorPoly) == 0x54);
-static_assert(sizeof(CcTexLayerPoly) == 0x68);
+static_assert(sizeof(CcObjPolygon) == 0x1c + pux::cc::kVptrExtra);
+static_assert(sizeof(CcProjectorPoly) == 0x54 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcTexLayerPoly) == 0x68 + pux::cc::kVptrExtra);
 static_assert(sizeof(CcTexLayer) == 0x48);
 static_assert(sizeof(CcTexLayerReference) == 8);
+
+CC_LAYOUT_END

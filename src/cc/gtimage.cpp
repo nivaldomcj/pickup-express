@@ -579,7 +579,7 @@ bool GtImage::ConvertToARGB8888() {
     const GT_FMT f = format;
     if (f == GT_FMT_ARGB8888) return true;
     if (merged) return false;
-    const unsigned* pal = reinterpret_cast<const unsigned*>(palette);
+    const unsigned* pal = ptr_as<const unsigned>(palette);
     if (f == GT_FMT_P4 || f == GT_FMT_AP44 || f == GT_FMT_P8 || f == GT_FMT_AP88) {
         for (int k = 0; k < levels; ++k) {
             int n = (width * height) >> ((2 * k) & 31);
@@ -681,7 +681,7 @@ bool GtImage::ConvertTo(GT_FMT f, int colours) {
         release(rgb);
         palette_size = colours;
         palette = reinterpret_cast<CcColorInt*>(alloc(unsigned(colours) * 4));
-        u8* const pp = reinterpret_cast<u8*>(palette);
+        u8* const pp = ptr_as<u8>(palette);
         for (int i = 0; i < palette_size; ++i) pp[i * 4 + 2] = pal[i], pp[i * 4 + 1] = pal[0x100 + i], pp[i * 4] = pal[0x200 + i];
         const bool ap = f == GT_FMT_AP88;
         format = f;
@@ -918,7 +918,7 @@ bool GtImage::Optimize() {
         const int n = (height * width) >> ((2 * k) & 31);
         for (int i = 0; i < n; ++i) map[level[k][i * step]] = 1;
     }
-    unsigned* const pal = reinterpret_cast<unsigned*>(palette);
+    unsigned* const pal = ptr_as<unsigned>(palette);
     int used = 0;
     for (int i = 0; i < 256; ++i) {
         if (!map[i]) continue;

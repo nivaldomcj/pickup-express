@@ -113,7 +113,7 @@ void CcObjVertex::GetOow(CcCamera* c) {
 }
 // 0x1000d300
 void CcObjVertex::PrepAsVisible(CcCamera*, CcObject* o) {
-    CcVertex* const mv = static_cast<CcVertex**>(o->mesh->vert_end)[index];
+    CcVertex* const mv = ptr_as<CcVertex*>(o->mesh->vert_end)[index];
     if (!mv->normal || !shade) return;
     if (const float* s = mv->extra) {
         put_u(&shade[0], &s[0]), put_u(&shade[1], &s[1]), put_u(&shade[2], &s[2]);
@@ -176,7 +176,7 @@ CcObject* CcObjPolygon::GetOwnerObject() { return owner; }
 // 0x10017340: corners a, b, c (b and c swapped in a mirror), oow first.
 void CcObjPolygon::RenderToShape(CcCamera* c) {
     CC_PROBE(ObjPolygonRenderToShape);
-    CcObjVertex** const vs = owner->vertices;
+    Ptr32<CcObjVertex>* const vs = owner->vertices;
     CcObjVertex* const a = vs[poly->a];
     CcObjVertex* b = vs[poly->b];
     CcObjVertex* d = vs[poly->c];
@@ -274,7 +274,7 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
         put_u(&vc.gt.v, &uv[5]);
     }
     CcPolyVertex* const all3[3] = {&va, &vb, &vc};
-    if (CcPolyPaint* const paint = static_cast<CcPolyPaint*>(mp->paint)) {
+    if (CcPolyPaint* const paint = ptr_as<CcPolyPaint>(mp->paint)) {
         put(vc.gt.a, 1.0f), put(vb.gt.a, 1.0f), put(va.gt.a, 1.0f);
         if (mat->unknown_04 == 4) paint->PaintPolyA(va, vb, vc);
         else paint->PaintPoly(va, vb, vc);

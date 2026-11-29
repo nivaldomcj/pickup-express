@@ -104,7 +104,7 @@ void kernel(const u8* s, const FormatInfo& sf, int sskip, u8* d, const FormatInf
 }  // namespace
 
 int GtGetPixelSize(GT_FMT f) { return kFormats[f].bits; }                    // 0x100450a0
-char* GtGetFormatName(GT_FMT f) { return const_cast<char*>(kFormats[f].name); }  // 0x100450b0
+char* GtGetFormatName(GT_FMT f) { return const_cast<char*>(raw(kFormats[f].name)); }  // 0x100450b0
 
 // 0x1003a7b0 (its first call makes the 16 kernels' code writable).
 void GtConvert(void* src, GT_FMT sf, int sw, int sh, int sp, void* dst, GT_FMT df, int dw, int dh, int dp) {

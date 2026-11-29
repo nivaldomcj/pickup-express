@@ -35,8 +35,8 @@ inline T& field(void* p, unsigned off) {
     return *reinterpret_cast<T*>(at(p, off));
 }
 template <class T>
-inline void keep_store(T*& f, T* v) {  // kept even when the object is freed right after
-    *reinterpret_cast<T* volatile*>(&f) = v;
+inline void keep_store(Ptr32<T>& f, T* v) {  // kept even when the object is freed right after
+    store_volatile(f, v);
 }
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -103,7 +103,7 @@ namespace {
 // The common constructor body (0x1001daa0 and the others): the entity's
 // previous record deleted (not for materials), this one put in its place and
 // at the head of the scene's list.
-void attach(CcLoadedEntity* e, CcLoadableEntity* owner, CcName* name, CcLoadedEntity** list, bool replace) {
+void attach(CcLoadedEntity* e, CcLoadableEntity* owner, CcName* name, Ptr32<CcLoadedEntity>* list, bool replace) {
     e->owner = owner;
     if (replace && owner->entity) {
         CcLoadedEntity* old = owner->entity;
@@ -228,7 +228,7 @@ CcLoadedScene::~CcLoadedScene() {
     if (!prev) field<CcLoadedScene*>(world, 0x78) = next;
     else prev->next = next;
     if (name) free(name);
-    CcLoadedEntity** const lists[7] = {&objects, &meshes, &lights, &nulls, &materials, &rooms, &blueprints};
+    Ptr32<CcLoadedEntity>* const lists[7] = {&objects, &meshes, &lights, &nulls, &materials, &rooms, &blueprints};
     for (CcLoadedEntity** l : lists)
         while (CcLoadedEntity* e = *l) {
             e->~CcLoadedEntity();
@@ -441,9 +441,9 @@ CcLight* CcBlueprint::GetLight() {  // 0x1001e9a0
 }
 CcNamedSrtNode* CcBlueprint::GetNode() {  // 0x1001e9b0
     CC_PROBE(BlueprintGetNode);
-    if (mesh) return reinterpret_cast<CcNamedSrtNode*>(mesh);
+    if (mesh) return ptr_as<CcNamedSrtNode>(mesh);
     if (null) return null;
-    return reinterpret_cast<CcNamedSrtNode*>(light);
+    return ptr_as<CcNamedSrtNode>(light);
 }
 CcName* CcBlueprint::GetName() {  // 0x1001e9d0: the node's name
     CC_PROBE(BlueprintGetName);
@@ -469,8 +469,8 @@ CcNamedSrtNode* CcBlueprint::MakeInstance(CcRoom* r, bool recurse) {
         inst = static_cast<CcSrtNode*>(cc_light_clone(light, r));
     }
     if (recurse) {
-        CcSrtNode* t = mesh ? reinterpret_cast<CcSrtNode*>(mesh) : null ? static_cast<CcSrtNode*>(null)
-                                                                         : reinterpret_cast<CcSrtNode*>(light);
+        CcSrtNode* t = mesh ? ptr_as<CcSrtNode>(mesh) : null ? static_cast<CcSrtNode*>(null)
+                                                                         : ptr_as<CcSrtNode>(light);
         for (CcSrtNode* c = t->child; c; c = c->next) {
             inst->unknown_f0 = false;
             if (CcBlueprint* b = static_cast<CcNamedSrtNode*>(c)->GetBlueprint()) b->MakeInstance(r, true)->SetParent(inst);
@@ -483,7 +483,7 @@ CcNamedSrtNode* CcBlueprint::MakeInstance(CcRoom* r, bool recurse) {
 
 CcObjectContainer::CcObjectContainer() {  // 0x1000da70
     CC_PROBE(ObjectContainerCtor);
-    for (void*& l : list) l = nullptr;
+    for (Ptr32<void>& l : list) l = nullptr;
 }
 // 0x1000da90. Each object deleted through its vftable leaves its list on its
 // own; the sprites (list 4) get ~CcSprite inlined (sprite.cpp): out of

@@ -203,7 +203,7 @@ CcBspNode* read_node(Stream& s) {
     return n;
 }
 // A tree (f0c0 is open) at the head of a chain.
-void read_tree(Stream& s, CcBspTree*& head) {
+void read_tree(Stream& s, Ptr32<CcBspTree>& head) {
     head = new CcBspTree(head);
     head->root = read_node(s);
 }
@@ -278,7 +278,7 @@ void read_user_data(Stream& s, CcNull* n) {
         if (s.OpenChunk() == 0x4210) {
             n->user_size = s.ReadInt();
             n->user_data = ::operator new(n->user_size);
-            s.ReadBlock(static_cast<char*>(n->user_data), (int)n->user_size);
+            s.ReadBlock(ptr_as<char>(n->user_data), (int)n->user_size);
         }
         s.CloseChunk();
     }

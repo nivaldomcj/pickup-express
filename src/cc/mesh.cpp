@@ -54,8 +54,8 @@ void copy_mesh_fields(CcMesh* d, const CcMesh* s) {
 }
 
 // Index arrays outside build state.
-inline CcVertex** varr(CcMesh* m) { return static_cast<CcVertex**>(m->vert_end); }
-inline CcPolygon** parr(CcMesh* m) { return static_cast<CcPolygon**>(m->poly_end); }
+inline CcVertex** varr(CcMesh* m) { return ptr_as<CcVertex*>(m->vert_end); }
+inline CcPolygon** parr(CcMesh* m) { return ptr_as<CcPolygon*>(m->poly_end); }
 
 }  // namespace
 
@@ -363,7 +363,7 @@ int CcMesh::AddVertex(CcVertex& v) {
     q->extra = v.extra;
     v.extra = nullptr;
     q->next = nullptr;
-    if (vert_end) static_cast<CcVertex*>(vert_end)->next = q;
+    if (vert_end) ptr_as<CcVertex>(vert_end)->next = q;
     else vertices = q;
     vert_end = q;
     const X len = SM::vertex_length(&v.x);
@@ -391,7 +391,7 @@ int CcMesh::AddPolygon(CcPolygon& p) {
     q->next = nullptr;
     q->index = npolygons++;
     if (!poly_end) polygons = q;
-    else static_cast<CcPolygon*>(poly_end)->next = q;
+    else ptr_as<CcPolygon>(poly_end)->next = q;
     poly_end = q;
     return q->index;
 }
@@ -474,7 +474,7 @@ void CcMesh::RecalcVertexNormals() {
             movn(v2, arr[p->c], 3);
             float n[3];
             SM::face_normal(n, v0, v1, v2);
-            float*& vn = arr[i]->normal;
+            Ptr32<float>& vn = arr[i]->normal;
             if (!vn) {
                 varr(this)[i]->normal = static_cast<float*>(::operator new(0xc));
                 movn(varr(this)[i]->normal, n, 3);
@@ -554,33 +554,33 @@ CcMesh* CcMesh::Clone() {
         unsigned t[8];  // a CcPolygon on the stack
         t[0] = 0;
         t[2] = (unsigned)p->a, t[7] = (unsigned)p->index, t[3] = (unsigned)p->b;
-        t[5] = reinterpret_cast<unsigned>(p->material), t[4] = (unsigned)p->c;
+        t[5] = ptr_bits(p->material), t[4] = (unsigned)p->c;
         void* uvc = nullptr;
         void* pc = nullptr;
         t[1] = 0, t[6] = 0;
         if (p->uv) {
             uvc = ::operator new(0x18);
             movn(uvc, p->uv, 6);
-            t[1] = reinterpret_cast<unsigned>(uvc);
+            t[1] = ptr_bits(uvc);
         }
-        if (unsigned* src = static_cast<unsigned*>(p->paint)) {
+        if (unsigned* src = ptr_as<unsigned>(p->paint)) {
             using GetType = int(__thiscall*)(void*);
-            const int type = (*reinterpret_cast<GetType*>(*reinterpret_cast<char**>(src) + 8))(src);
+            const int type = (*reinterpret_cast<GetType*>(*reinterpret_cast<char**>(src) + vslot(2)))(src);
             unsigned* q = nullptr;
             if (type == 1) {
-                q = static_cast<unsigned*>(::operator new(8));
-                q[0] = reinterpret_cast<unsigned>(cc_paint_flat_vftable);
-                q[1] = src[1];
+                q = static_cast<unsigned*>(::operator new(8 + 4 * kVptrWords));
+                set_vptr(q, cc_paint_flat_vftable);
+                q[1 + kVptrWords] = src[1 + kVptrWords];
             } else if (type == 3) {
-                q = static_cast<unsigned*>(::operator new(0x10));
-                q[0] = reinterpret_cast<unsigned>(cc_paint_tri_vftable);
-                for (int k = 1; k < 4; ++k) q[k] = src[k];
+                q = static_cast<unsigned*>(::operator new(0x10 + 4 * kVptrWords));
+                set_vptr(q, cc_paint_tri_vftable);
+                for (unsigned k = 1 + kVptrWords; k < 4 + kVptrWords; ++k) q[k] = src[k];
             } else if (type == 4) {
-                q = static_cast<unsigned*>(::operator new(0x34));
-                q[0] = reinterpret_cast<unsigned>(cc_paint_trif_vftable);
-                for (int k = 1; k < 13; ++k) q[k] = src[k];
+                q = static_cast<unsigned*>(::operator new(0x34 + 4 * kVptrWords));
+                set_vptr(q, cc_paint_trif_vftable);
+                for (unsigned k = 1 + kVptrWords; k < 13 + kVptrWords; ++k) q[k] = src[k];
             }
-            if (type == 1 || type == 3 || type == 4) pc = q, t[6] = reinterpret_cast<unsigned>(q);
+            if (type == 1 || type == 3 || type == 4) pc = q, t[6] = ptr_bits(q);
         }
         if (n->build) {  // AddPolygon inlined
             unsigned* q = static_cast<unsigned*>(::operator new(0x20));
@@ -592,7 +592,7 @@ CcMesh* CcMesh::Clone() {
             q[7] = (unsigned)n->npolygons;
             ++n->npolygons;
             if (!n->poly_end) n->polygons = reinterpret_cast<CcPolygon*>(q);
-            else static_cast<CcPolygon*>(n->poly_end)->next = reinterpret_cast<CcPolygon*>(q);
+            else ptr_as<CcPolygon>(n->poly_end)->next = reinterpret_cast<CcPolygon*>(q);
             n->poly_end = q;
         }
         ::operator delete(uvc);

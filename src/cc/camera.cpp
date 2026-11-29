@@ -460,7 +460,7 @@ bool CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
 // 0x1001aef0
 void CcCamera::RenderLayerPolys(CcRenderList& l) {
     CC_PROBE(CameraRenderLayerPolys);
-    for (CcTexLayerPoly* p = l.layer_polys; p; p = static_cast<CcTexLayerPoly*>(p->next)) p->Render(this);
+    for (CcTexLayerPoly* p = l.layer_polys; p; p = ptr_as<CcTexLayerPoly>(p->next)) p->Render(this);
     if (l.layer_polys) {
         l.layer_polys->DeleteAll();
         l.layer_polys = nullptr;
@@ -506,12 +506,12 @@ namespace {
 // The chain room -> world when with_world and they differ.
 void chain_rooms(CcCamera* c, CcRoom* r) {
     r->render_next = nullptr;
-    if (byte_of(&c->with_world) && r != r->world) r->render_next = r->world;
+    if (byte_of(&c->with_world) && r != r->world) r->render_next = raw(r->world);
     r->world->render_next = nullptr;
 }
 void link_clip(CcCamera* c, CcScreenClip* clip) {
     c->chain->next = clip;
-    if (clip != c->rect) clip->next = c->rect;
+    if (clip != c->rect) clip->next = raw(c->rect);
 }
 }  // namespace
 

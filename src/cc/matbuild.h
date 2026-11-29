@@ -5,8 +5,12 @@
 // leaked) and the new one goes into the world's list.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath_impl.h"
 #include "mesh.h"
+
+CC_LAYOUT_BEGIN
 
 // CcMaterial::ResetMembers is protected.
 struct MaterialAccess {
@@ -36,3 +40,5 @@ inline CcMaterial* copy_into_world(CcMaterial& m, CcWorld* w) {
 }
 
 }  // namespace pux::cc::matbuild
+
+CC_LAYOUT_END

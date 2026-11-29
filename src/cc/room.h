@@ -9,8 +9,12 @@
 // flares, list vertices and loaded scenes. Worlds are in a global list.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
 #include "loaded.h"
+
+CC_LAYOUT_BEGIN
 
 class CcCallback;
 class CcBspTree;
@@ -45,11 +49,11 @@ protected:
 
 public:
     float x, y, z;          // +0x00  world position
-    CcListVertex* next;     // +0x0c
-    CcListVertex* prev;     // +0x10
-    CcWorld* world;         // +0x14
-    float* rgb;             // +0x18  the vertex's colour in a textured paint (3 floats), or 0
-    unsigned* packed;       // +0x1c  else its colour in a Gouraud paint (0x00rrggbb)
+    Ptr32<CcListVertex> next;     // +0x0c
+    Ptr32<CcListVertex> prev;     // +0x10
+    Ptr32<CcWorld> world;         // +0x14
+    Ptr32<float> rgb;             // +0x18  the vertex's colour in a textured paint (3 floats), or 0
+    Ptr32<unsigned> packed;       // +0x1c  else its colour in a Gouraud paint (0x00rrggbb)
 };
 
 // CcRoom (0x50): the object lists (CcObjectContainer at +4), its record
@@ -105,14 +109,14 @@ protected:
     void ResetMembers();
 
 public:
-    CcRoom* next_room;         // +0x24
-    CcRoom* prev_room;         // +0x28
-    CcWorld* world;            // +0x2c
-    CcLight* lights;           // +0x30
-    CcProjector* projectors;   // +0x34
-    CcRoom* render_next;       // +0x38  scratch render chain (render path)
-    CcBspTree* static_bsp;     // +0x3c
-    CcBspTree* portal_bsp;     // +0x40
+    Ptr32<CcRoom> next_room;         // +0x24
+    Ptr32<CcRoom> prev_room;         // +0x28
+    Ptr32<CcWorld> world;            // +0x2c
+    Ptr32<CcLight> lights;           // +0x30
+    Ptr32<CcProjector> projectors;   // +0x34
+    Ptr32<CcRoom> render_next;       // +0x38  scratch render chain (render path)
+    Ptr32<CcBspTree> static_bsp;     // +0x3c
+    Ptr32<CcBspTree> portal_bsp;     // +0x40
     int id;                    // +0x44
     unsigned char name_raw[8]; // +0x48  CcName
 
@@ -152,21 +156,23 @@ protected:
     void CreateStaticBsp(CcCallback* cb) override;
 
 public:
-    CcWorld* next_world;       // +0x50  the global list of worlds
-    CcWorld* prev_world;       // +0x54
-    CcRoom* rooms;             // +0x58
-    CcBlueprint* blueprints;   // +0x5c
-    CcMaterial* materials;     // +0x60
-    CcLensFlare* lens_flares;  // +0x64
-    CcSpriteTemplate* sprite_templates;  // +0x68  {next, prev, world, CcMaterial*} (sprite.h)
+    Ptr32<CcWorld> next_world;       // +0x50  the global list of worlds
+    Ptr32<CcWorld> prev_world;       // +0x54
+    Ptr32<CcRoom> rooms;             // +0x58
+    Ptr32<CcBlueprint> blueprints;   // +0x5c
+    Ptr32<CcMaterial> materials;     // +0x60
+    Ptr32<CcLensFlare> lens_flares;  // +0x64
+    Ptr32<CcSpriteTemplate> sprite_templates;  // +0x68  {next, prev, world, CcMaterial*} (sprite.h)
     int next_room_id;          // +0x6c  1 at first
-    CcListVertex* list_vertices;  // +0x70
-    CcListVertex* temp_vertices;  // +0x74
-    CcLoadedScene* scenes;     // +0x78
+    Ptr32<CcListVertex> list_vertices;  // +0x70
+    Ptr32<CcListVertex> temp_vertices;  // +0x74
+    Ptr32<CcLoadedScene> scenes;     // +0x78
 };
 
 static_assert(sizeof(CcListVertex) == 0x20);
-static_assert(sizeof(CcRoom) == 0x50);
-static_assert(sizeof(CcWorld) == 0x7c);
-static_assert(__builtin_offsetof(CcRoom, entity) == 0x20 && __builtin_offsetof(CcRoom, list) == 4 &&
-              __builtin_offsetof(CcRoom, name_raw) == 0x48);
+static_assert(sizeof(CcRoom) == 0x50 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcWorld) == 0x7c + pux::cc::kVptrExtra);
+static_assert(__builtin_offsetof(CcRoom, entity) == 0x20 + pux::cc::kVptrExtra && __builtin_offsetof(CcRoom, list) == 4 + pux::cc::kVptrExtra &&
+              __builtin_offsetof(CcRoom, name_raw) == 0x48 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

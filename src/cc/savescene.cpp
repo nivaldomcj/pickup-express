@@ -105,7 +105,7 @@ void write_node(Out& o, CcBspNode* n) {
         write_vec(o, 0xf040, &p->v0.x);
         write_vec(o, 0xf040, &p->e1.x);
         write_vec(o, 0xf040, &p->e2.x);
-        char* const op = reinterpret_cast<char*>(p->objpoly);
+        char* const op = ptr_as<char>(p->objpoly);
         o.WriteInt((unsigned)field<CcPolygon*>(op, 0x10)->index);
         o.WriteInt(field<unsigned>(op, 0xc));
         o.CloseHeader();
@@ -156,7 +156,7 @@ void write_mesh(Out& o, CcMesh* m) {
         o.WriteInt((unsigned)p->b);
         o.WriteInt((unsigned)p->c);
         o.WriteInt(ref(p->material));
-        if (unsigned char* q = static_cast<unsigned char*>(p->paint)) {
+        if (unsigned char* q = ptr_as<unsigned char>(p->paint)) {
             if (paint_type(q) == 1) {
                 o.OpenHeader(0xf090);
                 o.WriteInt(1);
@@ -213,7 +213,7 @@ void write_null(Out& o, CcNull* n) {
     if (n->user_data && n->user_size) {
         o.OpenHeader(0x4210);
         o.WriteInt(n->user_size);
-        o.WriteBlock(static_cast<char*>(n->user_data), (int)n->user_size);
+        o.WriteBlock(ptr_as<char>(n->user_data), (int)n->user_size);
         o.CloseHeader();
     }
     o.CloseHeader();
@@ -280,9 +280,9 @@ void write_object(Out& o, CcObject* ob) {
 // 0x100214b0: a room's instances: objects, backdrops, portals, nulls, lights.
 void write_instances(Out& o, CcRoom* r) {
     for (int k = 1; k <= 3; ++k)
-        for (CcObject* ob = static_cast<CcObject*>(r->list[k]); ob; ob = ob->room_next) write_object(o, ob);
-    for (CcNull* n = static_cast<CcNull*>(r->list[6]); n; n = n->room_next) write_null(o, n);
-    for (char* l = reinterpret_cast<char*>(r->lights); l; l = field<char*>(l, 0x108)) write_light(o, l);
+        for (CcObject* ob = ptr_as<CcObject>(r->list[k]); ob; ob = ob->room_next) write_object(o, ob);
+    for (CcNull* n = ptr_as<CcNull>(r->list[6]); n; n = n->room_next) write_null(o, n);
+    for (char* l = ptr_as<char>(r->lights); l; l = field<char*>(l, 0x108)) write_light(o, l);
 }
 // A room chunk (0x1100): its name, reference and trees.
 void write_room(Out& o, CcRoom* r) {

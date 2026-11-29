@@ -12,7 +12,11 @@
 // (stage 0). The device (GtDevice) is the last process of the chain.
 #pragma once
 
+#include "ptr32.h"
+
 #include "ccmath.h"
+
+CC_LAYOUT_BEGIN
 
 class CcCamera;
 class CcClippingShape;
@@ -91,8 +95,8 @@ public:
     virtual void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) = 0;  // slot 0
     virtual bool DiscardPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c);               // slot 1: false
 
-    CcPolyProcess* next;     // +0x04
-    CcPolyProcess* discard;  // +0x08
+    Ptr32<CcPolyProcess> next;     // +0x04
+    Ptr32<CcPolyProcess> discard;  // +0x08
 };
 
 // Far plane (stage 0, only with a next), near plane (1), then projection of
@@ -105,7 +109,7 @@ public:
     void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) override;
     bool DiscardPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c) override;  // all beyond far or all before near
 
-    CcCamera* camera;  // +0x0c
+    Ptr32<CcCamera> camera;  // +0x0c
 
 protected:
     // The point of out -> in on the stage's plane into dst (position and the
@@ -146,8 +150,8 @@ public:
     void CopyPlaneClippingTo(CcClippingShape* s) override;  // sets its plane clipping flag (+0x40)
     void SetRect(CcClipWnd* w);  // keeps w; the planes need a camera
 
-    CcCamera* camera;  // +0x0c
-    CcClipWnd* wnd;    // +0x10
+    Ptr32<CcCamera> camera;  // +0x0c
+    Ptr32<CcClipWnd> wnd;    // +0x10
     float left_x, left_z;      // +0x14 unit normals in (x, z) and (y, z)
     float top_y, top_z;        // +0x1c
     float right_x, right_z;    // +0x24
@@ -173,7 +177,7 @@ public:
     static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
-    CcCSVertex* next;  // +0x00
+    Ptr32<CcCSVertex> next;  // +0x00
     float x, y, z;     // +0x04 sx, sy, rhw
 };
 class CcCSEdge {  // an edge and how many triangles use it (0x10)
@@ -185,9 +189,9 @@ public:
     static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
-    CcCSEdge* next;  // +0x00
-    CcCSVertex* a;   // +0x04
-    CcCSVertex* b;   // +0x08
+    Ptr32<CcCSEdge> next;  // +0x00
+    Ptr32<CcCSVertex> a;   // +0x04
+    Ptr32<CcCSVertex> b;   // +0x08
     int count;       // +0x0c
 };
 class CcCSPoint {  // an outline point and the edge to the next one (0x28)
@@ -199,7 +203,7 @@ public:
     static void* operator new(decltype(sizeof 0) size);
     static void operator delete(void* p);
 
-    CcCSPoint* next;   // +0x00
+    Ptr32<CcCSPoint> next;   // +0x00
     float x, y, z;     // +0x04 sx, sy, rhw
     float a, b, c;     // +0x10 edge line: a sx + b sy - c > 0 is outside
     float nx, ny, nz;  // +0x1c camera-space plane through the eye
@@ -232,10 +236,10 @@ protected:
     friend class CcShapeBuilder;
 
 public:
-    CcCamera* camera;      // +0x0c
-    CcCSVertex* verts;     // +0x10
-    CcCSEdge* edges;       // +0x14
-    CcCSPoint* points;     // +0x18
+    Ptr32<CcCamera> camera;      // +0x0c
+    Ptr32<CcCSVertex> verts;     // +0x10
+    Ptr32<CcCSEdge> edges;       // +0x14
+    Ptr32<CcCSPoint> points;     // +0x18
     float pa, pb, pc, pd;  // +0x1c plane in (sx, sy, rhw): pa sx + pb sy + pc rhw - pd > 0 is outside
     float na, nb, nc, nd;  // +0x2c camera-space plane: n . p - nd < 0 is outside
     int nverts;            // +0x3c corners made (never decremented)
@@ -251,7 +255,7 @@ public:
     ~CcShapeBuilder();  // deletes the shape
     void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) override;
 
-    CcClippingShape* shape;  // +0x0c
+    Ptr32<CcClippingShape> shape;  // +0x0c
 };
 
 // Counts what reaches it and passes it on (stage 0) if it has a next (0x10).
@@ -276,8 +280,8 @@ public:
     void ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c, int stage) override;
     void Finnish();
 
-    CcClipWnd* box;        // +0x0c starts inverted (x0, y0 = FLT_MAX; x1, y1 = -FLT_MAX)
-    CcClippingRect* clip;  // +0x10
+    Ptr32<CcClipWnd> box;        // +0x0c starts inverted (x0, y0 = FLT_MAX; x1, y1 = -FLT_MAX)
+    Ptr32<CcClippingRect> clip;  // +0x10
 };
 
 // Only the copy is exported; the layout is not known beyond one dword.
@@ -310,15 +314,17 @@ public:
 static_assert(sizeof(GtVertex) == 0x48);
 static_assert(sizeof(CcPolyVertex) == 0x54);
 static_assert(sizeof(CcPolyVertexClipD) == 0x58);
-static_assert(sizeof(CcPolyProcess) == 0xc);
-static_assert(sizeof(CcDistClip) == 0x10);
-static_assert(sizeof(CcScreenClip) == 0xc);
-static_assert(sizeof(CcClippingRect) == 0x34);
-static_assert(sizeof(CcPolyCounter) == 0x10);
-static_assert(sizeof(CcRectBuilder) == 0x14);
-static_assert(sizeof(CcCallback) == 4);
+static_assert(sizeof(CcPolyProcess) == 0xc + pux::cc::kVptrExtra);
+static_assert(sizeof(CcDistClip) == 0x10 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcScreenClip) == 0xc + pux::cc::kVptrExtra);
+static_assert(sizeof(CcClippingRect) == 0x34 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcPolyCounter) == 0x10 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcRectBuilder) == 0x14 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcCallback) == 4 + pux::cc::kVptrExtra);
 static_assert(sizeof(CcCSVertex) == 0x10);
 static_assert(sizeof(CcCSEdge) == 0x10);
 static_assert(sizeof(CcCSPoint) == 0x28);
-static_assert(sizeof(CcClippingShape) == 0x44);
-static_assert(sizeof(CcShapeBuilder) == 0x10);
+static_assert(sizeof(CcClippingShape) == 0x44 + pux::cc::kVptrExtra);
+static_assert(sizeof(CcShapeBuilder) == 0x10 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

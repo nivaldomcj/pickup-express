@@ -5,8 +5,12 @@
 // gtfile.cpp (the files).
 #pragma once
 
+#include "ptr32.h"
+
 #include "gt.h"
 #include "srtnode.h"  // CcColorInt
+
+CC_LAYOUT_BEGIN
 
 struct FILE;
 class CcChunkReadStream;
@@ -85,18 +89,18 @@ public:
     GT_FMT format;            // +0x04
     int levels;               // +0x08
     int palette_size;         // +0x0c entries
-    CcColorInt* palette;      // +0x10 b, g, r, (a)
+    Ptr32<CcColorInt> palette;      // +0x10 b, g, r, (a)
     int width, height;        // +0x14
     unsigned char merged;     // +0x1c levels in one block
     unsigned char mapped;     // +0x1d pixels not ours
     unsigned char pad_1e[2];
     unsigned checksum;        // +0x20 0: not computed
-    unsigned char* level[9];  // +0x24
-    FILE* in;                 // +0x48 the file being read
-    FILE* out;                // +0x4c the file being written
+    Ptr32<unsigned char> level[9];  // +0x24
+    Ptr32<FILE> in;                 // +0x48 the file being read
+    Ptr32<FILE> out;                // +0x4c the file being written
 };
 
-static_assert(sizeof(GtImage) == 0x50);
+static_assert(sizeof(GtImage) == 0x50 + pux::cc::kVptrExtra);
 
 // TGA files: colour-mapped, true-colour and grey, raw or run-length; saved as
 // run-length 24- or 32-bit.
@@ -130,4 +134,6 @@ protected:
     void ReadRaw(CcChunkReadStream& s, unsigned char* dst, int count, int n, int skip);
 };
 
-static_assert(sizeof(GtTga) == 0x50 && sizeof(GtPict) == 0x50);
+static_assert(sizeof(GtTga) == 0x50 + pux::cc::kVptrExtra && sizeof(GtPict) == 0x50 + pux::cc::kVptrExtra);
+
+CC_LAYOUT_END

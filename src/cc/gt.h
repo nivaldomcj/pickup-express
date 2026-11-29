@@ -4,6 +4,10 @@
 // "Step 4.6"). Definitions in gtformat.cpp. GtVertex is in clip.h.
 #pragma once
 
+#include "ptr32.h"
+
+CC_LAYOUT_BEGIN
+
 enum GT_FMT {
     GT_FMT_NONE, GT_FMT_P4, GT_FMT_AP44, GT_FMT_P8, GT_FMT_AP88, GT_FMT_RGB565, GT_FMT_ARGB4444, GT_FMT_RGB888,
     GT_FMT_ARGB8888, GT_FMT_RGB332, GT_FMT_RGB555, GT_FMT_ARGB1555, GT_FMT_ARGB8332, GT_FMT_DXT1, GT_FMT_DXT2,
@@ -28,7 +32,7 @@ struct FormatInfo {
     unsigned mask[4];          // +0x08 r, g, b, a
     signed char nbits[4];      // +0x18
     signed char shift[4];      // +0x1c
-    const char* name;          // +0x20
+    Ptr32<const char> name;          // +0x20
 };
 extern const FormatInfo kFormats[GT_FMT_COUNT];
 }  // namespace pux::cc::gt
@@ -60,3 +64,5 @@ public:
 
 static_assert(sizeof(pux::cc::gt::FormatInfo) == 0x24);
 static_assert(sizeof(GtMaterial) == 0x10 && sizeof(GtMappingCoord) == 0x10 && sizeof(GtFontChar) == 0x14);
+
+CC_LAYOUT_END
