@@ -255,9 +255,20 @@ At pc24, `CcCoord3d::RotateByVector` went from 62.1% to 99.985%, `RotateByYAxis`
 to 99.99%, `FromAxisRot` from 45.3% to 99.88%, and the other rotations from 2-21% to
 99.97% or more. What is left is the special inputs: with `ccdiff -nospecial` (no ±1e30,
 denormals, infinities or NaNs among the generated values), **every maths function of the
-`float` variant is bit-identical to the original at pc24** (20,000 calls each). The
-variant still takes its sine and cosine from the x87 (`fsin`, `fcos`, rounded to
-`double`); a portable sine and cosine is the next step.
+`float` variant is bit-identical to the original at pc24** (20,000 calls each).
+
+**Portable sine and cosine (2026-11-29).** The `float` variant no longer borrows the x87's
+`fsin`/`fcos`: `src/cc/ptrig.h` computes them in plain `double` arithmetic (fdlibm's
+Cody-Waite reduction by pi/2 in three parts and its polynomial kernels, nothing from the
+platform's libm), so x86, ARM and WebAssembly get the same values, provided fused
+multiply-adds stay off (`-ffp-contract=off`, now set for the test build). For 2^63 and
+above it follows the x87's rule (the argument back unchanged). The results are the same
+as with the x87's trig: without special inputs every maths function is still 100%
+identical at pc24, angles up to ±10,000 rad included; with them, the rotations stay at
+99.97-99.995%. `atan2` (`fpatan`) and `asin` (msvcrt's `_CIasin`) still come from the
+platform; they are next. The flag is not set for the x87 `Cc.dll`: there it changes the
+code layout (clang's multiply-add pairs are lowered differently) but not the rounding,
+since the x87 has no fused multiply-add.
 
 #### Decision (2026-11-29): faithful, with the x87 build as the oracle
 

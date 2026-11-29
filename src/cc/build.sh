@@ -56,9 +56,10 @@ python3 -I "$ROOT/tools/re/cc_def.py" check "$ORIG" "$OUT/Cc.dll" "$OUT/implemen
 echo "built $OUT/Cc.dll"
 
 # The differential test (src/cc/test/ccdiff.cpp): SSE2 here, for the
-# double/float variants it measures against the original.
+# double/float variants it measures against the original, without fused
+# multiply-adds (the native port's rule: the same results on every platform).
 # shellcheck disable=SC2086
-"$LLVM/clang-cl" $COMMON /arch:SSE2 /c "/Fo$OUT/ccdiff.obj" -- "$SRC/test/ccdiff.cpp"
+"$LLVM/clang-cl" $COMMON /arch:SSE2 /clang:-ffp-contract=off /c "/Fo$OUT/ccdiff.obj" -- "$SRC/test/ccdiff.cpp"
 "$LLD/lld-link" /nologo /nodefaultlib /entry:mainCRTStartup /machine:x86 /subsystem:console,5.01 \
   "/out:$OUT/ccdiff.exe" "$OUT/ccdiff.obj" "$OUT/lib/msvcrt.lib" "$OUT/lib/kernel32.lib"
 echo "built $OUT/ccdiff.exe"

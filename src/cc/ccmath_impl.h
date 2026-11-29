@@ -18,6 +18,7 @@
 #pragma once
 
 #include "ccmath.h"
+#include "ptrig.h"
 
 namespace pux::cc {
 
@@ -87,9 +88,10 @@ struct Fpu<float> {
     // The sine and cosine kept in double, and each product with one computed in
     // double and rounded to float once, as the x87 rounds fsin's 64-bit result
     // times a value once at 24-bit precision (docs/cc-replacement.md, "x87 vs SSE").
+    // The sine and cosine are the portable ones (ptrig.h), as in the native port.
     using Trig = double;
-    static Trig sin_t(float v) { return (double)Fpu<long double>::sin(v); }
-    static Trig cos_t(float v) { return (double)Fpu<long double>::cos(v); }
+    static Trig sin_t(float v) { return ptrig::sin(v); }
+    static Trig cos_t(float v) { return ptrig::cos(v); }
     static float trig_mul(float a, Trig t) { return (float)((double)a * t); }
 };
 
