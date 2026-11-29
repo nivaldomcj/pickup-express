@@ -6,4 +6,3 @@ EXPORTS
   ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
   ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
   ?GetName@GtTexture@@QAEPADXZ
-  ?Save@GtImage@@UAE_NPAD@Z

@@ -1,12 +1,15 @@
 // Cc.dll's GtImage (an image of mip levels in one GT_FMT, with a palette),
-// layout and exported members as the original (docs/cc-replacement.md,
-// "Step 4.6.2"; docs/engine-cc.md, "Images"). Definitions in gtimage.cpp;
-// the file functions are step 4.6.2.2 (Save, the vftable's slot 0, is still
-// CcOrig.dll's).
+// and the two file readers, GtTga and GtPict; layouts and exported members as
+// the original (docs/cc-replacement.md, "Step 4.6.2"; docs/engine-cc.md,
+// "Images", "Image files"). Definitions in gtimage.cpp (the core) and
+// gtfile.cpp (the files).
 #pragma once
 
 #include "gt.h"
 #include "srtnode.h"  // CcColorInt
+
+struct FILE;
+class CcChunkReadStream;
 
 class GtImage {
 public:
@@ -46,6 +49,11 @@ public:
     GtImage* Duplicate();
     GtImage* Duplicate(int x0, int y0, int x1, int y1);
     void CopyFrom(GT_FMT f, void* pixels, int w, int h, int pitch);  // into level 0
+    bool IsValid(char* file);                    // a .gti header
+    bool FormatAvailable(char* file, GT_FMT f);  // an image chunk in f
+    unsigned LoadChecksum(char* file);           // saved, or computed from the ARGB8888 chunk
+    bool LoadAs(char* file, GT_FMT f, bool check, bool any);
+    bool SaveChecksum(char* file);
 
 protected:
     unsigned GetCRC();
@@ -56,6 +64,22 @@ protected:
     bool ConvertTo(GT_FMT f, int colours);
     CcColorInt GetPixel(GT_FMT f, void* pixels, int x, int y, int pitch);
     void SetPixel(GT_FMT f, void* pixels, int x, int y, int pitch, CcColorInt c);
+    // The file helpers: in (reading) and out (writing), nothing without a file.
+    int ReadInt();
+    short ReadShort();
+    char ReadChar();
+    void ReadBlock(void* dst, int n);
+    int GetPos();
+    void SetPos(int pos);
+    int GetSize();
+    void WriteInt(int v);
+    void WriteShort(short v);
+    void WriteChar(char v);
+    void WriteBlock(void* src, int n);
+    void CopyInt();
+    void CopyShort();
+    void CopyChar();
+    void CopyBlock(int n);
 
 public:
     GT_FMT format;            // +0x04
@@ -68,7 +92,42 @@ public:
     unsigned char pad_1e[2];
     unsigned checksum;        // +0x20 0: not computed
     unsigned char* level[9];  // +0x24
-    int unknown_48, unknown_4c;
+    FILE* in;                 // +0x48 the file being read
+    FILE* out;                // +0x4c the file being written
 };
 
 static_assert(sizeof(GtImage) == 0x50);
+
+// TGA files: colour-mapped, true-colour and grey, raw or run-length; saved as
+// run-length 24- or 32-bit.
+class GtTga : public GtImage {
+public:
+    GtTga();
+    GtTga(const GtTga& b);
+    ~GtTga();
+    GtTga& operator=(const GtTga& b);
+    bool Save(char* file) override;
+    bool Load(char* file);
+
+protected:
+    void ReadPacked();
+    void WritePacked();
+};
+
+// Softimage .pic files (read only): RGB and alpha channel packets, raw or
+// mixed run-length.
+class GtPict : public GtImage {
+public:
+    GtPict();
+    GtPict(const GtPict& b);
+    ~GtPict();
+    GtPict& operator=(const GtPict& b);
+    int Load(char* file);
+
+protected:
+    void ReadChannels(CcChunkReadStream& s);
+    void ReadPacked(CcChunkReadStream& s, unsigned char* dst, int count, int n, int skip);
+    void ReadRaw(CcChunkReadStream& s, unsigned char* dst, int count, int n, int skip);
+};
+
+static_assert(sizeof(GtTga) == 0x50 && sizeof(GtPict) == 0x50);

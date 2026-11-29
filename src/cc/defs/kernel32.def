@@ -1,4 +1,5 @@
-; kernel32.dll functions the differential test program (src/cc/test/ccdiff.cpp) uses
+; kernel32.dll functions used by our Cc.dll and by the differential test program
+; (src/cc/test/ccdiff.cpp)
 LIBRARY kernel32.dll
 EXPORTS
   LoadLibraryA@4
@@ -11,3 +12,4 @@ EXPORTS
   FindFirstFileA@8
   FindNextFileA@8
   FindClose@4
+  OutputDebugStringA@4

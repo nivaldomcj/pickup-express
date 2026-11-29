@@ -182,6 +182,65 @@ checksum (0 = not computed), `+0x24` level pointers. Layout as code: `src/cc/gti
   size) per column, the counter-clockwise one starts a row past the end. `Flip`'s horizontal
   pass for 4-bit pixels never moves its pointers, and does nothing for 1-2 bits.
 
+## Image files: `.gti`, TGA, Softimage `.pic`
+
+`GtImage` reads through `+0x48` and writes through `+0x4c` (msvcrt `FILE*`, 0 when closed);
+the exported helpers (`ReadInt` .. `CopyBlock`) do nothing without a file. A helper's read
+goes into a stack slot that held `this`, so a read past the end returns `this`'s bytes
+(`ReadInt` all four, `ReadShort` the top two, `ReadChar` the top one). Code: `src/cc/gtfile.cpp`
+(step 4.6.2.2).
+
+`.gti` (all little-endian; the full format is in [formats/gti.md](formats/gti.md)):
+
+| Offset | Field |
+|---|---|
+| 0 | `"GtIm"` (0x6d497447) |
+| 4 | version, 4 |
+| 8 | chunks: id (u32), length of the data (u32), data |
+
+| Chunk | Data |
+|---|---|
+| `"CRC0"` | the checksum (`GetChecksum`, the CRC-32 of the ARGB8888 pixels) |
+| `"Imag"` | format, width, height, palette entries, levels (u32 each), the palette (4 bytes an entry), every level's pixels; one chunk per format |
+
+- `LoadAs(file, fmt, check, any)` takes the last `"Imag"` chunk in `fmt` (all levels in one
+  block, merged) with the file's checksum. Without one and with `any` it loads the ARGB8888
+  chunk, else the RGB888 one, and converts. With `check` and no saved checksum it prints
+  "Performance: %s doesn't contain a saved checksum, generating." (`OutputDebugStringA`)
+  and calls `LoadChecksum`, which loads the file again as ARGB8888 to compute it.
+- `Save` rewrites a valid file through a temporary (its name + `.$$$`, then `remove` and
+  `rename`): the chunks in other formats are kept, this image's chunk goes last, and the
+  `"CRC0"` chunk and any unknown chunk are dropped. `SaveChecksum` writes the checksum
+  chunk first and keeps every other chunk. A file that is not a `.gti` is overwritten.
+
+TGA (`GtTga`, vftable slot 0 its own `Save`):
+
+- `Load`: types 1 and 9 (colour-mapped: only 24-bit maps; P8, the map's first index
+  subtracted from every pixel), 2 and 10 (16, 24, 32 bits: RGB565, RGB888, ARGB8888), 3 and
+  11 (grey: P8 with a grey palette); flipped unless the descriptor's bit 5 (origin at the
+  top) is set. Types 9-11 go through `ReadPacked`, which reads a raw packet's pixels as
+  `GetPixelSize() >> 8` bytes each, that is none (a slip for `>> 3`), and fills a run as
+  that many single bytes: only 8-bit run-only data comes out right. Overlong packets write
+  past the pixels.
+- `Save` converts the image in place to BGR888, or ARGB8888 if it has alpha, then writes a
+  type-10 file with the origin at the top: runs of 3-127 equal pixels, raw packets up to
+  127.
+
+Softimage `.pic` (`GtPict`, read only, through `CcChunkReadStream`, big-endian):
+
+- Header: magic 0x5380f634, version (float), an 80-byte comment, `"PICT"` at 0x58, width
+  and height (u16) at 0x5c, then the channel packets at 0x68: {chained, size, type,
+  channels} bytes, each followed by another while chained is set.
+- Only the channel masks 0xe0 (RGB) and 0x10 (alpha) are read; others (such as 0xf0) are
+  skipped without reading their data. Type 2 is mixed run-length (a count byte: under 0x80
+  that many + 1 raw pixels, 0x80 a 16-bit count, above it `(& 0x7f) + 1` repeats of one
+  pixel); any other type is read raw. ARGB8888 with alpha, else RGB888, red and blue then
+  swapped for ARGB8888 only. The packet list is never freed.
+- The stream is made with `CcChunkReadStream(file, 1)`, whose second argument is unused:
+  its byte swap is whatever the stack held, and the file only reads right when that is not
+  zero. A missing or empty file leaves the stream's position and sizes as the stack had
+  them too, and the first read goes through a null `FILE`: a crash.
+
 ## Open
 
 - ~~Camera → room/portal rendering path, sorting, projectors~~: done in

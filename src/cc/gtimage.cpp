@@ -268,7 +268,7 @@ GtImage::GtImage() {  // 0x10040670
     format = GT_FMT_NONE;
     palette_size = 0, palette = nullptr, width = 0, height = 0, levels = 0, checksum = 0;
     mapped = 0, merged = 1;
-    unknown_48 = 0, unknown_4c = 0;
+    in = nullptr, out = nullptr;
     for (auto& p : level) p = nullptr;
 }
 static void copy_image(GtImage* d, const GtImage& b) {

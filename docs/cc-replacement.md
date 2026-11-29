@@ -1945,9 +1945,41 @@ ccdiff's filter now also takes alternatives, `a|b` (quoted on the command line).
 the scene loading with the failing ops is how this one was found. **All 42 exports are bit-identical at the three precisions**; the full regression
 (2,776 lines, the 316 scene loads and 71 saves included) is exact and exits with 0. With them **987 of 1,125 exports are ours**.
 
+### Step 4.6.2.2: the image files (39 exports)
+
+`src/cc/gtfile.cpp`: `GtImage`'s `.gti` functions and file helpers, `GtTga` and `GtPict`;
+the formats are in [engine-cc.md](engine-cc.md#image-files-gti-tga-softimage-pic). The
+`GtImage` vftable's slot 0 (`Save`) is now ours, so `defs/ccorig.def` no longer imports it.
+`GtTga`'s and `GtPict`'s `operator=` and destructors share the original's code with
+`GtImage`'s; ours are separate functions that do the same. New imports: msvcrt's `rename`
+and kernel32's `OutputDebugStringA` (`LoadAs`'s message), so `Cc.dll` now links
+`kernel32.lib` too.
+
+Details the port keeps:
+
+- The helpers' read-past-the-end value (the bytes of `this`).
+- `GtTga::ReadPacked` reading no bytes for raw packets (`GetPixelSize() >> 8`), and its
+  writes past the pixels.
+- `Save` dropping the checksum and unknown chunks.
+- `GtPict` leaking its channel list, and taking the stream's byte swap from the stack.
+
+Test (`src/cc/test/gtfile.inc`): each case writes its input file from the seed. `.gti`
+files have 0-4 chunks (checksums, images in random formats with mip levels and palettes,
+unknown chunks), and the header is now and then wrong or the file missing. TGAs cover every
+image type, with random header fields and data, padded so that `ReadPacked`'s misreading
+stays inside the file. `.pic` files have 1-3 channel packets with raw or mixed run-length
+rows; one is always written, since a missing one crashes the original. The images come from
+gtimage.inc's generator, and the helpers get `FILE`s opened by the test (or none).
+Compared: the arena (the three vftables and the test's `FILE`s as tokens), the deletes,
+the result, the file positions, and the files afterwards (the input, the helpers' output,
+and that no `.$$$` file is left). **All 39 exports are bit-identical at the three
+precisions**; the full regression (2,887 lines, the 316 scene
+loads and 71 saves included) is exact and exits with 0. With them **1,026 of 1,125 exports are ours**.
+
 ## Next steps
 
-1. Step 4.6.2.2: the image files (`.gti`, `GtTga`, `GtPict`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
+1. Step 4.6.3: the textures and fonts (`GtTexture`, `GtTextureGroup`, `GtTextureReference`,
+   `GtTexturePath`, `GtFont`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.
