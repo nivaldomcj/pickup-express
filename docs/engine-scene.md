@@ -861,8 +861,9 @@ clears `room+4` and rebuilds the static BSP.
   (`+0x34` t, `+0x3c` normal, `+0x48` `CcObjPolygon*`). If the nearest hit is a visible
   type-0 portal and `+0x30` is set, it continues in the destination room from the hit
   point and rescales t; if nothing is hit behind the portal it returns false. No `.ccf`
-  on the disc has a dynamic BSP (`0x4101`), but `Pickup.exe` creates and enables some at
-  run time *(which objects: not traced yet)*. This is the line-of-sight test `Pickup.exe` uses for the AI graph
+  on the disc has a dynamic BSP (`0x4101`), and the game builds none at run time (traced
+  2026-11-29: `Pickup.exe`'s imports of `CreateDynamicBsp` and the others are only
+  inherited vftable entries; see [cc-replacement.md](cc-replacement.md)). This is the line-of-sight test `Pickup.exe` uses for the AI graph
   ([markers.md](formats/markers.md)).
 - `PhSphere::GetBspCollision` (0x10033970) and `PhOBB::GetBspCollision` (0x10035a00): same
   BSPs, but over a `PhCollidedRoom` work list (rooms reached through portals); belongs to the

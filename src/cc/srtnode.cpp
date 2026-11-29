@@ -9,6 +9,7 @@
 #include "srtnode.h"
 
 #include "ccmath_impl.h"
+#include "scene_impl.h"
 #include "ccstring.h"
 #include "ph.h"
 #include "probe.h"
@@ -62,44 +63,10 @@ void unlink(LoadedEntity* e) {
 
 // ---- transforms ----------------------------------------------------------------
 
-// 0x100058d0 (also inlined): (d) in the space of s, d being a point minus s's
-// translation: the rows of s's rotation, divided by its scale squared.
-void to_local(float* out, X dx, X dy, X dz, const CcSRT& s) {
-    const float* m = s.m;
-    out[0] = F(((dz * m[2] + dy * m[1]) + dx * m[0]) * s.inv_scale2);
-    out[1] = F(((dz * m[5] + dy * m[4]) + dx * m[3]) * s.inv_scale2);
-    out[2] = F(((dz * m[8] + dy * m[7]) + dx * m[6]) * s.inv_scale2);
-}
-void to_local(CcCoord3d& p, const CcSRT& s) {
-    to_local(&p.x, X(p.x) - s.t.x, X(p.y) - s.t.y, X(p.z) - s.t.z, s);
-}
-
-// CcPosNode's SetParent and GetWorldRelation (0x1001e660, 0x1001e5c0): local
-// to world, each coordinate stored before the next.
-void to_world_a(float* out, const float* l, const CcSRT& s) {
-    const float* m = s.m;
-    out[0] = F(((X(m[6]) * l[2] + X(m[3]) * l[1]) + X(m[0]) * l[0]) + s.t.x);
-    out[1] = F(((X(m[1]) * l[0] + X(m[7]) * l[2]) + X(m[4]) * l[1]) + s.t.y);
-    out[2] = F(((X(m[2]) * l[0] + X(m[8]) * l[2]) + X(m[5]) * l[1]) + s.t.z);
-}
-// CcPosNode::GetNodeRelation (0x1001e240): the same with other groupings,
-// unrounded.
-void to_world_b(X* out, const float* p, const CcSRT& s) {
-    const float* m = s.m;
-    out[0] = ((X(m[3]) * p[1] + X(m[6]) * p[2]) + X(m[0]) * p[0]) + s.t.x;
-    out[1] = ((X(m[1]) * p[0] + X(m[4]) * p[1]) + X(m[7]) * p[2]) + s.t.y;
-    out[2] = ((X(m[2]) * p[0] + X(m[5]) * p[1]) + X(m[8]) * p[2]) + s.t.z;
-}
-// CcPosNode::RetNodeRelation (0x1001e410): y and z grouped as x is.
-void to_world_c(X* out, const float* p, const CcSRT& s) {
-    const float* m = s.m;
-    out[0] = ((X(m[3]) * p[1] + X(m[6]) * p[2]) + X(m[0]) * p[0]) + s.t.x;
-    out[1] = ((X(m[4]) * p[1] + X(m[7]) * p[2]) + X(m[1]) * p[0]) + s.t.y;
-    out[2] = ((X(m[5]) * p[1] + X(m[8]) * p[2]) + X(m[2]) * p[0]) + s.t.z;
-}
+// The arithmetic is in scene_impl.h.
+using SM = pux::cc::SceneMath<X>;
 
 inline unsigned bits(const float& f) { return __builtin_bit_cast(unsigned, f); }
-inline X fabsx(X v) { return __builtin_fabsl(v); }
 
 }  // namespace
 
@@ -198,7 +165,7 @@ void CcPosNode::SetParent(CcSrtNode* p) {
     CC_PROBE(PosNodeSetParent);
     if (node) {
         node->GetWorldRelation();
-        to_world_a(&result.x, &local.x, node->world);
+        SM::to_world_a(&result.x, &local.x, node->world);
         parent_hash = node->world_hash;
     } else {
         movn(&result, &local, 3);
@@ -208,7 +175,7 @@ void CcPosNode::SetParent(CcSrtNode* p) {
     node = p;
     if (p) {
         p->GetWorldRelation();
-        to_local(local, node->world);
+        SM::to_local(local, node->world);
     }
 }
 // 0x1001e5c0
@@ -220,7 +187,7 @@ void CcPosNode::GetWorldRelation() {
         return;
     }
     node->GetWorldRelation();
-    to_world_a(&result.x, &local.x, node->world);
+    SM::to_world_a(&result.x, &local.x, node->world);
     const int h = node->world_hash;
     rel_hash = 0;
     parent_hash = h;
@@ -232,19 +199,14 @@ void CcPosNode::GetNodeRelation(CcSrtNode* n) {
     if (!node) {
         if (rel_hash == n->world_hash) return;
         movn(&result, &local, 3);
-        to_local(result, n->world);
+        SM::to_local(result, n->world);
         rel_hash = n->world_hash;
         return;
     }
     if (rel_hash == n->world_hash && parent_hash == node->world_hash) return;
     node->GetWorldRelation();
     movn(&result, &local, 3);
-    X w[3];
-    to_world_b(w, &result.x, node->world);
-    result.x = F(w[0]);
-    result.y = F(w[1]);
-    result.z = F(w[2]);
-    to_local(result, n->world);
+    SM::node_relation(result, node->world, n->world);
     parent_hash = node->world_hash;
     rel_hash = n->world_hash;
 }
@@ -252,27 +214,11 @@ void CcPosNode::GetNodeRelation(CcSrtNode* n) {
 CcCoord3d CcPosNode::RetNodeRelation(CcSrtNode* n, CcCoord3d& p) {
     CC_PROBE(PosNodeRetNodeRelation);
     n->GetWorldRelation();
-    const CcCoord3d& t = n->world.t;
-    X dx, dy, dz;
-    if (!node) {
-        float q[3];
-        movn(q, &p, 3);
-        dx = X(q[0]) - t.x;
-        dy = X(q[1]) - t.y;
-        dz = X(q[2]) - t.z;
-    } else {
-        node->GetWorldRelation();
-        float q[3];
-        movn(q, &p, 3);
-        X w[3];
-        to_world_c(w, q, node->world);
-        const float wx = F(w[0]), wy = F(w[1]);
-        dx = X(wx) - t.x;
-        dy = X(wy) - t.y;
-        dz = w[2] - t.z;
-    }
+    if (node) node->GetWorldRelation();
+    float q[3];
+    movn(q, &p, 3);
     float out[3];
-    to_local(out, dx, dy, dz, n->world);
+    SM::ret_node_relation(out, q, node ? &node->world : nullptr, n->world);
     rel_hash = n->world_hash;
     CcCoord3d r;
     movn(&r, out, 3);
@@ -368,7 +314,7 @@ bool CcSrtNode::GetNodeRelation(CcSrtNode* n) {
     if (rel_hash == n->world_hash) return false;
     movn(&relative, &world, 14);
     rot_of(relative).ConvertToBase(rot_of(n->world));
-    to_local(relative.t, n->world);
+    SM::to_local(relative.t, n->world);
     rel_hash = n->world_hash;
     return true;
 }
@@ -383,7 +329,7 @@ void CcSrtNode::SetParent(CcSrtNode* p) {
     if (p) {
         p->GetWorldRelation();
         rot.ConvertToBase(rot_of(p->world));
-        to_local(pos, p->world);
+        SM::to_local(pos, p->world);
     }
 }
 // 0x1000e410: children first, then the node through its deleting destructor.
@@ -488,16 +434,7 @@ void CcSrtNode::CalcBox(CcCoord3d& half, bool recurse) {
     CcCoord3d mx = {-3.40282347e38f, -3.40282347e38f, -3.40282347e38f};
     CcCoord3d mn = {3.40282347e38f, 3.40282347e38f, 3.40282347e38f};
     CalcBox(mx, mn, recurse);
-    const CcCoord3d& t = world.t;
-    const X ax = fabsx(X(mx.x) - t.x);
-    const float ay = F(X(mx.y) - t.y), az = F(X(mx.z) - t.z);
-    const float bx = F(X(mn.x) - t.x), by = F(X(mn.y) - t.y), bz = F(X(mn.z) - t.z);
-    const X bxa = fabsx(X(bx));
-    half.x = ax > bxa ? F(ax) : F(bxa);
-    const X aya = fabsx(X(ay)), bya = fabsx(X(by));
-    half.y = aya > bya ? F(aya) : F(bya);
-    const X aza = fabsx(X(az)), bza = fabsx(X(bz));
-    half.z = aza > bza ? F(aza) : F(bza);
+    SM::calc_box_half(half, mx, mn, world.t);
 }
 void CcSrtNode::CalcBox(CcCoord3d& max, CcCoord3d& min, bool recurse) {  // 0x1000fc50
     CC_PROBE(SrtCalcBox);

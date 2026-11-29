@@ -5,6 +5,7 @@
 #include "mesh.h"
 
 #include "ccmath_impl.h"
+#include "scene_impl.h"
 #include "ccstring.h"
 #include "ph.h"
 #include "probe.h"
@@ -26,6 +27,7 @@ namespace {
 using X = long double;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::F;
+using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
 
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -364,7 +366,7 @@ int CcMesh::AddVertex(CcVertex& v) {
     if (vert_end) static_cast<CcVertex*>(vert_end)->next = q;
     else vertices = q;
     vert_end = q;
-    const X len = Fp::sqrt((X(v.z) * v.z + X(v.y) * v.y) + X(v.x) * v.x);
+    const X len = SM::vertex_length(&v.x);
     if (len > radius) radius = F(len);
     ++nvertices;
     return next_index++;
@@ -445,7 +447,7 @@ float CcMesh::CalcSphere() {
     for (CcVertex* v = vertices; v; v = v->next) {
         float p[3];
         movn(p, v, 3);
-        const X s = Fp::sqrt((X(p[2]) * p[2] + X(p[1]) * p[1]) + X(p[0]) * p[0]);
+        const X s = SM::vertex_length(p);
         const float sf = F(s);
         if (s > best) best = sf;
     }
@@ -470,38 +472,17 @@ void CcMesh::RecalcVertexNormals() {
             movn(v0, arr[p->a], 3);
             movn(v1, arr[p->b], 3);
             movn(v2, arr[p->c], 3);
-            const X ax = X(v1[0]) - v0[0], ay = X(v1[1]) - v0[1], az = X(v1[2]) - v0[2];
-            const float bx = F(X(v2[0]) - v0[0]), by = F(X(v2[1]) - v0[1]);
-            const X bz = X(v2[2]) - v0[2];
-            float n[3] = {F(X(by) * az - bz * ay), F(bz * ax - X(bx) * az), F(X(bx) * ay - X(by) * ax)};
-            const X l2 = (X(n[2]) * n[2] + X(n[1]) * n[1]) + X(n[0]) * n[0];
-            if (l2 != X(1.0f)) {
-                const X inv = X(1.0f) / Fp::sqrt(l2);
-                n[0] = F(X(n[0]) * inv);
-                n[1] = F(X(n[1]) * inv);
-                n[2] = F(inv * n[2]);
-            }
+            float n[3];
+            SM::face_normal(n, v0, v1, v2);
             float*& vn = arr[i]->normal;
             if (!vn) {
                 varr(this)[i]->normal = static_cast<float*>(::operator new(0xc));
                 movn(varr(this)[i]->normal, n, 3);
             } else {
-                vn[0] = F(X(n[0]) + vn[0]);
-                float* w = varr(this)[i]->normal;
-                w[1] = F(X(n[1]) + w[1]);
-                w = varr(this)[i]->normal;
-                w[2] = F(X(n[2]) + w[2]);
+                SM::normal_add(vn, n);
             }
         }
-        if (float* vn = varr(this)[i]->normal) {
-            const X l2 = (X(vn[0]) * vn[0] + X(vn[1]) * vn[1]) + X(vn[2]) * vn[2];
-            if (l2 != X(1.0f)) {
-                const X inv = X(1.0f) / Fp::sqrt(l2);
-                vn[0] = F(inv * vn[0]);
-                vn[1] = F(inv * vn[1]);
-                vn[2] = F(inv * vn[2]);
-            }
-        }
+        if (float* vn = varr(this)[i]->normal) SM::normal_finish(vn);
     }
 }
 int CcMesh::GetNbVertices() {  // 0x10010c00

@@ -302,6 +302,44 @@ where `float` does. A port that wanted to match even these could test for the ov
 and fall back to `double` there; not planned. The tests' `-v` now also prints the
 `float` variant's misses at pc24 (line, sphere, box and poly-list tests).
 
+**Scene arithmetic (2026-11-29).** Outside the maths, physics and collision code, the
+arithmetic that can change the game's state is small. The probe of a race (step 4.6.5)
+shows which scene functions run, and the in-game ones are:
+- `CcSrtNode::GetWorldRelation` (2.9 million calls) and `GetNodeRelation` (1.1 million);
+- `CcPosition::SetPosAndTracePortals` (79,000);
+- `CcRoom::ClearPosFromPortals` (10,000);
+- `CalcBox`, and the mesh radius and vertex normals at load.
+
+That arithmetic is now in `src/cc/scene_impl.h` (`SceneMath<X>`), used by `srtnode.cpp`,
+`object.cpp`, `room.cpp` and `mesh.cpp`; the hierarchy walks and hashes around it do not
+depend on the value type. `bsp.cpp` was left out: the game never builds a BSP tree (it
+uses the trees stored in the `.ccf`, and no dynamic BSP; see
+[Loading a town in the test](#loading-a-town-in-the-test)), so its arithmetic only runs
+in tools. These functions have no portable twin in the class tests, so `ccdiff`'s
+scene-maths test (`test/scenemath.inc`, labels `Scene:`) compares the `float` and `double`
+instances with the x87 instance at each precision. The x87 instance is the oracle of the
+decision below; the class tests compare the same code, in our `Cc.dll`, with the
+original. At pc24, 20,000 calls each:
+
+| Scene function | `float` | `float`, `-nospecial` |
+|---|---:|---:|
+| world to node, node to world, node to node, `RetNodeRelation` (both forms) | 99.97-100% | 100% |
+| `CcSrtNode::CalcBox(half)`, `CcObject::CalcBox` | 100% | 100% |
+| `CcRoom::ClearPosFromPortals` | 98.6% | 99.98% (NaN signs) |
+| `CcMesh` vertex length (radius), face normal, vertex normal | 83-100% | 100% |
+
+The misses with special values are, again, `float` overflowing or underflowing where the
+x87's wider exponent does not:
+- a scale of 1e30, whose `inv_scale2` underflows to 0: the x87 gives 0, `float` gives inf × 0, a NaN;
+- vertex coordinates of 1e30, whose squares overflow;
+- denormal edges, whose cross product underflows to 0. One such face normal changes a vertex normal entirely.
+
+The four misses left without special values come from a scale of exactly 0, which the
+generator can pick. That gives an infinite `inv_scale2` and NaN positions, and the NaN's
+sign then differs: when an operation meets two NaNs, the x87 and SSE keep different
+ones, and ARM differs again. **NaN signs and payloads are not portable**, and they never
+arise from the game's real values.
+
 #### Decision (2026-11-29): faithful, with the x87 build as the oracle
 
 The native port (Windows, macOS on ARM, Linux, browsers through WebAssembly) computes
@@ -320,11 +358,15 @@ with IEEE `float` intermediates, which reproduce the reference precision (gtDire
 
 How:
 
-1. One source, templated on the value type, as the maths and physics already are
-   (`ccmath_impl.h`, `ccphys_impl.h`, `ph_impl.h`, `phmesh_impl.h`). The render path and the
-   `Gt*` code still use x87 directly (`long double`, `fsin`/`fcos`/`fsqrt`, `x87mem.h`) and
-   get the same abstraction; they need no bit parity, since the GPU rasterises
-   differently anyway.
+1. One source. Where the arithmetic can change the game's state, it is templated on
+   the value type and measured against the x87 instance: the maths and physics
+   (`ccmath_impl.h`, `ccphys_impl.h`), the collision (`ph_impl.h`, `phmesh_impl.h`) and
+   the scene classes (`scene_impl.h`, refined 2026-11-29 after counting what the game
+   calls). The display side (render path and `Gt*` code, about 650 sites in 20 files)
+   still uses x87 directly (`long double`, `fsin`/`fcos`, `x87mem.h`). It gets its value
+   type at build time and loses its inline x87 assembly, without per-function `float`
+   tests: it needs no bit parity, since a last-bit difference moves a vertex by a fraction
+   of a pixel and the GPU rasterises differently anyway.
 2. The port's type is `float`, with each product of a sine or cosine computed in
    `double` and rounded once, and its own sine and cosine so that every platform gets
    the same values. No fused multiply-add contraction, so all our builds compute
@@ -2230,6 +2272,6 @@ step 3.3 answered (none; see [Loading a town in the test](#loading-a-town-in-the
 Classes that `Pickup.exe` allocates or subclasses (e.g. `CcCamera`, `new(0x9e4)`) must
 keep the original's sizes and field offsets.
 
-What is left belongs to the native port (milestone 3): the portable value type through
-the render path and the `Gt*` code ([x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact)
-and its decision).
+What is left belongs to the native port (milestone 3): on the display side (render path
+and `Gt*` code), the value type chosen at build time and no inline x87 assembly
+([x87 vs SSE](#x87-vs-sse-can-a-portable-port-be-bit-exact) and its decision).

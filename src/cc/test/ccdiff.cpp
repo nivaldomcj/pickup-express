@@ -780,6 +780,7 @@ static void normalize_vft(Call& c) {
 #include "gttexture.inc"
 #include "gtdevice.inc"
 #include "loadtest.inc"
+#include "scenemath.inc"
 
 // A crash: the exception code and address (EXCEPTION_POINTERS ->
 // EXCEPTION_RECORD: code at +0, address at +0xc), then the process ends.
@@ -943,6 +944,7 @@ static int run() {
         failures += run_gtfile(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_gttexture(orig, ours, mode.cw, iterations, filter, examples);
         failures += run_gtdevice(orig, ours, mode.cw, iterations, filter, examples);
+        failures += run_scenemath(mode.cw, iterations, filter, examples);
         if (mode.cw == 0x027f) failures += run_load(orig, ours, examples, filter);  // no float maths to speak of
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");

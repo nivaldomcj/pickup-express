@@ -6,6 +6,7 @@
 
 #include "bsp.h"
 #include "ccmath_impl.h"
+#include "scene_impl.h"
 #include "ccstring.h"
 #include "mesh.h"
 #include "ph.h"
@@ -66,19 +67,7 @@ void copy_object_fields(CcObject* d, const CcObject* s) {
     mov32(at(d, 0x168), at(s, 0x168));
 }
 
-// v in the object's world space (AddToBspList): two groupings.
-void world_ab(float* out, const float* v, const CcSRT& w) {
-    const float* m = w.m;
-    out[0] = F(((X(v[1]) * m[3] + X(v[2]) * m[6]) + X(v[0]) * m[0]) + w.t.x);
-    out[1] = F(((X(v[1]) * m[4] + X(v[2]) * m[7]) + X(v[0]) * m[1]) + w.t.y);
-    out[2] = F(((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2]) + w.t.z);
-}
-void world_c(float* out, const float* v, const CcSRT& w) {
-    const float* m = w.m;
-    out[0] = F(((X(v[0]) * m[0] + X(v[1]) * m[3]) + X(v[2]) * m[6]) + w.t.x);
-    out[1] = F(((X(v[2]) * m[7] + X(v[1]) * m[4]) + X(v[0]) * m[1]) + w.t.y);
-    out[2] = F(((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2]) + w.t.z);
-}
+using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
 
 inline CcVertex* mesh_vertex(CcMesh* m, int i) { return static_cast<CcVertex**>(m->vert_end)[i]; }
 inline CcPolygon* mesh_polygon(CcMesh* m, int i) { return static_cast<CcPolygon**>(m->poly_end)[i]; }
@@ -566,19 +555,7 @@ void CcObject::EnableDynamicBsp(bool recurse) {  // 0x10016c60
 void CcObject::CalcBox(CcCoord3d& mx, CcCoord3d& mn, bool recurse) {
     CC_PROBE(ObjectCalcBox);
     GetWorldRelation();
-    const float* m = world.m;
-    for (int i = 0; i < mesh->nvertices; ++i) {
-        const float* v = &mesh_vertex(mesh, i)->x;
-        const X x = ((X(v[0]) * m[0] + X(m[6]) * v[2]) + X(v[1]) * m[3]) + world.t.x;
-        const float y = F(((X(v[1]) * m[4] + X(v[0]) * m[1]) + X(m[7]) * v[2]) + world.t.y);
-        const float z = F(((X(v[1]) * m[5] + X(v[0]) * m[2]) + X(m[8]) * v[2]) + world.t.z);
-        if (x > X(mx.x)) mx.x = F(x);
-        else if (x < X(mn.x)) mn.x = F(x);
-        if (X(y) > X(mx.y)) mov32(&mx.y, &y);
-        else if (X(y) < X(mn.y)) mov32(&mn.y, &y);
-        if (X(z) > X(mx.z)) mov32(&mx.z, &z);
-        else if (X(z) < X(mn.z)) mov32(&mn.z, &z);
-    }
+    for (int i = 0; i < mesh->nvertices; ++i) SM::box_widen(mx, mn, &mesh_vertex(mesh, i)->x, world);
     if (recurse)
         for (CcSrtNode* c = child; c; c = c->next) c->CalcBox(mx, mn, recurse);
 }
@@ -596,9 +573,9 @@ void CcObject::AddToBspList(CcBspPolyList* l) {
         movn(vb, mesh_vertex(m, mp->b), 3);
         movn(vc, mesh_vertex(m, mp->c), 3);
         CcCoord3d a, b, c;
-        world_ab(&a.x, va, world);
-        world_ab(&b.x, vb, world);
-        world_c(&c.x, vc, world);
+        SM::world_ab(&a.x, va, world);
+        SM::world_ab(&b.x, vb, world);
+        SM::world_c(&c.x, vc, world);
         CcBspPoly* bp = new CcBspPoly(op, a, b, c);
         bp->AddToList(l);
     }

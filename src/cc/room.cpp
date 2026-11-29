@@ -5,6 +5,7 @@
 
 #include "bsp.h"
 #include "ccmath_impl.h"
+#include "scene_impl.h"
 #include "ccstring.h"
 #include "mesh.h"
 #include "object.h"
@@ -26,6 +27,7 @@ void* __thiscall cc_blueprint_mesh_ctor3(void* self, CcMesh* m, CcWorld* w) __as
 namespace {
 using X = long double;
 using pux::cc::F;
+using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
 
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -262,36 +264,16 @@ void CcRoom::ClearPosFromPortals(CcCoord3d& p, float radius) {
         if (!m || !m->portal) continue;
         o->GetWorldRelation();
         const CcSRT& s = o->world;
-        float q[3];
-        movn(q, &p, 3);
-        float l[3];
-        {
-            const X dx = X(q[0]) - s.t.x, dy = X(q[1]) - s.t.y, dz = X(q[2]) - s.t.z;
-            const float* mm = s.m;
-            l[0] = F(((dz * mm[2] + dy * mm[1]) + dx * mm[0]) * s.inv_scale2);
-            l[1] = F(((dz * mm[5] + dy * mm[4]) + dx * mm[3]) * s.inv_scale2);
-            l[2] = F(((dz * mm[8] + dy * mm[7]) + dx * mm[6]) * s.inv_scale2);
-        }
-        const float r = F(X(radius) / s.scale);
-        if (X(l[2]) > X(0.0f)) continue;
-        if (pux::cc::Fpu<X>::neg(X(r)) > X(l[2])) continue;
+        float l[3], r;
+        if (!SM::portal_near(l, r, p, radius, s)) continue;
         for (CcPolygon* t = m->polygons; t; t = t->next) {
             CcVertex** va = static_cast<CcVertex**>(m->vert_end);
             float v0[3], v1[3], v2[3];
             movn(v0, va[t->a], 3);
             movn(v1, va[t->b], 3);
             movn(v2, va[t->c], 3);
-            const X e0 = X(l[0]) - v0[0], e1 = X(l[1]) - v0[1];
-            if ((X(v1[0]) - v0[0]) * e1 < (X(v1[1]) - v0[1]) * e0) continue;
-            if ((X(v2[0]) - v0[0]) * e1 > (X(v2[1]) - v0[1]) * e0) continue;
-            const X f0 = X(l[0]) - v1[0], f1 = X(l[1]) - v1[1];
-            if ((X(v2[0]) - v1[0]) * f1 < (X(v2[1]) - v1[1]) * f0) continue;
-            const X k = pux::cc::Fpu<X>::neg(X(l[2]) + r);  // fchs (a NaN's sign flips)
-            const float* mm = s.m;
-            const float ky = F(k * mm[7]), kz = F(k * mm[8]);
-            p.x = F(k * mm[6] + p.x);
-            p.y = F(X(ky) + p.y);
-            p.z = F(X(kz) + p.z);
+            if (!SM::portal_inside(l, v0, v1, v2)) continue;
+            SM::portal_push(p, l, r, s);
             break;
         }
     }
