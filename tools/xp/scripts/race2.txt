@@ -1,0 +1,52 @@
+# pxrec input script (docs/replay.md), race2: race1 plus the way out. Main menu -> Um Jogador -> Delivery Express
+# -> Corrida Express -> Iniciar (the saved setup), then drive: throttle (Up) for
+# about 22 s with a left and a right turn, then brake (Down). Frames are keyboard
+# polls, about 36 per second on the XP VM with gtDirect3D.
+700  tap 1c   # Um Jogador
+820  tap 1c   # Delivery Express
+940  tap d0
+1000 tap 1c   # Corrida Express
+1150 tap d0
+1180 tap d0
+1210 tap d0
+1240 tap d0
+1270 tap d0
+1300 tap d0   # Iniciar
+1360 tap 1c
+1900 down c8  # throttle
+2100 down cb  # steer left
+2140 up   cb
+2400 down cd  # steer right
+2450 up   cd
+2700 up   c8
+2700 down d0  # brake
+2850 up   d0
+# the way out: pause, abort, back to the main menu, Finalizar Game, Sair
+3200 tap 01   # Esc: pause
+3260 tap d0
+3290 tap d0
+3320 tap d0
+3350 tap d0
+3400 tap 1c   # Abortar o game
+3460 tap 1c   # Sim
+3800 tap d0
+3830 tap d0
+3860 tap d0
+3890 tap d0
+3920 tap d0
+3950 tap d0
+3980 tap d0
+4040 tap 1c   # Voltar
+4100 tap c8
+4160 tap 1c   # Sim
+4400 tap d0
+4430 tap d0
+4460 tap d0
+4490 tap d0
+4520 tap d0
+4550 tap d0
+4580 tap d0
+4640 tap 1c   # Finalizar Game
+4700 tap 1c   # Sim
+4900 tap d0
+4960 tap 1c   # Sair

@@ -52,7 +52,29 @@ __declspec(dllimport) BOOL WINAPI FlushFileBuffers(HANDLE);
 __declspec(dllimport) u32 WINAPI GetEnvironmentVariableA(const char*, char*, u32);
 __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
 int _fltused = 0;
+void* __cdecl memset(void*, int, u32);
+// The AI think thunks' targets and their C entry point (below).
+void* g_real_think[4];
+void __cdecl ai_extra(unsigned int* slot, int cls);
+void think_thunk_0();
+void think_thunk_1();
+void think_thunk_2();
+void think_thunk_3();
 }
+#define THINK_THUNK(N)                                                            \
+    __asm__(".globl _think_thunk_" #N "\n_think_thunk_" #N ":\n"                  \
+            "  push ecx\n"                                                         \
+            "  push " #N "\n"                                                      \
+            "  lea eax, [esp + 16]\n" /* the dword above the only argument */      \
+            "  push eax\n"                                                         \
+            "  call _ai_extra\n"                                                   \
+            "  add esp, 8\n"                                                       \
+            "  pop ecx\n"                                                          \
+            "  jmp dword ptr [_g_real_think + " #N " * 4]\n");
+THINK_THUNK(0)
+THINK_THUNK(1)
+THINK_THUNK(2)
+THINK_THUNK(3)
 
 namespace {
 
@@ -89,7 +111,7 @@ void log(const char* text) {
 // ---- the recording ---------------------------------------------------------------
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
-enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE };
+enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -112,7 +134,7 @@ u8* g_data;
 u32 g_data_size;
 u32 g_cursor[16];
 bool g_ended[16];
-u32 g_ode_steps, g_ode_mismatches;
+u32 g_ode_steps, g_ode_mismatches, g_forces, g_force_mismatches;
 
 // The next record of type t (and device dev, for input), or null.
 const Header* next(Type t, u8 dev = 0) {
@@ -143,9 +165,10 @@ bool same_name(const char* a, const char* b) {
         if (!x) return true;
     }
 }
-// Replaces Pickup.exe's import dll!name with hook; returns the original.
-void* patch_import(const char* dll, const char* name, void* hook) {
-    u8* base = static_cast<u8*>(GetModuleHandleA(nullptr));
+// Replaces module's (default Pickup.exe) import dll!name with hook; returns the original.
+void* patch_import(const char* dll, const char* name, void* hook, const char* module = nullptr) {
+    u8* base = static_cast<u8*>(GetModuleHandleA(module));
+    if (!base) return nullptr;
     const u32 pe = *reinterpret_cast<u32*>(base + 0x3c);
     const u32 imports = *reinterpret_cast<u32*>(base + pe + 0x80);
     for (u32* d = reinterpret_cast<u32*>(base + imports); d[3]; d += 5) {  // IMAGE_IMPORT_DESCRIPTOR
@@ -181,31 +204,62 @@ BOOL(WINAPI* real_qpf)(i64*);
 u32(WINAPI* real_tick)();
 i64(__cdecl* real_time)(i64*);  // msvcrt's time() (32-bit time_t in msvcrt 6: the low half)
 void(__cdecl* real_srand)(u32);
+int(__cdecl* real_rand)();
+u32 g_rands, g_rand_mismatches;
 
 u32 real_tick_now() { return real_tick ? real_tick() : 0; }
 
-BOOL WINAPI hook_qpc(i64* v) {
+// Clears the stack below the caller, so whatever this proxy's own work left there
+// (it differs between recording and replay: files written, records compared) is
+// the same, zero, in both. The game reads uninitialised locals in places
+// (docs/replay.md, "Stack dependence"), and they must see the same leftovers.
+// Six frames of just under a page each (a bigger local would need __chkstk), so
+// the stack is touched page by page from the top, as Windows commits it.
+__attribute__((noinline)) void scrub_pages(int n) {
+    volatile u8 area[4000];
+    memset(const_cast<u8*>(area), 0, sizeof area);
+    if (n > 1) scrub_pages(n - 1);
+    __asm__ volatile("" ::: "memory");  // not a tail call: each frame stays below the last
+}
+void scrub() { scrub_pages(6); }
+
+BOOL hook_qpc_impl(i64* v) {
     const BOOL r = real_qpc(v);
     if (!main_thread()) return r;
     if (g_mode == M_RECORD) record(R_QPC, 0, (u32)r, v, 8);
     else if (const Header* h = next(R_QPC)) __builtin_memcpy(v, payload(h), 8);
     return r;
 }
-BOOL WINAPI hook_qpf(i64* v) {
+BOOL WINAPI hook_qpc(i64* v) {
+    const auto r = hook_qpc_impl(v);
+    scrub();
+    return r;
+}
+BOOL hook_qpf_impl(i64* v) {
     const BOOL r = real_qpf(v);
     if (!main_thread()) return r;
     if (g_mode == M_RECORD) record(R_QPF, 0, (u32)r, v, 8);
     else if (const Header* h = next(R_QPF)) __builtin_memcpy(v, payload(h), 8);
     return r;
 }
-u32 WINAPI hook_tick() {
+BOOL WINAPI hook_qpf(i64* v) {
+    const auto r = hook_qpf_impl(v);
+    scrub();
+    return r;
+}
+u32 hook_tick_impl() {
     u32 r = real_tick();
     if (!main_thread()) return r;
     if (g_mode == M_RECORD) record(R_TICK, 0, r, nullptr, 0);
     else if (const Header* h = next(R_TICK)) r = h->value;
     return r;
 }
-u32 __cdecl hook_time(u32* t) {
+u32 WINAPI hook_tick() {
+    const auto r = hook_tick_impl();
+    scrub();
+    return r;
+}
+u32 hook_time_impl(u32* t) {
     u32 r = (u32)real_time(nullptr);
     if (main_thread()) {
         if (g_mode == M_RECORD) record(R_TIME, 0, r, nullptr, 0);
@@ -214,12 +268,21 @@ u32 __cdecl hook_time(u32* t) {
     if (t) *t = r;
     return r;
 }
-void __cdecl hook_srand(u32 seed) {
+u32 __cdecl hook_time(u32* t) {
+    const auto r = hook_time_impl(t);
+    scrub();
+    return r;
+}
+void hook_srand_impl(u32 seed) {
     if (main_thread()) {
         if (g_mode == M_RECORD) record(R_SRAND, 0, seed, nullptr, 0);
         else if (const Header* h = next(R_SRAND)) seed = h->value;
     }
     real_srand(seed);
+}
+void __cdecl hook_srand(u32 seed) {
+    hook_srand_impl(seed);
+    scrub();
 }
 
 // ---- scripted keyboard input ----------------------------------------------------------
@@ -291,12 +354,37 @@ void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
         if (!data || elem < 16 || *inout >= room) return;  // no room: next frame
         u32* e = reinterpret_cast<u32*>(static_cast<u8*>(data) + *inout * elem);
         e[0] = k.dik;                   // dwOfs: the DIK code
-        e[1] = k.kind == 0 ? 0x80 : 0;  // dwData: down / up
+        e[1] = k.kind == 1 ? 0 : 0x80;  // dwData: up, or down (also a tap's first half)
         e[2] = real_tick_now();         // dwTimeStamp
         e[3] = 0x50580000u + g_next_key;  // dwSequence (ours)
         ++*inout;
         ++g_next_key;
     }
+}
+
+// msvcrt rand, as Pickup.exe calls it (the AI uses it): recorded; a replay compares
+// what rand gives now with the recording (to find what else draws from it), then
+// returns the recorded value.
+int rand_impl() {
+    int r = real_rand();
+    if (!main_thread() || g_mode == M_OFF) return r;
+    if (g_mode == M_RECORD) {
+        record(R_RAND, 0, (u32)r, nullptr, 0);
+    } else if (const Header* h = next(R_RAND)) {
+        ++g_rands;
+        if ((u32)r != h->value && ++g_rand_mismatches <= 10) {
+            char line[160];
+            wsprintfA(line, "rand %u (after %u steps): %d, recorded %d\r\n", g_rands, g_ode_steps, r, (int)h->value);
+            log(line);
+        }
+        r = (int)h->value;
+    }
+    return r;
+}
+int __cdecl hook_rand() {
+    const int r = rand_impl();
+    scrub();
+    return r;
 }
 
 // ---- DirectInput ------------------------------------------------------------------------
@@ -320,7 +408,7 @@ HRESULT(WINAPI* real_create_device)(void*, const Guid*, void**, void*);
 HRESULT(WINAPI* real_get_state)(void*, u32, void*);
 HRESULT(WINAPI* real_get_data)(void*, u32, void*, u32*, u32);
 
-HRESULT WINAPI hook_get_state(void* self, u32 size, void* data) {
+HRESULT hook_get_state_impl(void* self, u32 size, void* data) {
     HRESULT r = real_get_state(self, size, data);
     if (!main_thread() || g_mode == M_OFF) return r;
     const u8 dev = (u8)device_index(self);
@@ -332,8 +420,13 @@ HRESULT WINAPI hook_get_state(void* self, u32 size, void* data) {
     }
     return r;
 }
+HRESULT WINAPI hook_get_state(void* self, u32 size, void* data) {
+    const auto r = hook_get_state_impl(self, size, data);
+    scrub();
+    return r;
+}
 // DIDEVICEOBJECTDATA is 16 bytes (offset, data, timestamp, sequence).
-HRESULT WINAPI hook_get_data(void* self, u32 elem, void* data, u32* inout, u32 flags) {
+HRESULT hook_get_data_impl(void* self, u32 elem, void* data, u32* inout, u32 flags) {
     const u32 room = inout ? *inout : 0;
     HRESULT r = real_get_data(self, elem, data, inout, flags);
     if (!main_thread() || g_mode == M_OFF || !inout) return r;
@@ -348,6 +441,11 @@ HRESULT WINAPI hook_get_data(void* self, u32 elem, void* data, u32* inout, u32 f
         if (data && n) __builtin_memcpy(data, payload(h), n * elem);
         *inout = n;
     }
+    return r;
+}
+HRESULT WINAPI hook_get_data(void* self, u32 elem, void* data, u32* inout, u32 flags) {
+    const auto r = hook_get_data_impl(self, elem, data, inout, flags);
+    scrub();
     return r;
 }
 HRESULT WINAPI hook_create_device(void* self, const Guid* guid, void** out, void* outer) {
@@ -373,7 +471,7 @@ HRESULT WINAPI hook_create_device(void* self, const Guid* guid, void** out, void
 
 void(__fastcall* real_euler)(void*, void*, float);
 
-void __fastcall hook_euler(void* self, void* edx, float dt) {
+void hook_euler_impl(void* self, void* edx, float dt) {
     real_euler(self, edx, dt);
     if (!main_thread() || g_mode == M_OFF) return;
     const u8* o = static_cast<const u8*>(self);
@@ -393,7 +491,7 @@ void __fastcall hook_euler(void* self, void* edx, float dt) {
     if (h->size == (u32)(count + 1) * 4 && !__builtin_memcmp(payload(h), rec, h->size)) return;
     if (++g_ode_mismatches > 20) return;
     char line[256];
-    wsprintfA(line, "step %u: body %08x (recorded %08x) differs:", g_ode_steps, reinterpret_cast<u32>(self), h->value);
+    wsprintfA(line, "step %u (after %u forces): body %08x (recorded %08x) differs:", g_ode_steps, g_forces, reinterpret_cast<u32>(self), h->value);
     log(line);
     const u32* a = reinterpret_cast<const u32*>(payload(h));
     const u32* b = reinterpret_cast<const u32*>(rec);
@@ -404,6 +502,153 @@ void __fastcall hook_euler(void* self, void* edx, float dt) {
             ++shown;
         }
     log("\r\n");
+}
+void __fastcall hook_euler(void* self, void* edx, float dt) {
+    hook_euler_impl(self, edx, dt);
+    scrub();
+}
+
+// ---- forces --------------------------------------------------------------------------------
+// CcRigidBody::ApplyForce / ApplyImpulse (vector, point, local flag) and
+// StaticCollision (point, normal, restitution): recorded with their arguments, so
+// a replay finds the first force that differs, before it reaches a state.
+
+void(__fastcall* real_force)(void*, void*, const float*, const float*, int);
+void(__fastcall* real_impulse)(void*, void*, const float*, const float*, int);
+void(__fastcall* real_static)(void*, void*, const float*, const float*, float);
+
+void force_event(u32 kind, void* body, const float* a, const float* b, u32 last) {
+    if (!main_thread() || g_mode == M_OFF) return;
+    u32 rec[8] = {kind};
+    __builtin_memcpy(rec + 1, a, 12);
+    __builtin_memcpy(rec + 4, b, 12);
+    rec[7] = last;
+    if (g_mode == M_RECORD) return record(R_FORCE, 0, reinterpret_cast<u32>(body), rec, sizeof rec);
+    const Header* h = next(R_FORCE);
+    if (!h) return;
+    ++g_forces;
+    if (!__builtin_memcmp(payload(h), rec, sizeof rec)) return;
+    if (++g_force_mismatches > 20) return;
+    char line[256];
+    wsprintfA(line, "force %u (after %u steps): kind %u body %08x (recorded %08x) differs:", g_forces, g_ode_steps, kind,
+              reinterpret_cast<u32>(body), h->value);
+    log(line);
+    const u32* x = reinterpret_cast<const u32*>(payload(h));
+    for (int i = 0; i < 8; ++i)
+        if (x[i] != rec[i]) wsprintfA(line, " [%d] %08x/%08x", i, x[i], rec[i]), log(line);
+    log("\r\n");
+}
+void hook_force_impl(void* self, void* edx, const float* f, const float* p, int local) {
+    force_event(1, self, f, p, (u32)local);
+    real_force(self, edx, f, p, local);
+}
+void __fastcall hook_force(void* self, void* edx, const float* f, const float* p, int local) {
+    hook_force_impl(self, edx, f, p, local);
+    scrub();
+}
+void hook_impulse_impl(void* self, void* edx, const float* f, const float* p, int local) {
+    force_event(2, self, f, p, (u32)local);
+    real_impulse(self, edx, f, p, local);
+}
+void __fastcall hook_impulse(void* self, void* edx, const float* f, const float* p, int local) {
+    hook_impulse_impl(self, edx, f, p, local);
+    scrub();
+}
+void hook_static_impl(void* self, void* edx, const float* p, const float* n, float e) {
+    force_event(3, self, p, n, __builtin_bit_cast(u32, e));
+    real_static(self, edx, p, n, e);
+}
+void __fastcall hook_static(void* self, void* edx, const float* p, const float* n, float e) {
+    hook_static_impl(self, edx, p, n, e);
+    scrub();
+}
+
+// ---- the vehicles' controls -------------------------------------------------------------------
+// Before every vehicle update (vftable 0x43dbb0 slot 2, 0x435250; this in ECX, no
+// stack arguments) the control block +0x104..+0x133: throttle, brake, steering and
+// the fields next to them (docs/vehicle.md). A replay writes the recorded block
+// back before the update: the AI's decisions do not replay exactly (docs/replay.md,
+// "The AI does not replay"), so they are an input of the replay, like the keys.
+
+void(__fastcall* real_vupdate)(void*, void*);
+u32 g_vehin, g_vehin_mismatches;
+
+void hook_vupdate_impl(void* self, void* edx) {
+    if (main_thread() && g_mode != M_OFF) {
+        const u8* c = static_cast<const u8*>(self) + 0x104;
+        if (g_mode == M_RECORD) {
+            record(R_VEHIN, 0, reinterpret_cast<u32>(self), c, 0x30);
+        } else if (const Header* h = next(R_VEHIN)) {
+            ++g_vehin;
+            const bool differs = __builtin_memcmp(payload(h), c, 0x30) != 0;
+            if (differs && ++g_vehin_mismatches <= 20) {
+                char line[200];
+                wsprintfA(line, "controls %u (after %u steps, %u forces): vehicle %08x (recorded %08x) differs (written back):", g_vehin, g_ode_steps,
+                          g_forces, reinterpret_cast<u32>(self), h->value);
+                log(line);
+                const u32* x = reinterpret_cast<const u32*>(payload(h));
+                const u32* y = reinterpret_cast<const u32*>(c);
+                for (int i = 0; i < 12; ++i)
+                    if (x[i] != y[i]) wsprintfA(line, " [+%x] %08x/%08x", 0x104 + 4 * i, x[i], y[i]), log(line);
+                log("\r\n");
+            }
+            if (differs) __builtin_memcpy(static_cast<u8*>(self) + 0x104, payload(h), 0x30);  // the recorded controls
+        }
+    }
+    real_vupdate(self, edx);
+}
+void __fastcall hook_vupdate(void* self, void* edx) {
+    hook_vupdate_impl(self, edx);
+    scrub();
+}
+
+// ---- zeroed allocations (PXZERO=1) --------------------------------------------------------------
+// operator new (Pickup.exe and Cc.dll) and malloc (Cc.dll) return zeroed memory, so
+// a read of memory the game never wrote gives 0 in every run instead of whatever
+// the heap held before (docs/replay.md, "Heap dependence").
+
+void*(__cdecl* real_new_exe)(u32);
+void*(__cdecl* real_new_cc)(u32);
+void*(__cdecl* real_malloc_cc)(u32);
+void* __cdecl zero_new_exe(u32 n) {
+    void* p = real_new_exe(n);
+    if (p) memset(p, 0, n);
+    return p;
+}
+void* __cdecl zero_new_cc(u32 n) {
+    void* p = real_new_cc(n);
+    if (p) memset(p, 0, n);
+    return p;
+}
+void* __cdecl zero_malloc_cc(u32 n) {
+    void* p = real_malloc_cc(n);
+    if (p) memset(p, 0, n);
+    return p;
+}
+
+// ---- the AI's stray stack read ------------------------------------------------------------------
+// The four AI classes' think methods (vftables 0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c,
+// slot 4; thiscall, one float argument, ret 4) add [esp+0x18c] to their timers: the
+// dword above their only argument, in the caller's frame, which holds the saved EDI
+// of the main loop, a pointer into the game object (docs/replay.md, "The AI's stray
+// stack read"). A heap address read as a float: tiny, and different in every run.
+// The thunks below record that dword and, in a replay, write the recorded value
+// back into the slot before the method runs. Naked, so the method sees the
+// caller's stack exactly.
+
+u32 g_aiextra, g_aiextra_mismatches;
+void ai_extra_impl(u32* slot, int cls) {
+    if (!main_thread() || g_mode == M_OFF) return;
+    if (g_mode == M_RECORD) return record(R_AIEXTRA, (u8)cls, *slot, nullptr, 0);
+    if (const Header* h = next(R_AIEXTRA)) {
+        ++g_aiextra;
+        if (*slot != h->value && ++g_aiextra_mismatches <= 5) {
+            char line[160];
+            wsprintfA(line, "AI stack value %u (class %d): %08x, recorded %08x (written back)\r\n", g_aiextra, cls, *slot, h->value);
+            log(line);
+        }
+        *slot = h->value;
+    }
 }
 
 // ---- setup ---------------------------------------------------------------------------------
@@ -428,7 +673,10 @@ void open_files(const char* spec) {
     const HANDLE f = CreateFileA(path, 0x80000000 /* GENERIC_READ */, 1, nullptr, 3 /* OPEN_EXISTING */, 0x80, nullptr);
     if (f == kInvalid) return log("cannot open the recording\r\n");
     g_data_size = GetFileSize(f, nullptr);
-    g_data = static_cast<u8*>(VirtualAlloc(nullptr, g_data_size + 16, 0x3000, 0x04));
+    // At the top of the address space (MEM_TOP_DOWN), away from where the heap grows:
+    // the game's behaviour depends on heap addresses (docs/replay.md), so a replay
+    // must leave the heap laid out as in the recording.
+    g_data = static_cast<u8*>(VirtualAlloc(nullptr, g_data_size + 16, 0x3000 | 0x100000, 0x04));
     u32 n = 0;
     ReadFile(f, g_data, g_data_size, &n, nullptr);
     CloseHandle(f);
@@ -456,8 +704,34 @@ void setup() {
     real_tick = reinterpret_cast<decltype(real_tick)>(patch_import("kernel32.dll", "GetTickCount", reinterpret_cast<void*>(&hook_tick)));
     real_time = reinterpret_cast<decltype(real_time)>(patch_import("msvcrt.dll", "time", reinterpret_cast<void*>(&hook_time)));
     real_srand = reinterpret_cast<decltype(real_srand)>(patch_import("msvcrt.dll", "srand", reinterpret_cast<void*>(&hook_srand)));
+    real_rand = reinterpret_cast<decltype(real_rand)>(patch_import("msvcrt.dll", "rand", reinterpret_cast<void*>(&hook_rand)));
     real_euler = reinterpret_cast<decltype(real_euler)>(patch_import("Cc.dll", "?EulerODE@CcODE@@QAEXM@Z", reinterpret_cast<void*>(&hook_euler)));
+    real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
+    real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
+    real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
+    char zero[8];
+    const u32 zl = GetEnvironmentVariableA("PXZERO", zero, sizeof zero);
+    if (zl == 1 && zero[0] == '1') {
+        real_new_exe = reinterpret_cast<decltype(real_new_exe)>(patch_import("msvcrt.dll", "??2@YAPAXI@Z", reinterpret_cast<void*>(&zero_new_exe)));
+        real_new_cc = reinterpret_cast<decltype(real_new_cc)>(patch_import("msvcrt.dll", "??2@YAPAXI@Z", reinterpret_cast<void*>(&zero_new_cc), "Cc.dll"));
+        real_malloc_cc = reinterpret_cast<decltype(real_malloc_cc)>(patch_import("msvcrt.dll", "malloc", reinterpret_cast<void*>(&zero_malloc_cc), "Cc.dll"));
+        char zline[100];
+        wsprintfA(zline, "zeroed allocations: new %d, Cc new %d, Cc malloc %d\r\n", real_new_exe != nullptr, real_new_cc != nullptr,
+                  real_malloc_cc != nullptr);
+        log(zline);
+    }
+    {
+        static void* const thunks[4] = {reinterpret_cast<void*>(&think_thunk_0), reinterpret_cast<void*>(&think_thunk_1),
+                                        reinterpret_cast<void*>(&think_thunk_2), reinterpret_cast<void*>(&think_thunk_3)};
+        static const u32 vtables[4] = {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c};
+        for (int k = 0; k < 4; ++k) patch_slot(reinterpret_cast<void**>(vtables[k]), 4, thunks[k], &g_real_think[k]);
+    }
+    void* vu = nullptr;
+    patch_slot(reinterpret_cast<void**>(0x43dbb0), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);
+    real_vupdate = reinterpret_cast<decltype(real_vupdate)>(vu);
     char line[200];
+    wsprintfA(line, "forces patched: %d %d %d\r\n", real_force != nullptr, real_impulse != nullptr, real_static != nullptr);
+    log(line);
     wsprintfA(line, "patched: qpc %d qpf %d tick %d time %d srand %d EulerODE %d\r\n", real_qpc != nullptr, real_qpf != nullptr,
               real_tick != nullptr, real_time != nullptr, real_srand != nullptr, real_euler != nullptr);
     log(line);
@@ -473,7 +747,11 @@ void finish() {
         CloseHandle(g_rec);
         log("recording closed\r\n");
     } else if (g_mode == M_REPLAY) {
-        wsprintfA(line, "replay: %u steps compared, %u differ\r\n", g_ode_steps, g_ode_mismatches);
+        wsprintfA(line, "replay: %u steps compared, %u differ; %u forces compared, %u differ; %u controls compared, %u differ\r\n",
+                  g_ode_steps, g_ode_mismatches, g_forces, g_force_mismatches, g_vehin, g_vehin_mismatches);
+        log(line);
+        wsprintfA(line, "rand: %u compared, %u differ; AI stack values: %u compared, %u differ\r\n", g_rands, g_rand_mismatches,
+                  g_aiextra, g_aiextra_mismatches);
         log(line);
     }
     if (g_log != kInvalid) CloseHandle(g_log);
@@ -499,3 +777,5 @@ HRESULT WINAPI DirectInputCreateA(void* inst, u32 version, void** out, void* out
     return r;
 }
 }
+
+extern "C" void __cdecl ai_extra(unsigned int* slot, int cls) { ai_extra_impl(slot, cls); }

@@ -18,6 +18,12 @@ With `PXREC` set it then patches, in memory only:
 | msvcrt `time`, `srand` | import table | the random seed (`rand` itself is deterministic) |
 | `IDirectInputDevice::GetDeviceData` and `GetDeviceState` | the device vtable, after `CreateDevice` | input: the mouse (device 0) and the keyboard (device 1), both buffered |
 | `CcODE::EulerODE` (`Cc.dll`) | import table | after each step, the body's state array (13 floats for a `CcRigidBody`: position, quaternion, momentum, angular momentum), plus `dt` |
+| `CcRigidBody::ApplyForce`, `ApplyImpulse`, `StaticCollision` (`Cc.dll`) | import table | every force with its arguments: a replay finds the first force that differs, before it reaches a state |
+| msvcrt `rand` | import table | the values (recorded, compared, and fed back) |
+| the vehicle update (vftable `0x43dbb0` slot 2, `0x435250`) | vftable | each car's control block `+0x104..+0x133` (throttle, brake, steering…) before its update; **written back in a replay** (below) |
+| the AI think methods (vftables `0x43d650`, `0x43d6cc`, `0x43d6f8`, `0x43d76c`, slot 4) | vftable, naked thunks | the caller's stack dword the method reads by mistake (below); written back in a replay |
+
+The vftable addresses are those of the PT-BR `Pickup.exe` (sha256 `d62ca4f0…`).
 
 Only calls from the game's main thread are recorded or replayed; other threads get the
 real values, so a sound thread reading the clock cannot shift the order. A recording is
@@ -47,6 +53,48 @@ derived from the game: copy them to `captures/pxrec/` (git-ignored), never into 
 
 `tools/pxr.py summary|keys|bodies|diff` reads recordings (standard library only).
 
+## What replays and what does not (2026-11-29)
+
+| Recording | What | Replay |
+|---|---|---|
+| `menu1.pxr` | menus, a 20 s race standing still, exit (VNC) | **identical**: 9,390 of 9,390 steps |
+| `race1`…`race5` | scripted race (`tools/xp/scripts/race1.txt`, `race2.txt`: menus, about 22 s of throttle with a left and a right turn, brake, and the way out) | diverged after 1,770–3,600 steps per car, always in an **AI car**, never the player's |
+| `race6.pxr` | the same script, with the AI's controls written back | **identical**: 19,032 of 19,032 steps and 235,811 of 235,811 forces; 1,503 of 19,032 AI control blocks differed and were written back |
+
+**The physics is deterministic given the controls**: once the cars' control blocks are
+the recorded ones, every force and every step repeats bit for bit. **The AI's decisions
+do not repeat** from the recorded input, clock and seed. How that was narrowed down, one
+cause at a time (each experiment a new recording and its replay):
+
+1. *Heap layout.* The bodies' heap addresses differ between recording and replay (the
+   replay buffer, 11-13 MB, was first allocated where the heap would grow; now top-down),
+   and between runs by tens of bytes to 64 KB (other threads' allocations: DirectSound,
+   Direct3D, CD audio). With `PXZERO=1` (every `operator new`/`malloc` zeroed, in both
+   modes) the addresses came out identical in one pair of runs and the AI still diverged:
+   not the cause.
+2. *Stack leftovers of the proxy.* Every hook clears 24 KB of stack below itself in both
+   modes (`scrub`): the AI still diverged.
+3. *`rand`.* Recorded and compared: 5,376-5,889 values, none differ (and now fed back).
+4. *The AI's stray stack read* (below): constant, 4, in every call: not the cause.
+5. What is left (not found yet; milestone 4, AI): the first differing values are AI
+   outputs (throttle against brake, a steering of 0.8 against 1.0) after identical
+   physics. Two replays of one recording diverge at the same step with the same values,
+   so it is systematic between recording and replay, as if the AI read something that
+   the proxy's recording itself changes (timing, or memory it does not cover).
+
+### The AI's stray stack read
+
+The AI think methods (`0x40ae60`, `0x40bf40`, `0x40cc80`, `0x40d660`; thiscall, one float
+argument, `ret 4`) add `[esp+0x18c]` to their timers (`+0xb4`…`+0xc4`): with `sub esp,
+0x178` and three pushes that is the dword **above their only argument**, in the caller's
+frame. The callers are the game modes' per-frame functions (`0x405bd0` Delivery Express
+and the others), which push the frame time `[game+0x10f4]` and call the AI once per
+frame; the dword above is their saved `EDI`, restored by the state machine (`0x419980`)
+from the main loop's. In a Delivery Express race it was the integer 4 in all 3,550 calls
+(5.6e-45 as a float), so the timers barely move. *Inferred: a think method declared with a
+second argument somewhere and called with one.* The port must reproduce the value, not
+an intended one.
+
 ## First result (2026-11-29)
 
 `menu1.pxr`: menus → Um Jogador → Delivery Express → Corrida Express (Country, 3 min,
@@ -64,6 +112,8 @@ Notes from the session:
 
 - Menu keys: arrows (`DIK_UP` 0xc8, `DIK_DOWN` 0xd0, `DIK_LEFT` 0xcb), Enter (0x1c), Esc
   (0x01). "Voltar" asks for confirmation (Sim / Não); the main menu does not wrap.
-- The pause menu (Esc) has **Controles: "Mouse / Teclado"**, the control scheme. Three
-  taps of Up through VNC did not visibly move the car, so how the car is driven
-  (keys and/or mouse) is still to be read from the code before a scripted race.
+- The pause menu (Esc) has **Controles: "Mouse / Teclado"**, the control scheme.
+- Driving keys (the input handler `0x41fa70`, DirectInput codes): Up or A throttle, Down
+  or Z brake, Left / Right steer, Space horn, Shift rear-view mirror, C camera, P pause;
+  mouse buttons throttle / brake and the mouse's x axis steering. VNC taps are too short
+  to drive; the scripts hold the keys.
