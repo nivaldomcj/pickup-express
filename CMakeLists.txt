@@ -28,6 +28,7 @@ target_include_directories(pux_formats PUBLIC src)
 # Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine-scene.md
 add_library(pux_engine STATIC
   src/engine/line_test.cpp
+  src/engine/scheduler.cpp
   src/engine/ai_graph.cpp)
 target_link_libraries(pux_engine PUBLIC pux_formats)
 
@@ -53,6 +54,10 @@ set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
 # draws through a built-in renderer, compares PhLine with src/engine's LineTest
 add_executable(pux-cc-native-check tests/cc_native_check.cpp)
 target_link_libraries(pux-cc-native-check PRIVATE pux_cc pux_engine)
+
+# The game clock and scheduler on synthetic clocks (no disc)
+add_executable(pux-scheduler-check tests/scheduler_check.cpp)
+target_link_libraries(pux-scheduler-check PRIVATE pux_engine)
 
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)

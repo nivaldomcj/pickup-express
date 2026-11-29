@@ -71,13 +71,15 @@ Fields on the game object:
 Tick behaviour:
 
 - **Paused:** the start counter is moved forward by the elapsed time, so game time stops.
-- **Overrun clamp:** a frame longer than 1 s (> 100,000 ticks) is not added to game
-  time; debug message `"More then 1 second overrun…"`. A zero delta logs `"DeltaTime == 0…"`.
+- **Overrun clamp:** a frame longer than 1 s (> 100,000 ticks) adds only the previous
+  frame's length to game time; debug message `"More then 1 second overrun…"`. A zero delta logs `"DeltaTime == 0…"`.
 - A value at `+0x78` decays by `5·dt` per frame (unknown purpose; passed to
   `FUN_00433c40` for the first 5 s of the game clock).
-- **Fixed-step tasks** (type 1): repeatedly pick the task whose next deadline is earliest
-  and already past, call its update (vtable slot 2) with `dt = period`, advance its
-  deadline by one period; repeat until none is due. If a task is more than
+- **Fixed-step tasks** (type 1): among the tasks due (game time − last run ≥ period),
+  pick the one **least** overdue (on a tie the first in the list, i.e. the most recently
+  added), then run it (vtable slot 2, `dt = period`, last run advanced by one period
+  first) **until it has caught up**, before choosing the next; repeat until none is due.
+  (Read from the tick's code, 2026-11-29; ported in `src/engine/scheduler.cpp`.) If a task is more than
   500,000 ticks (5 s) behind, it jumps forward by whole periods without running.
 - **Variable tasks** (type 0): then run once with the real elapsed time.
 - Each task receives floats: time since its start, game time, and its delta, all in
@@ -102,7 +104,7 @@ Tick behaviour:
 
 | Constructor | vtable | Type | Period | What |
 |---|---|---|---|---|
-| `FUN_004111c0` | `0x43d830` | **fixed** | **1000 ticks = 10 ms (100 Hz)** | **physics body**: contains a `PhOBB` (Cc.dll oriented bounding box) at `+0x68` and a `CcMatrixRot` at `+0x88`; registered in a body list at `world+0x188`; start time aligned down to a 10 ms boundary. |
+| `FUN_004111c0` | `0x43d830` | **fixed** | **1000 ticks = 10 ms (100 Hz)** | **physics body**: contains a `PhOBB` (Cc.dll oriented bounding box) at `+0x68` and a `CcMatrixRot` at `+0x88`; registered in a body list at `world+0x188`; its last-run time (`+0x38`, not the start `+0x30`) aligned down to a 10 ms boundary. |
 
 Physics-body subclasses (all fixed 100 Hz through the base):
 
