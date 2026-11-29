@@ -20,6 +20,7 @@ EXPORTS
   ??3@YAXPAX@Z
   _purecall
   vsprintf
+  floor
   _strdup
   free
   calloc

@@ -1869,7 +1869,7 @@ session) and no sprite: what the scene test adds for those has no counterpart in
 | 4.6.2 | images: `GtImage`, `GtTga`, `GtPict` | 81 |
 | 4.6.2.1 | the image core: memory, pixels, conversions (the palette quantiser), `Resize`, `Flip`, `Rotate`, mip levels | 42 |
 | 4.6.2.2 | the image files: `.gti` load and save, checksums, the stream helpers, `GtTga`, `GtPict` | 39 |
-| 4.6.3 | textures and fonts: `GtTexture`, `GtTextureGroup`, `GtTexturePath`, `GtTextureReference`, `GtFont` | 52 |
+| 4.6.3 | textures and fonts: `GtTexture`, `GtTextureGroup`, `GtTexturePath`, `GtTextureReference`, `GtFont` | 53 |
 | 4.6.4 | the device base: `GtDevice`, `GtOpenDevice`, `GtEnumDevices` | 46 |
 | 4.6.5 | the game runs, on gtDirect3D and gtModern | |
 
@@ -1976,10 +1976,73 @@ and that no `.$$$` file is left). **All 39 exports are bit-identical at the thre
 precisions**; the full regression (2,887 lines, the 316 scene
 loads and 71 saves included) is exact and exits with 0. With them **1,026 of 1,125 exports are ours**.
 
+### Step 4.6.3: textures and fonts (53 exports)
+
+`src/cc/gttexture.h`, `gttexture.cpp` (`GtTexture`, `GtTextureReference`,
+`GtTexturePath`, `GtTextureGroup`) and `gtfont.cpp` (`GtFont`); what they do is in
+[engine-cc.md](engine-cc.md#textures-gttexturegroup) and
+[engine-cc.md](engine-cc.md#fonts-gtfont). The part has 53 exports, not 52: the count
+missed `GtTexture`'s vftable. Our code had imported `GtTextureGroup::LoadTexture`,
+`GtTextureReference::GetTexture` and `GtTexture::GetName` from `CcOrig.dll` since the
+scene loader and writer (step 4.4.5.3); they are ours now, so `defs/ccorig.def` keeps only
+`CcObject::GetCurrentRadius`. msvcrt's `floor` is imported now (`Print`'s whole pixels).
+
+Details the port keeps:
+
+- The four measures (`GetStringWidth`, `GetStringHeight`, `GetLineWidth`,
+  `GetLineHeight`) return ST(0) unrounded: they are cdecl functions returning `long
+  double` under the mangled names, like `GetCurrentRadius`. `PutChar` rounds its result
+  (it goes through a float).
+- `Print` passes the text to the measures as their format, and measures each next line's
+  height from the previous line's start + 1.
+- `Read` keeps its frame's layout where it shows: tokens past the 16th land on the line's
+  first bytes, and an unterminated last line keeps the rest of the line before.
+- Both `GetNextReference`s read address 0xc or 0 for a null argument (a crash) and return
+  the first reference for any other.
+- `GtTextureReference`'s destructor reads the texture's reference list before checking
+  the texture for null; the `GetName`, `GetFilename` and `GetTexture` null checks of
+  `this` are kept by hiding `this` from the compiler.
+- `GtTexture`'s deleting destructor comes from clang (the vector deleting form, as in the
+  original's vftable); only flag 1 is used, by `GtTextureReference`.
+- The device's `LoadTexture` gets the flip and rotate flags as bytes; the original pushes
+  them with the device pointer's upper bytes above, ours with whatever the register held.
+  Only the low byte is a `bool`.
+
+Test (`src/cc/test/gttexture.inc`): the device is the test's own, an arena block whose
+static vftable logs every call (floats bit for bit, strings by content). Its
+`LoadTexture` and `CreateTexture` make the original's textures, sometimes none. The
+textures, references and groups a case starts with are the original's; the `GtTexture`
+members run on textures each DLL constructs itself, so that `Scale` goes through that DLL's
+vftable. Each case writes its files: `ccdiff_t0-3.gti` (a checksum chunk with a value from
+a small pool that the device textures share, a random `.gti`, junk, or none) and
+`ccdiff_font.txt` (up to 24 lines before and after `[Font]`: `HSpace` in five spellings,
+glyph lines with good and wrong counts, quoted spaces and `=`, missing textures, section
+ends, 0-23 tokens, mixed line ends, sometimes no last line end). The drawing cases use
+fonts with random glyph tables, scales (often exactly 1), alignments 0-3, subpixel or
+not, a colour or none, texts with codes 1-10 and high codes, and formats with `%d` and
+`%s`. Compared: the arena (the `GtImage` and `GtTexture` vftables as tokens), the
+deletes and frees, the device log, the result (all 80 bits of ST(0) for the measures and
+`PutChar`). The positions and depths are sometimes special values (signalling and quiet NaNs,
+infinities, -0, a denormal), passed as bits so that the test's own float returns don't
+change them.
+
+The first full regression found one difference, in `GtFont::Scale`, at pc53 only, which the
+shorter runs had missed. The original stores the float with integer moves; ours had gone
+through `fld`/`fstp`, which turns a signalling NaN (one of the random patterns) into a quiet
+one. The setter now copies the bits, and so do the font's other pass-through floats, which
+clang had also loaded onto the x87 stack. These are `PutChar`'s x and y to the device,
+`PrintDepth`'s depth pair, and the y that `Print` hands to `PutChar`. Each is read with a
+volatile 32-bit load: through `memcpy`, clang still loads the value as a float. At 20,000
+calls `LoadTexture` made 412 references through 303 device loads, and `Load` loaded
+glyphs in 546 cases. **All 53 exports are bit-identical at the three precisions**; the full
+regression (3,045 lines, the 316 scene loads
+and 71 saves included) is exact and exits with 0. With them **1,079 of 1,125 exports are
+ours**; the 46 left are `GtDevice`'s.
+
 ## Next steps
 
-1. Step 4.6.3: the textures and fonts (`GtTexture`, `GtTextureGroup`, `GtTextureReference`,
-   `GtTexturePath`, `GtFont`); see [Step 4.6](#step-46-the-gt-side-in-five-parts).
+1. Step 4.6.4: the device base (`GtDevice`, `GtOpenDevice`, `GtEnumDevices`); see
+   [Step 4.6](#step-46-the-gt-side-in-five-parts).
 2. Left open from step 3.3: which objects `Pickup.exe` gives dynamic BSPs, and two small
    SSE-port questions (TODO). Classes that `Pickup.exe` allocates or subclasses (e.g.
    `CcCamera`, `new(0x9e4)`) must keep the original's sizes and field offsets.

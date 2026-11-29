@@ -22,7 +22,7 @@
 class GtTexture;
 
 extern "C" {
-// CcOrig.dll's.
+// Ours (gttexture.cpp, projector.cpp).
 char* __thiscall cc_texture_name(GtTexture* t) __asm__("?GetName@GtTexture@@QAEPADXZ");
 GtTexture* __thiscall cc_flare_star(CcLensFlare* f) __asm__("?GetStarTexture@CcLensFlare@@QAEPAVGtTexture@@XZ");
 GtTexture* __thiscall cc_flare_flare(CcLensFlare* f) __asm__("?GetFlareTexture@CcLensFlare@@QAEPAVGtTexture@@XZ");

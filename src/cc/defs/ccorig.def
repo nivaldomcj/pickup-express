@@ -3,6 +3,3 @@
 LIBRARY CcOrig.dll
 EXPORTS
   ?GetCurrentRadius@CcObject@@QAEMXZ
-  ?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ
-  ?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ
-  ?GetName@GtTexture@@QAEPADXZ

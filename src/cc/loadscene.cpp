@@ -36,7 +36,7 @@ CcLight* __thiscall cc_light_add_to_room(void* self, CcRoom* r) __asm__("?AddToR
 CcBlueprint* __thiscall cc_light_make_blueprint(void* self, CcWorld* w) __asm__("?MakeBlueprint@CcLight@@QAEPAVCcBlueprint@@PAVCcWorld@@@Z");
 void __thiscall cc_light_set_light_map(void* self, GtTexture* t) __asm__("?SetLightMap@CcLight@@QAEXPAVGtTexture@@@Z");
 CcLensFlare* __cdecl cc_lens_flare_create(CcWorld* w, GtTexture* a, GtTexture* b) __asm__("?Create@CcLensFlare@@SAPAV1@PAVCcWorld@@PAVGtTexture@@1@Z");
-// CcOrig.dll's (texture classes, step 4.6).
+// Ours (gttexture.cpp; by name, without gttexture.h).
 GtTextureReference* __cdecl cc_load_texture(GtTextureGroup* g, char* fmt, ...) __asm__("?LoadTexture@GtTextureGroup@@QAAPAVGtTextureReference@@PADZZ");
 GtTexture* __thiscall cc_texture_of(GtTextureReference* r) __asm__("?GetTexture@GtTextureReference@@QAEPAVGtTexture@@XZ");
 // Ours (polypaint.cpp).

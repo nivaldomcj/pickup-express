@@ -131,11 +131,17 @@ original D3D textures were 8- or 16-bit. Confirmed: the full order is in
 
 ## Textures: `GtTextureGroup`
 
+Code: `src/cc/gttexture.h`, `gttexture.cpp` (step 4.6.3).
+
 - `LoadTexture(fmt, ...)` (`0x10045a20`, printf-style name): for each search path
   (`AddSearchPath`) tries `"<path>\<name>.gti"`; reuses a texture already loaded
   with that file name, or with the same image checksum (`LoadChecksum` vs.
   `GetChecksum`), so identical images share one texture; otherwise calls the
   plugin's `LoadTexture` (slot 47) and wraps the result in a `GtTextureReference`.
+  In detail: a path whose file name matches a device texture (`_stricmp`) is taken at
+  once; else the first path with a valid `.gti` header (`IsValid`) ends the search. Its
+  checksum (0: no texture) is then matched against every device texture's `GetChecksum`
+  (which computes and keeps it). No path at all, or none valid: 0.
 - The slot-47 flags are the group's `SetFlipParameters(bool, bool)` and
   `SetRotateParameters(bool, bool)` (`+0xc…+0xf`, cleared by `ResetParameters`).
   The plugin applies `GtImage::Flip(a, b)` and, if the third flag is set,
@@ -143,6 +149,92 @@ original D3D textures were 8- or 16-bit. Confirmed: the full order is in
 - The plugin then scales the image (powers of two) into the device's min/max
   texture size, pads it to a power of two, and keeps `used / padded` as the u/v
   scale (`tex+0x88`, `+0x8c`).
+- `CreateTexture(w, h, fmt)` is the device's slot 48 wrapped in a reference.
+  `Flush` and the destructor delete the references; the destructor then frees the
+  search paths.
+- `AddSearchPath(fmt, ...)` formats into 1,024 bytes and appends the path unless one
+  equal to it (`_stricmp`) is there. The paths are `GtTexturePath`s (0x10 bytes:
+  next, prev, group, the `_strdup`'d path).
+
+The objects:
+
+| Class | Size | Layout |
+|---|---|---|
+| `GtTextureGroup` | 0x18 | +0x00, +0x04 zeroed; +0x08 device; +0x0c..+0x0f flip and rotate flags; +0x10 references; +0x14 search paths |
+| `GtTextureReference` | 0x18 | +0x00 next, +0x04 prev (the group's list); +0x08 group; +0x0c next, +0x10 prev (the texture's list); +0x14 texture |
+| `GtTexture` | 0x84 | `GtImage` (0x50); +0x50 next, +0x54 prev (the device's list, head at device + 0x3c); +0x58 device; +0x5c references; +0x60/+0x64 width and height after `LoadAs`, a filtered `Resize`, `Scale`; +0x68/+0x6c the original width and height; +0x70 name, +0x74 file name (`malloc`'d, freed by the destructor); +0x78..+0x80 zeroed |
+
+- A reference is made first in both lists. Its destructor unlinks it, and **deletes the
+  texture when that was its last reference** (the texture's vftable slot 4, the deleting
+  destructor), so the textures live as long as some group uses them.
+- `GtTexture`'s vftable: `GtImage::Save`, its own `Resize` (`GtImage`'s, then the size
+  at +0x60 when filtered), `Scale`, `NotifyUpdate` (empty here), the deleting
+  destructor. The plugins derive their textures from it.
+- `GtTexture::LoadAs(fmt)` loads its own file (`GtImage::LoadAs(file, fmt, check
+  checksum, no fallback)`) and keeps the size in both pairs. `Scale(f)` (unless f is 1)
+  resizes, filtered, to `(int)(w·f) x (int)(h·f)` (truncated) and scales the original size
+  the same way, then calls `NotifyUpdate`. `GetOriginalWidth(level)` is the original
+  width `>> level`, 0 for a level outside the image's.
+- Both `GetNextReference(r)`s are broken: with r null they read address 0xc
+  (`GtTexture`) or 0 (`GtTextureGroup`), a crash; with any other r they return the
+  first reference. Nothing in the game can use them to walk a list.
+
+## Fonts: `GtFont`
+
+Code: `src/cc/gtfont.cpp` (step 4.6.3). A `GtFont` (0x420 bytes) holds its device (+0), a
+texture group of its own (+4, made by the constructor with the given path as its search
+path), the settings (+8 subpixel, +0xc scale, +0x10/+0x14 horizontal and vertical
+alignment, +0x18 colour, 0xffffffff for none), the spacing `hspace` (+0x1c) and 256 glyph
+pointers (+0x20). A glyph (`GtFontChar`, 0x14) is x, y, width, height in its texture
+(pixels) and the texture reference.
+
+The font file (`Load`, `Read`) is text read whole. Lines end at `\n`, `\r` or a 0 byte;
+one more `\n` or `\r` right after is skipped, so `\r\n` and `\n\n` are one line end.
+Lines up to `[Font]` (any case) are skipped; after it, each line is `key = tokens` or
+`key tokens` with an `=` after the spaces, the tokens separated by spaces, a key in quotes
+keeping a space or `=`:
+
+```
+[Font]
+HSpace = 1
+'A' = 0 0 12 16 font_a
+```
+
+- `HSpace = n` (exactly one token) sets the spacing.
+- `'c' = x y w h name` (exactly five tokens) makes glyph c, unless c already has one, with
+  the texture `name` from the group (`LoadTexture(name)`: the name is used as a format).
+  No texture: no glyph.
+- A key `[...]` (some tokens after it) ends the section; a bare `[Other]` line is just
+  skipped.
+- Every other line, or one of 3 characters or fewer, is ignored. `Read` is true when the
+  file was read, whatever it held. Lines over 255 characters, or over 80 tokens, overrun
+  the stack; tokens past the 16th overwrite the line's own first bytes, so such a line is
+  ignored.
+
+Drawing (`Print(x, y, text)`; `Printf`, and `PrintDepth`/`PrintDepthf`, which wrap it in
+the device's `EnableBlitDepth(a, b)` and `DisableBlitDepth()`):
+
+- Codes 1-7 set the colour (red, green, blue, yellow, magenta, cyan, white), 10 starts a
+  line, everything else is a character: a glyph is blitted at the pen (the device's
+  `Blit` with its texture rectangle, or `BlitStretch` to w·scale x h·scale when the scale
+  is not exactly 1; the colour variants unless the colour is 0xffffffff). A code without a
+  glyph draws `Fill(colour, x, y, 4·scale, 4·scale, no blend)`, a box 4·scale a side if
+  `Fill` takes a size as above ([renderer-plugin.md](renderer-plugin.md) calls the two
+  x1, y1; to settle with `GtDevice` in step 4.6.4), and advances `hspace + 4`; a glyph advances its width plus `hspace`, times the scale.
+- Alignment 1 centres and 2 right-aligns each line on its own width; vertically, 1 centres
+  and 2 bottom-aligns the text on its whole height. Without `EnableSubpixel` the start and
+  each line's start are floored to whole pixels.
+- The first line break moves down by the first line's height. Each later one moves down
+  by the height of the line before the one ending, measured from that line's second
+  character (the original measures from the previous line's start + 1, a slip). Uniform
+  fonts don't show it.
+- `Print` resets the scale (1), alignment, subpixel flag and colour afterwards: they are
+  per call. The measures (`GetStringWidth`, `GetStringHeight`, `GetStringRows`) take a
+  format too, and `Print` passes the text to them as one, so a `%` in printed text
+  is read as a conversion.
+- Widths: a glyph's width plus `hspace` per character, `hspace + 4` for a code above 7
+  without a glyph, nothing for codes 1-7. Heights: the tallest glyph of the line plus 1;
+  `GetStringHeight` sums the lines' heights and adds 1 once. All are times the scale.
 
 ## Images: `GtImage`
 
