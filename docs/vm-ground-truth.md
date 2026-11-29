@@ -75,6 +75,9 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
   so clicks map 1:1.
 - **SSH/SFTP:** Bitvise SSH Server in the guest; Mac side uses a private ssh config
   (own `known_hosts`, `ControlMaster`). See [dev-environment.md](dev-environment.md).
+  **Start the game (any program with a window) from the desktop session** (Run box over
+  VNC): Bitvise terminates an SSH command's job, children included, when the command
+  returns, so a game launched over SSH dies within seconds ([replay.md](replay.md#on-the-xp-vm)).
 
 VNC typing quirks (the MCP's `type_text`):
 

@@ -61,6 +61,13 @@ c:\tools\pxrec.bat record C:\PickupRec\<name>.pxr [script|-] [driver]
 c:\tools\pxrec.bat replay C:\PickupRec\<name>.pxr
 ```
 
+**Start it from the desktop session** (Win+R, the Run box, over VNC), **not over SSH**:
+Bitvise SSH Server puts an SSH command's child processes in a job and terminates the job
+when the command returns, so a game started through SSH dies within seconds with no
+window and no error (the Application event log then shows Bitvise's
+`W_CHILD_PROCESS_MANAGER_PROCESS_TIMED_OUT`). Copying files and reading logs over SSH is
+fine. (Learnt the hard way on 2026-11-29: it looked like a broken VM and cost a reboot.)
+
 The driver defaults to gtDirect3D, the reference precision (24-bit). Recordings are
 derived from the game: copy them to `captures/pxrec/` (git-ignored), never into the repo.
 
