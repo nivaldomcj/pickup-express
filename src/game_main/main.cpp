@@ -178,7 +178,9 @@ void* create_window(const char* title, int w, int h) {
     sys::post_message(g_wnd, kWmActivateApp, 1, 0);
     sys::post_message(g_wnd, kWmActivate, 1, 0);
     sys::input_focus(true);
-    SDL_StartTextInput(g_window);  // WM_CHAR: the passwords and the name entry
+    // WM_CHAR: the passwords and the name entry (a hidden run takes its
+    // characters from the script only, and leaves the desktop's input alone).
+    if (!g_hidden) SDL_StartTextInput(g_window);
     return g_wnd;
 }
 
