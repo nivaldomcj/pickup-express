@@ -142,3 +142,16 @@ program); the player brings only the CD's asset files. So every function the gam
    self-contained piece of logic gets a native check in `tests/`.
 5. **Check in the game**: the race6 replay with `PXGAME=all` (above); done one batch at a
    time by whoever has the VM.
+
+### Lessons from integrating the first areas (2026-11-30)
+
+- Name every ported function `<what>_0x<address>` (e.g. `town_next_pickup_0x42e1d0`); a
+  pending callee of another area is `fn_0x<address>` until integration renames it.
+- Never include another area's header from a header that the other area includes back:
+  declare the one function you need instead (a template is declared as a template).
+- A non-template caller of a templated function names the value type:
+  `f<pux::cc::Real>(...)` (`long double` in the game build, `float` natively).
+- List iterators take `void*`; casts at the call site are not needed then.
+- `.inc` files close and reopen `pxgame.cpp`'s unnamed namespace around their `#include`s.
+- Use an absolute `OUT=` for `src/pxgame/build.sh`; the antivirus on the Mac may remove
+  `pxgame.dll` after linking, so check `pxgame.map` for your substitutes instead.
