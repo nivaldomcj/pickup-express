@@ -70,7 +70,9 @@ control blocks written back is *not* a measure: it varies between plain replays 
 1,870) because of the AI's own nondeterminism; the first differing blocks (step, values)
 are the same with and without our code.
 
-The replay also compares every `rand` value and the AI's stray stack value (below); both
+The replay also compares every `rand` value and a stack word `pxrec` logs beside the AI's
+calls (the "AI stack values"; the AI does not read it, see
+[replay.md](replay.md#the-ais-stray-stack-read-corrected-2026-11-30-there-is-none)); both
 must show no differences. They catch what the steps cannot, since `pxrec` writes recorded
 values back: the first substitution of the frame tick `0x419980` kept every step and force
 identical but changed 1,775 of 3,550 AI stack values, because the AI think methods read

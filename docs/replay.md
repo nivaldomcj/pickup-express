@@ -110,18 +110,25 @@ cause at a time (each experiment a new recording and its replay):
    so it is systematic between recording and replay, as if the AI read something that
    the proxy's recording itself changes (timing, or memory it does not cover).
 
-### The AI's stray stack read
+### The AI's stray stack read (corrected 2026-11-30: there is none)
 
-The AI think methods (`0x40ae60`, `0x40bf40`, `0x40cc80`, `0x40d660`; thiscall, one float
-argument, `ret 4`) add `[esp+0x18c]` to their timers (`+0xb4`…`+0xc4`): with `sub esp,
-0x178` and three pushes that is the dword **above their only argument**, in the caller's
-frame. The callers are the game modes' per-frame functions (`0x405bd0` Delivery Express
-and the others), which push the frame time `[game+0x10f4]` and call the AI once per
-frame; the dword above is their saved `EDI`, restored by the state machine (`0x419980`)
-from the main loop's. In a Delivery Express race it was the integer 4 in all 3,550 calls
-(5.6e-45 as a float), so the timers barely move. *Inferred: a think method declared with a
-second argument somewhere and called with one.* The port must reproduce the value, not
-an intended one.
+An earlier reading said the AI think methods (`0x40ae60`, `0x40bf40`, `0x40cc80`,
+`0x40d660`) add `[esp+0x18c]`, the dword above their only argument, to their timers. That
+missed a `push ebp` at `0x40afe1`: at `0x40b003` the stack holds the locals (`0x178`),
+three saved registers and EBP, so `[esp+0x18c]` is the frame-time argument itself. The
+same holds in the other three think methods (checked when the AI was ported, step 7 of
+[pickup-exe.md](pickup-exe.md)). **The AI reads only its argument.** What `pxrec` records
+as the "AI stack value" (`AIEXTRA`) is the caller's saved EDI, a word the AI never reads:
+it was the constant 4 because the main loop's EDI is. It stays in the replay comparison
+as a harmless measurement; the substitution build still passes the main loop's EDI to
+the mode frame functions, which keeps that measurement at 0 differences.
+
+The AI's nondeterminism therefore comes from outside the AI code: the port of the AI
+(`src/game/ai.h`) found no uninitialised read in DeliveryAI, the kind race6 uses. Its
+inputs are the physics state, the race time left (`game+0x1110`, counted down by the
+frame ticks in `0x405bd0`), vehicle-type constants, line checks against static geometry
+and `rand`. (DemoAI and ThunderRaceAI do read a few fields before writing them:
+`+0xac..+0xb4` at `0x40c088`, `+0xb8` at `0x40b0c6`.)
 
 ## First result (2026-11-29)
 
