@@ -27,8 +27,10 @@ def main():
             line = line.rstrip()
             if not line.startswith("PENDING"):
                 continue
-            key = re.sub(r"\s+", "", line)
-            if key in seen:
+            m = re.match(r"PENDING\w*\(\s*(\w+)", line)
+            key = m.group(1) if m else re.sub(r"\s+", "", line)
+            if key in seen:  # one declaration per name: the first area's (settled at integration)
+                out.append("// (also in this area: " + key + ")")
                 continue
             seen.add(key)
             out.append(line)

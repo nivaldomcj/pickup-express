@@ -30,3 +30,112 @@ void* memset(void* d, int c, unsigned n) { return std::memset(d, c, n); }
 void* memcpy(void* d, const void* s, unsigned n) { return std::memcpy(d, s, n); }
 }  // namespace pux::game::crt
 #endif
+
+// ---- town, scene, markers & content lists (area: town) ----------------------
+#ifndef PUX_SUBST
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "formats/files.h"
+
+extern "C" char* cc_strdup(const char* s);  // src/cc/native/platform.cpp: in the arena
+extern "C" void cc_free(void* p);
+
+namespace pux::game::crt {
+namespace {
+// "Towns\\Country\\x.tcfg" -> the file under game_dir (names matched as
+// Windows does), or the path as given with '/' when a part is missing.
+std::filesystem::path resolve(const char* path) {
+    std::string rel(path);
+    std::replace(rel.begin(), rel.end(), '\\', '/');
+    if (auto p = pux::find_path(game_dir, rel)) return *p;
+    return std::filesystem::path(game_dir) / rel;
+}
+bool wild(const char* p, const char* s) {  // FindFirstFileA's * and ?, case-insensitive
+    if (!*p) return !*s;
+    if (*p == '*') return wild(p + 1, s) || (*s && wild(p, s + 1));
+    if (!*s) return false;
+    if (*p != '?' && std::tolower(static_cast<unsigned char>(*p)) != std::tolower(static_cast<unsigned char>(*s))) return false;
+    return wild(p + 1, s + 1);
+}
+struct Find {
+    std::vector<std::pair<std::string, bool>> names;  // name, directory
+    size_t next = 0;
+};
+void fill(const Find& f, size_t i, FindData* d) {
+    std::memset(d, 0, sizeof *d);
+    d->attributes = f.names[i].second ? kAttrDirectory : 0x80u;  // FILE_ATTRIBUTE_NORMAL
+    std::snprintf(d->name, sizeof d->name, "%s", f.names[i].first.c_str());
+}
+}  // namespace
+
+const char* game_dir = ".";
+char* strdup(const char* s) { return cc_strdup(s); }
+void free(void* p) { cc_free(p); }
+File* fopen(const char* path, const char* mode) { return reinterpret_cast<File*>(std::fopen(resolve(path).c_str(), mode)); }
+unsigned fread(void* d, unsigned size, unsigned n, File* f) { return unsigned(std::fread(d, size, n, reinterpret_cast<std::FILE*>(f))); }
+int fclose(File* f) { return std::fclose(reinterpret_cast<std::FILE*>(f)); }
+char* fgets(char* s, int n, File* f) { return std::fgets(s, n, reinterpret_cast<std::FILE*>(f)); }
+bool feof(File* f) { return std::feof(reinterpret_cast<std::FILE*>(f)) != 0; }
+char* strstr(const char* s, const char* sub) { return const_cast<char*>(std::strstr(s, sub)); }
+char* strchr(const char* s, int c) { return const_cast<char*>(std::strchr(s, c)); }
+char* strrchr(const char* s, int c) { return const_cast<char*>(std::strrchr(s, c)); }
+char* strncpy(char* d, const char* s, unsigned n) { return std::strncpy(d, s, n); }
+int strncmp(const char* a, const char* b, unsigned n) { return std::strncmp(a, b, n); }
+int strnicmp(const char* a, const char* b, unsigned n) {
+    for (; n; --n, ++a, ++b) {
+        const int x = std::tolower(static_cast<unsigned char>(*a)), y = std::tolower(static_cast<unsigned char>(*b));
+        if (x != y || !x) return x - y;
+    }
+    return 0;
+}
+char* strlwr(char* s) {
+    for (char* p = s; *p; ++p) *p = static_cast<char>(std::tolower(static_cast<unsigned char>(*p)));
+    return s;
+}
+void* find_first(const char* pattern, FindData* d) {
+    std::string pat(pattern), dir;
+    if (const size_t k = pat.find_last_of('\\'); k != std::string::npos) dir = pat.substr(0, k), pat = pat.substr(k + 1);
+    std::replace(dir.begin(), dir.end(), '\\', '/');
+    std::filesystem::path base(game_dir);
+    if (!dir.empty()) {
+        auto p = pux::find_path(game_dir, dir);
+        if (!p) return reinterpret_cast<void*>(-1);
+        base = *p;
+    }
+    auto* f = new Find;
+    for (const char* dots : {".", ".."})
+        if (wild(pat.c_str(), dots)) f->names.emplace_back(dots, true);
+    std::vector<std::pair<std::string, bool>> found;
+    std::error_code ec;
+    for (const auto& e : std::filesystem::directory_iterator(base, ec)) {
+        const std::string name = e.path().filename().string();
+        if (wild(pat.c_str(), name.c_str())) found.emplace_back(name, e.is_directory(ec));
+    }
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return stricmp(a.first.c_str(), b.first.c_str()) < 0; });
+    f->names.insert(f->names.end(), found.begin(), found.end());
+    if (f->names.empty()) {
+        delete f;
+        return reinterpret_cast<void*>(-1);
+    }
+    fill(*f, f->next++, d);
+    return f;
+}
+int find_next(void* h, FindData* d) {
+    auto* f = static_cast<Find*>(h);
+    if (f->next >= f->names.size()) return 0;
+    fill(*f, f->next++, d);
+    return 1;
+}
+int find_close(void* h) {
+    delete static_cast<Find*>(h);
+    return 1;
+}
+void output_debug_string(const char* s) {
+    if (std::getenv("PUX_LOG")) std::fputs(s, stderr);
+}
+}  // namespace pux::game::crt
+#endif

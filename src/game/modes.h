@@ -6,6 +6,7 @@
 #include "cc/gtimage.h"
 #include "cc/gttexture.h"
 #include "game/fpu.h"
+#include "game/messages.h"
 #include "game/pending.h"
 #include "game/sys.h"
 

@@ -54,3 +54,94 @@ void* memcpy(void* d, const void* s, unsigned n);
 #endif
 
 }  // namespace pux::game::crt
+
+// ---- town, scene, markers & content lists (area: town) ----------------------
+// Files, strings and directory scans for the town and content loaders. Paths
+// are the game's relative ones ("Towns\\Country\\*.tcfg"); natively they are
+// resolved under game_dir with '\\' as the separator and names matched
+// case-insensitively (formats/files.h), as Windows does on the disc.
+#ifdef PUX_SUBST
+struct FILE;
+extern "C" {
+char* __cdecl _strdup(const char*);
+void __cdecl free(void*);
+FILE* __cdecl fopen(const char* path, const char* mode);
+unsigned __cdecl fread(void* d, unsigned size, unsigned n, FILE* f);
+int __cdecl fclose(FILE* f);
+char* __cdecl fgets(char* s, int n, FILE* f);
+char* __cdecl strstr(const char*, const char*);
+char* __cdecl strchr(const char*, int);
+char* __cdecl strrchr(const char*, int);
+char* __cdecl strncpy(char*, const char*, unsigned);
+int __cdecl strncmp(const char*, const char*, unsigned);
+int __cdecl _strnicmp(const char*, const char*, unsigned);
+char* __cdecl _strlwr(char*);
+}
+#endif
+
+namespace pux::game::crt {
+
+// WIN32_FIND_DATAA (0x140): the game reads the attributes (0x10 directory)
+// and cFileName.
+struct FindData {
+    u32 attributes;  // +0x00
+    u8 times_size[0x28];
+    char name[260];  // +0x2c cFileName
+    char alt[14];    // +0x130
+    u8 pad[2];
+};
+static_assert(sizeof(FindData) == 0x140);
+constexpr u32 kAttrDirectory = 0x10;
+
+#ifdef PUX_SUBST
+using File = ::FILE;
+inline char* strdup(const char* s) { return ::_strdup(s); }
+using ::fclose;
+using ::fgets;
+using ::fopen;
+using ::fread;
+using ::free;
+using ::strchr;
+using ::strncmp;
+using ::strncpy;
+using ::strrchr;
+using ::strstr;
+inline int strnicmp(const char* a, const char* b, unsigned n) { return ::_strnicmp(a, b, n); }
+inline char* strlwr(char* s) { return ::_strlwr(s); }
+// feof, which the original inlines: msvcrt's FILE _flag (+0xc) & _IOEOF (0x10).
+inline bool feof(File* f) { return (reinterpret_cast<const u8*>(f)[0xc] & 0x10) != 0; }
+// Through Pickup.exe's import slots (KERNEL32): FindFirstFileA 0x43d2f4,
+// FindNextFileA 0x43d2f8, FindClose 0x43d2fc, OutputDebugStringA 0x43d2d4.
+inline void* find_first(const char* pattern, FindData* d) {
+    return (**reinterpret_cast<void*(__stdcall**)(const char*, FindData*)>(0x43d2f4))(pattern, d);
+}
+inline int find_next(void* h, FindData* d) { return (**reinterpret_cast<int(__stdcall**)(void*, FindData*)>(0x43d2f8))(h, d); }
+inline int find_close(void* h) { return (**reinterpret_cast<int(__stdcall**)(void*)>(0x43d2fc))(h); }
+inline void output_debug_string(const char* s) { (**reinterpret_cast<void(__stdcall**)(const char*)>(0x43d2d4))(s); }
+#else
+extern const char* game_dir;  // the game's folder (the disc tree); "." by default
+struct File;
+char* strdup(const char* s);  // in the arena (src/cc's _strdup), so its 32-bit word can be kept
+void free(void* p);
+File* fopen(const char* path, const char* mode);
+unsigned fread(void* d, unsigned size, unsigned n, File* f);
+int fclose(File* f);
+char* fgets(char* s, int n, File* f);
+char* strstr(const char* s, const char* sub);
+char* strchr(const char* s, int c);
+char* strrchr(const char* s, int c);
+char* strncpy(char* d, const char* s, unsigned n);
+int strncmp(const char* a, const char* b, unsigned n);
+int strnicmp(const char* a, const char* b, unsigned n);
+char* strlwr(char* s);
+bool feof(File* f);
+// FindFirstFileA's "dir\\pattern" (* and ?, case-insensitive; "." and ".."
+// listed first when the pattern matches them, as Windows does); names sorted.
+// (void*)-1 when nothing matches.
+void* find_first(const char* pattern, FindData* d);
+int find_next(void* h, FindData* d);
+int find_close(void* h);
+void output_debug_string(const char* s);  // stderr when PUX_LOG is set
+#endif
+
+}  // namespace pux::game::crt
