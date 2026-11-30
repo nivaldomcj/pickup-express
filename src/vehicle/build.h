@@ -40,9 +40,7 @@
 // the update tests +0x1248 != 0 for "the model exists".
 #pragma once
 
-#include <cstdint>
-#include <cstring>
-#include <new>
+#include <stdint.h>
 
 #include "cc/ccmath_impl.h"
 #include "cc/ccphys.h"
@@ -53,6 +51,12 @@
 class CcRoom;
 class CcWorld;
 class GtTextureGroup;
+
+// A placement new of our own (the 32-bit build has no <new>).
+namespace pux::vehicle {
+struct Place {};
+}  // namespace pux::vehicle
+inline void* operator new(decltype(sizeof 0), void* p, pux::vehicle::Place) noexcept { return p; }
 
 namespace pux::vehicle {
 
@@ -79,12 +83,12 @@ struct VehicleRecord {
     template <class T>
     T get(unsigned off) const {
         T v;
-        std::memcpy(&v, raw + off, sizeof v);
+        detail::copy(&v, raw + off, sizeof v);
         return v;
     }
     template <class T>
     void set(unsigned off, T v) {
-        std::memcpy(raw + off, &v, sizeof v);
+        detail::copy(raw + off, &v, sizeof v);
     }
 };
 
@@ -144,7 +148,7 @@ namespace build_detail {
 inline int64_t align_ticks(int64_t t) { return t - t % 1000; }  // _allrem (signed), 1000 ticks
 
 inline void mov32(void* dst, const void* src) {  // mov, not fld/fstp
-    std::memcpy(dst, src, 4);
+    detail::copy(dst, src, 4);
 }
 
 // The spawn offset (record +0x9c, the centre of mass in the model) rotated by
@@ -154,9 +158,9 @@ template <class X>
 void place_body(Car& car, const SpawnPoint& sp, bool ctor_order) {
     using pux::cc::F;
     float* p = &field<float>(car, 0x1190);
-    mov32(p + 0, car.record + 0x9c);
-    mov32(p + 1, car.record + 0xa0);
-    mov32(p + 2, car.record + 0xa4);
+    mov32(p + 0, record(car) + 0x9c);
+    mov32(p + 1, record(car) + 0xa0);
+    mov32(p + 2, record(car) + 0xa4);
     const float* M = sp.rot.m;
     const X ox = p[0], oy = p[1], oz = p[2];
     float x, y, z;
@@ -173,26 +177,24 @@ void place_body(Car& car, const SpawnPoint& sp, bool ctor_order) {
     p[0] = F(X(p[0]) + sp.pos.x);
     p[1] = F(X(sp.pos.y) + p[1]);
     p[2] = F(X(sp.pos.z) + p[2]);
-    car.room = sp.room;  // +0x123c
+    room(car) = sp.room;  // +0x123c
     car.body.rot.FromMatrix(const_cast<CcMatrixRot&>(sp.rot));
 }
 
-// 0x43b110 (operator new(0x4c) + constructor), called with the attach point
-// (node +0x4c + (0, rec+0xcc, 0)), the suspension vector (0, rec+0xd0, 0), the
-// radius rec+0xd4 and the type (wheel0/1: 0, wheel2/3: 1). The list is built
-// at the head (+0x100), so car.wheels[] (list order) gets wheel3 first.
+// 0x43b110's fields (operator new(0x4c) + constructor; the list links +0x00
+// / +0x04 / +0x08 are the caller's), called with the attach point (node
+// +0x4c + (0, rec+0xcc, 0)), the suspension vector (0, rec+0xd0, 0), the
+// radius rec+0xd4 and the type (wheel0/1: 0, wheel2/3: 1).
 template <class X>
-void make_wheel(Car& car, int index, const CcCoord3d& relation, CcSrtNode* node, int type) {
+void init_wheel(Car& car, Wheel& w, const CcCoord3d& relation, CcSrtNode* node, int type) {
     using pux::cc::F;
-    Wheel& w = car.wheels[3 - index];
-    w = Wheel{};
     // the caller's locals: x, z moved; y = F(rel.y + rec+0xcc); (0, rec+0xd0, 0)
     float attach[3];
     mov32(attach + 0, &relation.x);
     attach[1] = F(X(relation.y) + rec<float>(car, 0xcc));
     mov32(attach + 2, &relation.z);
     // 0x43b110
-    w.node = node;  // +0x0c (+0x00/+0x04/+0x08 next, prev, car: the list is car.wheels[])
+    wheel_node(w) = node;  // +0x0c
     if (node) {
         node->SetAxisRotation();
         mov32(w.raw + 0x20, &node->pos.x);  // rest translation, read after SetAxisRotation
@@ -201,41 +203,113 @@ void make_wheel(Car& car, int index, const CcCoord3d& relation, CcSrtNode* node,
     }
     field<int32_t>(w, 0x10) = type;
     field<uint8_t>(w, 0x14) = 0;
-    std::memcpy(w.raw + 0x2c, attach, 12);
+    detail::copy(w.raw + 0x2c, attach, 12);
     field<uint32_t>(w, 0x1c) = 0;
     field<uint32_t>(w, 0x18) = 0;
-    field<uint32_t>(w, 0x48) = 0;  // skid object (w.skid: not made here)
+    wheel_skid(w) = nullptr;  // +0x48 skid object (made by the caller)
     field<uint32_t>(w, 0x3c) = 0;
-    mov32(w.raw + 0x40, car.record + 0xd0);  // fld / fstp dword in the caller
+    mov32(w.raw + 0x40, record(car) + 0xd0);  // fld / fstp dword in the caller
     field<uint32_t>(w, 0x44) = 0;
-    mov32(w.raw + 0x38, car.record + 0xd4);
-    if (car.nwheels < index + 1) car.nwheels = index + 1;
+    mov32(w.raw + 0x38, record(car) + 0xd4);
 }
 
-// Everything of 0x432d10 up to the model (0x432d10..0x43305f), with the bases.
+#ifndef PUX_SUBST
+// The native harness's wheels: car.wheels[] in list order. The list is built
+// at the head (+0x100), so car.wheels[] gets wheel3 first.
+template <class X>
+void make_wheel(Car& car, int index, const CcCoord3d& relation, CcSrtNode* node, int type) {
+    Wheel& w = car.wheels[3 - index];
+    w = Wheel{};
+    init_wheel<X>(car, w, relation, node, type);
+    field<uint32_t>(w, 0x48) = 0;  // the raw word (w.skid: not made here)
+    if (car.nwheels < index + 1) car.nwheels = index + 1;
+}
+#endif
+
+// 0x432d10 from its CcRigidBody's constructor to ResetForceAndTorque
+// (0x432d38..0x43305f), but the vtable word, the town's vehicle list
+// (+0xe8 / +0xec, town +0x184) and the pointer words the native Car keeps as
+// members (+0xf4 driver, +0x100 wheels): the car's fields, the record, the
+// body placed at the spawn (or at 0 in level_room) with its mass and inertia.
+// The body is constructed by the caller (it is a member natively).
+template <class X>
+void car_fields(Car& car, const uint8_t* record_raw, const SpawnPoint* spawn, CcRoom* level_room) {
+    auto u32 = [&car](unsigned off) -> uint32_t& { return field<uint32_t>(car, off); };
+    auto u8 = [&car](unsigned off) -> uint8_t& { return field<uint8_t>(car, off); };
+    auto set64 = [&car](unsigned off, int64_t v) { detail::copy(car.raw + off, &v, 8); };
+    auto get64 = [&car](unsigned off) {
+        int64_t v;
+        detail::copy(&v, car.raw + off, 8);
+        return v;
+    };
+    set_record(car, record_raw);  // +0xf0
+    u32(0x1c) = 1;
+    set64(0x28, 1000);
+    set64(0x38, align_ticks(get64(0x38)));
+    u32(0x1248) = 0, u32(0xfc) = 0, u32(0xf8) = 0, u32(0xec) = 0;
+    for (unsigned o = 0x104; o <= 0x12c; o += 4) u32(o) = 0;  // controls, timers
+    u8(0x130) = 0;
+    field<int32_t>(car, 0x134) = 1;           // gear index
+    field<float>(car, 0x138) = 1.0f;          // ratio = .data 0x443a24 (gear table[1], 1.0)
+    field<float>(car, 0x13c) = 1.0f;          // previous ratio, same
+    u32(0x140) = 0, u32(0x144) = 0, u32(0x148) = 0, u32(0x150) = 0, u32(0x154) = 0;
+    u8(0x159) = 1;
+    u8(0x15a) = 0, u8(0x15b) = 0, u8(0x15c) = 0, u8(0x15d) = 0, u8(0x15e) = 0, u8(0x15f) = 0;
+    u8(0x160) = 1;
+    for (unsigned o = 0x164; o < 0x1104; o += 4) u32(o) = 0;  // rep stosd, 1000 dwords
+    u32(0x1104) = 0;                       // shadow projector
+    mov32(car.raw + 0xe0, record_raw + 0x5c);   // mass (game's float)
+    for (unsigned o = 0x1108; o <= 0x1118; o += 4) u32(o) = 0;  // +0x1108 engine sound
+    u32(0x1120) = 0, u32(0x1124) = 0;
+    u32(0x112c) = 0;
+    mov32(car.raw + 0x1128, record_raw + 0x64);  // fuel = record +0x64 (100)
+    for (unsigned o = 0x1130; o <= 0x1148; o += 4) u32(o) = 0;
+    car.body.mass = field<float>(car, 0xe0);  // +0x1160 fld dword / fstp qword (exact)
+
+    if (spawn) {
+        place_body<X>(car, *spawn, true);
+    } else {
+        car.body.pos.x = 0, car.body.pos.y = 0, car.body.pos.z = 0;
+        room(car) = level_room;
+        car.body.rot.Reset();
+    }
+    car.body.angular_damping = 5.0f;  // +0x118c
+    CcCoord3d box;
+    detail::copy(&box, record_raw + 0x90, 12);
+    car.body.AddMassiveBlock(box, field<float>(car, 0xe0));  // body mass: += mass (twice the record's)
+    car.body.inertia.Invert();                               // +0x1168: now the inverse
+    car.body.ang_momentum.x = 0, car.body.ang_momentum.y = 0, car.body.ang_momentum.z = 0;
+    car.body.momentum.x = 0, car.body.momentum.y = 0, car.body.momentum.z = 0;
+    car.body.vel.x = 0, car.body.vel.y = 0, car.body.vel.z = 0;
+    car.body.ResetForceAndTorque();
+}
+
+#ifndef PUX_SUBST
+// Everything of 0x432d10 up to the model (0x432d10..0x43305f), with the bases
+// (the harness's own: no game lists).
 template <class X>
 void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
     auto u32 = [&car](unsigned off) -> uint32_t& { return field<uint32_t>(car, off); };
     auto u8 = [&car](unsigned off) -> uint8_t& { return field<uint8_t>(car, off); };
-    auto set64 = [&car](unsigned off, int64_t v) { std::memcpy(car.raw + off, &v, 8); };
+    auto set64 = [&car](unsigned off, int64_t v) { detail::copy(car.raw + off, &v, 8); };
     auto get64 = [&car](unsigned off) {
         int64_t v;
-        std::memcpy(&v, car.raw + off, 8);
+        detail::copy(&v, car.raw + off, 8);
         return v;
     };
 
     // A fresh object: the original's heap block is not cleared (fields it never
     // writes, e.g. +0x14c, +0x158, +0x111c, +0x114c, hold whatever was there);
     // here they are 0.
-    std::memset(car.raw, 0, sizeof car.raw);
+    detail::fill0(car.raw, sizeof car.raw);
     for (Wheel& w : car.wheels) w = Wheel{};
     car.nwheels = 0;
     car.driver = nullptr;  // +0xf4
     car.record = r.raw;    // +0xf0
     // CcRigidBody's constructor (0x100253f0) on cleared storage (it leaves the
     // quaternion, R*I*R^T, v, w and +0xec unset).
-    std::memset(static_cast<void*>(&car.body), 0, sizeof car.body);
-    ::new (static_cast<void*>(&car.body)) CcRigidBody;
+    detail::fill0(static_cast<void*>(&car.body), sizeof car.body);
+    ::new (static_cast<void*>(&car.body), Place{}) CcRigidBody;
 
     // 0x432580 game object: +0x0c id, +0x10 game (native: the env's)
     field<int32_t>(car, 0x0c) = p.id;
@@ -262,59 +336,24 @@ void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
     u32(0x6c) = 0, u32(0x70) = 0, u8(0xd0) = 1, u8(0xd1) = 1;
     CcMatrixRot ident;
     ident.Reset();
-    std::memcpy(car.raw + 0x88, &ident, 44);
+    detail::copy(car.raw + 0x88, &ident, 44);
     field<float>(car, 0xb4) = 1.0f, field<float>(car, 0xb8) = 1.0f, field<float>(car, 0xbc) = 1.0f;
     u32(0xd4) = 0, u32(0xd8) = 0, u32(0xdc) = 0, u32(0xe0) = 0;
     if (p.spawn) {
-        std::memcpy(car.raw + 0xc0, &p.spawn->pos, 12);
-        std::memcpy(car.raw + 0x88, &p.spawn->rot, 44);  // rep movsd, 11 dwords
-        std::memcpy(car.raw + 0xd4, &p.spawn->vel, 12);  // the spawn's velocity (car_spawn's impulse)
+        detail::copy(car.raw + 0xc0, &p.spawn->pos, 12);
+        detail::copy(car.raw + 0x88, &p.spawn->rot, 44);  // rep movsd, 11 dwords
+        detail::copy(car.raw + 0xd4, &p.spawn->vel, 12);  // the spawn's velocity (car_spawn's impulse)
     }
 
     // 0x432d10
-    u32(0x1c) = 1;
-    set64(0x28, 1000);
-    set64(0x38, align_ticks(get64(0x38)));
-    u32(0x1248) = 0, u32(0xfc) = 0, u32(0x100) = 0, u32(0xf8) = 0, u32(0xec) = 0;
-    for (unsigned o = 0x104; o <= 0x12c; o += 4) u32(o) = 0;  // controls, timers
-    u8(0x130) = 0;
-    field<int32_t>(car, 0x134) = 1;           // gear index
-    field<float>(car, 0x138) = 1.0f;          // ratio = .data 0x443a24 (gear table[1], 1.0)
-    field<float>(car, 0x13c) = 1.0f;          // previous ratio, same
-    u32(0x140) = 0, u32(0x144) = 0, u32(0x148) = 0, u32(0x150) = 0, u32(0x154) = 0;
-    u8(0x159) = 1;
-    u8(0x15a) = 0, u8(0x15b) = 0, u8(0x15c) = 0, u8(0x15d) = 0, u8(0x15e) = 0, u8(0x15f) = 0;
-    u8(0x160) = 1;
-    for (unsigned o = 0x164; o < 0x1104; o += 4) u32(o) = 0;  // rep stosd, 1000 dwords
-    u32(0x1104) = 0;                       // shadow projector
-    mov32(car.raw + 0xe0, r.raw + 0x5c);   // mass (game's float)
-    for (unsigned o = 0x1108; o <= 0x1118; o += 4) u32(o) = 0;  // +0x1108 engine sound
-    u32(0x1120) = 0, u32(0x1124) = 0;
-    u32(0x112c) = 0;
-    mov32(car.raw + 0x1128, r.raw + 0x64);  // fuel = record +0x64 (100)
-    for (unsigned o = 0x1130; o <= 0x1148; o += 4) u32(o) = 0;
-    car.body.mass = field<float>(car, 0xe0);  // +0x1160 fld dword / fstp qword (exact)
-
-    if (p.spawn) {
-        place_body<X>(car, *p.spawn, true);
-    } else {
-        car.body.pos = {0, 0, 0};
-        car.room = p.level_room;
-        car.body.rot.Reset();
-    }
-    car.body.angular_damping = 5.0f;  // +0x118c
-    CcCoord3d box;
-    std::memcpy(&box, r.raw + 0x90, 12);
-    car.body.AddMassiveBlock(box, field<float>(car, 0xe0));  // body mass: += mass (twice the record's)
-    car.body.inertia.Invert();                               // +0x1168: now the inverse
-    car.body.ang_momentum = {0, 0, 0};
-    car.body.momentum = {0, 0, 0};
-    car.body.vel = {0, 0, 0};
-    car.body.ResetForceAndTorque();
+    u32(0x100) = 0;
+    car_fields<X>(car, r.raw, p.spawn, p.level_room);
 }
+#endif
 
 }  // namespace build_detail
 
+#ifndef PUX_SUBST
 // 0x432d10, the model path, as the original: the record's blueprint instanced
 // in p.level_room (MakeInstance(room, true)), frontcam / backcam, then
 // wheel0..wheel3 found by name, GetNodeRelation(root), a wheel node each.
@@ -357,9 +396,10 @@ void build_car(Car& car, const VehicleRecord& r, const CarBuildParams& p, const 
     build_detail::build_body<X>(car, r, p);
     for (int i = 0; i < 4; ++i) {
         build_detail::make_wheel<X>(car, i, wheels[i].relation, wheels[i].node, i < 2 ? 0 : 1);
-        if (!wheels[i].node) std::memcpy(car.wheels[3 - i].raw + 0x20, &wheels[i].rest, 12);
+        if (!wheels[i].node) detail::copy(car.wheels[3 - i].raw + 0x20, &wheels[i].rest, 12);
     }
 }
+#endif
 
 // 0x4343c0, the car's slot +0x14: spawn / teleport (restart, race start). With
 // a spawn point: L and P zeroed, the body at the rotated centre-of-mass offset
@@ -373,18 +413,22 @@ void build_car(Car& car, const VehicleRecord& r, const CarBuildParams& p, const 
 template <class X>
 void car_spawn(Car& car, const SpawnPoint* sp) {
     if (sp) {
-        car.body.ang_momentum = {0, 0, 0};
-        car.body.momentum = {0, 0, 0};
+        car.body.ang_momentum.x = 0, car.body.ang_momentum.y = 0, car.body.ang_momentum.z = 0;
+        car.body.momentum.x = 0, car.body.momentum.y = 0, car.body.momentum.z = 0;
         build_detail::place_body<X>(car, *sp, false);
         car.body.ResetForceAndTorque();
         CcCoord3d j, at = {0, 0, 0};
-        std::memcpy(&j, car.raw + 0xd4, 12);
+        detail::copy(&j, car.raw + 0xd4, 12);
         car.body.ApplyImpulse(j, at, 1);
         field<uint32_t>(car, 0x124) = 0;
         field<uint32_t>(car, 0x128) = 0;
-        for (int i = 0; i < car.nwheels; ++i) field<uint8_t>(car.wheels[i], 0x14) = 0;
+        for (Wheel* w = first_wheel(car); w; w = next_wheel(car, *w)) field<uint8_t>(*w, 0x14) = 0;
     }
-    if (car.driver) field<uint8_t>(*car.driver, 0x2d) = 0;  // the original has no null check
+#ifdef PUX_SUBST
+    field<uint8_t>(*driver(car), 0x2d) = 0;  // no null check, as the original
+#else
+    if (driver(car)) field<uint8_t>(*driver(car), 0x2d) = 0;  // the original has no null check
+#endif
 }
 
 template <class X>

@@ -27,6 +27,8 @@
 #include "game/frontend.h"
 #include "game/menu.h"
 #include "game/game.h"
+#include "game/input.h"
+#include "game/vehicle.h"
 
 // GtFont's measures (src/cc/gtfont.cpp): exports returning their ST(0)
 // unrounded (as src/game/menu.h declares them).
@@ -280,7 +282,7 @@ void debug_boxes(Game* g) {
         const CcCoord3d pos{p[0], p[1], p[2]};
         CcMatrixRot rot;
         vcall<void*>(c, 8, static_cast<void*>(&rot));
-        for (u8* w = static_cast<u8*>(fn_0x43b0f0(c, nullptr)); w; w = static_cast<u8*>(fn_0x43b0f0(c, w)))
+        for (u8* w = static_cast<u8*>(vehicle_next_wheel_0x43b0f0(c, nullptr)); w; w = static_cast<u8*>(vehicle_next_wheel_0x43b0f0(c, w)))
             wheel_line<X>(ptr<CcCamera>(g, 0x12ec), w, pos, rot, at<u8>(w, 0x14) ? 0xffff0000u : 0xff0000ffu);
     }
     for (u8* k = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), nullptr); k; k = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), k)) {
@@ -530,7 +532,7 @@ void frame_render_0x414960(Game* g) {
             const X t = X(fwd) * X(r) * X(0.10000000149011612f);                                                   // 0x43d5d0
             const float b = F(t + side);
             const float a = F(side + X(r));
-            fn_0x4110d0(ptr<u8>(g, 0x70), a, b, at<float>(g, 0x10f0));
+            joystick_force_0x4110d0<X>(ptr<u8>(g, 0x70), a, b, at<float>(g, 0x10f0));
         }
     }
     // The sound listener: the camera's world position and room, its world

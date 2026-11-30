@@ -4,18 +4,6 @@
 // vehicle: the next wheel node (car +0x100, next at +0x00); the number of
 // packages carried (list +0xfc, next +0xf0) and the next after prev (0: the
 // first); the race position holder test (as package.def)
-PENDING(fn_0x43b0f0, 0x43b0f0, void*, (void* car, void* prev), (car, prev))
-PENDING(fn_0x438340, 0x438340, int32_t, (void* car), (car))
-PENDING(fn_0x438360, 0x438360, void*, (void* car, void* prev), (car, prev))
-PENDING_BOOL(fn_0x433e20, 0x433e20, (void* car), (car))
 // sound: the engine sound (+0x70: sound, a, b, frame seconds); the sound
 // device (+0x12f0): next sound; a sound: playing, its sample, a sample's
 // name and two numbers (the debug list); play a sample (volume, pitch?, loop)
-PENDING(fn_0x4110d0, 0x4110d0, void, (void* o, float a, float b, float s), (o, a, b, s))
-PENDING(fn_0x408880, 0x408880, void*, (void* dev, void* prev), (dev, prev))
-PENDING_BOOL(fn_0x409f70, 0x409f70, (void* s), (s))
-PENDING(fn_0x409ff0, 0x409ff0, void*, (void* s), (s))
-PENDING(fn_0x409fc0, 0x409fc0, int32_t, (void* s), (s))
-PENDING(fn_0x408e50, 0x408e50, int32_t, (void* o), (o))
-PENDING(fn_0x408e40, 0x408e40, char*, (void* o), (o))
-PENDING(fn_0x409390, 0x409390, void, (void* sample, float a, float b, u32 loop), (sample, a, b, loop))

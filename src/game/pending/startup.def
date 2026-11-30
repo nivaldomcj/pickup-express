@@ -1,0 +1,17 @@
+// Pending callees of the settings, start-up and window area (src/game/settings.h,
+// startup.h). Also used, declared by other areas: obj_0x408d80 (a sample freed),
+// obj_0x42dbe0 (the town's scene unloaded).
+// portraits: texture group constructor (game, name), load (false: failed), free
+PENDING(fn_0x40e3e0, 0x40e3e0, void*, (void* o, Game* g, const char* name), (o, g, name))
+PENDING_BOOL(fn_0x40e510, 0x40e510, (void* o), (o))
+PENDING(fn_0x40e470, 0x40e470, void, (void* o), (o))
+// sound: SoundDevice3D / SoundDevice2D constructors (game), the device's
+// destructor body, a sound object freed, a sample played (game messages)
+// input devices: DIMouse, WinKeyboard, DIKeyboard, DIJoystick constructors (window)
+// network links: UdpHost, UdpClient, IpxHost?, IpxClient constructors
+// menus: the graphics and sound menus (after 0x425330)
+PENDING(fn_0x427640, 0x427640, void, (Game* g), (g))
+PENDING(fn_0x427da0, 0x427da0, void, (Game* g), (g))
+// CD audio: init (device +0x8, mixer control +0x1c), play a track
+// the list at game +0x1248: an element's destructor body
+PENDING(fn_0x42c730, 0x42c730, void, (void* o), (o))

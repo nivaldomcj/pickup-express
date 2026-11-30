@@ -26,9 +26,17 @@
 //   (GtTextureReference)  +0x28 blueprint "root"
 #pragma once
 
+#include "game/platform_stubs.h"
 #include "game/town.h"
 
 namespace pux::game {
+
+// vehicle.h: the car constructor 0x432d10 and the size a car is allocated with
+// (0x1250; natively the Car's own size).
+template <class X>
+void* vehicle_ctor_0x432d10(void* o, void* type, Game* g, u32 id, const Spawn* spawn);
+unsigned vehicle_alloc_size();
+
 
 // Defined by other areas (src/game/game.h includes them all):
 void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop);  // package.h
@@ -50,13 +58,12 @@ constexpr unsigned kSize = 0x2c, kNext = 0x04, kPrev = 0x08, kGame = 0x0c, kLoad
 [[noreturn]] void not_ported(unsigned addr, const char* name);  // pending.cpp
 
 // 0x408c90 (sound object, format, ...): loads a sound file; cdecl with the
-// object as its first stack argument (not ported yet).
-inline void* fn_0x408c90(void* snd, const char* fmt, const char* a, const char* b) {
+// object as its first stack argument (the original's in the substitution build).
+inline void* sound_load_0x408c90(void* snd, const char* fmt, const char* a, const char* b) {
 #ifdef PUX_SUBST
     return orig<void*(__cdecl*)(void*, const char*, ...)>(0x408c90)(snd, fmt, a, b);
 #else
-    (void)snd, (void)fmt, (void)a, (void)b;
-    not_ported(0x408c90, "fn_0x408c90");
+    return sound_load_0x408c90(snd, fmt, a, b);  // no sound device: null (src/game/platform_stubs.h)
 #endif
 }
 
@@ -202,7 +209,7 @@ inline bool vehicletype_load_0x432930(void* t) {
                                                                           ptr<char>(t, vtype::kFolder)));
     set_ptr(t, 0x34, ptr<GtTextureGroup>(t, vtype::kTextures)->LoadTexture(xstr(0x443a7c)));  // "General\Blink16"
     set_ptr(t, 0x38, ptr<GtTextureGroup>(t, vtype::kTextures)->LoadTexture(xstr(0x443a6c)));  // "General\Shadow"
-    set_ptr(t, vtype::kSound, fn_0x408c90(ptr<void>(t, vtype::kSoundObj), exe::str(0x443a58), ptr<char>(t, vtype::kFolder),
+    set_ptr(t, vtype::kSound, sound_load_0x408c90(ptr<void>(t, vtype::kSoundObj), exe::str(0x443a58), ptr<char>(t, vtype::kFolder),
                                           ptr<char>(t, vtype::kStem)));  // "Vehicles\%s\%s.wav"
     crt::sprintf(f.path, exe::str(0x442f68), ptr<char>(t, vtype::kFolder), ptr<char>(t, vtype::kStem));  // "...%s.avi"
     crt::File* avi = crt::fopen(f.path, exe::str(0x441104));
@@ -222,9 +229,9 @@ inline bool vehicletype_load_0x432930(void* t) {
 // new(0x1250), 0x432d10(type, game, id, spawn)); 0 if either fails.
 inline void* vehicletype_create_0x432cd0(void* t, u32 id, void* spawn) {
     if (!vcall<bool>(t, 1)) return nullptr;
-    void* car = ::operator new(0x1250);
+    void* car = ::operator new(vehicle_alloc_size());  // 0x1250 (natively the Car's own size: vehicle.h)
     if (!car) return nullptr;
-    return fn_0x432d10(car, t, ptr<Game>(t, vtype::kGame), id, spawn);
+    return vehicle_ctor_0x432d10<pux::cc::Real>(car, t, ptr<Game>(t, vtype::kGame), id, static_cast<const Spawn*>(spawn));
 }
 
 // ---- PackageType (0x42a750..0x42a9d0) ---------------------------------------

@@ -59,6 +59,15 @@
 
 namespace pux::game {
 
+// 0x438360 (vehicle.h): the next package a car carries.
+inline void* vehicle_next_package_0x438360(void* car, void* prev);
+
+
+// 0x420340 (menu.h): the loading progress, the game's CcCallback slot 0.
+template <class X>
+void loading_progress_0x420340(void* self, float percent, const char* text);
+
+
 // 0x42b970 (package.h): an animated prop (boost) placed at a spot.
 void* prop_ctor_0x42b970(void* self, void* type, Game* g, u32 id, void* spot);
 
@@ -1126,9 +1135,21 @@ inline bool town_load_0x42d500(void* t) {
     GtTextureGroup* const tg = ptr<GtTextureGroup>(t, town::kTextures);
     char path[0x100];
     crt::sprintf(path, exe::str(0x443808), ptr<char>(t, town::kName), ptr<char>(t, town::kName), ptr<char>(t, town::kVariant));
-    // The game object's CcCallback base (+4). Natively the game object has to
-    // hold a working CcCallback there (the game area's).
+    // The game object's CcCallback base (+4): its slot 0 is the loading progress
+    // (0x420340, `this` = game + 4). Natively a C++ CcCallback has an 8-byte
+    // vtable pointer and cannot live at +4 of the raw game object, so an adapter
+    // forwards to the same handler.
+#ifdef PUX_SUBST
     CcCallback* const cb = g ? reinterpret_cast<CcCallback*>(reinterpret_cast<u8*>(g) + 4) : nullptr;
+#else
+    struct Progress final : CcCallback {
+        u8* self = nullptr;
+        void Callback(float progress, char* text) override { loading_progress_0x420340<pux::cc::Real>(self, progress, text); }
+    };
+    static Progress adapter;
+    adapter.self = g ? reinterpret_cast<u8*>(g) + 4 : nullptr;
+    CcCallback* const cb = g ? &adapter : nullptr;
+#endif
     CcLoadedScene* const scene = world->LoadScene(path, ptr<GtTextureGroup>(t, town::kTextures), 0, cb);
     set_ptr(t, town::kScene, scene);
     if (!scene) return false;
@@ -1288,11 +1309,11 @@ inline void town_update_0x42e270(void* t) {
     case 4: {
         if (!(car = ptr<u8>(g, 0x12e0))) return;
         bool any = false;
-        u8* p = static_cast<u8*>(fn_0x438360(car, nullptr));
+        u8* p = static_cast<u8*>(vehicle_next_package_0x438360(car, nullptr));
         if (!p) break;
         do {
             if (!at<u8>(ptr<u8>(p, 0x114), 0x11)) any = true;
-            p = static_cast<u8*>(fn_0x438360(car, p));
+            p = static_cast<u8*>(vehicle_next_package_0x438360(car, p));
         } while (p);
         if (!any) break;
         at<int32_t>(t, 0x7c) = 0;

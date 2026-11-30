@@ -25,8 +25,6 @@
 // unset words; nothing reads them before the queries write them).
 #pragma once
 
-#include <cstdint>
-
 #include "cc/ccmath_impl.h"
 #include "cc/ccphys.h"
 #include "cc/ph.h"
@@ -93,7 +91,7 @@ inline CcPosition& car_position(Car& car, CcPosition& out) {
     out.pos.x = F(s3 + field<float>(car, 0x1190));
     out.pos.y = F(s1 + field<float>(car, 0x1194));
     out.pos.z = F(s2 + field<float>(car, 0x1198));
-    out.room = car.room;
+    out.room = room(car);
     return out;
 }
 
@@ -116,7 +114,7 @@ inline PhSphere& car_sphere(Car& car, PhSphere& out) {
     const X s1 = (X(k.y) * m[4] + X(k.z) * m[7]) + X(k.x) * m[1];
     const X s2 = (X(k.y) * m[5] + X(k.z) * m[8]) + X(k.x) * m[2];
     const X s3 = (X(k.y) * m[3] + X(k.z) * m[6]) + X(k.x) * m[0];
-    local.room = car.room;
+    local.room = room(car);
     local.center.x = F(s3 + field<float>(car, 0x1190));
     local.center.y = F(s1 + field<float>(car, 0x1194));
     local.center.z = F(s2 + field<float>(car, 0x1198));
@@ -153,12 +151,12 @@ inline PhOBB& car_obb(Car& car, PhOBB& out) {
     const X s1 = (X(k.z) * r[7] + X(k.y) * r[4]) + X(r[1]) * k.x;
     const X s2 = (X(k.z) * r[8] + X(k.y) * r[5]) + X(r[2]) * k.x;
     const X s3 = (X(k.z) * r[6] + X(k.y) * r[3]) + X(r[0]) * k.x;
-    local.room = car.room;
+    local.room = room(car);
     local.center.x = F(s3 + field<float>(car, 0x1190));
     local.center.y = F(s1 + field<float>(car, 0x1194));
     local.center.z = F(s2 + field<float>(car, 0x1198));
     CcCoord3d ext;
-    detail::mov96(&ext, car.record + 0x78);
+    detail::mov96(&ext, record(car) + 0x78);
     out.polys = local.polys;
     out.rooms = local.rooms;
     for (int i = 0; i < 11; ++i) detail::mov32(out.rows + i, local.rows + i);
@@ -178,14 +176,14 @@ inline void car_move(Car& car, const CcCoord3d& v) {
     CcPosition p;
     CcCoord3d& pos = field<CcCoord3d>(car, 0x1190);
     p = pos;
-    p.room = car.room;
+    p.room = room(car);
     CcCoord3d n;
     n.x = F(X(v.x) + pos.x);
     n.y = F(X(pos.y) + v.y);
     n.z = F(X(pos.z) + v.z);
     p.SetPosAndTracePortals(n, 0.0f);
     detail::mov96(&pos, &p.pos);
-    car.room = p.room;
+    room(car) = p.room;
 }
 
 // 0x438420 (+0x4c), called as (point, impulse): ApplyImpulse(j, point, 0) on

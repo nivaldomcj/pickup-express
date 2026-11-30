@@ -72,6 +72,7 @@
 
 #ifndef PUX_SUBST
 #include "vehicle/controls.h"
+#include "game/vehicle.h"
 #endif
 
 namespace pux::game {
@@ -981,7 +982,7 @@ int32_t deliveryai_choose_target_0x40c9f0(void* d, const CcCoord3d* p) {
     }
     if (at<u32>(car(d), 0xf8)) {
         bool found = false;
-        for (u8* k = static_cast<u8*>(fn_0x438360(car(d), nullptr)); k; k = static_cast<u8*>(fn_0x438360(car(d), k))) {
+        for (u8* k = static_cast<u8*>(vehicle_next_package_0x438360(car(d), nullptr)); k; k = static_cast<u8*>(vehicle_next_package_0x438360(car(d), k))) {
             if (package_since_delivery_0x42b090<X>(k) > X(0.0f)) continue;  // fcomp; and 0x4100; je
             if (nearer(marker_pos_0x4315d0(ptr<u8>(k, 0x10c)))) found = true;
         }

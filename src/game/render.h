@@ -18,6 +18,7 @@
 #include "game/messages.h"
 #include "game/package.h"
 #include "game/pending.h"
+#include "game/vehicle.h"
 
 namespace pux::game {
 
@@ -187,7 +188,7 @@ void mode1_render_0x405e10(Game* g) {
                 best = df;
             }
         } else {
-            if (fn_0x438340(car) < at<int32_t>(ptr<u8>(ptr<u8>(g, 0x12e0), 0xf0), 0x48)) {
+            if (vehicle_package_count_0x438340(car) < at<int32_t>(ptr<u8>(ptr<u8>(g, 0x12e0), 0xf0), 0x48)) {
                 for (u8* p = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), nullptr); p;
                      p = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), p)) {
                     if (at<u32>(p, 0xf8)) continue;
@@ -202,9 +203,9 @@ void mode1_render_0x405e10(Game* g) {
                     best = df;
                 }
             }
-            if (fn_0x438340(ptr<u8>(g, 0x12e0)) > 0) {
-                for (u8* q = static_cast<u8*>(fn_0x438360(ptr<u8>(g, 0x12e0), nullptr)); q;
-                     q = static_cast<u8*>(fn_0x438360(ptr<u8>(g, 0x12e0), q))) {
+            if (vehicle_package_count_0x438340(ptr<u8>(g, 0x12e0)) > 0) {
+                for (u8* q = static_cast<u8*>(vehicle_next_package_0x438360(ptr<u8>(g, 0x12e0), nullptr)); q;
+                     q = static_cast<u8*>(vehicle_next_package_0x438360(ptr<u8>(g, 0x12e0), q))) {
                     if (at<u8>(ptr<u8>(q, 0x114), 0x11)) continue;
                     if (package_since_delivery_0x42b090<X>(q) > X(0.0f)) continue;  // 0x43d520; fcomp; and 0x4100
                     const float* c = body_pos(ptr<u8>(g, 0x12e0), buf3);
@@ -483,7 +484,7 @@ void mode2_render_0x407a90(Game* g) {
                 font(g, 0x164c)->Printf(x, y, fmt(0x4410e4), s, lap, laps);
             }
             if (u8* car = ptr<u8>(p, 0x44))
-                if (fn_0x433e20(car)) mark = i;
+                if (vehicle_is_player_0x433e20(car)) mark = i;
         }
     }
     if (at<u8>(g, 0x161d) && ptr<u8>(g, 0x12e0)) {

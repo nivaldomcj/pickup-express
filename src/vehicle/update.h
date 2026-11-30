@@ -78,9 +78,6 @@
 // whether it is non-zero matters.
 #pragma once
 
-#include <cstdint>
-#include <cstring>
-
 #include "cc/ccphys.h"
 #include "cc/ccphys_impl.h"
 #include "cc/ph.h"
@@ -99,6 +96,18 @@ inline X absx(X v) {  // fabs
         return __builtin_fabs(v);
     else
         return __builtin_fabsf(v);
+}
+
+// +0x164..+0x1100 shifted down one dword (rep movsd of 999 dwords, upwards;
+// a plain loop in the freestanding build, which has no memmove).
+inline void shift_history(uint8_t* raw) {
+#ifdef PUX_SUBST
+    volatile uint32_t* d = reinterpret_cast<volatile uint32_t*>(raw + 0x164);
+    const uint32_t* s = reinterpret_cast<const uint32_t*>(raw + 0x168);
+    for (unsigned i = 0; i < 999; ++i) d[i] = s[i];
+#else
+    __builtin_memmove(raw + 0x164, raw + 0x168, 999 * 4);
+#endif
 }
 
 inline int32_t sub_ticks(int32_t a, int32_t b) { return int32_t(uint32_t(a) - uint32_t(b)); }
@@ -124,14 +133,14 @@ void vehicle_update(Car& car, Env& env) {
     auto u32 = [&car](unsigned off) -> uint32_t& { return field<uint32_t>(car, off); };
     auto u8 = [&car](unsigned off) -> uint8_t& { return field<uint8_t>(car, off); };
     auto r = [&car](unsigned off) -> float { return rec<float>(car, off); };
-    Driver& driver = *car.driver;
+    Driver& driver = *pux::vehicle::driver(car);
 
     // ---- 1. entry state (dword copies) and the forward speed ---------------
     uint32_t pos0[3], rot0[4];                          // [esp+0x38], [esp+0x44]
-    std::memcpy(pos0, &field<uint32_t>(car, 0x1190), sizeof pos0);
-    std::memcpy(rot0, &field<uint32_t>(car, 0x119c), sizeof rot0);
+    detail::copy(pos0, &field<uint32_t>(car, 0x1190), sizeof pos0);
+    detail::copy(rot0, &field<uint32_t>(car, 0x119c), sizeof rot0);
     Cc3Matrix R0;                                       // [esp+0xf4] (rep movsd)
-    std::memcpy(R0.m, &field<float>(car, 0x11c4), sizeof R0.m);
+    detail::copy(R0.m, &field<float>(car, 0x11c4), sizeof R0.m);
     {
         const float r6 = f(0x11dc), r8 = f(0x11e4);     // [esp+0x28], [esp+0x30]
         const float vx = f(0x120c), vz = f(0x1214);     // [esp+0x1c], [esp+0x24]
@@ -282,7 +291,7 @@ void vehicle_update(Car& car, Env& env) {
 
     // ---- 9. all wheels down; v and P before the step -------------------------
     uint8_t all_down = 1;  // bl: AND of the wheels' contact bytes
-    for (int i = 0; i < car.nwheels; ++i) all_down &= field<uint8_t>(car.wheels[i], 0x14);
+    for (Wheel* w = first_wheel(car); w; w = next_wheel(car, *w)) all_down &= field<uint8_t>(*w, 0x14);
     float v5[3], p5[3];  // (v.x, 5 v.y, v.z), (P.x, 5 P.y, P.z)
     v5[0] = f(0x120c);
     v5[1] = F(X(f(0x1210)) * X(5.0f));
@@ -297,12 +306,12 @@ void vehicle_update(Car& car, Env& env) {
     car.body.ResetForceAndTorque();
     {
         PhLine line;
-        std::memcpy(&line.start, pos0, sizeof pos0);
-        std::memcpy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
-        line.room = car.room;
+        detail::copy(&line.start, pos0, sizeof pos0);
+        detail::copy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
+        line.room = room(car);
         line.dynamic = false;
         line.follow = true;
-        car.room = line.GetPortalBspCollision();
+        room(car) = line.GetPortalBspCollision();
     }
 
     // ---- 11. gravity, then the collision -------------------------------------
@@ -336,8 +345,8 @@ void vehicle_update(Car& car, Env& env) {
             if (vm < X(0.5f)) {
                 const X pm = Fp::sqrt((X(p5[2]) * p5[2] + X(p5[0]) * p5[0]) + X(p5[1]) * p5[1]);
                 if (pm < X(2000.0f)) {
-                    std::memcpy(&field<uint32_t>(car, 0x1190), pos0, sizeof pos0);
-                    std::memcpy(&field<uint32_t>(car, 0x119c), rot0, sizeof rot0);
+                    detail::copy(&field<uint32_t>(car, 0x1190), pos0, sizeof pos0);
+                    detail::copy(&field<uint32_t>(car, 0x119c), rot0, sizeof rot0);
                     field<Cc3Matrix>(car, 0x11c4) = R0;  // Cc3Matrix::operator=
                     u32(0x120c) = 0;
                     u32(0x1210) = 0;
@@ -348,7 +357,7 @@ void vehicle_update(Car& car, Env& env) {
     }
 
     // ---- 13. consumption history ---------------------------------------------
-    std::memmove(car.raw + 0x164, car.raw + 0x168, 999 * 4);  // rep movsd, upwards
+    update_detail::shift_history(car.raw);  // rep movsd, upwards
     if (dist > 0.0f)
         f(0x1100) = F(X(term) / dist / r(0x68));
     else
@@ -356,9 +365,9 @@ void vehicle_update(Car& car, Env& env) {
 
     // ---- 14. wheel spin/slip decay, wheel visuals ----------------------------
     if (u32(0x1248) != 0) {
-        for (int i = 0; i < car.nwheels; ++i) {
-            Wheel& w = car.wheels[i];
-            if (!w.node) continue;
+        for (Wheel* wp = first_wheel(car); wp; wp = next_wheel(car, *wp)) {
+            Wheel& w = *wp;
+            if (!wheel_node(w)) continue;
             const X spin_step = X(f(0x50)) * field<float>(w, 0x18);
             field<float>(w, 0x18) = F(X(field<float>(w, 0x18)) - X(f(0x50)) * field<float>(w, 0x18));
             field<float>(w, 0x1c) = F(X(field<float>(w, 0x1c)) - (X(f(0x50)) * field<float>(w, 0x1c)) * X(5.0f));
@@ -413,7 +422,7 @@ void vehicle_update(Car& car, Env& env) {
     }
 
     // ---- 16. camera ------------------------------------------------------------
-    if (car.player) env.update_camera(car);
+    if (is_player(car)) env.update_camera(car);
 }
 
 }  // namespace pux::vehicle

@@ -7,6 +7,3 @@
 // the level's lists (town): next pickup point, drop point, package; a car by id
 // the game's package types and drivers
 // messages, sound, players, vehicle, AI
-PENDING(fn_0x409440, 0x409440, void, (void* sample, void* pos, u32 loop), (sample, pos, loop))
-PENDING(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
-PENDING_BOOL(fn_0x433e20, 0x433e20, (void* car), (car))

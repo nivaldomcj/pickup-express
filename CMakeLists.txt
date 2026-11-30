@@ -78,7 +78,15 @@ target_include_directories(pux_game PUBLIC src)
 target_link_libraries(pux_game PUBLIC pux_vehicle)
 file(GLOB PUX_GAME_AREA_CHECKS CONFIGURE_DEPENDS tests/game_headers_*.cpp)
 add_executable(pux-game-headers-check tests/game_headers_check.cpp ${PUX_GAME_AREA_CHECKS})
+# The generated include lists (pending callees, substitution tables) follow the
+# areas' own files: regenerated before every build of the game library.
+add_custom_target(pux_game_lists COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py
+                  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMENT "game port: include lists" VERBATIM)
+add_dependencies(pux_game pux_game_lists)
 execute_process(COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py)
+# The game itself, natively (src/game_main): pux-game <game folder>
+add_executable(pux-game src/game_main/main.cpp)
+target_link_libraries(pux-game PRIVATE pux_game pux_render_gl)
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 add_executable(pux-game-clock-check tests/game_clock_check.cpp)
 target_link_libraries(pux-game-clock-check PRIVATE pux_game pux_engine)

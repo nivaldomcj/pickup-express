@@ -361,10 +361,10 @@ void* menu_ctor_0x4298b0(void* m, GtDevice* dev, void* sound, const char* name) 
     set_ptr(m, kFont, cc_new<GtFont>(ptr<GtDevice>(m, kDevice), xstr(0x442810)));  // "Fonts"
     at<u32>(m, kSel) = 0;
     menu_detail::font(m)->Load(xstr(0x4427fc));  // "Fonts\font150.fnt"
-    set_ptr(m, kSndSelect, fn_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434f4), nullptr, nullptr));  // "Menu\Select.wav"
-    set_ptr(m, kSndEnter, fn_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434e4), nullptr, nullptr));   // "Menu\Enter.wav"
-    set_ptr(m, kSndExit, fn_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434d4), nullptr, nullptr));    // "Menu\Exit.wav"
-    set_ptr(m, kSndError, fn_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434c4), nullptr, nullptr));   // "Menu\Error.wav"
+    set_ptr(m, kSndSelect, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434f4), nullptr, nullptr));  // "Menu\Select.wav"
+    set_ptr(m, kSndEnter, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434e4), nullptr, nullptr));   // "Menu\Enter.wav"
+    set_ptr(m, kSndExit, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434d4), nullptr, nullptr));    // "Menu\Exit.wav"
+    set_ptr(m, kSndError, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434c4), nullptr, nullptr));   // "Menu\Error.wav"
     char chars[0x100];
     for (int32_t i = 0; i < 0x100; ++i) chars[i] = char(i + 1);  // 1..255, then 0
     at<float>(m, kLineHeight) = F(X(gtfont_string_height(menu_detail::font(m), chars)));

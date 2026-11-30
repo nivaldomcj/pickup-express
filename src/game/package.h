@@ -45,6 +45,7 @@
 #include "game/leaf.h"
 #include "game/messages.h"
 #include "game/town.h"
+#include "game/vehicle.h"
 
 namespace pux::game {
 
@@ -365,7 +366,7 @@ void package_update_0x42b0c0(void* self) {
             at<float>(drv, 0x4c) = F(X(at<int32_t>(self, kReward)) + X(at<float>(drv, 0x4c)));
             droppoint_hide_0x431b10(ptr<u8>(self, kDrop));
             u8* g = game_of(self);
-            if (fn_0x433e20(ptr<u8>(self, kCarrier))) {
+            if (vehicle_is_player_0x433e20(ptr<u8>(self, kCarrier))) {
                 fn_0x409350(ptr<u8>(g, 0x166c), 0, 0);
             } else {
                 alignas(4) u8 at_[0x10];  // a CcPosition (not constructed)
@@ -376,7 +377,7 @@ void package_update_0x42b0c0(void* self) {
             return;
         }
     }
-    if (fn_0x433e20(ptr<u8>(self, kCarrier))) droppoint_animate_0x431b20<X>(ptr<u8>(self, kDrop), at<float>(self, 0x50));
+    if (vehicle_is_player_0x433e20(ptr<u8>(self, kCarrier))) droppoint_animate_0x431b20<X>(ptr<u8>(self, kDrop), at<float>(self, 0x50));
 follow : {
     u8* c = ptr<u8>(self, kCarrier);
     alignas(4) u8 p[0x10], m[0x2c], v[0x0c];  // CcPosition, CcMatrixRot, CcCoord3d (not constructed)
@@ -403,11 +404,11 @@ void package_visual_0x42b560(void* self) {
         u8* c = ptr<u8>(o, kCarrier);
         if (!c) continue;
         if (!after_or_at<X>(o, kDeliveredAt)) continue;
-        if (fn_0x433e20(c)) hide = false;
+        if (vehicle_is_player_0x433e20(c)) hide = false;
     }
     if (!at<u8>(ptr<u8>(self, kType), 0x11)) {
         if (u8* c = ptr<u8>(self, kCarrier)) {
-            if (after_or_at<X>(self, kDeliveredAt) && fn_0x433e20(c)) {
+            if (after_or_at<X>(self, kDeliveredAt) && vehicle_is_player_0x433e20(c)) {
                 droppoint_show_0x431b00(ptr<u8>(self, kDrop));
                 return;
             }

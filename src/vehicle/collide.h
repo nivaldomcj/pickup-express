@@ -18,7 +18,7 @@
 //               so a car-car collision writes into the other Car), else 0
 //   package     +0x38's result, else 0 (opaque: only passed back to env)
 //   boost       +0x3c's result, else 0 (opaque)
-//   object      the env's handle of the object (car.user for a car)
+//   object      the env's handle of the object (user(car) for a car)
 //   collidable  byte +0x64; for a car its own field<uint8_t>(car, 0x64) is
 //               read instead
 //
@@ -71,9 +71,6 @@
 // And vehicle_wheels (wheels.h), which 0x438940 calls.
 #pragma once
 
-#include <bit>
-#include <cstdint>
-
 #include "cc/ccmath_impl.h"
 #include "cc/ccphys.h"
 #include "cc/mesh.h"
@@ -97,7 +94,7 @@ struct Body {
         b.car = car_as_car(c);
         b.package = car_as_package(c);
         b.boost = car_as_boost(c);
-        b.object = c.user;
+        b.object = user(c);
         return b;
     }
 };
@@ -203,7 +200,7 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
                 do {
                     if (polys->GetCollisionAndBestFree(obb) == 0) break;
                     if (!L.poly_max) break;
-                    float rest = std::bit_cast<float>(0x3f666666u);  // 0.9: no material
+                    float rest = __builtin_bit_cast(float, 0x3f666666u);  // 0.9: no material
                     bool killed = false;
                     if (CcObjPolygon* op = ptr_as<CcObjPolygon>(L.poly_max->poly)) {
                         if (CcPolygon* mp = op->GetMeshPoly()) {

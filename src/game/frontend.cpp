@@ -6,6 +6,7 @@
 
 #include "game/frame.h"
 #include "game/game.h"
+#include "game/settings.h"
 
 #ifdef PUX_SUBST
 extern "C" char* __cdecl _itoa(int, char*, int);
@@ -834,17 +835,17 @@ void frontend_render_state2_0x417be0(Game* g) {
                 else
                     s = lang(g, 0x20);
                 crt::strcpy(buf, s);
-                rec = static_cast<u8*>(fn_0x40ef70(ptr<void>(g, game::kSettings), level(), 0xffffffffu));
+                rec = static_cast<u8*>(config_record_0x40ef70(ptr<void>(g, game::kSettings), level(), 0xffffffffu));
             } else if (mode == 1) {
                 const int32_t lo = static_cast<int32_t>(exe::ref<u32>(0x43d880 + 8 * at<u32>(g, 0x12d4)));
                 crt::sprintf(buf, exe::str(0x441088), ptr<char>(ptr<u8>(g, 0x12cc), 0x14c), lo / 6000000 % 24,
                              lo / 100000 % 60);  // "%s (%02d:%02d)"
-                rec = static_cast<u8*>(fn_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, 0x12cc), 0x14c), u32(lo)));
+                rec = static_cast<u8*>(config_record_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, 0x12cc), 0x14c), u32(lo)));
             } else {
                 char* town = ptr<char>(ptr<u8>(g, 0x12cc), 0x14c);
                 char* laps = lang(g, 0x51);
                 crt::sprintf(buf, exe::str(0x442cc4), town, at<int32_t>(g, 0x12d8), laps);  // "%s (%d %s)"
-                rec = static_cast<u8*>(fn_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, 0x12cc), 0x14c), at<u32>(g, 0x12d8)));
+                rec = static_cast<u8*>(config_record_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, 0x12cc), 0x14c), at<u32>(g, 0x12d8)));
             }
             GtFont* fo = font(g, 0x1654);
             fo->halign = GTFONTALIGN_CENTRE;
@@ -861,13 +862,13 @@ void frontend_render_state2_0x417be0(Game* g) {
             font(g, 0x1654)->Print(F(X(dev(g)->screen_w) * X(0.5f)), 50.0f, s);
             const u32 mode = at<u32>(g, game::kMode);
             if (mode == 0)
-                rec = static_cast<u8*>(fn_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(g, 0x1228), 0xffffffffu));
+                rec = static_cast<u8*>(config_record_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(g, 0x1228), 0xffffffffu));
             else if (mode == 1)
-                rec = static_cast<u8*>(fn_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, game::kTown), 0x14c),
+                rec = static_cast<u8*>(config_record_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, game::kTown), 0x14c),
                                                    exe::ref<u32>(0x43d880 + 8 * at<u32>(g, 0x116c))));
             else
                 rec = static_cast<u8*>(
-                    fn_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, game::kTown), 0x14c), at<u32>(g, 0x1178)));
+                    config_record_0x40ef70(ptr<void>(g, game::kSettings), ptr<char>(ptr<u8>(g, game::kTown), 0x14c), at<u32>(g, 0x1178)));
         }
         // Six entries of 0x40: +0x00 (byte) new, +0x01 driver, +0x11
         // character, +0x21 car, +0x38 points, +0x3c time.

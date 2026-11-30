@@ -56,8 +56,6 @@
 //       arms the restart countdown (kill surface).
 #pragma once
 
-#include <cstdint>
-
 #include "cc/ccphys_impl.h"
 #include "cc/mesh.h"
 #include "cc/objpoly.h"
@@ -98,8 +96,8 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
     bool kill = false;                  // @0x13
     field<uint32_t>(car, 0x14c) = 0;    // skid intensity sum
 
-    for (int wi = 0; wi < car.nwheels; ++wi) {
-        Wheel& w = car.wheels[wi];
+    for (Wheel* wp = first_wheel(car); wp; wp = next_wheel(car, *wp)) {
+        Wheel& w = *wp;
         const auto wf = [&w](unsigned off) -> float& { return field<float>(w, off); };
 
         // A = attach − CoM (@0xa0), B = A + suspension (@0xb4): x and y of B
@@ -131,8 +129,8 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
         CcCoord3d S{F(X(Rx) + cf(0x1190)), F(X(Ry) + cf(0x1194)), F(X(Rz) + cf(0x1198))};  // @0x220
 
         if (!polys->GetCollision(S, E)) {  // 0x43a24a
-            if (w.node) env.wheels_suspension(car, w, wf(0x24));
-            if (w.skid && field<uint8_t>(w, 0x14)) env.wheels_skid_end(car, w);
+            if (wheel_node(w)) env.wheels_suspension(car, w, wf(0x24));
+            if (wheel_skid(w) && field<uint8_t>(w, 0x14)) env.wheels_skid_end(car, w);
             field<uint8_t>(w, 0x14) = 0;
             continue;
         }
@@ -146,7 +144,7 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
         const float ny = pux::cc::field<float>(polys, 0x14);  // @0x48
         const float nz = pux::cc::field<float>(polys, 0x18);  // @0x4c
 
-        if (w.node) {
+        if (wheel_node(w)) {
             const X len = Fp::sqrt((X(Dz) * Dz + X(Dy) * Dy) + X(Dx) * Dx);
             env.wheels_suspension(car, w, F(len * (X(k1) - t) + wf(0x24)));
         }
@@ -318,13 +316,13 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
             const X d = (X(V.z) * sd.z + X(V.y) * sd.y) + X(sd.x) * V.x;
             float sk = F(wheels_detail::fabsx<X>(d) * X(kSkid));  // @0x14
             bool add = true;
-            if (w.node && sk > kSkidMin) {
+            if (wheel_node(w) && sk > kSkidMin) {
                 env.wheels_skid(car, w, sk);
             } else if (wf(0x1c) > k10) {
                 sk = F((X(k10) - wf(0x1c)) * X(kSlip));  // negative: lowers +0x14c
                 env.wheels_skid(car, w, sk);
             } else {
-                if (w.skid) env.wheels_skid_end(car, w);
+                if (wheel_skid(w)) env.wheels_skid_end(car, w);
                 add = false;
             }
             if (add) field<float>(car, 0x14c) = F(X(sk) + cf(0x14c));

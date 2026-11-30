@@ -37,6 +37,7 @@
 #include "game/leaf.h"
 #include "game/messages.h"
 #include "game/camera.h"
+#include "game/settings.h"
 
 namespace pux::game {
 
@@ -181,8 +182,8 @@ inline void* player_ctor(void* p, Game* g, const char* name, u32 id) {
     if (!at<u32>(g2, player::kGameLocal)) {
         set_ptr(g2, player::kGameLocal, p);
         at<u8>(p, player::kLocalCfg) = 1;
-        set_ptr(p, player::kCharacter, fn_0x40f040(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings)));
-        set_ptr(p, player::kVehicleType, fn_0x40f000(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings)));
+        set_ptr(p, player::kCharacter, config_character_0x40f040(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings)));
+        set_ptr(p, player::kVehicleType, config_vehicle_type_0x40f000(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings)));
     }
     return p;
 }
@@ -201,9 +202,9 @@ inline void player_dtor(void* p) {
     if (at<u8>(p, player::kLocalCfg)) {
         const char* name = ptr<char>(p, player::kName);
         if (!name) name = exe::str(0x443588);  // "[N/A]"
-        fn_0x40f150(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), name);
-        fn_0x40f1d0(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), ptr<void>(p, player::kCharacter));
-        fn_0x40f190(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), ptr<void>(p, player::kVehicleType));
+        config_set_name_0x40f150(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), name);
+        config_set_character_0x40f1d0(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), ptr<void>(p, player::kCharacter));
+        config_set_vehicle_type_0x40f190(ptr<void>(ptr<u8>(p, player::kGame), player::kGameSettings), ptr<void>(p, player::kVehicleType));
     }
     u8* g = ptr<u8>(p, player::kGame);
     if (ptr<void>(g, player::kGameLocal) == p) at<u32>(g, player::kGameLocal) = 0;
@@ -363,7 +364,7 @@ void game_message_0x41d470(Game* g, u8* m) {
         }
         if (at<u32>(g, kGameLocal)) return;
         const u32 id = at<u32>(m, 0x10);
-        if (void* p = ::operator new(0x7c)) player_ctor(p, g, fn_0x40eff0(ptr<void>(g, kGameSettings)), id);
+        if (void* p = ::operator new(0x7c)) player_ctor(p, g, config_name_0x40eff0(ptr<void>(g, kGameSettings)), id);
         at<u32>(g, 0x288) = 3;
         at<u32>(g, 0x284) = at<u32>(g, 0x294);
         at<u32>(g, 0x2a4) = 2;

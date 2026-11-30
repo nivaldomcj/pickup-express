@@ -17,6 +17,7 @@
 #include "game/messages.h"
 #include "game/package.h"
 #include "game/pending.h"
+#include "game/vehicle.h"
 
 // GtFont's measures (src/cc/gtfont.cpp): exports returning their ST(0)
 // unrounded (as src/game/menu.h declares them).
@@ -83,7 +84,7 @@ inline X fabs(X v) {
 inline u8* step(void* owner, unsigned head, u8* p, unsigned next) { return p ? ptr<u8>(p, next) : ptr<u8>(owner, head); }
 inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12e8); }
 // 0x438360 (car, p): the car's next package after p (its list +0xfc, next +0xf0).
-inline u8* car_next_package(void* car, void* p) { return static_cast<u8*>(fn_0x438360(car, p)); }
+inline u8* car_next_package(void* car, void* p) { return static_cast<u8*>(vehicle_next_package_0x438360(car, p)); }
 inline char* text(Game* g, u32 id) { return lang_get_0x411b50(ptr<u8>(g, 0x12c4), id); }
 inline CcColorInt colour(u32 v) {
     CcColorInt c;
@@ -372,7 +373,7 @@ void town_overlay_0x42e5f0(void* t) {
         const float px = pt[0], py = pt[1];
         u8* drv = ptr<u8>(c, 0xf4);
         float u0, v0, u1, v1;
-        if (fn_0x433e20(c)) {
+        if (vehicle_is_player_0x433e20(c)) {
             if (!map_on) continue;
             u0 = at<float>(t, 0x80);
             v0 = at<float>(t, 0x84);
@@ -424,7 +425,7 @@ void town_overlay_0x42e5f0(void* t) {
             const float tx = F(X(px) - X(hw));
             device(ptr<Game>(t, 0x118))->BlitRotate(points, tx, ty, u0, v0, u1, v1, angle, colour(col), false);
         }
-        if (!player_is_local_0x42c180(drv) || fn_0x433e20(c)) {
+        if (!player_is_local_0x42c180(drv) || vehicle_is_player_0x433e20(c)) {
             if (player_is_local_0x42c180(drv)) continue;
         }
         if (at<u8>(drv, 0x18)) continue;
@@ -468,7 +469,7 @@ void town_overlay_0x42e5f0(void* t) {
         break;
     case 3:
         for (u8* c = nullptr; (c = step(t, 0x184, c, 0xe8));) {
-            if (fn_0x433e20(c)) continue;
+            if (vehicle_is_player_0x433e20(c)) continue;
             u32 buf[4];
             float pt[2];
             add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, vcall<float*>(c, 6, static_cast<void*>(buf))));
@@ -535,8 +536,8 @@ void town_overlay_0x42e5f0(void* t) {
         u32 id;
         if (at<float>(car, 0x1128) == 0.0f) {  // fcomp 0x43d520; test ah, 0x44; jp
             if (at<float>(ptr<u8>(car, 0xf4), 0x4c) < 0.5f) {  // fcomp 0x43d52c; test ah, 5; jp
-                if (fn_0x438340(car) > 1) id = 0x67;
-                else if (fn_0x438340(car) == 1) id = 0x68;
+                if (vehicle_package_count_0x438340(car) > 1) id = 0x67;
+                else if (vehicle_package_count_0x438340(car) == 1) id = 0x68;
                 else id = 0x69;
             } else {
                 id = n > 1 ? 0x6a : 0x6b;

@@ -1,9 +1,1 @@
 // Callees of src/game/entity.h and player.h in other areas, not ported yet.
-PENDING(fn_0x40eff0, 0x40eff0, const char*, (void* settings), (settings))
-PENDING(fn_0x40f000, 0x40f000, void*, (void* settings), (settings))
-PENDING(fn_0x40f040, 0x40f040, void*, (void* settings), (settings))
-PENDING(fn_0x40f150, 0x40f150, void, (void* settings, const char* name), (settings, name))
-PENDING(fn_0x40f190, 0x40f190, void, (void* settings, void* vehicle_type), (settings, vehicle_type))
-PENDING(fn_0x40f1d0, 0x40f1d0, void, (void* settings, void* character), (settings, character))
-PENDING(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
-PENDING(fn_0x425150, 0x425150, void, (Game* g, u32 track), (g, track))

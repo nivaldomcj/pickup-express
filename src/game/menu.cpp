@@ -8,6 +8,8 @@
 #include "game/ai.h"
 #include "game/render.h"
 #include "game/game.h"
+#include "game/content.h"
+#include "game/settings.h"
 
 namespace pux::game {
 
@@ -486,7 +488,7 @@ inline bool choose_town(Game* g, unsigned flag) {
 }
 // The local player (new 0x7c, 0x42bd20) named as in the settings (0x40eff0).
 inline void new_player(Game* g) {
-    if (void* p = ::operator new(0x7c)) player_ctor(p, g, fn_0x40eff0(settings(g)), 0);
+    if (void* p = ::operator new(0x7c)) player_ctor(p, g, config_name_0x40eff0(settings(g)), 0);
 }
 // Hosting: a server GUID (+0x1258), the host link's socket on port 0x4dbc
 // (0x402f50), the client link's slot 4.
@@ -858,13 +860,13 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
             break;
         }
         case 31: {  // save the championship in the settings
-            fn_0x40f210(settings(g), ptr<char>(g, 0x1228));
-            fn_0x40f250(settings(g), at<u32>(ptr<u8>(g, 0x1228), 0x20));
-            fn_0x40f270(settings(g), player_name_0x42c240(ptr<void>(g, 0x12dc)));
-            fn_0x40f260(settings(g), u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12dc), 0x50)))));
-            fn_0x40f2f0(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x3c));
-            fn_0x40f2b0(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x40));
-            if (!at<u8>(g, 0x20)) fn_0x40eae0(settings(g));
+            config_set_c_0x40f210(settings(g), ptr<char>(g, 0x1228));
+            config_set_b10_0x40f250(settings(g), at<u32>(ptr<u8>(g, 0x1228), 0x20));
+            config_set_name2_0x40f270(settings(g), player_name_0x42c240(ptr<void>(g, 0x12dc)));
+            config_set_w18_0x40f260(settings(g), u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12dc), 0x50)))));
+            config_set_character2_0x40f2f0(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x3c));
+            config_set_vehicle_type2_0x40f2b0(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x40));
+            if (!at<u8>(g, 0x20)) config_save_0x40eae0(settings(g));
             at<u8>(g, 0x24) = 0;
             at<u32>(g, 0x28c) = 1;
             at<u32>(g, 0x284) = 2;
@@ -1159,7 +1161,7 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
             int32_t lv = 0;
             u32 c = 0x442670;
             for (; c < 0x4426f4; c += 0x2c, ++lv)
-                if (crt::stricmp(fn_0x40f080(settings(g)), exe::str(c)) == 0) break;
+                if (crt::stricmp(config_c_0x40f080(settings(g)), exe::str(c)) == 0) break;
             if (c >= 0x4426f4) return;
             if (lv >= 3) return;
             at<u32>(g, 0x1170) = 0;
@@ -1168,10 +1170,10 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
             u8* champ = exe::ptr<u8>(0x442670 + 0x2c * u32(lv));
             set_ptr(g, 0x1228, champ);
             at<u32>(champ, 0x20) = at<u8>(settings(g), 0x10);
-            player_set_name(p, fn_0x40f090(settings(g)));
+            player_set_name(p, config_name2_0x40f090(settings(g)));
             at<float>(p, 0x50) = fild(at<int32_t>(settings(g), 0x18));
-            player_set_character(p, ptr<char>(static_cast<u8*>(fn_0x40f100(settings(g))), 0xc));
-            player_set_vehicle_type(p, ptr<char>(static_cast<u8*>(fn_0x40f0b0(settings(g))), 0x14));
+            player_set_character(p, ptr<char>(static_cast<u8*>(config_character2_0x40f100(settings(g))), 0xc));
+            player_set_vehicle_type(p, ptr<char>(static_cast<u8*>(config_vehicle_type2_0x40f0b0(settings(g))), 0x14));
             at<u8>(p, 0x1d) = 0;
             at<u32>(g, 0x28c) = 1;
             at<u32>(g, 0x290) = 1;
@@ -1183,7 +1185,7 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
         int32_t lv = 0;
         u32 c = 0x442670;
         for (; c < 0x4426f4; c += 0x2c, ++lv)
-            if (crt::stricmp(fn_0x40f080(settings(g)), exe::str(c)) == 0) break;
+            if (crt::stricmp(config_c_0x40f080(settings(g)), exe::str(c)) == 0) break;
         if (c >= 0x4426f4 || lv >= 3) {  // none saved (string 0x5a), centred
             font(g)->halign = GTFONTALIGN(1);
             font(g)->valign = GTFONTALIGN(1);
@@ -1368,7 +1370,7 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
         const int32_t ah = at<int32_t>(a, 0x18), aw = at<int32_t>(a, 0x14);
         const GT_FMT fmt = device(g)->GetScreenFormat();
         ptr<GtImage>(g, 0x1294)->Create(aw, ah, fmt);
-        set_ptr(g, 0x1298, fn_0x408c90(ptr<void>(g, 0x1180), exe::str(0x442f54), ptr<char>(vt, 0x18), ptr<char>(vt, 0x14)));
+        set_ptr(g, 0x1298, sound_load_0x408c90(ptr<void>(g, 0x1180), exe::str(0x442f54), ptr<char>(vt, 0x18), ptr<char>(vt, 0x14)));
         at<u32>(g, 0x12a0) = 0xffffffffu;
         at<u32>(g, 0x12a4) = 0xffffffffu;
         return;

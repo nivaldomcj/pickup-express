@@ -50,6 +50,7 @@
 #include "game/sys.h"
 #include "game/town.h"
 #include "game/camera.h"
+#include "game/vehicle.h"
 
 namespace pux::game {
 
@@ -448,7 +449,7 @@ void mode3_frame_0x406960(Game* g) {
             at<u32>(holder, 0x48) = 0;
         }
         u8* car = ptr<u8>(holder, 0x44);
-        if (car && fn_0x433e20(car)) {
+        if (car && vehicle_is_player_0x433e20(car)) {
             const int32_t s = int32_t(msg_detail::ftol<X>(seconds<X>(at<int32_t>(holder, 0x48))));
             if (s < 11) {
                 if (at<int32_t>(g, kSecond) != s) fn_0x409350(ptr<u8>(g, kBeep), 0, 0);

@@ -5,13 +5,27 @@
 // PENDING_LOOP_EDI: called with EDI = the main loop's EDI, as the original's
 // tail jump from 0x419980 leaves it: the AI think methods read their caller's
 // saved EDI by mistake (docs/replay.md, "The AI's stray stack read").
-PENDING(net_poll, 0x41e030, void, (Game* g, u32 device), (g, device))
-PENDING(game_update_0x41e680, 0x41e680, void, (Game* g, u32 obj), (g, obj))
 void obj_0x42dbe0(void* o);  // ported (src/game/town.cpp: the town's scene unload); declared here for modes.h
-PENDING(obj_0x409880, 0x409880, void, (void* o), (o))
-PENDING(obj_0x43b1f0, 0x43b1f0, void, (void* o), (o))
-PENDING(obj_0x408d80, 0x408d80, void, (void* o), (o))
+// PENDING_PLATFORM / PENDING_PLATFORM_BOOL (src/game/pending/platform.def):
+// the platform layer's functions. Substitution build: as PENDING (the
+// original's). Native: declared only; src/game/input.cpp and
+// platform_stubs.cpp define them (natively there is no original to stop at).
+#ifndef PENDING_PLATFORM
+#define PUX_PENDING_PLATFORM_HERE
+#ifdef PUX_SUBST
+#define PENDING_PLATFORM PENDING
+#define PENDING_PLATFORM_BOOL PENDING_BOOL
+#else
+#define PENDING_PLATFORM(name, addr, R, params, args) R name params;
+#define PENDING_PLATFORM_BOOL(name, addr, params, args) bool name params;
+#endif
+#endif
 // Each area's own pending callees (src/game/pending/<area>.def), merged here.
 #if __has_include("game/pending/all.def")
 #include "game/pending/all.def"
+#endif
+#ifdef PUX_PENDING_PLATFORM_HERE
+#undef PUX_PENDING_PLATFORM_HERE
+#undef PENDING_PLATFORM
+#undef PENDING_PLATFORM_BOOL
 #endif

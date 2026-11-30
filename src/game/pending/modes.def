@@ -3,8 +3,4 @@
 // Menus (0x4297f0-0x42a3a0):
 // Camera, props, AI, sound, CD audio, vehicle:
 PENDING(fn_0x42bd00, 0x42bd00, void, (void* prop), (prop))
-PENDING(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
-PENDING(fn_0x425150, 0x425150, void, (Game* g, u32 track), (g, track))
-PENDING_BOOL(fn_0x433e20, 0x433e20, (void* car), (car))
 // AI (DemoAI constructor and start), chase camera, network info:
-PENDING(fn_0x401060, 0x401060, void, (void* link, void* info), (link, info))
