@@ -178,6 +178,14 @@ void prop_take_0x42bce0(void* self) {
     }
 }
 
+// 0x42bd00: with a model, shown (Unhide, recursively) and available again.
+void prop_show_0x42bd00(void* self) {
+    if (CcNamedSrtNode* n = node(self, prop::kNode)) {
+        n->Unhide(true);
+        at<u8>(self, prop::kAvailable) = 1;
+    }
+}
+
 #ifndef PUX_SUBST
 #define SLOT(f) reinterpret_cast<void*>(&f)
 // 0x43da68

@@ -56,6 +56,7 @@
 #include "game/sys.h"
 #include "game/entity.h"
 #include "game/leaf.h"
+#include "game/skid.h"
 
 namespace pux::game {
 
@@ -1277,7 +1278,7 @@ inline void town_update_0x42e270(void* t) {
                         if (CcTexLayer* l = r->layer) l->rgbi[3] = F(X(v) * X(0.5f));  // +0x44; 0x43d52c
                 }
             } else {
-                fn_0x432540(e);
+                skidseg_unlink_0x432540(e);
                 for (CcTexLayerReference* r = ptr<CcTexLayerReference>(e, 0x10); r; r = r->next) static_cast<CcTexLayer*>(r->layer)->Release();
                 if (CcTexLayerReference* r = ptr<CcTexLayerReference>(e, 0x10)) cc_delete(r);
                 at<u32>(e, 0x10) = 0;

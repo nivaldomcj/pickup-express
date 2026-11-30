@@ -218,7 +218,7 @@ bool CcClippingRect::IsPointVisible(CcCoord3d& p) {
     return true;
 }
 // 0x10046c70
-void CcClippingRect::CopyPlaneClippingTo(CcClippingShape* s) { reinterpret_cast<unsigned char*>(s)[0x40] = 1; }
+void CcClippingRect::CopyPlaneClippingTo(CcClippingShape* s) { s->no_plane = 1; }  // +0x40 (natively after the wider vptr)
 // 0x10046c80
 bool CcClippingRect::DiscardPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c) {
     const CcClipWnd& w = *wnd;

@@ -30,6 +30,8 @@ void PUX_THISCALL s_0x42bac0(void* o) { prop_update_0x42bac0<X87>(o); }
 void PUX_THISCALL s_0x42bc10(void* o) { prop_visual_0x42bc10(o); }
 void PUX_THISCALL s_0x42bc80(void* o, void* msg) { prop_message_0x42bc80(o, msg); }
 void PUX_THISCALL s_0x42bce0(void* o) { prop_take_0x42bce0(o); }
+void PUX_THISCALL s_0x42bd00(void* o) { prop_show_0x42bd00(o); }
+void PUX_THISCALL s_0x432540(void* o) { skidseg_unlink_0x432540(o); }
 void* PUX_THISCALL s_0x431ce0(void* o, void* level, float width, u32 colour) { return skid_ctor_0x431ce0<X87>(o, level, width, colour); }
 void PUX_THISCALL s_0x431d90(void* o, const void* p) { skid_add_0x431d90<X87>(o, p); }
 void PUX_THISCALL s_0x431db0(void* o, const void* p, float w) { skid_paint_0x431db0<X87>(o, p, w); }
@@ -59,6 +61,8 @@ const Entry kTable_package[] = {
     PKG(0x42bc10, "AnimatedProp visual"),
     PKG(0x42bc80, "AnimatedProp message"),
     PKG(0x42bce0, "AnimatedProp take"),
+    PKG(0x42bd00, "AnimatedProp show"),
+    PKG(0x432540, "skid segment unlink"),
     PKG(0x431ce0, "skid mark ctor"),
     PKG(0x431d90, "skid mark add"),
     PKG(0x431db0, "skid mark point"),

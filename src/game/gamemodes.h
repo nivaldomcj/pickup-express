@@ -584,7 +584,7 @@ void mode2_frame_0x407610(Game* g) {
                 a = town_next_0x42e1f0(town_of(g), a);
                 if (a && !at<u8>(a, 0xf4)) --r;
             }
-            if (!r && a) fn_0x42bd00(a);
+            if (!r && a) prop_show_0x42bd00(a);
         }
     }
     for (u8* c = town_next_car_0x42e190(town_of(g), nullptr); c; c = town_next_car_0x42e190(town_of(g), c))

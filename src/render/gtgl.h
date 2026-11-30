@@ -43,6 +43,14 @@ void gl_window_attributes();
 // draws into window; with context set it uses that context (made current in
 // SetMode, never destroyed), else it creates its own in the first SetMode.
 void register_gl_device(SDL_Window* window, SDL_GLContext context = nullptr);
+// Called after every frame the device presents (frame: 1, 2, ...), with the
+// frame just shown readable by ReadScreen: a debugging aid of the native game
+// (src/game_main: scripted input and screenshots).
+using PresentHook = void (*)(GtDevice* device, unsigned frame);
+void set_present_hook(PresentHook hook);
+// A hidden window (runs without a person, src/game_main PUX_HIDDEN): the
+// device then never goes fullscreen nor moves the window, whatever SetMode asks.
+void set_hidden(bool hidden);
 
 class GlDevice;
 

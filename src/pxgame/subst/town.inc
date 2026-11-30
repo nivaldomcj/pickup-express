@@ -56,6 +56,9 @@ bool PUX_THISCALL s_0x430fb0(void* t) { return town_markers_thunder_0x430fb0<lon
 void PUX_THISCALL s_0x424aa0(Game* g) { towns_scan_0x424aa0(g); }
 void PUX_THISCALL s_0x424c70(Game* g) { vehicles_scan_0x424c70(g); }
 void PUX_THISCALL s_0x424df0(Game* g) { sponsors_scan_0x424df0(g); }
+void* PUX_THISCALL s_0x42c6a0(void* o, Game* g, const char* name) { return sponsor_ctor_0x42c6a0(o, g, name); }
+void PUX_THISCALL s_0x42c730(void* o) { sponsor_dtor_0x42c730(o); }
+u8 PUX_THISCALL s_0x42c7c0(void* o) { return sponsor_load_0x42c7c0(o) ? 1 : 0; }
 void PUX_THISCALL s_0x424f20(Game* g) { packages_scan_0x424f20(g); }
 void* PUX_THISCALL s_0x432660(void* t, Game* g, const char* folder, const char* stem) { return vehicletype_ctor_0x432660(t, g, folder, stem); }
 void* PUX_THISCALL s_0x432850(void* t, u32 flags) { return vehicletype_delete_0x432850(t, flags); }
@@ -111,6 +114,9 @@ const Entry kTable_town[] = {
     {0x424aa0, reinterpret_cast<void*>(&s_0x424aa0), "scan Towns"},
     {0x424c70, reinterpret_cast<void*>(&s_0x424c70), "scan Vehicles"},
     {0x424df0, reinterpret_cast<void*>(&s_0x424df0), "scan Sponsors"},
+    {0x42c6a0, reinterpret_cast<void*>(&s_0x42c6a0), "Sponsor ctor"},
+    {0x42c730, reinterpret_cast<void*>(&s_0x42c730), "Sponsor dtor body"},
+    {0x42c7c0, reinterpret_cast<void*>(&s_0x42c7c0), "Sponsor load"},
     {0x424f20, reinterpret_cast<void*>(&s_0x424f20), "scan Packages"},
     {0x432660, reinterpret_cast<void*>(&s_0x432660), "VehicleType ctor"},
     {0x432850, reinterpret_cast<void*>(&s_0x432850), "VehicleType delete"},

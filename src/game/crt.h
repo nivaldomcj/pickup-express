@@ -76,6 +76,7 @@ char* __cdecl strncpy(char*, const char*, unsigned);
 int __cdecl strncmp(const char*, const char*, unsigned);
 int __cdecl _strnicmp(const char*, const char*, unsigned);
 char* __cdecl _strlwr(char*);
+int __cdecl fscanf(FILE* f, const char* fmt, ...);
 }
 #endif
 
@@ -100,6 +101,7 @@ using ::fclose;
 using ::fgets;
 using ::fopen;
 using ::fread;
+using ::fscanf;
 using ::free;
 using ::strchr;
 using ::strncmp;
@@ -127,6 +129,7 @@ File* fopen(const char* path, const char* mode);
 unsigned fread(void* d, unsigned size, unsigned n, File* f);
 int fclose(File* f);
 char* fgets(char* s, int n, File* f);
+int fscanf(File* f, const char* fmt, ...);
 char* strstr(const char* s, const char* sub);
 char* strchr(const char* s, int c);
 char* strrchr(const char* s, int c);

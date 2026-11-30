@@ -143,6 +143,21 @@ inline void* skidseg_ctor_0x432350(void* seg, void* mark, const void* a, float i
     return seg;
 }
 
+// 0x432540: a segment out of its level's list (+0x1e4; it must be in it: the
+// search has no end test, as the original), the level's count lowered.
+inline void skidseg_unlink_0x432540(void* seg) {
+    using namespace skid;
+    u8* lv = ptr<u8>(seg, 0x04);
+    u8* e = ptr<u8>(lv, kLevelSegs);
+    if (e == seg) {
+        at<u32>(lv, kLevelSegs) = at<u32>(seg, 0x00);
+    } else {
+        while (ptr<u8>(e, 0x00) != seg) e = ptr<u8>(e, 0x00);
+        at<u32>(e, 0x00) = at<u32>(seg, 0x00);
+    }
+    --at<int32_t>(ptr<u8>(seg, 0x04), kLevelSegCount);
+}
+
 // 0x431db0 (point, intensity clamped to 0..1): a point of the mark.
 //   First point: the start; one point of that intensity.
 //   Else the direction start -> point (normalised unless its square is

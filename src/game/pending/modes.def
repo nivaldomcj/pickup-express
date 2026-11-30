@@ -2,5 +2,4 @@
 // states.h, states.cpp): functions of other areas not ported yet.
 // Menus (0x4297f0-0x42a3a0):
 // Camera, props, AI, sound, CD audio, vehicle:
-PENDING(fn_0x42bd00, 0x42bd00, void, (void* prop), (prop))
 // AI (DemoAI constructor and start), chase camera, network info:

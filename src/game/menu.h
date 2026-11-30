@@ -635,6 +635,10 @@ inline void server_dtor_0x4297f0(void* s) {
 
 // 0x425330: (re)builds every menu of the game (+0x98..+0xd0).
 void menus_build_0x425330(Game* g);
+// 0x427640: the menus' pictures and textures, each unless the game has it.
+void menu_graphics_0x427640(Game* g);
+// 0x427da0: the general sounds (game +0x165c..+0x1690), each unless the game has it.
+void general_sounds_0x427da0(Game* g);
 // 0x4204b0 (Game vtable slot 0; code, item): the action of a menu item.
 template <class X>
 void menu_action_0x4204b0(Game* g, u32 code, void* item);

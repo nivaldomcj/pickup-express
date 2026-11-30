@@ -285,7 +285,11 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
                 if (field<int>(tex, 0x80) != frame) {
                     field<Ptr32<void>>(tex, 0x78) = nullptr;
                     field<Ptr32<void>>(tex, 0x7c) = l.textures;
-                    l.textures = reinterpret_cast<void*>(mat->unknown_08);
+#if CC_MSVC_ABI
+                    l.textures = reinterpret_cast<void*>(mat->unknown_08);  // read again, as the original does
+#else
+                    l.textures = tex;  // natively the word +0x08 is an arena offset: its pointer
+#endif
                     field<int>(tex, 0x80) = field<int>(c, cam::kFrame);
                 }
                 field<Ptr32<void>>(mat, 0x28) = nullptr;
@@ -411,7 +415,16 @@ void CcRoom::AddVisibleCusObjectsToRenderList(CcCamera* c, CcRenderList& l, CcCu
     for (; o; o = o->room_next) {
         if (!byte_of(o, 0x110)) continue;
         o->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c));
+#if CC_MSVC_ABI
         if (!(*reinterpret_cast<IsVisible* const*>(o))[18](o, c, l.clip)) continue;
+#else
+        // Itanium: the virtual destructor takes two slots, so slot 18 is not
+        // at index 18; call the member (its bool as the slot's int).
+        struct Access : CcCustomObject {
+            using CcCustomObject::IsVisible;
+        };
+        if (!(o->*(&Access::IsVisible))(c, l.clip)) continue;
+#endif
         CcSortObject* const s = o;
         set_key(s, X(o->relative.t.z) * f(c, cam::kSortScale) * 268435456.0f);
         s->sort_next = l.sorted;

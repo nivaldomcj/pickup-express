@@ -224,7 +224,7 @@ GtTextureReference* GtTextureGroup::LoadTexture(char* fmt, ...) {  // 0x10045a20
     unsigned crc = 0;
     for (GtTexturePath* p = paths;; p = p->next) {
         if (!p) return nullptr;
-        sprintf(file, "%s\\%s.gti", p->path, name);
+        sprintf(file, "%s\\%s.gti", static_cast<char*>(p->path), name);  // (natively a Ptr32: converted for the ellipsis)
         for (GtTexture* t = textures_of(device); t; t = t->next)
             if (!_stricmp(t->filename, file)) return make_reference(t);
         GtImage img;

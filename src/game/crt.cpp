@@ -62,6 +62,13 @@ bool wild(const char* p, const char* s) {  // FindFirstFileA's * and ?, case-ins
     if (*p != '?' && std::tolower(static_cast<unsigned char>(*p)) != std::tolower(static_cast<unsigned char>(*s))) return false;
     return wild(p + 1, s + 1);
 }
+// A FindFirstFileA pattern against a name: a pattern ending in ".*" also
+// matches names without an extension ("*.*" matches "Cars"), as Windows does.
+bool match(const std::string& pat, const char* name) {
+    if (wild(pat.c_str(), name)) return true;
+    const size_t n = pat.size();
+    return n >= 2 && pat.compare(n - 2, 2, ".*") == 0 && !std::strchr(name, '.') && wild(pat.substr(0, n - 2).c_str(), name);
+}
 struct Find {
     std::vector<std::pair<std::string, bool>> names;  // name, directory
     size_t next = 0;
@@ -80,6 +87,13 @@ File* fopen(const char* path, const char* mode) { return reinterpret_cast<File*>
 unsigned fread(void* d, unsigned size, unsigned n, File* f) { return unsigned(std::fread(d, size, n, reinterpret_cast<std::FILE*>(f))); }
 int fclose(File* f) { return std::fclose(reinterpret_cast<std::FILE*>(f)); }
 char* fgets(char* s, int n, File* f) { return std::fgets(s, n, reinterpret_cast<std::FILE*>(f)); }
+int fscanf(File* f, const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const int n = std::vfscanf(reinterpret_cast<std::FILE*>(f), fmt, ap);
+    va_end(ap);
+    return n;
+}
 bool feof(File* f) { return std::feof(reinterpret_cast<std::FILE*>(f)) != 0; }
 char* strstr(const char* s, const char* sub) { return const_cast<char*>(std::strstr(s, sub)); }
 char* strchr(const char* s, int c) { return const_cast<char*>(std::strchr(s, c)); }
@@ -109,12 +123,12 @@ void* find_first(const char* pattern, FindData* d) {
     }
     auto* f = new Find;
     for (const char* dots : {".", ".."})
-        if (wild(pat.c_str(), dots)) f->names.emplace_back(dots, true);
+        if (match(pat, dots)) f->names.emplace_back(dots, true);
     std::vector<std::pair<std::string, bool>> found;
     std::error_code ec;
     for (const auto& e : std::filesystem::directory_iterator(base, ec)) {
         const std::string name = e.path().filename().string();
-        if (wild(pat.c_str(), name.c_str())) found.emplace_back(name, e.is_directory(ec));
+        if (match(pat, name.c_str())) found.emplace_back(name, e.is_directory(ec));
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return stricmp(a.first.c_str(), b.first.c_str()) < 0; });
     f->names.insert(f->names.end(), found.begin(), found.end());

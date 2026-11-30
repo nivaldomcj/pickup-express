@@ -414,4 +414,105 @@ void* record_ctor_0x40f520(void* rp, void* c, const char* name, u32 number) {
     return r;
 }
 
+// 0x40f7e0 / 0x40f8b0 (player): the player's result entered in the record's
+// table: the six entries' flags (+0x00) cleared; the first entry the player
+// beats (0x40f7e0: points +0x38 below the player's +0x4c, _ftol; 0x40f8b0: time
+// +0x3c above the player's +0x48) takes it, the entries from there to the
+// fifth moving down one (whole 0x40-byte entries, the rank +0x34 with them;
+// the sixth is lost). The new entry: flag 1, the points (0 with a time), the
+// time (0 with points), the player's name, character and vehicle names. Null
+// when the player beats none.
+namespace cfg_detail {
+inline void* record_enter(u8* r, unsigned i, void* player, u32 points, u32 time) {
+    for (unsigned k = 6 - 1; k > i; --k) crt::memcpy(r + 0x40 * k, r + 0x40 * (k - 1), 0x40);  // rep movsd, from the bottom
+    u8* e = r + 0x40 * i;
+    e[0] = 1;
+    at<u32>(e, 0x38) = points;
+    at<u32>(e, 0x3c) = time;
+    crt::strcpy(reinterpret_cast<char*>(e + 0x01), player_name_0x42c240(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x11), player_car_name_0x42c250(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x21), player_character_name_0x42c270(player));
+    return e;
+}
+// _ftol (0x43c9c0) of a float: truncation, the low word.
+inline int32_t ftol_f(float v) { return static_cast<int32_t>(static_cast<i64>(v)); }
+}  // namespace cfg_detail
+
+void* record_add_points_0x40f7e0(void* rec, void* player) {
+    u8* r = static_cast<u8*>(rec);
+    for (unsigned k = 0; k < 6; ++k) r[0x40 * k] = 0;
+    const int32_t pts = cfg_detail::ftol_f(at<float>(player, 0x4c));
+    unsigned i = 0;
+    while (i < 6 && !(at<int32_t>(r + 0x40 * i, 0x38) < pts)) ++i;  // jl
+    if (i > 5) return nullptr;
+    return cfg_detail::record_enter(r, i, player, u32(cfg_detail::ftol_f(at<float>(player, 0x4c))), 0);
+}
+
+void* record_add_time_0x40f8b0(void* rec, void* player) {
+    u8* r = static_cast<u8*>(rec);
+    for (unsigned k = 0; k < 6; ++k) r[0x40 * k] = 0;
+    const int32_t time = at<int32_t>(player, 0x48);
+    unsigned i = 0;
+    while (i < 6 && !(at<int32_t>(r + 0x40 * i, 0x3c) > time)) ++i;  // jg
+    if (i > 5) return nullptr;
+    return cfg_detail::record_enter(r, i, player, 0, at<u32>(player, 0x48));
+}
+
+// ---- characters (0x40e3e0-0x40e5ad) ----------------------------------------------------
+// Character (0x20; the game's list +0x1244): +0x00 next, +0x04 previous,
+// +0x08 the game, +0x0c name (_strdup), +0x10 GtTextureGroup ("Characters"),
+// +0x14 / +0x18 / +0x1c the portraits <name>32, <name>64, <name>128
+// (GtTextureReference).
+void* character_ctor_0x40e3e0(void* o, Game* g, const char* name) {
+    set_ptr(o, 0x8, g);
+    at<u32>(o, 0x0) = at<u32>(g, 0x1244);
+    if (u8* n = ptr<u8>(o, 0x0)) set_ptr(n, 0x4, o);
+    set_ptr(ptr<u8>(o, 0x8), 0x1244, o);
+    at<u32>(o, 0x4) = 0;
+    set_ptr(o, 0xc, name ? crt::strdup(name) : nullptr);
+    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), 0x12e8));
+    set_ptr(o, 0x10, tg);
+    tg->AddSearchPath(xstr(0x441438));  // "Characters"
+    at<u32>(o, 0x14) = 0;
+    at<u32>(o, 0x18) = 0;
+    at<u32>(o, 0x1c) = 0;
+    return o;
+}
+
+// 0x40e470: the destructor body: out of the game's list, the portraits 128
+// and 32 freed (the 64 one is left, as the original), the texture group and
+// the name freed.
+void character_dtor_0x40e470(void* o) {
+    if (u8* n = ptr<u8>(o, 0x0)) at<u32>(n, 0x4) = at<u32>(o, 0x4);
+    if (u8* p = ptr<u8>(o, 0x4))
+        at<u32>(p, 0x0) = at<u32>(o, 0x0);
+    else
+        at<u32>(ptr<u8>(o, 0x8), 0x1244) = at<u32>(o, 0x0);
+    if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x1c)) cc_delete(r);
+    at<u32>(o, 0x1c) = 0;
+    if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x14)) cc_delete(r);
+    at<u32>(o, 0x14) = 0;
+    if (GtTextureGroup* tg = ptr<GtTextureGroup>(o, 0x10)) cc_delete(tg);
+    at<u32>(o, 0x10) = 0;
+    if (void* s = ptr<void>(o, 0xc)) {
+        crt::free(s);
+        at<u32>(o, 0xc) = 0;
+    }
+}
+
+// 0x40e510: the portraits loaded ("%s128", "%s64", "%s32" of the name, each
+// the format of LoadTexture); false at the first that does not load.
+bool character_load_0x40e510(void* o) {
+    char b[0x20];
+    crt::sprintf(b, exe::str(0x441454), ptr<char>(o, 0xc));  // "%s128"
+    set_ptr(o, 0x1c, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
+    if (!at<u32>(o, 0x1c)) return false;
+    crt::sprintf(b, exe::str(0x44144c), ptr<char>(o, 0xc));  // "%s64"
+    set_ptr(o, 0x18, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
+    if (!at<u32>(o, 0x18)) return false;
+    crt::sprintf(b, exe::str(0x441444), ptr<char>(o, 0xc));  // "%s32"
+    set_ptr(o, 0x14, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
+    return at<u32>(o, 0x14) != 0;
+}
+
 }  // namespace pux::game

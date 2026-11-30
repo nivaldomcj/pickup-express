@@ -1647,4 +1647,52 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
 }
 template void menu_action_0x4204b0<pux::cc::Real>(Game*, u32, void*);
 
+// ---- the menus' graphics and the general sounds (0x427640, 0x427da0) ---------------
+
+// 0x427640: the menus' graphics, each unless the game has it: the pictures
+// (GtImage, 0x50, loaded as the screen's format, not mipmapped, kept in
+// memory; dropped when they do not load), then the textures of the game's
+// texture group (+0x117c; the name is LoadTexture's format). +0x11b8 is not
+// loaded here.
+void menu_graphics_0x427640(Game* g) {
+    static constexpr u32 kImages[][2] = {
+        {0x119c, 0x443388}, {0x11a0, 0x443378}, {0x11a4, 0x443364}, {0x11bc, 0x443350},  // Menu\Back, Info, Info-help, Info-gfun
+        {0x11a8, 0x44333c}, {0x11ac, 0x443328}, {0x11b0, 0x443318}, {0x11b4, 0x443308},  // DarkInfo, Info-miljo, Border, matare
+    };
+    for (const auto& e : kImages) {
+        if (at<u32>(g, e[0])) continue;
+        set_ptr(g, e[0], cc_new<GtImage>());  // new (0x50), GtImage::GtImage
+        const GT_FMT f = ptr<GtDevice>(g, game::kDevice)->GetScreenFormat();
+        if (ptr<GtImage>(g, e[0])->LoadAs(xstr(e[1]), f, false, true)) continue;
+        if (GtImage* p = ptr<GtImage>(g, e[0])) p->GtImage::~GtImage(), ::operator delete(p);
+        at<u32>(g, e[0]) = 0;
+    }
+    static constexpr u32 kTextures[][2] = {
+        {0x1184, 0x443300}, {0x1188, 0x4432f8}, {0x118c, 0x4432f0},                       // top1..3
+        {0x1190, 0x4432dc}, {0x1194, 0x4432c8}, {0x1198, 0x4432b4},                       // Menu\res_320x240 ...
+        {0x11c0, 0x4432ac}, {0x11c4, 0x4432a4}, {0x11c8, 0x44329c}, {0x11cc, 0x443290},  // bock, miljo, lock, computer
+        {0x11d0, 0x443288}, {0x11d4, 0x443280}, {0x11d8, 0x443278}, {0x11dc, 0x443270},  // express, race, bomb, paket
+        {0x11e0, 0x443264}, {0x11e4, 0x44325c}, {0x11e8, 0x443254}, {0x11ec, 0x44324c},  // champion, Clock, Coin, bomb32
+        {0x11f0, 0x443238}, {0x11f4, 0x443224}, {0x11f8, 0x44321c}, {0x11fc, 0x443214},  // General\explosion, \pue_logo, Chat, BarBack
+        {0x1200, 0x443208}, {0x1204, 0x4431f4}, {0x1208, 0x4431f0}, {0x120c, 0x4431e8},  // BarFront, Vehicles\default, Up, Down
+        {0x1210, 0x4431e0}, {0x1214, 0x4431d8}, {0x1218, 0x4431d0}, {0x121c, 0x4431c8},  // Left, Right, Up_b, Down_b
+        {0x1220, 0x4431c0}, {0x1224, 0x4431b8},                                           // Left_b, Right_b
+    };
+    for (const auto& e : kTextures)
+        if (!at<u32>(g, e[0])) set_ptr(g, e[0], ptr<GtTextureGroup>(g, 0x117c)->LoadTexture(xstr(e[1])));
+}
+
+// 0x427da0: the general sounds, each unless the game has it, loaded into the
+// game's sound object (+0x1180; 0x408c90).
+void general_sounds_0x427da0(Game* g) {
+    static constexpr u32 kSounds[][2] = {
+        {0x165c, 0x4434a0}, {0x1660, 0x443490}, {0x1664, 0x44347c}, {0x1668, 0x443468},  // General\timeblip, Menu\chat, horny, Pickup
+        {0x166c, 0x443454}, {0x1670, 0x443440}, {0x1674, 0x44342c}, {0x1678, 0x443414},  // Deliver, Package, LowFuel, Refuling
+        {0x167c, 0x4433fc}, {0x1680, 0x4433e8}, {0x1684, 0x4433d4}, {0x1688, 0x4433c0},  // skidhard, boom, wcrashs, wcrashh
+        {0x168c, 0x4433ac}, {0x1690, 0x443398},                                           // vcrashs, vcrashh
+    };
+    for (const auto& e : kSounds)
+        if (!at<u32>(g, e[0])) set_ptr(g, e[0], sound_load_0x408c90(ptr<void>(g, 0x1180), exe::str(e[1]), nullptr, nullptr));
+}
+
 }  // namespace pux::game

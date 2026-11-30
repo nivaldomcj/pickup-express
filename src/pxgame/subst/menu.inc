@@ -45,6 +45,8 @@ void PUX_THISCALL s_0x4297f0(void* s) { server_dtor_0x4297f0(s); }
 void PUX_THISCALL s_0x420340(void* self, float p, const char* t) { loading_progress_0x420340<X87>(self, p, t); }
 // BUILD-WRAPPERS
 void PUX_THISCALL s_0x425330(Game* g) { menus_build_0x425330(g); }
+void PUX_THISCALL s_0x427640(Game* g) { menu_graphics_0x427640(g); }
+void PUX_THISCALL s_0x427da0(Game* g) { general_sounds_0x427da0(g); }
 // HANDLER-WRAPPERS
 void PUX_THISCALL s_0x4204b0(Game* g, u32 code, void* it) { menu_action_0x4204b0<X87>(g, code, it); }
 // FRONTEND-WRAPPERS
@@ -96,6 +98,8 @@ const Entry kTable_menu[] = {
     {0x420340, reinterpret_cast<void*>(&s_0x420340), "loading progress"},
     // BUILD-ENTRIES
     {0x425330, reinterpret_cast<void*>(&s_0x425330), "build the menus"},
+    {0x427640, reinterpret_cast<void*>(&s_0x427640), "load the menu graphics"},
+    {0x427da0, reinterpret_cast<void*>(&s_0x427da0), "load the general sounds"},
     // HANDLER-ENTRIES
     {0x4204b0, reinterpret_cast<void*>(&s_0x4204b0), "menu action handler"},
     // FRONTEND-ENTRIES

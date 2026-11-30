@@ -33,7 +33,9 @@ enum : unsigned {
     kCentreX = 0x934,
     kCentreY = 0x938,
 };
-inline float& f(CcCamera* c, unsigned off) { return *reinterpret_cast<float*>(reinterpret_cast<char*>(c) + off); }
+// (CcCamera is polymorphic: natively its fields sit kVptrExtra later, after
+// the wider vtable pointer; the class is incomplete here, so not field<>.)
+inline float& f(CcCamera* c, unsigned off) { return *reinterpret_cast<float*>(reinterpret_cast<char*>(c) + off + kVptrExtra); }
 }  // namespace pux::cc::cam
 
 // The device vertex (0x48); definitions in gtformat.cpp (step 4.6.1).

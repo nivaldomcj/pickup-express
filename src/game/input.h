@@ -934,7 +934,7 @@ void state2_keys(Game* g, u8* ev) {
         u8* p = ptr<u8>(g, 0x12dc);
         at<u32>(p, 0x4c) = at<u32>(p, 0x50);
         void* rec = config_record_0x40ef70(ptr<void>(g, 0x74), ptr<const char>(g, 0x1228), 0xffffffffu);
-        if (fn_0x40f7e0(rec, ptr<void>(g, 0x12dc))) {
+        if (record_add_points_0x40f7e0(rec, ptr<void>(g, 0x12dc))) {
             at<u32>(g, 0x28c) = 7;
             at<u32>(g, 0x290) = 0;
             at<u32>(g, 0x284) = 2;
@@ -966,10 +966,10 @@ void state2_keys(Game* g, u8* ev) {
         if (mode == 1 && at<u32>(g, 0x2a4) != 2) {
             const u32 i = at<u32>(g, 0x116c);
             void* rec = config_record_0x40ef70(ptr<void>(g, 0x74), ptr<const char>(town, 0x14c), exe::ref<u32>(0x43d880 + 8 * i));
-            r = fn_0x40f7e0(rec, ptr<void>(g, 0x12dc));
+            r = record_add_points_0x40f7e0(rec, ptr<void>(g, 0x12dc));
         } else if (mode == 2 && at<u32>(g, 0x2a4) != 2) {
             void* rec = config_record_0x40ef70(ptr<void>(g, 0x74), ptr<const char>(town, 0x14c), at<u32>(g, 0x1178));
-            r = fn_0x40f8b0(rec, ptr<void>(g, 0x12dc));
+            r = record_add_time_0x40f8b0(rec, ptr<void>(g, 0x12dc));
         }
         if (r) {
             int32_t n = 0;

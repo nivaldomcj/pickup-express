@@ -1,0 +1,53 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md, "The
+# native game runs"): tools/xp/scripts/race2.txt's path for the native game. Frames are
+# the frames the renderer presents (the main menu shows from about frame 100).
+# Main menu -> Um Jogador -> Delivery Express -> Corrida Express -> Iniciar, drive a
+# few seconds, then Esc -> Abortar -> Sim -> Voltar -> Sim -> Finalizar Game -> Sim -> Sair.
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap d0
+550  tap 1c   # Corrida Express
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0
+770  tap d0
+800  tap d0   # Iniciar
+850  tap 1c   # the race starts at about frame 950
+1100 down c8  # throttle
+1250 down cb  # steer left
+1300 up   cb
+1400 down cd  # steer right
+1450 up   cd
+1500 up   c8
+1500 down d0  # brake
+1600 up   d0
+1700 tap 01   # Esc: pause
+1750 tap d0
+1780 tap d0
+1810 tap d0
+1840 tap d0
+1900 tap 1c   # Abortar o game
+1960 tap 1c   # Sim
+2300 tap d0
+2330 tap d0
+2360 tap d0
+2390 tap d0
+2420 tap d0
+2450 tap d0
+2480 tap d0
+2540 tap 1c   # Voltar
+2600 tap c8
+2660 tap 1c   # Sim
+2800 tap d0
+2830 tap d0
+2860 tap d0
+2890 tap d0
+2920 tap d0
+2950 tap d0
+2980 tap d0
+3040 tap 1c   # Finalizar Game
+3100 tap 1c   # Sim
+3300 tap d0
+3360 tap 1c   # Sair: the game ends
+3800 quit     # (only if it has not)

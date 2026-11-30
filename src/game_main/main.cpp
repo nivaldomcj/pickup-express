@@ -9,16 +9,35 @@
 // This file only provides what Windows provided: the window, the events (as
 // window messages and DirectInput input), the clock and the settings folder;
 // the game's own WinMain (0x42c940, game_main) runs the rest.
+//
+// Debugging aids (environment), for runs without a person at the keyboard:
+//   PUX_SCRIPT=<file>  timed key events, one per line: "<frame> tap|down|up
+//                      <DIK hex>" or "<frame> quit" ('#' starts a comment), as
+//                      tools/xp/scripts/*.txt for pxrec; frames are the frames
+//                      the renderer presents (1, 2, ...), a tap is down then up
+//                      2 frames later; quit closes the window. While a script
+//                      runs the window counts as focused whatever the desktop does.
+//   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
+//                      made fullscreen or moved (the game's own fullscreen
+//                      setting is ignored); rendering and PUX_SHOT still work.
+//   PUX_SHOT=<frame>:<path>[,...]  that presented frame saved as a binary PPM
+//                      at the game's resolution (GtDevice::ReadScreen). Keep
+//                      such pictures out of the repository (captures/ or a
+//                      scratch folder).
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "game/crt.h"
 #include "game/exe.h"
 #include "game/game.h"
 #include "game/sys.h"
+#include "cc/native/platform.h"
 #include "render/gtgl.h"
 
 namespace {
@@ -26,6 +45,73 @@ namespace {
 using namespace pux::game;
 
 SDL_Window* g_window = nullptr;
+bool g_hidden = false;  // PUX_HIDDEN
+
+// ---- PUX_SCRIPT / PUX_SHOT ----
+struct ScriptEvent {
+    unsigned frame;
+    int kind;  // 0 down, 1 up, 2 quit
+    u32 dik;
+};
+std::vector<ScriptEvent> g_script;  // sorted by frame
+size_t g_script_next = 0;
+std::vector<std::pair<unsigned, std::string>> g_shots;
+
+bool load_script(const char* path) {
+    std::FILE* f = std::fopen(path, "r");
+    if (!f) return false;
+    char line[256];
+    while (std::fgets(line, sizeof line, f)) {
+        if (char* c = std::strchr(line, '#')) *c = 0;
+        unsigned frame = 0, dik = 0;
+        char cmd[16] = {};
+        const int n = std::sscanf(line, "%u %15s %x", &frame, cmd, &dik);
+        if (n >= 2 && !std::strcmp(cmd, "quit")) g_script.push_back({frame, 2, 0});
+        if (n < 3) continue;
+        if (!std::strcmp(cmd, "down") || !std::strcmp(cmd, "tap")) g_script.push_back({frame, 0, dik});
+        if (!std::strcmp(cmd, "up")) g_script.push_back({frame, 1, dik});
+        if (!std::strcmp(cmd, "tap")) g_script.push_back({frame + 2, 1, dik});
+    }
+    std::fclose(f);
+    std::stable_sort(g_script.begin(), g_script.end(), [](const ScriptEvent& a, const ScriptEvent& b) { return a.frame < b.frame; });
+    return true;
+}
+
+void parse_shots(const char* list) {
+    std::string s(list);
+    for (size_t i = 0; i < s.size();) {
+        size_t j = s.find(',', i);
+        if (j == std::string::npos) j = s.size();
+        const std::string item = s.substr(i, j - i);
+        if (const size_t k = item.find(':'); k != std::string::npos)
+            g_shots.emplace_back(unsigned(std::strtoul(item.c_str(), nullptr, 10)), item.substr(k + 1));
+        i = j + 1;
+    }
+}
+
+void save_shot(GtDevice* d, const std::string& path) {
+    void* m = ::operator new(sizeof(GtImage));  // in src/cc's arena, as the game's images
+    GtImage* img = new (m) GtImage();
+    if (d->ReadScreen(img)) {
+        const int w = img->GetWidth(0), h = img->GetHeight(0), pitch = img->GetPitch(0);
+        const auto* px = static_cast<const u8*>(img->GetImagePtr(0));
+        if (std::FILE* f = std::fopen(path.c_str(), "wb")) {
+            std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+            std::vector<u8> row(size_t(w) * 3);
+            for (int y = 0; y < h; ++y) {
+                const u8* s = px + size_t(y) * size_t(pitch);
+                for (int x = 0; x < w; ++x) row[size_t(x) * 3] = s[x * 4 + 2], row[size_t(x) * 3 + 1] = s[x * 4 + 1], row[size_t(x) * 3 + 2] = s[x * 4];
+                std::fwrite(row.data(), 1, row.size(), f);
+            }
+            std::fclose(f);
+            std::fprintf(stderr, "pux-game: frame saved to %s (%dx%d)\n", path.c_str(), w, h);
+        }
+    }
+    img->~GtImage();
+    ::operator delete(m);
+}
+
+void on_present(GtDevice* d, unsigned frame);
 void* g_wnd = nullptr;  // the game's window handle (arena memory)
 std::string g_settings_dir;
 
@@ -35,7 +121,7 @@ constexpr u32 kWmClose = 0x0010, kWmActivate = 0x0006, kWmActivateApp = 0x001c;
 
 void* create_window(const char* title, int w, int h) {
     pux::render::gl_window_attributes();
-    g_window = SDL_CreateWindow(title, w, h, SDL_WINDOW_OPENGL);
+    g_window = SDL_CreateWindow(title, w, h, SDL_WINDOW_OPENGL | (g_hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!g_window) {
         std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         return nullptr;
@@ -53,7 +139,7 @@ void set_window_text(void*, const char* text) {
     if (g_window) SDL_SetWindowTitle(g_window, text);
 }
 void show_window(void*, int cmd) {
-    if (!g_window) return;
+    if (!g_window || g_hidden) return;
     if (cmd) SDL_ShowWindow(g_window), SDL_RaiseWindow(g_window);
     else SDL_HideWindow(g_window);
 }
@@ -72,6 +158,7 @@ void events() {
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
         case SDL_EVENT_WINDOW_FOCUS_LOST: {
+            if (!g_script.empty() || g_hidden) break;  // a scripted or hidden run: always focused
             const bool in = e.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
             sys::input_focus(in);
             sys::post_message(g_wnd, kWmActivateApp, in, 0);
@@ -114,6 +201,21 @@ void events() {
     }
 }
 
+// After each presented frame: the screenshots of that frame, then the
+// script's events due (seen by the game's next input poll).
+void on_present(GtDevice* d, unsigned frame) {
+    for (const auto& s : g_shots)
+        if (s.first == frame) save_shot(d, s.second);
+    for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
+        const ScriptEvent& e = g_script[g_script_next];
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : "quit", e.dik);
+        if (e.kind == 2)
+            sys::post_message(g_wnd, kWmClose, 0, 0);
+        else
+            sys::input_key(e.dik, e.kind == 0);
+    }
+}
+
 // SHGetFolderPathA(CSIDL_LOCAL_APPDATA): where PickupExpress.cfg lives.
 bool folder_path(int32_t, char* out) {
     std::snprintf(out, 260, "%s", g_settings_dir.c_str());
@@ -137,9 +239,22 @@ int main(int argc, char** argv) {
         return 1;
     }
     crt::game_dir = dir.c_str();
+    // src/cc opens the game's files by the original's relative paths, as the
+    // game's C runtime does (crt::fopen: under the game folder, '\\' as the
+    // separator, names matched as Windows does).
+    pux::cc::native::set_open_file([](const char* path, const char* mode) -> void* { return crt::fopen(path, mode); });
     const char* pref = SDL_GetPrefPath("pux", "PickupExpress");  // the settings file's folder
     g_settings_dir = pref ? pref : ".";
     if (!g_settings_dir.empty() && g_settings_dir.back() == '/') g_settings_dir.pop_back();
+
+    if (const char* s = std::getenv("PUX_HIDDEN")) g_hidden = s[0] == '1';
+    pux::render::set_hidden(g_hidden);
+    if (const char* s = std::getenv("PUX_SCRIPT"); s && !load_script(s)) {
+        std::fprintf(stderr, "PUX_SCRIPT: cannot read %s\n", s);
+        return 1;
+    }
+    if (const char* s = std::getenv("PUX_SHOT")) parse_shots(s);
+    if (!g_script.empty() || !g_shots.empty()) pux::render::set_present_hook(on_present);
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());

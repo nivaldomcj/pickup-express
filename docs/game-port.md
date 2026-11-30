@@ -155,3 +155,55 @@ program); the player brings only the CD's asset files. So every function the gam
 - `.inc` files close and reopen `pxgame.cpp`'s unnamed namespace around their `#include`s.
 - Use an absolute `OUT=` for `src/pxgame/build.sh`; the antivirus on the Mac may remove
   `pxgame.dll` after linking, so check `pxgame.map` for your substitutes instead.
+
+## The native game runs (2026-11-30)
+
+With the last pending functions ported (below), `build/pux-game <disc>` runs the ported
+`WinMain` from start-up through the menus into a Delivery Express race and back out to
+the end screen and `Sair`, natively (macOS arm64, SDL3, `src/render/gtgl`). Checked with
+a scripted run (`PUX_SCRIPT`, below) and screenshots (not committed): the main menu, Um
+Jogador, Delivery Express, the race setup, the loading screen, the race (car, town,
+HUD, the arrow, skid marks), the pause menu, the abort confirmation, the setup again,
+the main menu, the Gugu Games end screen.
+
+**Ported to finish the list** (each with its substitute in `src/pxgame/subst`):
+
+| Original | What | Ours |
+|---|---|---|
+| `0x40e3e0`, `0x40e470`, `0x40e510` | Character (0x20, game list `+0x1244`): constructor (texture group "Characters"), destructor body (the 64 portrait is not freed, as the original), portraits `%s128`/`%s64`/`%s32` | `character_*` (`settings.cpp`) |
+| `0x40f7e0`, `0x40f8b0` | a player's points / time entered in a record's six entries (whole 0x40-byte entries move down) | `record_add_points_0x40f7e0`, `record_add_time_0x40f8b0` (`settings.cpp`) |
+| `0x42c6a0`, `0x42c730`, `0x42c7c0` | Sponsor (0x1c, game list `+0x1248`): constructor, destructor body, load (picture, then `Open: %s` of `Sponsors\<name>.spn` with `fscanf`) | `sponsor_*` (`content.h`) |
+| `0x427640`, `0x427da0` | the menus' pictures and textures; the general sounds | `menu_graphics_0x427640`, `general_sounds_0x427da0` (`menu.cpp`) |
+| `0x42bd00` | an AnimatedProp shown again (Unhide) and available | `prop_show_0x42bd00` (`package.cpp`) |
+| `0x432540` | a skid segment out of its level's list | `skidseg_unlink_0x432540` (`skid.h`) |
+| `0x4094c0`, `0x409590`, `0x409df0`, `0x408850` | sound: a sample played at a position, a buffer's volume, a buffer by id | platform stubs (`platform_stubs.cpp`): 0 / nothing / the list search, the original's results with no sound device |
+
+**64-bit problems found by running it** (all in code that had never run natively):
+
+| Where | Problem | Fix |
+|---|---|---|
+| `src/cc/clip.h` `cam::f` | raw camera offsets (`+0x908`, `+0x928`, `+0x934`...) without the native vptr shift: every projection and near/far clip read the wrong fields (the race view was a smear) | add `kVptrExtra` |
+| `src/cc/clip.cpp` `CcClippingRect::CopyPlaneClippingTo` | wrote the flag at raw `+0x40` (natively `nverts`) | `s->no_plane = 1` |
+| `src/cc/objpoly.cpp` `CcObjPolygon::PostSort` | the camera from its `+0xf8` by a raw `- 0xf8` | also subtract `kVptrExtra` |
+| `src/cc/objpoly.cpp` `Render` | the affecting-projector list read as native pointers | `CcAffectingProjector` (Ptr32 words) |
+| `src/cc/renderlist.cpp` | the texture list head set from a 32-bit word cast to a pointer (arena abort) | the texture pointer |
+| `src/cc/shape.cpp` `CcClippingShape::ProcessPoly` | the next point, passed as the stage int, cast straight to a pointer | `ptr_from_bits` |
+| `src/cc/ph.cpp` `PhCollidedPoly` copy | the byte at `+0x80` copied at the raw offset | `+ kVptrExtra` |
+| `src/cc/renderlist.cpp` custom objects | slot 18 by raw vtable index (the Itanium destructor takes two slots; unused by the game) | the member through a using-declaration |
+| `src/cc/gttexture.cpp` `LoadTexture` | a `Ptr32<char>` passed through `...` to `sprintf` | `static_cast<char*>` |
+| `src/cc/native/platform.cpp` `cc_fopen` | opened the original's relative Windows paths as given | `set_open_file`: the native game opens them as `crt::fopen` does (game folder, `\`, names matched as Windows) |
+| `src/game/crt.cpp` `find_first` | `*.*` did not match names without a dot (`Vehicles\*.*` found no folder) | a pattern ending in `.*` also matches names without an extension, as Windows |
+| `src/game/content.h` `sound_load_0x408c90` | natively the inline wrapper called itself (infinite recursion) | wrapper only in the substitution build; `platform_stubs.cpp` defines the native one (null) |
+| `src/game/vehicle.h` constructor | read the raw record word `+0xf0` (and the chase camera `+0x1190`, `+0x123c`) before the native Car synced them: an intermittent crash in `0x409710` on garbage | set the word after `car_fields`, `car_sync_to_raw` before the chase camera |
+
+**Debugging aids** (`src/game_main/main.cpp`, environment): `PUX_SCRIPT=<file>` timed key
+events (`<frame> tap|down|up <DIK hex>`, `<frame> quit`; frames are presented frames,
+a tap is down then up two frames later), `PUX_SHOT=<frame>:<path.ppm>[,...]` the
+presented frame read back (`GtDevice::ReadScreen`) as a PPM, `PUX_HIDDEN=1` a hidden
+window that is never shown, raised, moved or made fullscreen (use it for every
+unattended run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
+scripted key. `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
+the native run the main menu shows from about frame 100 (no intro video natively); the
+path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 550 enter)
+→ six downs → Iniciar (850) starts the race at about frame 950; the whole path is
+`tools/native/race2.txt`.

@@ -195,6 +195,28 @@ void* fn_0x409710(void* s, u32 id) {
         if (at<u32>(b, 0x18) == id) return b;
     return nullptr;
 }
+// 0x408c90 (sound object, format, ...): a sound file loaded into a sample:
+// none natively (the original's sample would have no DirectSound buffer, and
+// every caller only plays it, which then does nothing, or frees it).
+void* sound_load_0x408c90(void*, const char*, const char*, const char*) { return nullptr; }
+// 0x4094c0 (sample, position, velocity, loop) / 0x409590 (sample, position,
+// velocity, min and max distance, volume, pitch, loop): a buffer of the
+// sample's device (slot 0) given the levels that changed and played; its id
+// (+0x18), 0 for no sample or no buffer. Natively no sample is ever loaded
+// (sound_load_0x408c90 is null), and a sample without a DirectSound buffer
+// gets no buffer: 0.
+u32 fn_0x4094c0(void*, void*, void*, u32) { return 0; }
+u32 fn_0x409590(void*, void*, void*, float, float, float, float, u32) { return 0; }
+// 0x409df0 (volume): a buffer's volume (+0x2c, clamped to 0..1, flag +0x5b):
+// nothing without the buffer or its DirectSound buffer (+0x20).
+void fn_0x409df0(void*, float) {}
+// 0x408850 (device, id): the device's buffer (+0x78, next +0x04) with that
+// id (+0x18), or null.
+void* fn_0x408850(void* dev, u32 id) {
+    for (u8* b = ptr<u8>(dev, 0x78); b; b = ptr<u8>(b, 0x4))
+        if (at<u32>(b, 0x18) == id) return b;
+    return nullptr;
+}
 // 0x409d90, 0x409dc0, 0x409e50, 0x409e80, 0x409ec0, 0x409f20: a buffer's
 // looping, play / stop, two levels, position, velocity, distances: each does
 // nothing without the buffer or its DirectSound buffer (+0x20), never had

@@ -155,6 +155,8 @@ const char* NameOf(GtTexture* t) {
 // per registration).
 SDL_Window* g_window = nullptr;
 SDL_GLContext g_context = nullptr;
+PresentHook g_present_hook = nullptr;
+bool g_hidden = false;
 
 GtDevice* CreateDevice(void* lib, HWND__* wnd) {  // the plugins' dllCreate
     if (!g_window) {
@@ -179,6 +181,9 @@ void gl_window_attributes() {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 }
+
+void set_present_hook(PresentHook hook) { g_present_hook = hook; }
+void set_hidden(bool hidden) { g_hidden = hidden; }
 
 void register_gl_device(SDL_Window* window, SDL_GLContext context) {
     g_window = window;
@@ -377,6 +382,13 @@ bool GlDevice::CreateContext() {
 // fullscreen (no display mode change); the picture is scaled and letterboxed
 // in SetupViewport.
 void GlDevice::PlaceWindow(bool fullscreen) {
+    if (g_hidden) {
+        // A hidden window (set_hidden): never fullscreen (macOS would open a
+        // Space for it), never moved; only sized to the mode, 1:1.
+        SDL_SetWindowSize(window_, mode_w, mode_h);
+        Log("window: %dx%d (hidden)\n", mode_w, mode_h);
+        return;
+    }
     if (fullscreen) {
         SDL_SetWindowFullscreenMode(window_, nullptr);
         SDL_SetWindowFullscreen(window_, true);
@@ -522,6 +534,7 @@ void GlDevice::Present() {
     Pace();
     if (native_) RestoreFrame();
     triangles_ = batches_ = writes_ = clears_ = 0;
+    if (g_present_hook) g_present_hook(this, frame_);
 }
 
 // Six corners (x, y, u, v) in white into the batch, drawn as two triangles

@@ -22,11 +22,16 @@ struct CcFile {
     std::FILE* f;
 };
 
+namespace {
+pux::cc::native::OpenFile g_open_file = nullptr;
+}
+void pux::cc::native::set_open_file(OpenFile open) { g_open_file = open; }
+
 extern "C" {
 
 // ---- files ----------------------------------------------------------------------
 CcFile* cc_fopen(const char* path, const char* mode) {
-    std::FILE* f = std::fopen(path, mode);
+    std::FILE* f = g_open_file ? static_cast<std::FILE*>(g_open_file(path, mode)) : std::fopen(path, mode);
     if (!f) return nullptr;
     auto* h = static_cast<CcFile*>(arena::alloc(sizeof(CcFile)));
     h->f = f;

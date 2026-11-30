@@ -10,6 +10,8 @@
 #include "game/settings.h"
 #include "game/game.h"
 #include "game/input.h"
+#include "game/content.h"
+#include "game/menu.h"
 
 namespace pux::game {
 
@@ -492,9 +494,9 @@ bool game_init_0x412490(Game* g) {
     for (u32 name : Words<0x4414d8u, 0x442760u, 0x4414c8u, 0x442758u, 0x4414d0u, 0x4414b8u, 0x441474u, 0x4414c0u>::v) {
         // Benny, Biker, Johnny, Dakha, Diana, Penny, Spike, Sarah
         void* p = ::operator new(0x20);
-        void* o = p ? fn_0x40e3e0(p, g, exe::str(name)) : nullptr;
-        if (!fn_0x40e510(o) && o) {
-            fn_0x40e470(o);
+        void* o = p ? character_ctor_0x40e3e0(p, g, exe::str(name)) : nullptr;
+        if (!character_load_0x40e510(o) && o) {
+            character_dtor_0x40e470(o);
             ::operator delete(o);
         }
     }
@@ -508,8 +510,8 @@ bool game_init_0x412490(Game* g) {
     towns_scan_0x424aa0(g);
     if (int32_t(leaf_detail::count(g, 0x1240, 0x110)) < 1) return false;
     menus_build_0x425330(g);
-    fn_0x427640(g);
-    fn_0x427da0(g);
+    menu_graphics_0x427640(g);
+    general_sounds_0x427da0(g);
     set_ptr(g, 0x1274, ::operator new(u32(free_package_types(g)) << 2));
     load_help(g);
     load_credits(g);
@@ -569,7 +571,7 @@ void game_shutdown_0x4134a0(Game* g) {
     for (unsigned list : Words<0x1240u, 0x122cu, 0x124cu, 0x1250u>::v)  // towns, tasks, vehicle types, package types
         while (void* p = ptr<void>(g, list)) vcall<void*>(p, 0, 1u);
     while (void* p = ptr<void>(g, 0x1248)) {
-        fn_0x42c730(p);
+        sponsor_dtor_0x42c730(p);
         ::operator delete(p);
     }
     for (unsigned off : Words<0x10bcu, 0x10b8u, 0x10b4u, 0x10b0u>::v) {  // the network links (slot 3: delete)

@@ -382,7 +382,7 @@ void CcClippingShape::CopyPlaneClippingTo(CcClippingShape* s) {
 void CcClippingShape::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVertex& v3, int stage) {
     CC_PROBE(CcClippingShapeProcessPoly);
     if (discard && discard->DiscardPoly(v1, v2, v3)) return;
-    CcCSPoint* q = reinterpret_cast<CcCSPoint*>(stage);
+    CcCSPoint* q = ptr_from_bits<CcCSPoint>(static_cast<unsigned>(stage));  // the next point as a 32-bit word (an arena offset natively)
     float d[3];
     bool a;
     CcCSPoint* after;

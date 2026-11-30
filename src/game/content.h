@@ -58,14 +58,13 @@ constexpr unsigned kSize = 0x2c, kNext = 0x04, kPrev = 0x08, kGame = 0x0c, kLoad
 [[noreturn]] void not_ported(unsigned addr, const char* name);  // pending.cpp
 
 // 0x408c90 (sound object, format, ...): loads a sound file; cdecl with the
-// object as its first stack argument (the original's in the substitution build).
-inline void* sound_load_0x408c90(void* snd, const char* fmt, const char* a, const char* b) {
+// object as its first stack argument (the original's in the substitution build;
+// natively platform_stubs.cpp's: no sound device, null).
 #ifdef PUX_SUBST
+inline void* sound_load_0x408c90(void* snd, const char* fmt, const char* a, const char* b) {
     return orig<void*(__cdecl*)(void*, const char*, ...)>(0x408c90)(snd, fmt, a, b);
-#else
-    return sound_load_0x408c90(snd, fmt, a, b);  // no sound device: null (src/game/platform_stubs.h)
-#endif
 }
+#endif
 
 // ---- VehicleType (0x432660..0x432cd0) ---------------------------------------
 
@@ -395,6 +394,72 @@ inline void vehicles_scan_0x424c70(Game* g) {
     crt::find_close(h1);
 }
 
+// ---- Sponsor (0x42c6a0..0x42c865) -------------------------------------------
+// Sponsor (0x1c; the game's list +0x1248): +0x00 next, +0x04 previous, +0x08
+// the game, +0x0c name (_strdup), +0x10 the address of Sponsors\<name>.spn
+// (_strdup; 0 without the file), +0x14 GtTextureGroup ("Sponsors"), +0x18
+// its picture (GtTextureReference).
+
+// 0x42c6a0 (game, name): at the head of the game's list, the name, a texture
+// group on the game's device searching "Sponsors", no picture.
+inline void* sponsor_ctor_0x42c6a0(void* o, Game* g, const char* name) {
+    set_ptr(o, 0x8, g);
+    at<u32>(o, 0x0) = at<u32>(g, game::kSponsors);
+    if (u8* n = ptr<u8>(o, 0x0)) set_ptr(n, 0x4, o);
+    set_ptr(ptr<u8>(o, 0x8), game::kSponsors, o);
+    at<u32>(o, 0x4) = 0;
+    set_ptr(o, 0xc, name ? crt::strdup(name) : nullptr);
+    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), game::kDevice));
+    set_ptr(o, 0x14, tg);
+    tg->AddSearchPath(xstr(0x443590));  // "Sponsors"
+    at<u32>(o, 0x18) = 0;
+    return o;
+}
+
+// 0x42c730: the destructor body: out of the game's list, the picture and the
+// texture group deleted, the name and address freed.
+inline void sponsor_dtor_0x42c730(void* o) {
+    if (u8* n = ptr<u8>(o, 0x0)) at<u32>(n, 0x4) = at<u32>(o, 0x4);
+    if (u8* p = ptr<u8>(o, 0x4))
+        at<u32>(p, 0x0) = at<u32>(o, 0x0);
+    else
+        at<u32>(ptr<u8>(o, 0x8), game::kSponsors) = at<u32>(o, 0x0);
+    if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x18)) cc_delete(r);
+    at<u32>(o, 0x18) = 0;
+    if (GtTextureGroup* tg = ptr<GtTextureGroup>(o, 0x14)) cc_delete(tg);
+    at<u32>(o, 0x14) = 0;
+    if (void* s = ptr<void>(o, 0xc)) {
+        crt::free(s);
+        at<u32>(o, 0xc) = 0;
+    }
+    if (void* s = ptr<void>(o, 0x10)) {
+        crt::free(s);
+        at<u32>(o, 0x10) = 0;
+    }
+}
+
+// 0x42c7c0: the picture (the name as LoadTexture's format; false when it does
+// not load), then the address: the word after "Open: " in Sponsors\<name>.spn
+// (fscanf, _strdup'd), or 0 without the file. True.
+inline bool sponsor_load_0x42c7c0(void* o) {
+    set_ptr(o, 0x18, ptr<GtTextureGroup>(o, 0x14)->LoadTexture(ptr<char>(o, 0xc)));
+    if (!at<u32>(o, 0x18)) return false;
+    char path[0x100], open[0x100];
+#ifndef PUX_SUBST
+    open[0] = 0;  // the original _strdup's whatever the stack holds when the scan fails; natively an empty string
+#endif
+    crt::sprintf(path, exe::str(0x4435ac), ptr<char>(o, 0xc));  // "Sponsors\%s.spn"
+    crt::File* f = crt::fopen(path, exe::str(0x4435a8));        // "r"
+    if (!f) {
+        at<u32>(o, 0x10) = 0;
+        return true;
+    }
+    crt::fscanf(f, exe::str(0x44359c), open);  // "Open: %s"
+    set_ptr(o, 0x10, crt::strdup(open));
+    crt::fclose(f);
+    return true;
+}
+
 // 0x424df0: each Sponsors\*.gti: a sponsor (new 0x1c, 0x42c6a0(game, the
 // name up to its last '.')), loaded (0x42c7c0; a null one too), logged
 // "Added Sponsor" when it loaded. Then the game's sponsor (+0x12e4) is
@@ -410,8 +475,8 @@ inline void sponsors_scan_0x424df0(Game* g) {
         const char* dot = crt::strrchr(d.name, '.');
         crt::strncpy(stem, d.name, unsigned(reinterpret_cast<uintptr_t>(dot) - reinterpret_cast<uintptr_t>(d.name)));
         void* s = ::operator new(0x1c);
-        if (s) s = fn_0x42c6a0(s, g, stem);
-        if (fn_0x42c7c0(s)) sys::log(g, exe::str(0x443080), d.name);  // "Added Sponsor: %s"
+        if (s) s = sponsor_ctor_0x42c6a0(s, g, stem);
+        if (sponsor_load_0x42c7c0(s)) sys::log(g, exe::str(0x443080), d.name);  // "Added Sponsor: %s"
     } while (crt::find_next(h, &d));
     crt::find_close(h);
     int32_t n = 0;

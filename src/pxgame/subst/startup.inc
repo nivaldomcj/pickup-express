@@ -45,6 +45,12 @@ void PUX_CDECL s_0x40f480(void* c, const char* fmt, ...) {
     __builtin_va_end(ap);
 }
 void* PUX_THISCALL s_0x40f520(void* r, void* c, const char* name, u32 n) { return record_ctor_0x40f520(r, c, name, n); }
+void* PUX_THISCALL s_0x40f7e0(void* r, void* p) { return record_add_points_0x40f7e0(r, p); }
+void* PUX_THISCALL s_0x40f8b0(void* r, void* p) { return record_add_time_0x40f8b0(r, p); }
+// ---- characters 0x40e3e0-0x40e5ad ----
+void* PUX_THISCALL s_0x40e3e0(void* o, Game* g, const char* name) { return character_ctor_0x40e3e0(o, g, name); }
+void PUX_THISCALL s_0x40e470(void* o) { character_dtor_0x40e470(o); }
+u8 PUX_THISCALL s_0x40e510(void* o) { return character_load_0x40e510(o) ? 1 : 0; }
 
 // ---- the game object, window and text entries ----
 Game* PUX_THISCALL s_0x411c40(Game* g, void* inst, void* wnd, const char* cmd) { return game_ctor_0x411c40(g, inst, wnd, cmd); }
@@ -83,6 +89,11 @@ const Entry kTable_startup[] = {
     STARTUP(0x40f3d0, "settings: lock an item"),
     STARTUP(0x40f480, "settings: unlock an item"),
     STARTUP(0x40f520, "record: constructor"),
+    STARTUP(0x40f7e0, "record: enter a result by points"),
+    STARTUP(0x40f8b0, "record: enter a result by time"),
+    STARTUP(0x40e3e0, "character: constructor"),
+    STARTUP(0x40e470, "character: destructor body"),
+    STARTUP(0x40e510, "character: load the portraits"),
     STARTUP(0x411c40, "game: constructor"),
     STARTUP(0x412450, "game: destructor"),
     STARTUP(0x412490, "game: init"),

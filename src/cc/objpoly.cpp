@@ -155,7 +155,8 @@ CcObjPolygon::~CcObjPolygon() {
 // 0x10017290
 void CcObjPolygon::PostSort(void* camera_data) {
     begin(raw_field<Ptr32<void>>(camera_data, 0), poly->material, 3, 3);
-    Render(reinterpret_cast<CcCamera*>(static_cast<char*>(camera_data) - 0xf8), 0);
+    // camera_data is the camera's +0xf8 (the device field; natively after the wider vptr)
+    Render(reinterpret_cast<CcCamera*>(static_cast<char*>(camera_data) - 0xf8 - pux::cc::kVptrExtra), 0);
     end(raw_field<Ptr32<void>>(camera_data, 0));
 }
 // 0x100172d0, 0x10017300, 0x10017320, 0x10017330, 0x10041ae0, 0x10001520
@@ -210,10 +211,8 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
     if (mat->unknown_08) put_u(&uv0, &uv[0]);
 
     // A projector polygon for each projector the polygon faces that reaches it.
-    struct Link {
-        Link* next;
-        CcProjector* projector;
-    };
+    // (the object's CcAffectingProjector list: 32-bit words, also natively)
+    using Link = CcAffectingProjector;
     if (Link* l = field<Ptr32<Link>>(obj, 0x128)) {
         const X e1x = X(vb.x) - va.x, e1y = X(vb.y) - va.y, e1z = X(vb.z) - va.z;
         const float e2x = F(X(vc.x) - va.x), e2y = F(X(vc.y) - va.y);

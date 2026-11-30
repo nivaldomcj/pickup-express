@@ -525,6 +525,9 @@ void* prop_delete_0x42ba50(void* self, u32 flags);
 void prop_visual_0x42bc10(void* self);
 void prop_message_0x42bc80(void* self, void* msg);
 void prop_take_0x42bce0(void* self);
+// 0x42bd00: made available again (the game modes' prop timer): with a model,
+// shown and available (package.cpp).
+void prop_show_0x42bd00(void* self);
 
 // 0x42bac0 (slot 2): the 100 Hz update: fall_and_spin (on the ground +0xf5).
 template <class X>

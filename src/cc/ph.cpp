@@ -342,7 +342,7 @@ PhCollidedPoly::PhCollidedPoly(PhCollidedPolyList* l) : next(l->head), prev(null
 PhCollidedPoly::PhCollidedPoly(const PhCollidedPoly& b) {
     CC_PROBE(PolyCopyCtor);
     copy_words(this, &b, 4 + pux::cc::kVptrExtra, 0x80 + pux::cc::kVptrExtra);
-    reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
+    reinterpret_cast<char*>(this)[0x80 + pux::cc::kVptrExtra] = reinterpret_cast<const char*>(&b)[0x80 + pux::cc::kVptrExtra];  // the byte at +0x80
     copy_words(this, &b, 0x84 + pux::cc::kVptrExtra, 0x8c + pux::cc::kVptrExtra);
 }
 PhCollidedPoly::~PhCollidedPoly() {
@@ -353,7 +353,7 @@ PhCollidedPoly::~PhCollidedPoly() {
 PhCollidedPoly& PhCollidedPoly::operator=(const PhCollidedPoly& b) {
     CC_PROBE(PolyAssign);
     copy_words(this, &b, 0x10 + pux::cc::kVptrExtra, 0x80 + pux::cc::kVptrExtra);
-    reinterpret_cast<char*>(this)[0x80] = reinterpret_cast<const char*>(&b)[0x80];
+    reinterpret_cast<char*>(this)[0x80 + pux::cc::kVptrExtra] = reinterpret_cast<const char*>(&b)[0x80 + pux::cc::kVptrExtra];  // the byte at +0x80
     copy_words(this, &b, 0x84 + pux::cc::kVptrExtra, 0x8c + pux::cc::kVptrExtra);
     return *this;
 }

@@ -94,6 +94,16 @@ void config_unlockf(void* c, const char* fmt, ...);
 // number, and the default table (David/Benny/City 600 ... Lennart/Spike/
 // Company 100; times 360 s to 460 s).
 void* record_ctor_0x40f520(void* r, void* c, const char* name, u32 number);
+// 0x40f7e0 / 0x40f8b0 (player): the player's points / time entered in a
+// record's table (settings.cpp); the new entry, or null.
+void* record_add_points_0x40f7e0(void* rec, void* player);
+void* record_add_time_0x40f8b0(void* rec, void* player);
+
+// Characters (0x20; game +0x1244): constructor 0x40e3e0 (game, name),
+// destructor body 0x40e470, portraits loaded 0x40e510 (settings.cpp).
+void* character_ctor_0x40e3e0(void* o, Game* g, const char* name);
+void character_dtor_0x40e470(void* o);
+bool character_load_0x40e510(void* o);
 
 }  // namespace pux::game
 

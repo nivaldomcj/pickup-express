@@ -1,4 +1,1 @@
 // The town area's pending callees (src/game/town.h, town.cpp, content.h).
-PENDING(fn_0x432540, 0x432540, void, (void* o), (o))
-PENDING(fn_0x42c6a0, 0x42c6a0, void*, (void* o, Game* g, const char* name), (o, g, name))
-PENDING_BOOL(fn_0x42c7c0, 0x42c7c0, (void* o), (o))

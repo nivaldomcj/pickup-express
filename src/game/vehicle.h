@@ -520,6 +520,12 @@ void* vehicle_ctor_0x432d10(void* o, void* type, Game* g, u32 id, const Spawn* s
     }
 #endif
     pux::vehicle::build_detail::car_fields<X>(car, static_cast<const u8*>(type), sp, ptr<CcRoom>(town, vehicle::kTownWorld));
+#ifndef PUX_SUBST
+    // The record word (+0xf0), which the rest of the constructor reads (the
+    // shadow texture, the engine sound): car_fields sets the native member;
+    // the raw block gets it only at the end (car_sync_to_raw), so set it now.
+    set_ptr(o, vehicle::kRecord, car.record);
+#endif
 
     // the model: the type's blueprint instanced in the town's world room
     if (CcBlueprint* bp = ptr<CcBlueprint>(type, vtype::kBlueprint))
@@ -566,6 +572,9 @@ void* vehicle_ctor_0x432d10(void* o, void* type, Game* g, u32 id, const Spawn* s
         p.enabled = 1;
         set_ptr(o, vehicle::kShadow, p.AddToRoom(ptr<CcRoom>(ptr<u8>(o, body::kTown), vehicle::kTownWorld)));
     }  // ~CcProjector
+#ifndef PUX_SUBST
+    car_sync_to_raw(car);  // the chase camera reads the raw position (+0x1190) and room (+0x123c)
+#endif
     if (vehicle_is_player_0x433e20(o)) car_camera_0x43a2b0<X>(o, true);
     // the engine sound: a buffer of the type's sound at the car's centre of
     // mass, with its velocity, volume 0.3, distances 50..200, looping
