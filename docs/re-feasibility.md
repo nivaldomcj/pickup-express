@@ -80,9 +80,12 @@ says internet play was never supported. Options, increasing in effort:
 3. **Driving**: port `CcRigidBody` / collision + vehicle model. Drive a car in a town.
 4. **Game logic**: Delivery Express (packages, fuel, money, environmental bonus, AI rivals),
    then Thunder Race / Formula Express, menus, championship, cheats.
-5. **Audio**: SFX + CD tracks.
-6. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
-7. **Variants**: SV PUE1 / PUE2 data, web build.
+5. **Sound**: SFX (the DirectSound layer replaced). *Milestone 4 is silent and
+   single-player (decided 2026-11-30); sound, CD music and network are milestones of
+   their own.*
+6. **CD music**: the CD-audio tracks from the player's disc.
+7. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
+8. **Variants and release**: SV PUE1 / PUE2 data, web build, the install script (below).
 
 ## Final goal (2026-11-29; the last milestone's deliverable)
 
