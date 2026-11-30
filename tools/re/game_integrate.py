@@ -20,10 +20,18 @@ for f in srcs:
             defs.setdefault(m.group(2), m.group(1))
 
 
+# Also from the substitution wrappers: `... s_0xADDR(...) { [return] name[<...>](...); }`
+for f in glob.glob("src/pxgame/subst/*.inc"):
+    for m in re.finditer(r"\b\w_0x([0-9a-f]{6})\s*\([^)]*\)\s*\{\s*(?:return\s+)?([A-Za-z_][\w:]*)\s*(?:<[^>]*>)?\s*\(", open(f).read()):
+        if not m.group(2).startswith("fn_0x"):
+            defs.setdefault(m.group(1), m.group(2).split("::")[-1] if "::" not in m.group(2) else m.group(2))
+
+
 def headers(name):
     out = []
+    leaf = name.split("::")[-1]
     for f in glob.glob("src/game/*.h"):
-        if re.search(r"(^|\n)[^\n;{}()]*\b[\w:<>\*&]+\s+\**" + re.escape(name) + r"\s*\(", open(f).read()):
+        if re.search(r"(^|\n)[^\n;{}()]*\b[\w:<>\*&]+\s+\**" + re.escape(leaf) + r"\s*\(", open(f).read()):
             out.append(os.path.basename(f))
     return out
 

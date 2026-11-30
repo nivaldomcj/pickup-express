@@ -1,6 +1,4 @@
 // The town area's pending callees (src/game/town.h, town.cpp, content.h).
-PENDING(fn_0x42cd90, 0x42cd90, void*, (void* o, Game* g, u32 id), (o, g, id))
-PENDING(fn_0x42ce70, 0x42ce70, void, (void* o), (o))
 PENDING(fn_0x432540, 0x432540, void, (void* o), (o))
 PENDING(fn_0x438360, 0x438360, void*, (void* car, void* prev), (car, prev))
 PENDING(fn_0x408ae0, 0x408ae0, void, (void* o), (o))

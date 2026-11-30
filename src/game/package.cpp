@@ -46,7 +46,7 @@ void half_extents(void* self, CcNamedSrtNode* n) {
 // ground; half extents from the model's box (else 0.5).
 void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop) {
     using namespace package;
-    fn_0x4111c0(self, g, id, spot);
+    body_ctor(self, g, id, static_cast<const Spawn*>(spot));
     set_vtable_of(self, kPackageBodyVtable_or_null(), kVtable);
     set_ptr(self, kType, type);
     set_ptr(self, kNode, ptr<CcBlueprint>(type, 0x28)->MakeInstance(ptr<CcRoom>(level(self), kLevelRoom), true));
@@ -87,7 +87,7 @@ void* package_delete_0x42afe0(void* self, u32 flags) {
     unlink_level(self, kLevelPackages);
     node(self, kNode)->DeleteHierarchy();
     droppoint_hide_0x431b10(ptr<u8>(self, kDrop));
-    fn_0x4114a0(self);
+    body_dtor(self);
     if (flags & 1) ::operator delete(self);
     return self;
 }
@@ -126,7 +126,7 @@ void package_detach_0x42b8d0(void* self) {
 // model hidden (else 0.5).
 void* prop_ctor_0x42b970(void* self, void* type, Game* g, u32 id, void* spot) {
     using namespace prop;
-    fn_0x4111c0(self, g, id, spot);
+    body_ctor(self, g, id, static_cast<const Spawn*>(spot));
     set_vtable_of(self, kAnimatedPropVtable_or_null(), kVtable);
     set_ptr(self, kType, type);
     set_ptr(self, kNode, ptr<CcBlueprint>(type, 0x28)->MakeInstance(ptr<CcRoom>(level(self), package::kLevelRoom), true));
@@ -148,7 +148,7 @@ void* prop_delete_0x42ba50(void* self, u32 flags) {
     set_vtable_of(self, kAnimatedPropVtable_or_null(), kVtable);
     unlink_level(self, package::kLevelProps);
     node(self, kNode)->DeleteHierarchy();
-    fn_0x4114a0(self);
+    body_dtor(self);
     if (flags & 1) ::operator delete(self);
     return self;
 }
@@ -183,16 +183,16 @@ void prop_take_0x42bce0(void* self) {
 // 0x43da68
 void* const kPackageBodyVtable[20] = {
     SLOT(package_delete_0x42afe0), SLOT(package_message_0x42b6c0<float>), SLOT(package_update_0x42b0c0<float>),
-    SLOT(package_visual_0x42b560<float>), SLOT(nop_0x411300), SLOT(fn_0x411500), SLOT(fn_0x411310), SLOT(fn_0x42ba40),
-    SLOT(fn_0x411340), SLOT(fn_0x411360), SLOT(fn_0x411560), SLOT(fn_0x411400), SLOT(fn_0x411430), SLOT(ret0_0x42bee0),
-    SLOT(ret_this_0x40a680), SLOT(ret0_0x42bee0), SLOT(fn_0x4116c0), SLOT(nop_0x4116b0), SLOT(fn_0x411640), SLOT(nop_0x4116a0),
+    SLOT(package_visual_0x42b560<float>), SLOT(nop_0x411300), SLOT(body_place), SLOT(body_position), SLOT(body_position_ref),
+    SLOT(body_rotation), SLOT(body_obb_copy), SLOT(body_sphere<float>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0),
+    SLOT(ret_this_0x40a680), SLOT(ret0_0x42bee0), SLOT(body_contact<float>), SLOT(nop_0x4116b0), SLOT(body_move<float>), SLOT(nop_0x4116a0),
 };
 // 0x43dac8
 void* const kAnimatedPropVtable[20] = {
     SLOT(prop_delete_0x42ba50), SLOT(prop_message_0x42bc80), SLOT(prop_update_0x42bac0<float>), SLOT(prop_visual_0x42bc10),
-    SLOT(nop_0x411300), SLOT(fn_0x411500), SLOT(fn_0x411310), SLOT(fn_0x42ba40), SLOT(fn_0x411340), SLOT(fn_0x411360),
-    SLOT(fn_0x411560), SLOT(fn_0x411400), SLOT(fn_0x411430), SLOT(ret0_0x42bee0), SLOT(ret0_0x42bee0), SLOT(ret_this_0x40a680),
-    SLOT(fn_0x4116c0), SLOT(nop_0x4116b0), SLOT(fn_0x411640), SLOT(nop_0x4116a0),
+    SLOT(nop_0x411300), SLOT(body_place), SLOT(body_position), SLOT(body_position_ref), SLOT(body_rotation), SLOT(body_obb_copy),
+    SLOT(body_sphere<float>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0), SLOT(ret0_0x42bee0), SLOT(ret_this_0x40a680),
+    SLOT(body_contact<float>), SLOT(nop_0x4116b0), SLOT(body_move<float>), SLOT(nop_0x4116a0),
 };
 #undef SLOT
 #endif

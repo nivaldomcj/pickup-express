@@ -1,19 +1,7 @@
 // Callees of the packages, props and skid marks (src/game/package.h, skid.h)
 // in other areas, not ported yet.
 // PhysicsBody base (entities): constructor (game, id, spot), destructor body
-PENDING(fn_0x4111c0, 0x4111c0, void*, (void* self, Game* g, u32 id, void* spot), (self, g, id, spot))
-PENDING(fn_0x4114a0, 0x4114a0, void, (void* self), (self))
 // PhysicsBody slots, for our native vtables (package.cpp)
-PENDING(fn_0x411500, 0x411500, void, (void* self, void* spot), (self, spot))
-PENDING(fn_0x411310, 0x411310, void*, (void* self, void* out), (self, out))
-PENDING(fn_0x42ba40, 0x42ba40, void*, (void* self), (self))
-PENDING(fn_0x411340, 0x411340, void*, (void* self, void* out), (self, out))
-PENDING(fn_0x411360, 0x411360, void*, (void* self, void* out), (self, out))
-PENDING(fn_0x411560, 0x411560, void*, (void* self, void* out), (self, out))
-PENDING(fn_0x411400, 0x411400, void*, (void* self, void* out), (self, out))
-PENDING(fn_0x411430, 0x411430, float, (void* self), (self))
-PENDING(fn_0x4116c0, 0x4116c0, void, (void* self, void* polys), (self, polys))
-PENDING(fn_0x411640, 0x411640, void, (void* self, void* v), (self, v))
 // markers (town): a marker's spot (0x48 bytes), position, name; drop point
 // position, show, hide, turn; the pickup / drop points' allow and deny lists
 // the level's lists (town): next pickup point, drop point, package; a car by id

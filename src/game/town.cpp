@@ -3,6 +3,7 @@
 #include "game/town.h"
 #include "game/skid.h"
 #include "game/game.h"
+#include "game/entity.h"
 
 namespace pux::game {
 
@@ -15,7 +16,7 @@ namespace pux::game {
 // preview), the .tcfg defaults and lists cleared, then
 // Towns\<t>\<t>-<v>.tcfg read field by field when its magic is PET0.
 void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant) {
-    fn_0x42cd90(t, g, 0);
+    task_ctor(t, g, 0);
     set_vtable(t, vtable_of(kTownVtable, 0x43db3c));
     if (!crt::stricmp(name, exe::str(0x44370c)))  // "Country"
         at<int32_t>(t, town::kId) = 1;
@@ -135,7 +136,7 @@ void town_dtor_0x42d440(void* t) {
     const unsigned kStrings[] = {town::kCredits, town::kFullName, town::kVariant, town::kName};
     for (unsigned off : kStrings)
         if (void* s = ptr<void>(t, off)) crt::free(s);
-    fn_0x42ce70(t);
+    task_dtor(t);
 }
 
 // 0x42d420 (flags), slot 0: the destructor, operator delete with flag 1.
