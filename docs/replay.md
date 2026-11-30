@@ -87,6 +87,7 @@ derived from the game: copy them to `captures/pxrec/` (git-ignored), never into 
 | `race1`…`race5` | scripted race (`tools/xp/scripts/race1.txt`, `race2.txt`: menus, about 22 s of throttle with a left and a right turn, brake, and the way out) | diverged after 1,770–3,600 steps per car, always in an **AI car**, never the player's |
 | `race6.pxr` | the same script, with the AI's controls written back | **identical**: 19,032 of 19,032 steps and 235,811 of 235,811 forces; 1,503 of 19,032 AI control blocks differed and were written back |
 | `race6.pxr` in **our engine** (2026-11-29) | the player's car replayed through the vehicle port with the recorded controls (`pux-vehicle-replay-check`) | **identical** for 2,773 updates (27.7 s): every force and state; then float-against-x87 drift ([vehicle.md](vehicle.md)) |
+| `thunder1.pxr`, `formula1.pxr` (2026-11-29/30) | references for the other two modes (`tools/xp/scripts/thunder1.txt`, `formula1.txt`; the modes unlocked with `tools/pucfg.py --unlock` on a copy of the settings, the original restored afterwards): about 45 s of hard driving each; three bodies, 9,796 / 12,549 steps | references for porting the modes (step 8) |
 
 **The physics is deterministic given the controls**: once the cars' control blocks are
 the recorded ones, every force and every step repeats bit for bit. **The AI's decisions

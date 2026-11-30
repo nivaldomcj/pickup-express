@@ -44,6 +44,11 @@ convention. The list in `src/pxgame/pxgame.cpp` (`kTable`) grows with the port.
 
 Details learnt setting it up:
 
+- On the Mac, the antivirus blocks every access to the built `pxgame.dll` (a DLL that
+  rewrites another program's code looks like malware): the file can be written but not
+  read, so it cannot be copied to the VM. The project folder needs an exclusion
+  (2026-11-30).
+
 - The proxy cannot load `pxgame.dll` from its `DllMain`. It puts a jump on the exe's
   entry point instead, and the stub restores the entry, installs the game code and goes
   on, so the substitution is in place before the game's first instruction.
