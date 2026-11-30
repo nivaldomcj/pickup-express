@@ -73,14 +73,12 @@ are the same with and without our code.
 The replay also compares every `rand` value and a stack word `pxrec` logs beside the AI's
 calls (the "AI stack values"; the AI does not read it, see
 [replay.md](replay.md#the-ais-stray-stack-read-corrected-2026-11-30-there-is-none)); both
-must show no differences. They catch what the steps cannot, since `pxrec` writes recorded
-values back: the first substitution of the frame tick `0x419980` kept every step and force
-identical but changed 1,775 of 3,550 AI stack values, because the AI think methods read
-their caller's saved EDI (the main loop's, untouched by the original tick's tail jump into
-the mode's frame function; [replay.md](replay.md#the-ais-stray-stack-read)). In the
-substitution build the tick's entry thunk keeps the incoming EDI and the mode frame
-functions are called with it (`PENDING_LOOP_EDI` in `src/game/pending.def`); the native
-port will pass the value explicitly when the AI is ported.
+must show no differences. The first substitution of the frame tick `0x419980` kept every step and force identical
+but changed 1,775 of 3,550 of those stack words: our compiled tick reaches the mode's frame
+function with another EDI than the original's tail jump. The AI turned out not to read
+that word (corrected 2026-11-30), so this changed nothing the game uses; the substitution
+build still keeps the main loop's EDI for the mode frame functions (`PENDING_LOOP_EDI`)
+so the measurement stays clean.
 
 ## Ported so far
 
