@@ -1,6 +1,7 @@
 // The C library functions the original compiled inline (MSVC intrinsics), so
 // Pickup.exe has no import slot for them: the substitution build defines its
 // own. (Natively the C library's, through crt.cpp.)
+#include "game/game.h"
 #ifdef PUX_SUBST
 #include "game/crt.h"
 

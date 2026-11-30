@@ -1,3 +1,4 @@
+#include "game/game.h"
 #include "game/pending.h"
 
 #ifndef PUX_SUBST

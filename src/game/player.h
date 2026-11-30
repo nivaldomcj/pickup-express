@@ -36,8 +36,13 @@
 #include "game/sys.h"
 #include "game/leaf.h"
 #include "game/messages.h"
+#include "game/camera.h"
 
 namespace pux::game {
+
+// Defined by other areas (src/game/game.h includes them all):
+inline void game_create_drivers_0x41cbc0(Game* g);  // ai.h
+
 
 namespace player {
 constexpr unsigned kNext = 0x04, kPrev = 0x08, kGame = 0x14, kShared = 0x18, kHuman = 0x19, kLocalCfg = 0x1d, kName = 0x28, kId = 0x34,
@@ -396,7 +401,7 @@ void game_message_0x41d470(Game* g, u8* m) {
         if (!p) return;
         msg_broadcast_0x40fa70(m, g, 1);
         if (p != ptr<u8>(g, kGameLocal)) player_set_info(p, m);
-        fn_0x41cbc0(g);
+        game_create_drivers_0x41cbc0(g);
         return;
     }
     case 6:
@@ -476,7 +481,7 @@ void game_message_0x41d470(Game* g, u8* m) {
         if (player_is_local_0x42c180(p))
             if (u8* car = ptr<u8>(p, kCar)) {
                 set_ptr(g, kGameFollowed, car);
-                fn_0x43a2b0(car, 1);
+                car_camera_0x43a2b0<pux::cc::Real>(car, 1);
             }
         return;
     }
@@ -555,7 +560,7 @@ void game_message_0x41d470(Game* g, u8* m) {
         if (at<u32>(g, 0x2a0) == 1) at<u8>(car, 0x160) = 0;
         if (player_is_local_0x42c180(p)) {
             set_ptr(g, kGameFollowed, car);
-            fn_0x43a2b0(car, 1);
+            car_camera_0x43a2b0<pux::cc::Real>(car, 1);
         }
         return;
     }
@@ -594,7 +599,7 @@ void game_message_0x41d470(Game* g, u8* m) {
         at<u32>(d, 0x58) = 0;
         if (!at<u32>(ptr<u8>(g, kGameLocal), kCar)) {
             set_ptr(g, kGameFollowed, car);
-            fn_0x43a2b0(car, 1);
+            car_camera_0x43a2b0<pux::cc::Real>(car, 1);
         }
         at<u32>(g, 0x1120) = 0xffffffffu;
         return;

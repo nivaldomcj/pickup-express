@@ -35,7 +35,7 @@ void* PUX_THISCALL s_0x431520(void* m, u32 f) { return marker_delete_0x431520(m,
 float PUX_THISCALL s_0x430970(void* m) { return marker_slot1_0x430970(m); }
 void* PUX_THISCALL s_0x4315e0(void* a, u32 f) { return animref_delete_0x4315e0(a, f); }
 void* PUX_THISCALL s_0x431630(void* m, u32 f) { return spawnpoint_delete_0x431630(m, f); }
-long double PUX_THISCALL s_0x431680(void* m) { return spawnpoint_distance_0x431680<long double>(m); }
+// 0x431680 is substituted by the entity area (spawn_distance); this port stays for town.h callers.
 void* PUX_THISCALL s_0x431760(void* m, void* t, CcNull* n, const char* a, const char* d) { return pickuppoint_ctor_0x431760(m, t, n, a, d); }
 void* PUX_THISCALL s_0x4317f0(void* m, u32 f) { return pickuppoint_delete_0x4317f0(m, f); }
 void* PUX_THISCALL s_0x431920(void* m, void* t, CcNull* n, const char* a, const char* d) { return droppoint_ctor_0x431920(m, t, n, a, d); }
@@ -94,7 +94,6 @@ const Entry kTable_town[] = {
     {0x430970, reinterpret_cast<void*>(&s_0x430970), "Marker slot 1 (5.0)"},
     {0x4315e0, reinterpret_cast<void*>(&s_0x4315e0), "AnimRef delete"},
     {0x431630, reinterpret_cast<void*>(&s_0x431630), "SpawnPoint delete"},
-    {0x431680, reinterpret_cast<void*>(&s_0x431680), "spawn point: distance to the cars"},
     {0x431760, reinterpret_cast<void*>(&s_0x431760), "PickupPoint constructor"},
     {0x4317f0, reinterpret_cast<void*>(&s_0x4317f0), "PickupPoint delete"},
     {0x431920, reinterpret_cast<void*>(&s_0x431920), "DropPoint constructor"},

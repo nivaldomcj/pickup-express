@@ -1,0 +1,32 @@
+// Every header of the game port, so every inline and template definition is
+// visible wherever one is used (headers declare what they need from other
+// areas instead of including them back: docs/game-port.md).
+#pragma once
+
+#include "game/ai.h"
+#include "game/camera.h"
+#include "game/clock.h"
+#include "game/content.h"
+#include "game/core.h"
+#include "game/crt.h"
+#include "game/entity.h"
+#include "game/exe.h"
+#include "game/fpu.h"
+#include "game/frame.h"
+#include "game/frontend.h"
+#include "game/gamemodes.h"
+#include "game/hud.h"
+#include "game/lang.h"
+#include "game/leaf.h"
+#include "game/menu.h"
+#include "game/messages.h"
+#include "game/modes.h"
+#include "game/objects.h"
+#include "game/package.h"
+#include "game/pending.h"
+#include "game/player.h"
+#include "game/render.h"
+#include "game/skid.h"
+#include "game/states.h"
+#include "game/sys.h"
+#include "game/town.h"

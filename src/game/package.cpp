@@ -6,6 +6,7 @@
 #include "game/leaf.h"
 #include "game/messages.h"
 #include "game/town.h"
+#include "game/game.h"
 
 namespace pux::game {
 

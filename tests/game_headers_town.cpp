@@ -1,6 +1,7 @@
 // The town area's headers (src/game/town.h, content.h) compile natively and
 // their float instances link (pux-game-headers-check; no main here).
 #include "game/content.h"
+#include "game/game.h"
 
 namespace pux::game {
 template void aigraph_link_0x40e060<float>(void*, int32_t, int32_t);

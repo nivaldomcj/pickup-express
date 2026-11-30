@@ -4,6 +4,7 @@
 // original function chosen (docs/game-port.md, "Substitution"). Our
 // functions have the originals' calling conventions; methods are thiscall.
 #include "game/frame.h"
+#include "game/game.h"
 
 typedef int BOOL;
 extern "C" {

@@ -2,6 +2,7 @@
 // docs in town.h.
 #include "game/town.h"
 #include "game/skid.h"
+#include "game/game.h"
 
 namespace pux::game {
 

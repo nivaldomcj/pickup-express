@@ -5,6 +5,7 @@
 #include "game/crt.h"
 #include "game/frame.h"
 #include "game/modes.h"
+#include "game/game.h"
 // AREA HEADERS
 
 template void pux::game::clock_tick<float>(pux::game::Game*, bool);

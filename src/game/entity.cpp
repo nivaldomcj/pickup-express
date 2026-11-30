@@ -1,6 +1,7 @@
 // The native vtables of the game object bases and the players (entity.h,
 // player.h): our functions in the original's slot order. In the substitution
 // build the objects keep the original's vtables.
+#include "game/game.h"
 #include "game/player.h"
 
 #ifndef PUX_SUBST

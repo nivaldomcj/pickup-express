@@ -27,9 +27,12 @@
 #pragma once
 
 #include "game/town.h"
-#include "game/package.h"
 
 namespace pux::game {
+
+// Defined by other areas (src/game/game.h includes them all):
+void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop);  // package.h
+
 
 namespace game {
 constexpr unsigned kSponsors = 0x1248, kVehicleTypes = 0x124c, kPackageTypes = 0x1250, kSponsor = 0x12e4, kSound = 0x12f0;

@@ -2,6 +2,7 @@
 // compile natively and their float instances link.
 #include "game/package.h"
 #include "game/skid.h"
+#include "game/game.h"
 
 namespace pux::game {
 template int32_t ptype_pickup_count_0x42aa20<float>(void*);

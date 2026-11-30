@@ -2,6 +2,7 @@
 // have yet: vsprintf (0x40ef00). Through the exe's import slot in the
 // substitution build (the _vsprintf thunk, tools/re/exe_imports.py), the host's
 // natively.
+#include "game/game.h"
 #include "game/leaf.h"
 
 #ifdef PUX_SUBST

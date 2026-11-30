@@ -40,7 +40,7 @@ def main():
         name = os.path.basename(f)
         if name in ("all.inc", "tables.inc"):
             continue
-        inc.append(f'#include "subst/{name}"')
+        inc.append(f'#include "{name}"')
         for m in re.finditer(r"const\s+Entry\s+(kTable_\w+)\s*\[\]", open(f).read()):
             tables.append(f"SUBST_TABLE({m.group(1)})")
     open(os.path.join(ROOT, "src/pxgame/subst/all.inc"), "w").write("\n".join(inc) + "\n")

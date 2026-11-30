@@ -1,6 +1,7 @@
 #include "game/sys.h"
 
 #include <stdarg.h>
+#include "game/game.h"
 
 #ifdef PUX_SUBST
 namespace pux::game::sys {

@@ -12,6 +12,10 @@
 
 namespace pux::game {
 
+// Defined by other areas (src/game/game.h includes them all):
+bool game_set_mode_0x41beb0(Game* g, int32_t w, int32_t h);  // gamemodes.h
+
+
 // 0x429c00: +0x50 = 0 (on the frontend object the game holds at +0x94).
 inline void obj_0x429c00(void* o) { at<u32>(o, 0x50) = 0; }
 
@@ -32,7 +36,7 @@ inline void game_0x4296c0(Game* g) {
     at<u32>(g, 0x128c) = 0;
     if (GtTextureReference* p = ptr<GtTextureReference>(g, 0x1290)) p->~GtTextureReference(), ::operator delete(p);
     at<u32>(g, 0x1290) = 0;
-    if (GtImage* p = ptr<GtImage>(g, 0x1294)) p->~GtImage(), ::operator delete(p);
+    if (GtImage* p = ptr<GtImage>(g, 0x1294)) p->GtImage::~GtImage(), ::operator delete(p);
     at<u32>(g, 0x1294) = 0;
     if (u8* p = ptr<u8>(g, 0x1298)) obj_0x408d80(p), ::operator delete(p);
     at<u32>(g, 0x1298) = 0;
@@ -45,7 +49,7 @@ inline void mode3_leave(Game* g) {
     obj_0x42dbe0(ptr<u8>(g, 0x12c8));
     ptr<CcCamera>(g, 0x12ec)->Reset();
     at<u32>(g, 0x1128) = 0;
-    if (!game_set_mode(g, 640, 480)) sys::post_quit(-1);
+    if (!game_set_mode_0x41beb0(g, 640, 480)) sys::post_quit(-1);
 }
 
 // 0x4052f0: leaving mode 4: as mode 3 (without +0x1128), then every driver
@@ -54,7 +58,7 @@ inline void mode3_leave(Game* g) {
 inline void mode4_leave(Game* g) {
     obj_0x42dbe0(ptr<u8>(g, 0x12c8));
     ptr<CcCamera>(g, 0x12ec)->Reset();
-    if (!game_set_mode(g, 640, 480)) sys::post_quit(-1);
+    if (!game_set_mode_0x41beb0(g, 640, 480)) sys::post_quit(-1);
     while (u8* d = ptr<u8>(g, 0x1230)) vcall<void*>(d, 0, 1);
     at<u8>(g, 0x161d) = 1;
     at<u32>(g, 0x1288) = 0;

@@ -3,6 +3,7 @@
 #include "game/lang.h"
 #include "game/leaf.h"
 #include "game/messages.h"
+#include "game/game.h"
 
 template pux::game::u8* pux::game::game_race_order_0x41c5d0<float>(pux::game::Game*);
 template void pux::game::msg_body_state_0x40fcc0<float>(void*, void*);

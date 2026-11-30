@@ -1,3 +1,4 @@
+#include "game/game.h"
 #include "game/exe.h"
 
 #ifndef PUX_SUBST

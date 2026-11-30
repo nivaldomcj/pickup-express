@@ -1,0 +1,3 @@
+// Callees of the computer drivers (src/game/ai.h) in other areas, not ported yet.
+// 0x438360 (vehicle): the next package the car carries (list +0xfc, next +0xf0).
+PENDING(fn_0x438360, 0x438360, void*, (void* car, void* prev), (car, prev))

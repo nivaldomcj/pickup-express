@@ -17,7 +17,9 @@
 #pragma once
 
 #include "game/clock.h"
+#include "game/gamemodes.h"
 #include "game/modes.h"
+#include "game/states.h"
 #include "game/pending.h"
 
 namespace pux::game {
@@ -66,12 +68,12 @@ void frame_tick(Game* g) {
             at<u32>(g, kHeld) = 0;
             break;
         case 2:
-            state2_leave(g);
+            state2_leave_0x41ab80<X>(g);
             break;
         case 3:
             switch (at<u32>(g, kMode)) {
-            case 1: mode1_leave(g); break;
-            case 2: mode2_leave(g); break;
+            case 1: mode1_leave_0x405ac0<X>(g); break;
+            case 2: mode2_leave_0x407550(g); break;
             case 3: mode3_leave(g); break;
             case 4: mode4_leave(g); break;
             default: break;
@@ -92,16 +94,16 @@ void frame_tick(Game* g) {
             at<u32>(g, kModeRequest) = 0;
         }
         switch (at<u32>(g, kState)) {
-        case 1: state1_enter(g); break;
-        case 2: state2_enter(g); break;
-        case 3: state3_enter(g); break;
+        case 1: state1_enter_0x419c30(g); break;
+        case 2: state2_enter_0x419f80<X>(g); break;
+        case 3: state3_enter_0x41aa20<X>(g); break;
         default: break;
         }
     }
 
     switch (at<u32>(g, kState)) {
-    case 1: state1_frame(g); return;
-    case 2: state2_frame(g); return;
+    case 1: state1_frame_0x41adc0<X>(g); return;
+    case 2: state2_frame_0x41bc10<X>(g); return;
     case 3: break;
     default: return;
     }
@@ -114,10 +116,10 @@ void frame_tick(Game* g) {
         if (left >> 31) driver_restart<X>(d, 0.0f);
     }
     switch (at<u32>(g, kMode)) {
-    case 1: mode1_frame(g); break;
-    case 2: mode2_frame(g); break;
-    case 3: mode3_frame(g); break;
-    case 4: mode4_frame(g); break;
+    case 1: mode1_frame_0x405bd0<X>(g); break;
+    case 2: mode2_frame_0x407610<X>(g); break;
+    case 3: mode3_frame_0x406960<X>(g); break;
+    case 4: mode4_frame_0x405370<X>(g); break;
     default: break;
     }
 }

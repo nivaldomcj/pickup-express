@@ -48,6 +48,10 @@
 
 namespace pux::game {
 
+// Defined by other areas (src/game/game.h includes them all):
+inline void deliveryai_retarget_0x40cc60(void* d);  // ai.h
+
+
 namespace package {
 constexpr unsigned kLevelNext = 0xe8, kLevelPrev = 0xec, kCarNext = 0xf0, kCarPrev = 0xf4, kCarrier = 0xf8, kReward = 0xfc,
                    kPickedAt = 0x100, kDeliveredAt = 0x104, kPickup = 0x108, kDrop = 0x10c, kGround = 0x110, kType = 0x114,
@@ -303,7 +307,7 @@ inline void package_send_delivered(void* self, u32 reward) {
     msg_broadcast_0x40fa70(msg, g, 1);
     msg_send_host_0x40fbb0(msg, g, 1);
     u8* d = ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4);
-    if (vcall<void*>(d, 1)) fn_0x40cc60(ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4));
+    if (vcall<void*>(d, 1)) deliveryai_retarget_0x40cc60(ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4));
 }
 
 // 0x42b0c0 (slot 2): the 100 Hz update.
@@ -509,7 +513,7 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
     package_detail::copy_string(msg + 0x54, marker_name_0x431550(drop));
     at<u32>(msg, 0x74) = at<u32>(body, package::kReward);
     msg_broadcast_0x40fa70(msg, g, 1);
-    for (void* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) fn_0x40cc60(d);
+    for (void* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) deliveryai_retarget_0x40cc60(d);
     return body;
 }
 

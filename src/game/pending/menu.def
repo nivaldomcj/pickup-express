@@ -1,0 +1,36 @@
+// Callees of the menus and the frontend screens (src/game/menu.h, menu.cpp,
+// frontend.h, frontend.cpp) in other areas, not ported yet.
+// ENGINE
+// sound: play a sample (sample, 0, 0); a sound object's samples released
+PENDING(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
+PENDING(fn_0x408ae0, 0x408ae0, void, (void* o), (o))
+// the frame's render (0x414960)
+// BUILD
+// HANDLER
+// settings (0x40e5b0's object, game +0x74): setters, getters, save
+PENDING(fn_0x40f210, 0x40f210, void, (void* c, const char* s), (c, s))
+PENDING(fn_0x40f250, 0x40f250, void, (void* c, u32 v), (c, v))
+PENDING(fn_0x40f260, 0x40f260, void, (void* c, u32 v), (c, v))
+PENDING(fn_0x40f270, 0x40f270, void, (void* c, const char* s), (c, s))
+PENDING(fn_0x40f2b0, 0x40f2b0, void, (void* c, void* o), (c, o))
+PENDING(fn_0x40f2f0, 0x40f2f0, void, (void* c, void* o), (c, o))
+PENDING(fn_0x40eae0, 0x40eae0, void, (void* c), (c))
+PENDING(fn_0x40eff0, 0x40eff0, const char*, (void* settings), (settings))
+PENDING(fn_0x40f080, 0x40f080, const char*, (void* c), (c))
+PENDING(fn_0x40f090, 0x40f090, const char*, (void* c), (c))
+PENDING(fn_0x40f0b0, 0x40f0b0, void*, (void* c), (c))
+PENDING(fn_0x40f100, 0x40f100, void*, (void* c), (c))
+// network links: send the server info; the UDP host's socket (port)
+PENDING(fn_0x401060, 0x401060, void, (void* link, void* info), (link, info))
+PENDING(fn_0x402f50, 0x402f50, void, (void* link, u32 port), (link, port))
+// the car's AVI (0x1c): constructor, open; CD track replay; the frontend's per-frame helper
+PENDING(fn_0x43b1c0, 0x43b1c0, void*, (void* avi), (avi))
+PENDING_BOOL(fn_0x43b240, 0x43b240, (void* avi, const char* path), (avi, path))
+PENDING(fn_0x425270, 0x425270, void, (Game* g), (g))
+PENDING(fn_0x425150, 0x425150, void, (Game* g, u32 track), (g, track))
+// FRONTEND
+// the intro video: a frame for a time (seconds) into a GtImage / GtTexture; its sound looped
+PENDING_BOOL(fn_0x43b340, 0x43b340, (void* avi, float t, void* img), (avi, t, img))
+PENDING(fn_0x409390, 0x409390, void, (void* sample, float a, float b, u32 loop), (sample, a, b, loop))
+// settings: the records table of a name and value (found or added)
+PENDING(fn_0x40ef70, 0x40ef70, void*, (void* settings, const char* name, u32 v), (settings, name, v))

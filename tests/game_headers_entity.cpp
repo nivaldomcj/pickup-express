@@ -2,6 +2,7 @@
 // and the players compile natively and their float instances link.
 #include "game/entity.h"
 #include "game/player.h"
+#include "game/game.h"
 
 template PhSphere* pux::game::body_sphere<float>(void*, PhSphere*);
 template void pux::game::body_contact<float>(void*, PhCollidedPolyList*);
