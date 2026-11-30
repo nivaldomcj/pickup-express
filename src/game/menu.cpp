@@ -49,6 +49,11 @@ struct Msg {
 inline int peek(Msg* m) { return (**reinterpret_cast<int(__stdcall**)(Msg*, void*, u32, u32, u32)>(0x43d414))(m, nullptr, 0, 0, 1); }
 inline void translate(Msg* m) { (**reinterpret_cast<int(__stdcall**)(Msg*)>(0x43d40c))(m); }
 inline void dispatch(Msg* m) { (**reinterpret_cast<long(__stdcall**)(Msg*)>(0x43d418))(m); }
+#elif defined(PUX_STANDALONE)
+// The real ones (sys.h; sys::Msg is the same MSG).
+inline int peek(Msg* m) { return sys::peek_message(reinterpret_cast<sys::Msg*>(m)); }
+inline void translate(Msg* m) { sys::translate_message(reinterpret_cast<sys::Msg*>(m)); }
+inline void dispatch(Msg* m) { sys::dispatch_message(reinterpret_cast<sys::Msg*>(m)); }
 #else
 // Natively there are no window messages in the game: the native main loop
 // takes the platform's events itself.
@@ -390,8 +395,22 @@ inline u32 mixer_get(u32* details) { return (**reinterpret_cast<u32(__stdcall**)
 inline u32 mixer_set(u32* details) { return (**reinterpret_cast<u32(__stdcall**)(u32, u32*, u32)>(0x43d434))(0, details, 0); }
 inline void set_details_ptr(u32* d, u32* value) { d[5] = reinterpret_cast<u32>(value); }
 #else
+#ifdef PUX_STANDALONE
+// The standalone Pickup.exe opens them as the original (shell32.dll); CD,
+// mixer and network are the native stand-ins below.
+inline void shell_open(const char* file) { ShellExecuteA(nullptr, exe::str(0x442fcc), file, nullptr, nullptr, 5); }
+inline void shell_open_ex(const char* file) {
+    u32 sei[15] = {};
+    sei[0] = 0x3c;
+    sei[3] = reinterpret_cast<u32>(exe::str(0x442fcc));  // "open"
+    sei[4] = reinterpret_cast<u32>(file);
+    sei[7] = 5;
+    ShellExecuteExA(sei);
+}
+#else
 inline void shell_open(const char* file) { crt::output_debug_string(file); }
 inline void shell_open_ex(const char* file) { crt::output_debug_string(file); }
+#endif
 inline void uuid_create(void*) { not_ported(0x43d3c4, "UuidCreate"); }
 inline u32 mci(u32, u32, u32, u32*) { return 1; }        // MCIERR_INVALID_DEVICE_ID-like: no CD
 inline u32 mixer_get(u32*) { return 1; }                  // MMSYSERR_ERROR: no mixer
@@ -734,7 +753,7 @@ void champ_races(Game* g, u8* c) {
     u32 off = u32(i) * 0x30;
     for (;;) {
         if (k++ >= 4) return;
-        u8* race = ptr<u8>(c, 0x28) + off;
+        u8* race = exe::ptr<u8>(at<u32>(c, 0x28)) + off;  // the races: an address in .data (exe.h)
         u8* t = nullptr;
         do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
         while (t && crt::stricmp(ptr<char>(t, 0x154), reinterpret_cast<char*>(race)) != 0);
@@ -1210,7 +1229,7 @@ void menu_action_0x4204b0(Game* g, u32 code, void* item) {
         const float x1 = F(X(x0) + X(6.0f));  // 0x43d6f0
         u32 off = 0;
         for (int32_t i = 0; i < n; ++i, off += 0x30) {
-            u8* race = ptr<u8>(champ, 0x28) + off;
+            u8* race = exe::ptr<u8>(at<u32>(champ, 0x28)) + off;  // the races: an address in .data
             u8* t = nullptr;
             do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
             while (t && crt::stricmp(ptr<char>(t, 0x154), reinterpret_cast<char*>(race)) != 0);

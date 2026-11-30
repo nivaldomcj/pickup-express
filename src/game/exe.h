@@ -4,7 +4,9 @@
 // Not kept in our sources (decision of 2026-11-29): in the substitution build
 // it is the live image; natively, a copy of those sections read from the
 // player's Pickup.exe (the PT-BR disc) at start-up (exe::load), placed in the
-// arena so objects can hold pointers into it. Constants that are part of the
+// arena so objects can hold pointers into it; in the standalone Pickup.exe
+// (PUX_STANDALONE) the same copy, from PickupOriginal.exe beside it
+// (src/pickup/exe.cpp). Constants that are part of the
 // instructions (immediates, offsets, sizes) stay in the code.
 //
 //   exe::str(0x442de0)          a string

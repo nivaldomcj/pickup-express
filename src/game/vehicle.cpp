@@ -80,25 +80,25 @@ void* fp(F f) {
 namespace vt {
 void* const kVehicle[21] = {
     fp(&vehicle_vdelete_0x4336f0),             // 0
-    fp(&vehicle_message_0x4382c0<float>),      // 1
-    fp(&vehicle_update_0x435250<float>),       // 2
-    fp(&vehicle_visual_0x434570<float>),       // 3
-    fp(&vehicle_frame_0x435ee0<float>),   // 4
-    fp(&vehicle_spawn_0x4343c0<float>),        // 5
-    fp(&vehicle_position_0x433e40<float>),     // 6
+    fp(&vehicle_message_0x4382c0<pux::cc::Real>),      // 1
+    fp(&vehicle_update_0x435250<pux::cc::Real>),       // 2
+    fp(&vehicle_visual_0x434570<pux::cc::Real>),       // 3
+    fp(&vehicle_frame_0x435ee0<pux::cc::Real>),   // 4
+    fp(&vehicle_spawn_0x4343c0<pux::cc::Real>),        // 5
+    fp(&vehicle_position_0x433e40<pux::cc::Real>),     // 6
     fp(&body_position_ref),                    // 7  0x42ba40
     fp(&vehicle_rotation_0x433690),            // 8
-    fp(&vehicle_obb_0x433f40<float>),          // 9
-    fp(&vehicle_sphere_0x434230<float>),       // 10
+    fp(&vehicle_obb_0x433f40<pux::cc::Real>),          // 9
+    fp(&vehicle_sphere_0x434230<pux::cc::Real>),       // 10
     fp(&vehicle_velocity_0x4336c0),            // 11
     fp(&body_mass),                            // 12 0x411430
     fp(&ret_this_0x40a680),                    // 13 a car
     fp(&ret0_0x42bee0),                        // 14 a package
     fp(&ret0_0x42bee0),                        // 15 a boost
-    fp(&vehicle_contact_0x438940<float>),      // 16
-    fp(&vehicle_on_collide_0x438e10<float>),   // 17
-    fp(&vehicle_move_0x438380<float>),         // 18
-    fp(&vehicle_impulse_0x438420<float>),      // 19
+    fp(&vehicle_contact_0x438940<pux::cc::Real>),      // 16
+    fp(&vehicle_on_collide_0x438e10<pux::cc::Real>),   // 17
+    fp(&vehicle_move_0x438380<pux::cc::Real>),         // 18
+    fp(&vehicle_impulse_0x438420<pux::cc::Real>),      // 19
     fp(&vehicle_mass_obb_0x434120),            // 20
 };
 }  // namespace vt

@@ -6,12 +6,13 @@ from the assembly, drawn through the game's own path, and also built as a drop-i
 checked inside the original game. The inventory of the executable is
 [pickup-exe.md](pickup-exe.md).
 
-## One source, two builds
+## One source, three builds
 
 | Build | Where it runs | Objects | Functions not ported yet |
 |---|---|---|---|
 | **substitution** (`PUX_SUBST`, `src/pxgame/build.sh` → `build-pxgame/pxgame.dll`) | inside the original `Pickup.exe` on the XP VM, 32-bit, x87 with 80-bit `long double` (as our `Cc.dll`) | the original's, at their own addresses | the original's, called at their fixed addresses (`orig<Fn>(addr)`) |
 | **native** (`pux_game`, CMake) | the game itself: macOS, Linux, Windows, 64-bit, `float` arithmetic (decision B) | ours, in the `src/cc` arena | none: a function is used natively only once ported |
+| **standalone** (`PUX_STANDALONE`, `src/pickup/build.sh` → `build-pickup/Pickup.exe`) | our own `Pickup.exe` on Windows XP with the original `Cc.dll`, plugins and data, x87 with 80-bit `long double`; the original's data from `PickupOriginal.exe` beside it ([pickup-standalone.md](pickup-standalone.md)) | ours, as natively | none |
 
 The code is in `src/game/`. Arithmetic is templated on the value type `X` where the
 original computes in floating point, as in `src/cc` and the vehicle (`long double` for the
@@ -207,3 +208,48 @@ the native run the main menu shows from about frame 100 (no intro video natively
 path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 550 enter)
 → six downs → Iniciar (850) starts the race at about frame 950; the whole path is
 `tools/native/race2.txt`.
+
+## Single-player features run natively (2026-11-30)
+
+Each single-player feature was run in `build/pux-game` with a script under
+`tools/native/` (hidden window, `PUX_SHOT` frames looked at; the frames are not kept).
+Start each from the default settings file unless noted (natively
+`~/Library/Application Support/pux/PickupExpress/PickupExpress.cfg` on macOS,
+`SDL_GetPrefPath("pux", "PickupExpress")`; `tools/pucfg.py` decodes it).
+
+| Script | What it runs | Result |
+|---|---|---|
+| `race2.txt` | Delivery Express, pause, abort, exit | as before |
+| `thunder1.txt` | `GUGUGAMES` on the main menu (message shown), Thunder Race, abort, exit | ok |
+| `formula1.txt` | Formula Express (modes unlocked with `pucfg.py --unlock`), countdown, laps HUD, abort | ok |
+| `setup1.txt` | the setup: name typed (Backspace, max 6), Personagem, Carro, Cenário, Duração (the five times wrap: 1:30 3:00 5:00 7:30 10:00), No. Jogadores; in the race all the passwords and `showpoints` / `showlines` with their messages; the unlocked cars and towns in the setup; the unlocks saved | ok |
+| `express-end.txt` | a 1:30 Delivery Express to its end: Bonus, Resultados, back to the setup | ok |
+| `thunder-end.txt` | a Thunder Race to its end: the player's bomb runs out, the camera follows another car, "<name> Venceu!", straight back to the setup (the original's 0x406960 requests state 1, no results screen) | ok |
+| `champ1.txt` | Campeonato → Novo → Iniciante: the loading screen (portraits, town, "Tecle [Enter]"), Bonus, Resultados, Novo recorde, "Tentar novamente?", the championship menu (Salvar / Continuar / Abortar), the next race, the trophy, "Quer registrar seus pontos?", "Seguir para o próximo nível?" | ok (see below) |
+| `menus1.txt` | Recordes (Campeonato's three levels, Delivery Express and Formula Express towns), Configurações (Resolução 800X600 and back, Controles, both volumes, Tutorial Sim / Não), Ajuda (scrolled), Créditos (rolling), Patrocinadores, Finalizar Game, Sair | ok |
+
+**Fixed** (all native-only; the substitution build is unchanged):
+
+| Where | Problem | Fix |
+|---|---|---|
+| `src/game_main/main.cpp` | no `WM_CHAR` was ever posted natively, so the passwords and the name entry (0x414090, 0x424840) never saw a character | SDL text input → `WM_CHAR` (Latin-1), plus Backspace / Tab / Enter / Esc as `TranslateMessage` gives them; scripts get `<frame> type <word>` (each key's tap and its character), and a scripted Backspace / Tab / Enter / Esc also posts its character |
+| `src/game/crt.cpp` `fopen` | text mode (`"rt"`, `"r"`) read CR LF as is: `Menu\Help.txt` showed a glyph at every line end | msvcrt's text mode for reads: CR LF read as LF, Ctrl-Z ends the file |
+| `src/game/menu.cpp` (actions 12, 30), `states.h` (0x419f80), `ai.h` (0x40c800, 0x40c8b0) | the championship record's race list `+0x28` is an address in `.data`, read as an arena word: garbage race times and opponents on the level screen, wrong race data | `exe::ptr<u8>(at<u32>(c, 0x28))` (also right for the standalone exe, where `.data` is a copy) |
+| `src/game/states.cpp` `st::unlock` | natively still the pending stop for `0x40f480`: starting a championship race aborted ("not ported yet") | `config_unlockf` (`settings.cpp`) |
+
+**Notes** (behaviour seen natively; matches the ported code, not checked against the VM):
+
+- The Delivery Express bonus (0x405ac0) is fuel economy: `10000 - 10000 / type +0x68 x
+  fuel used / distance` (at most 1.1 x the type's rate), then 300 / 150 / 100 by rank
+  from -1 (0x41c7a0). A car driven at full throttle scores below -1, is left out of the
+  ranking, keeps its negative score and, its money then below -1, is left out of
+  Resultados (0x41c4b0 ranks from -1.0) too. A car that never moved scores 10000 and gets
+  the 300; `champ1.txt` relies on that to win a race now and then.
+- Typing a password in a race also presses its keys: the P of `copa` / `showpoints`
+  pauses or unpauses, the C changes the camera (0x41fa70), as on Windows.
+- The music volume bar is empty: natively there is no CD device (milestone 6), so the
+  game takes its no-CD path.
+- The trophy and the Formula Express end (results with the AI drivers' estimated times,
+  "Novo recorde") were reached with a temporary test change (a human counted as finished
+  after 15 s; the player's money +1000 at a race's end), removed afterwards: a scripted
+  lap or a delivery win needs a person driving.

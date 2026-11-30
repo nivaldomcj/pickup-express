@@ -6,6 +6,7 @@
 #include "game/ai.h"
 #include "game/menu.h"
 #include "game/game.h"
+#include "game/settings.h"
 
 namespace pux::game {
 
@@ -17,8 +18,8 @@ void unlock(void* settings, const char* fmt, const char* arg) {
     if (arg) orig<void(PUX_CDECL*)(void*, const char*, ...)>(0x40f480)(settings, fmt, arg);
     else orig<void(PUX_CDECL*)(void*, const char*, ...)>(0x40f480)(settings, fmt);
 #else
-    (void)settings, (void)fmt, (void)arg;
-    not_ported(0x40f480, "config_unlock_0x40f480");
+    if (arg) config_unlockf(settings, fmt, arg);  // settings.cpp
+    else config_unlockf(settings, fmt);
 #endif
 }
 

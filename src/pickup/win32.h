@@ -1,0 +1,81 @@
+// The Win32 functions the standalone Pickup.exe (PUX_STANDALONE, src/pickup)
+// calls directly, declared here because the build has no Windows SDK. They
+// resolve through import libraries made from src/pickup/defs/*.def. Handles,
+// structures and callbacks are plain words and pointers; src/game/sys.h and
+// crt.h wrap them in the game's own types (sys::Msg is MSG, sys::WndClassEx
+// WNDCLASSEXA, crt::FindData WIN32_FIND_DATAA, ...).
+#pragma once
+
+#ifndef PUX_STANDALONE
+#error "pickup/win32.h is for the standalone build (PUX_STANDALONE)"
+#endif
+
+#define PUX_WINAPI extern "C" __declspec(dllimport) __attribute__((stdcall))
+
+// kernel32.dll
+PUX_WINAPI int QueryPerformanceCounter(long long* v);
+PUX_WINAPI int QueryPerformanceFrequency(long long* v);
+PUX_WINAPI void Sleep(unsigned long ms);
+PUX_WINAPI unsigned long GetTickCount();
+PUX_WINAPI int GetVersionExA(void* info);
+PUX_WINAPI unsigned GetDriveTypeA(const char* root);
+PUX_WINAPI int SetEnvironmentVariableA(const char* name, const char* value);
+PUX_WINAPI unsigned long GetEnvironmentVariableA(const char* name, char* out, unsigned long size);
+PUX_WINAPI void* LoadLibraryA(const char* name);
+PUX_WINAPI void* LoadLibraryExA(const char* name, void* file, unsigned long flags);
+PUX_WINAPI void* GetProcAddress(void* module, const char* name);
+PUX_WINAPI int FreeLibrary(void* module);
+PUX_WINAPI void* GetModuleHandleA(const char* name);
+PUX_WINAPI unsigned long GetModuleFileNameA(void* module, char* out, unsigned long size);
+PUX_WINAPI int CreateDirectoryA(const char* path, void* security);
+PUX_WINAPI void* FindFirstFileA(const char* pattern, void* data);
+PUX_WINAPI int FindNextFileA(void* find, void* data);
+PUX_WINAPI int FindClose(void* find);
+PUX_WINAPI void OutputDebugStringA(const char* s);
+PUX_WINAPI char* GetCommandLineA();
+PUX_WINAPI void GetStartupInfoA(void* info);
+PUX_WINAPI __attribute__((noreturn)) void ExitProcess(unsigned code);
+
+// user32.dll
+PUX_WINAPI int PeekMessageA(void* msg, void* wnd, unsigned first, unsigned last, unsigned remove);
+PUX_WINAPI int GetMessageA(void* msg, void* wnd, unsigned first, unsigned last);
+PUX_WINAPI int TranslateMessage(const void* msg);
+PUX_WINAPI long DispatchMessageA(const void* msg);
+PUX_WINAPI void PostQuitMessage(int code);
+PUX_WINAPI long DefWindowProcA(void* wnd, unsigned msg, unsigned wparam, long lparam);
+PUX_WINAPI int SetWindowTextA(void* wnd, const char* text);
+PUX_WINAPI void* CreateDialogParamA(void* instance, const char* templ, void* parent, void* proc, long param);
+PUX_WINAPI int ShowWindow(void* wnd, int cmd);
+PUX_WINAPI int UpdateWindow(void* wnd);
+PUX_WINAPI int DestroyWindow(void* wnd);
+PUX_WINAPI void* LoadIconA(void* instance, const char* name);
+PUX_WINAPI void* LoadCursorA(void* instance, const char* name);
+PUX_WINAPI unsigned short RegisterClassExA(const void* wc);
+PUX_WINAPI int UnregisterClassA(const char* name, void* instance);
+PUX_WINAPI int GetSystemMetrics(int index);
+PUX_WINAPI void* CreateWindowExA(unsigned long ex_style, const char* cls, const char* title, unsigned long style, int x, int y,
+                                 int w, int h, void* parent, void* menu, void* instance, void* param);
+PUX_WINAPI void* SetActiveWindow(void* wnd);
+PUX_WINAPI int MessageBoxA(void* wnd, const char* text, const char* caption, unsigned type);
+
+// shell32.dll
+PUX_WINAPI void* ShellExecuteA(void* wnd, const char* verb, const char* file, const char* params, const char* dir, int show);
+PUX_WINAPI int ShellExecuteExA(void* info);
+
+// dinput.dll
+PUX_WINAPI long DirectInputCreateA(void* instance, unsigned long version, void** out, void* outer);
+
+#undef PUX_WINAPI
+
+// msvcrt.dll
+extern "C" long __cdecl time(long* t);  // XP's msvcrt: a 32-bit time_t
+
+namespace pux::pickup {
+
+// The original Pickup.exe kept beside ours as PickupOriginal.exe: its .rdata
+// and .data are the game's initialized data (exe::load, src/pickup/exe.cpp),
+// and it is loaded as a data file for its resources (the renderer dialog),
+// which our exe does not carry. Set by the entry (src/pickup/entry.cpp).
+extern void* g_original_resources;
+
+}  // namespace pux::pickup

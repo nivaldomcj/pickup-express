@@ -1,8 +1,10 @@
 // The C library functions the original compiled inline (MSVC intrinsics), so
 // Pickup.exe has no import slot for them: the substitution build defines its
-// own. (Natively the C library's, through crt.cpp.)
+// own, and so does the standalone Pickup.exe (PUX_STANDALONE; the compiler's
+// own copies and fills land here too). (Natively the C library's, through
+// crt.cpp.)
 #include "game/game.h"
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)
 #include "game/crt.h"
 
 #define PUX_NO_BUILTIN __attribute__((no_builtin))

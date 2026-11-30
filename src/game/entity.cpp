@@ -35,15 +35,15 @@ void* const kBody[20] = {
     fp(&body_position_ref),     // 7  0x42ba40
     fp(&body_rotation),         // 8  0x411340
     fp(&body_obb_copy),         // 9  0x411360
-    fp(&body_sphere<float>),    // 10 0x411560
+    fp(&body_sphere<pux::cc::Real>),    // 10 0x411560
     fp(&body_velocity),         // 11 0x411400
     fp(&body_mass),             // 12 0x411430
     fp(&ret0_0x42bee0),         // 13
     fp(&ret0_0x42bee0),         // 14
     fp(&ret0_0x42bee0),         // 15
-    fp(&body_contact<float>),   // 16 0x4116c0
+    fp(&body_contact<pux::cc::Real>),   // 16 0x4116c0
     fp(&nop_0x4116b0),          // 17
-    fp(&body_move<float>),      // 18 0x411640
+    fp(&body_move<pux::cc::Real>),      // 18 0x411640
     fp(&nop_0x4116a0),          // 19
 };
 void* const kPlayer[3] = {fp(&player_vdelete), fp(&ret0_0x42bee0), fp(&ret0_0x42bee0)};

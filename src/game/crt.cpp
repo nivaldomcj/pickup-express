@@ -1,7 +1,7 @@
 #include "game/game.h"
 #include "game/crt.h"
 
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)  // the standalone exe: msvcrt (crt.h)
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -33,7 +33,7 @@ void* memcpy(void* d, const void* s, unsigned n) { return std::memcpy(d, s, n); 
 #endif
 
 // ---- town, scene, markers & content lists (area: town) ----------------------
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -83,7 +83,27 @@ void fill(const Find& f, size_t i, FindData* d) {
 const char* game_dir = ".";
 char* strdup(const char* s) { return cc_strdup(s); }
 void free(void* p) { cc_free(p); }
-File* fopen(const char* path, const char* mode) { return reinterpret_cast<File*>(std::fopen(resolve(path).c_str(), mode)); }
+// msvcrt's text mode ("r", "rt": a read without 'b' or '+'): CR LF read as LF
+// and Ctrl-Z ending the file (Menu\Help.txt, the .lang file and the .tcfg
+// files have CR LF ends). The translated bytes are served from a temporary
+// file, so ftell / fseek count them (the game only sizes buffers with them).
+File* fopen(const char* path, const char* mode) {
+    std::FILE* f = std::fopen(resolve(path).c_str(), mode);
+    if (!f || mode[0] != 'r' || std::strchr(mode, 'b') || std::strchr(mode, '+')) return reinterpret_cast<File*>(f);
+    std::vector<char> in;
+    char buf[4096];
+    for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) in.insert(in.end(), buf, buf + n);
+    std::fclose(f);
+    std::string out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size() && in[i] != 0x1a; ++i)
+        if (!(in[i] == '\r' && i + 1 < in.size() && in[i + 1] == '\n')) out += in[i];
+    std::FILE* t = std::tmpfile();
+    if (!t) return nullptr;
+    std::fwrite(out.data(), 1, out.size(), t);
+    std::rewind(t);
+    return reinterpret_cast<File*>(t);
+}
 unsigned fread(void* d, unsigned size, unsigned n, File* f) { return unsigned(std::fread(d, size, n, reinterpret_cast<std::FILE*>(f))); }
 int fclose(File* f) { return std::fclose(reinterpret_cast<std::FILE*>(f)); }
 char* fgets(char* s, int n, File* f) { return std::fgets(s, n, reinterpret_cast<std::FILE*>(f)); }

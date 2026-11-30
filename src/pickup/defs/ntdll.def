@@ -1,0 +1,11 @@
+; ntdll.dll: the 64-bit integer helpers the compiler calls (XP's msvcrt.dll lacks them)
+LIBRARY ntdll.dll
+EXPORTS
+_alldiv
+_allmul
+_allrem
+_aulldiv
+_aullrem
+_allshl
+_allshr
+_aullshr

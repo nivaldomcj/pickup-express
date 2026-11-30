@@ -1,0 +1,126 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# championship. Um Jogador -> Delivery Express -> Campeonato -> Novo -> Iniciante (two
+# races of 3:00: Country with one opponent, Downtown with two) -> Iniciar; the loading
+# screen waits for Enter. The car is left standing: the end-of-race bonus goes by fuel
+# economy (0x405ac0), so a car that never moved gets the 300, which can beat a weak
+# opponent's deliveries (the player must lead after each race to go on). From the end of
+# the first race Enter every 300 frames (nothing in a race) walks the screens: Bonus,
+# Resultados, Novo recorde, then "Tentar novamente?" (Sim: the race again) when the
+# player lost, or the championship's menu (Salvar, then on) into the next race's
+# loading screen; after the last race the trophy ("Você é o campeão!"), the
+# championship's records, "Quer registrar seus pontos?" and "Seguir para o próximo
+# nível?" (Continuar: the next level). Which races are run again varies from run to run;
+# the script stops after about 10 minutes. Frames are presented frames (the main menu
+# shows from about frame 100); a race of 3:00 is about 13,300 frames here.
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap 1c   # Campeonato
+550  tap 1c   # Novo
+650  tap 1c   # Iniciante
+750  tap d0
+780  tap d0
+810  tap d0   # Iniciar
+870  tap 1c
+1000 tap 1c   # the first race (Country) starts
+14700 tap 1c
+15000 tap 1c
+15300 tap 1c
+15600 tap 1c
+15900 tap 1c
+16200 tap 1c
+16500 tap 1c
+16800 tap 1c
+17100 tap 1c
+17400 tap 1c
+17700 tap 1c
+18000 tap 1c
+18300 tap 1c
+18600 tap 1c
+18900 tap 1c
+19200 tap 1c
+19500 tap 1c
+19800 tap 1c
+20100 tap 1c
+20400 tap 1c
+20700 tap 1c
+21000 tap 1c
+21300 tap 1c
+21600 tap 1c
+21900 tap 1c
+22200 tap 1c
+22500 tap 1c
+22800 tap 1c
+23100 tap 1c
+23400 tap 1c
+23700 tap 1c
+24000 tap 1c
+24300 tap 1c
+24600 tap 1c
+24900 tap 1c
+25200 tap 1c
+25500 tap 1c
+25800 tap 1c
+26100 tap 1c
+26400 tap 1c
+26700 tap 1c
+27000 tap 1c
+27300 tap 1c
+27600 tap 1c
+27900 tap 1c
+28200 tap 1c
+28500 tap 1c
+28800 tap 1c
+29100 tap 1c
+29400 tap 1c
+29700 tap 1c
+30000 tap 1c
+30300 tap 1c
+30600 tap 1c
+30900 tap 1c
+31200 tap 1c
+31500 tap 1c
+31800 tap 1c
+32100 tap 1c
+32400 tap 1c
+32700 tap 1c
+33000 tap 1c
+33300 tap 1c
+33600 tap 1c
+33900 tap 1c
+34200 tap 1c
+34500 tap 1c
+34800 tap 1c
+35100 tap 1c
+35400 tap 1c
+35700 tap 1c
+36000 tap 1c
+36300 tap 1c
+36600 tap 1c
+36900 tap 1c
+37200 tap 1c
+37500 tap 1c
+37800 tap 1c
+38100 tap 1c
+38400 tap 1c
+38700 tap 1c
+39000 tap 1c
+39300 tap 1c
+39600 tap 1c
+39900 tap 1c
+40200 tap 1c
+40500 tap 1c
+40800 tap 1c
+41100 tap 1c
+41400 tap 1c
+41700 tap 1c
+42000 tap 1c
+42300 tap 1c
+42600 tap 1c
+42900 tap 1c
+43200 tap 1c
+43500 tap 1c
+43800 tap 1c
+44100 tap 1c
+44400 tap 1c
+44700 tap 1c
+45000 quit

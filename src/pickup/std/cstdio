@@ -1,0 +1,62 @@
+// <cstdio> over msvcrt.dll for the standalone Pickup.exe (see <new> here).
+#pragma once
+
+// msvcrt's FILE (0x20 bytes; src/game/crt.h reads _flag at +0xc).
+struct FILE {
+    char* _ptr;
+    int _cnt;
+    char* _base;
+    int _flag;
+    int _file;
+    int _charbuf;
+    int _bufsiz;
+    char* _tmpfname;
+};
+extern "C" {
+__declspec(dllimport) extern FILE _iob[];
+FILE* __cdecl fopen(const char*, const char*);
+int __cdecl fclose(FILE*);
+unsigned __cdecl fread(void*, unsigned, unsigned, FILE*);
+unsigned __cdecl fwrite(const void*, unsigned, unsigned, FILE*);
+int __cdecl fseek(FILE*, long, int);
+long __cdecl ftell(FILE*);
+char* __cdecl fgets(char*, int, FILE*);
+int __cdecl fputs(const char*, FILE*);
+int __cdecl fputc(int, FILE*);
+int __cdecl feof(FILE*);
+int __cdecl fflush(FILE*);
+int __cdecl fprintf(FILE*, const char*, ...);
+int __cdecl vfprintf(FILE*, const char*, __builtin_va_list);
+int __cdecl sprintf(char*, const char*, ...);
+int __cdecl vsprintf(char*, const char*, __builtin_va_list);
+int __cdecl _snprintf(char*, unsigned, const char*, ...);
+int __cdecl fscanf(FILE*, const char*, ...);
+int __cdecl sscanf(const char*, const char*, ...);
+}
+#define stdout (&_iob[1])
+#define stderr (&_iob[2])
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+#define EOF (-1)
+namespace std {
+using size_t = decltype(sizeof 0);
+using ::FILE;
+using ::fclose;
+using ::feof;
+using ::fflush;
+using ::fgets;
+using ::fopen;
+using ::fprintf;
+using ::fputc;
+using ::fputs;
+using ::fread;
+using ::fscanf;
+using ::fseek;
+using ::ftell;
+using ::fwrite;
+using ::sprintf;
+using ::sscanf;
+using ::vfprintf;
+using ::vsprintf;
+}  // namespace std

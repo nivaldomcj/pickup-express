@@ -1,13 +1,18 @@
 // The C runtime functions the game calls (msvcrt.dll in the original). In the
 // substitution build they are the exe's own imports (thunks through its slots,
-// tools/re/exe_imports.py); natively ours, with msvcrt's behaviour where it is
-// visible (rand's sequence). Add a function here when ported code first needs
-// it; call it as crt::name.
+// tools/re/exe_imports.py); in the standalone Pickup.exe (PUX_STANDALONE)
+// msvcrt.dll's own, through an import library; natively ours, with msvcrt's
+// behaviour where it is visible (rand's sequence). The functions the original
+// compiled inline are src/game/crt_subst.cpp's in both 32-bit builds. Add a
+// function here when ported code first needs it; call it as crt::name.
 #pragma once
 
 #include "game/core.h"
+#ifdef PUX_STANDALONE
+#include "pickup/win32.h"
+#endif
 
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)
 extern "C" {
 int __cdecl rand(void);
 void __cdecl srand(unsigned);
@@ -24,7 +29,7 @@ void* __cdecl memcpy(void*, const void*, unsigned);
 
 namespace pux::game::crt {
 
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)
 inline int rand() { return ::rand(); }
 inline void srand(unsigned s) { ::srand(s); }
 using ::memcpy;
@@ -60,7 +65,7 @@ void* memcpy(void* d, const void* s, unsigned n);
 // are the game's relative ones ("Towns\\Country\\*.tcfg"); natively they are
 // resolved under game_dir with '\\' as the separator and names matched
 // case-insensitively (formats/files.h), as Windows does on the disc.
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)
 struct FILE;
 extern "C" {
 char* __cdecl _strdup(const char*);
@@ -94,7 +99,7 @@ struct FindData {
 static_assert(sizeof(FindData) == 0x140);
 constexpr u32 kAttrDirectory = 0x10;
 
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)
 using File = ::FILE;
 inline char* strdup(const char* s) { return ::_strdup(s); }
 using ::fclose;
@@ -112,6 +117,12 @@ inline int strnicmp(const char* a, const char* b, unsigned n) { return ::_strnic
 inline char* strlwr(char* s) { return ::_strlwr(s); }
 // feof, which the original inlines: msvcrt's FILE _flag (+0xc) & _IOEOF (0x10).
 inline bool feof(File* f) { return (reinterpret_cast<const u8*>(f)[0xc] & 0x10) != 0; }
+#ifdef PUX_STANDALONE
+inline void* find_first(const char* pattern, FindData* d) { return FindFirstFileA(pattern, d); }
+inline int find_next(void* h, FindData* d) { return FindNextFileA(h, d); }
+inline int find_close(void* h) { return FindClose(h); }
+inline void output_debug_string(const char* s) { OutputDebugStringA(s); }
+#else
 // Through Pickup.exe's import slots (KERNEL32): FindFirstFileA 0x43d2f4,
 // FindNextFileA 0x43d2f8, FindClose 0x43d2fc, OutputDebugStringA 0x43d2d4.
 inline void* find_first(const char* pattern, FindData* d) {
@@ -120,6 +131,7 @@ inline void* find_first(const char* pattern, FindData* d) {
 inline int find_next(void* h, FindData* d) { return (**reinterpret_cast<int(__stdcall**)(void*, FindData*)>(0x43d2f8))(h, d); }
 inline int find_close(void* h) { return (**reinterpret_cast<int(__stdcall**)(void*)>(0x43d2fc))(h); }
 inline void output_debug_string(const char* s) { (**reinterpret_cast<void(__stdcall**)(const char*)>(0x43d2d4))(s); }
+#endif
 #else
 extern const char* game_dir;  // the game's folder (the disc tree); "." by default
 struct File;

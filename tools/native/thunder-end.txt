@@ -1,0 +1,79 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# Thunder Race run to its end (needs the mode unlocked: tools/pucfg.py --unlock ...
+# "Gamemode: Stuntrace" "Gamemode: Hotgoods", or thunder1.txt's GUGUGAMES). Um Jogador ->
+# Thunder Race -> Iniciar with the setup as saved (Tempo 01:00: each driver's bomb time);
+# a few seconds of driving, then the car is left standing: whoever holds the bomb when
+# its time runs out is out (the camera then follows another car), and the race ends with
+# one left (by about frame 10000-13000 with two opponents). Enter walks the results
+# (-> Recordes) -> the setup; then Voltar -> Sim -> Finalizar Game -> Sim -> Sair.
+# Frames are presented frames (the main menu shows from about frame 100).
+150  tap 1c   # Um Jogador
+250  tap d0
+300  tap 1c   # Thunder Race
+400  tap d0
+430  tap d0
+460  tap d0
+490  tap d0
+520  tap d0
+550  tap d0   # Iniciar
+600  tap 1c   # the race starts at about frame 700
+800  down c8
+900  down cb
+1000 up   cb
+1200 up   c8
+6000 tap 1c   # Enter every 300 frames (nothing in the race; the Nome item ignores it): the results, (Recordes), the setup
+6300 tap 1c
+6600 tap 1c
+6900 tap 1c
+7200 tap 1c
+7500 tap 1c
+7800 tap 1c
+8100 tap 1c
+8400 tap 1c
+8700 tap 1c
+9000 tap 1c
+9300 tap 1c
+9600 tap 1c
+9900 tap 1c
+10200 tap 1c
+10500 tap 1c
+10800 tap 1c
+11100 tap 1c
+11400 tap 1c
+11700 tap 1c
+12000 tap 1c
+12300 tap 1c
+12600 tap 1c
+12900 tap 1c
+13200 tap 1c
+13500 tap 1c
+13800 tap 1c
+14100 tap 1c
+14400 tap 1c
+14700 tap 1c
+15000 tap 1c
+15300 tap 1c
+15600 tap 1c
+15900 tap 1c
+16200 tap d0
+16230 tap d0
+16260 tap d0
+16290 tap d0
+16320 tap d0
+16350 tap d0
+16380 tap d0   # Voltar
+16440 tap 1c
+16500 tap c8
+16560 tap 1c   # Sim
+16700 tap d0
+16730 tap d0
+16760 tap d0
+16790 tap d0
+16820 tap d0
+16850 tap d0
+16880 tap d0
+16940 tap 1c   # Finalizar Game
+17000 tap 1c   # Sim
+17200 tap d0
+17260 tap 1c   # Sair: the game ends
+17500 quit     # (only if it has not)

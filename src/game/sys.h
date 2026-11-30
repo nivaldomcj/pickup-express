@@ -1,10 +1,15 @@
 // What the game takes from the system: the performance counter and the debug
 // log. In the substitution build through the original's import slots, so the
 // pxrec proxy's record/replay patches of those slots keep working; natively
-// through replaceable hooks (a live clock, or a recording's values).
+// through replaceable hooks (a live clock, or a recording's values). In the
+// standalone Pickup.exe (PUX_STANDALONE, src/pickup) the system's own
+// functions, called directly (src/pickup/win32.h).
 #pragma once
 
 #include "game/core.h"
+#ifdef PUX_STANDALONE
+#include "pickup/win32.h"
+#endif
 
 namespace pux::game::sys {
 
@@ -14,6 +19,11 @@ inline void qpc(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2c0))
 inline void qpf(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2ac))(v); }
 inline void post_quit(int code) { (**reinterpret_cast<void(__stdcall**)(int)>(0x43d41c))(code); }  // PostQuitMessage
 inline void sleep(u32 ms) { (**reinterpret_cast<void(__stdcall**)(u32)>(0x43d2bc))(ms); }  // Sleep
+#elif defined(PUX_STANDALONE)
+inline void qpc(i64* v) { QueryPerformanceCounter(v); }
+inline void qpf(i64* v) { QueryPerformanceFrequency(v); }
+inline void post_quit(int code) { PostQuitMessage(code); }
+inline void sleep(u32 ms) { Sleep(ms); }
 #else
 void sleep(u32 ms);
 void post_quit(int code);  // the native main loop ends
@@ -138,6 +148,47 @@ inline u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params) {  // mciS
     return import_slot<u32(__stdcall*)(u32, u32, u32, void*)>(0x43d424)(id, msg, flags, params);
 }
 inline int32_t time() { return import_slot<int32_t(__cdecl*)(void*)>(0x43d39c)(nullptr); }  // msvcrt time(0)
+#elif defined(PUX_STANDALONE)
+// The real window, messages and dialog. The dialog template (0x65, 0x66) is a
+// resource of the original's, loaded from PickupOriginal.exe as a data file
+// (src/pickup/win32.h). CD audio is milestone 6: the mixer and MCI are the
+// native build's stand-ins (src/pickup/platform.cpp).
+inline const char* int_resource(u32 id) { return reinterpret_cast<const char*>(static_cast<decltype(sizeof 0)>(id)); }
+inline int peek_message(Msg* m) { return PeekMessageA(m, nullptr, 0, 0, 1); }  // PM_REMOVE
+inline int get_message(Msg* m) { return GetMessageA(m, nullptr, 0, 0); }
+inline void translate_message(Msg* m) { TranslateMessage(m); }
+inline void dispatch_message(Msg* m) { DispatchMessageA(m); }
+inline long def_window_proc(void* w, u32 msg, u32 wp, u32 lp) { return DefWindowProcA(w, msg, wp, long(lp)); }
+inline void set_window_text(void* w, const char* s) { SetWindowTextA(w, s); }
+inline void* create_dialog(void* inst, u32 id, WndProc proc) {
+    void* res = pux::pickup::g_original_resources ? pux::pickup::g_original_resources : inst;
+    return CreateDialogParamA(res, int_resource(id), nullptr, reinterpret_cast<void*>(proc), 0);
+}
+inline void show_window(void* w, int cmd) { ShowWindow(w, cmd); }
+inline void update_window(void* w) { UpdateWindow(w); }
+inline void destroy_window(void* w) { DestroyWindow(w); }
+inline int get_version(OsVersion* v) { return GetVersionExA(v); }
+inline u32 get_drive_type(const char* root) { return GetDriveTypeA(root); }
+inline void set_env(const char* name, const char* value) { SetEnvironmentVariableA(name, value); }
+inline void* load_icon(void* inst, u32 id) { return LoadIconA(inst, int_resource(id)); }
+inline void* load_cursor(void* inst, u32 id) { return LoadCursorA(inst, int_resource(id)); }
+inline u32 register_class(const WndClassEx* c) { return RegisterClassExA(c); }
+inline int unregister_class(const char* name, void* inst) { return UnregisterClassA(name, inst); }
+inline int get_system_metrics(int i) { return GetSystemMetrics(i); }
+inline void* create_window(u32 ex, const char* cls, const char* title, u32 style, int x, int y, int w, int h, void* parent,
+                           void* menu, void* inst, void* param) {
+    return CreateWindowExA(ex, cls, title, style, x, y, w, h, parent, menu, inst, param);
+}
+inline void* load_library(const char* name) { return LoadLibraryA(name); }
+inline void* get_proc_address(void* lib, const char* name) { return GetProcAddress(lib, name); }
+inline void free_library(void* lib) { FreeLibrary(lib); }
+u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);  // keeps the value
+u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);  // the value last set
+u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // 0: nothing done
+inline int32_t time() { return int32_t(::time(nullptr)); }  // msvcrt's (32-bit time_t)
+// The instance game_main passes to WinMain: our module, as the C runtime's
+// entry passes it (src/pickup/entry.cpp).
+inline void* arena_handle() { return GetModuleHandleA(nullptr); }
 #else
 int peek_message(Msg* m);
 int get_message(Msg* m);
@@ -227,6 +278,15 @@ inline u32 tick_count() { return (**reinterpret_cast<u32(__stdcall**)()>(0x43d2d
 inline void set_active_window(void* w) { (**reinterpret_cast<void*(__stdcall**)(void*)>(0x43d3e0))(w); }
 inline void* module_handle() { return (**reinterpret_cast<void*(__stdcall**)(const char*)>(0x43d2d8))(nullptr); }
 inline void create_directory(const char* path) { (**reinterpret_cast<int(__stdcall**)(const char*, void*)>(0x43d300))(path, nullptr); }
+#elif defined(PUX_STANDALONE)
+// The real DirectInput (dinput.dll), as the original.
+inline int32_t di_create(void* inst, u32 version, u32* out) {
+    return DirectInputCreateA(inst, version, reinterpret_cast<void**>(out), nullptr);
+}
+inline u32 tick_count() { return GetTickCount(); }
+inline void set_active_window(void* w) { SetActiveWindow(w); }
+inline void* module_handle() { return GetModuleHandleA(nullptr); }
+inline void create_directory(const char* path) { CreateDirectoryA(path, nullptr); }
 #else
 int32_t di_create(void* inst, u32 version, u32* out);  // the emulated IDirectInputA (DirectInput 7)
 extern u32 (*tick_count_hook)();                         // GetTickCount: a live millisecond clock by default

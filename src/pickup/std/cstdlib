@@ -1,0 +1,22 @@
+// <cstdlib> over msvcrt.dll for the standalone Pickup.exe (see <new> here).
+#pragma once
+
+extern "C" {
+__attribute__((noreturn)) void __cdecl abort(void);
+__attribute__((noreturn)) void __cdecl exit(int);
+char* __cdecl getenv(const char*);
+int __cdecl atoi(const char*);
+long __cdecl strtol(const char*, char**, int);
+void* __cdecl malloc(unsigned);
+void __cdecl free(void*);
+}
+namespace std {
+using size_t = decltype(sizeof 0);
+using ::abort;
+using ::atoi;
+using ::exit;
+using ::free;
+using ::getenv;
+using ::malloc;
+using ::strtol;
+}  // namespace std

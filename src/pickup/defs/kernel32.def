@@ -1,0 +1,25 @@
+; kernel32.dll functions the standalone Pickup.exe calls (src/pickup/win32.h)
+LIBRARY kernel32.dll
+EXPORTS
+  QueryPerformanceCounter@4
+  QueryPerformanceFrequency@4
+  Sleep@4
+  GetTickCount@0
+  GetVersionExA@4
+  GetDriveTypeA@4
+  SetEnvironmentVariableA@8
+  GetEnvironmentVariableA@12
+  LoadLibraryA@4
+  LoadLibraryExA@12
+  GetProcAddress@8
+  FreeLibrary@4
+  GetModuleHandleA@4
+  GetModuleFileNameA@12
+  CreateDirectoryA@8
+  FindFirstFileA@8
+  FindNextFileA@8
+  FindClose@4
+  OutputDebugStringA@4
+  GetCommandLineA@0
+  GetStartupInfoA@4
+  ExitProcess@4

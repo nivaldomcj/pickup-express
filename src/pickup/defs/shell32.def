@@ -1,0 +1,5 @@
+; shell32.dll: the menus' links and manual, opened as the original does
+LIBRARY shell32.dll
+EXPORTS
+  ShellExecuteA@24
+  ShellExecuteExA@4

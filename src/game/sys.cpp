@@ -15,7 +15,7 @@ void log(void* game, const char* fmt, ...) {
     va_end(ap);
 }
 }  // namespace pux::game::sys
-#else
+#elif !defined(PUX_STANDALONE)  // the standalone exe's: src/pickup/platform.cpp
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -52,7 +52,7 @@ void log(void*, const char* fmt, ...) {
 // Natively: a message queue the program fills (post_message) and the window
 // procedure of register_class reads; no dialog; a mixer that keeps the value
 // last set; MCI that does nothing; the settings folder from folder_path_hook.
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 #include <cctype>
 #include <ctime>
 #include <deque>
@@ -168,7 +168,7 @@ int32_t time() { return static_cast<int32_t>(std::time(nullptr)); }
 // the keyboard, mouse and joystick devices, statics in the image (the arena's
 // base), so the game can keep their 32-bit words. Slots and return codes are
 // DirectInput's (dinput.h); what the game does not call answers E_NOTIMPL.
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 #include <algorithm>
 #include <chrono>
 #include <cmath>

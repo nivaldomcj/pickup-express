@@ -15,8 +15,13 @@
 //                      <DIK hex>" or "<frame> quit" ('#' starts a comment), as
 //                      tools/xp/scripts/*.txt for pxrec; frames are the frames
 //                      the renderer presents (1, 2, ...), a tap is down then up
-//                      2 frames later; quit closes the window. While a script
-//                      runs the window counts as focused whatever the desktop does.
+//                      2 frames later; quit closes the window. "<frame> type
+//                      <word>" types the word as a person would: per character
+//                      (one every 4 frames) the key's tap and its WM_CHAR (the
+//                      passwords, the name entry); Backspace, Tab, Enter and
+//                      Esc downs also give their WM_CHAR, as a keyboard does.
+//                      While a script runs the window counts as focused
+//                      whatever the desktop does.
 //   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
 //                      made fullscreen or moved (the game's own fullscreen
 //                      setting is ignored); rendering and PUX_SHOT still work.
@@ -50,9 +55,20 @@ bool g_hidden = false;  // PUX_HIDDEN
 // ---- PUX_SCRIPT / PUX_SHOT ----
 struct ScriptEvent {
     unsigned frame;
-    int kind;  // 0 down, 1 up, 2 quit
+    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character)
     u32 dik;
 };
+
+// The HID usage (SDL scancode) of a character typed on a US keyboard: letters,
+// digits, space; 0 for anything else.
+u32 hid_from_char(char c) {
+    if (c >= 'a' && c <= 'z') return 4u + u32(c - 'a');
+    if (c >= 'A' && c <= 'Z') return 4u + u32(c - 'A');
+    if (c >= '1' && c <= '9') return 30u + u32(c - '1');
+    if (c == '0') return 39;
+    if (c == ' ') return 44;
+    return 0;
+}
 std::vector<ScriptEvent> g_script;  // sorted by frame
 size_t g_script_next = 0;
 std::vector<std::pair<unsigned, std::string>> g_shots;
@@ -65,10 +81,26 @@ bool load_script(const char* path) {
         if (char* c = std::strchr(line, '#')) *c = 0;
         unsigned frame = 0, dik = 0;
         char cmd[16] = {};
+        if (char word[64] = {}; std::sscanf(line, "%u %15s %63s", &frame, cmd, word) == 3 && !std::strcmp(cmd, "type")) {
+            for (unsigned i = 0; word[i]; ++i) {
+                const unsigned f = frame + 4 * i;
+                const u32 key = sys::dik_from_hid(hid_from_char(word[i]));
+                if (key) g_script.push_back({f, 0, key});
+                g_script.push_back({f, 3, u32(u8(word[i]))});  // after the key down, as TranslateMessage
+                if (key) g_script.push_back({f + 2, 1, key});
+            }
+            continue;
+        }
         const int n = std::sscanf(line, "%u %15s %x", &frame, cmd, &dik);
         if (n >= 2 && !std::strcmp(cmd, "quit")) g_script.push_back({frame, 2, 0});
         if (n < 3) continue;
-        if (!std::strcmp(cmd, "down") || !std::strcmp(cmd, "tap")) g_script.push_back({frame, 0, dik});
+        if (!std::strcmp(cmd, "down") || !std::strcmp(cmd, "tap")) {
+            g_script.push_back({frame, 0, dik});
+            // The control characters a key down also gives (WM_CHAR, as TranslateMessage):
+            // Backspace, Tab, Enter (and the keypad's), Esc.
+            const u32 c = dik == 0x0e ? 8 : dik == 0x0f ? 9 : dik == 0x1c || dik == 0x9c ? 13 : dik == 0x01 ? 27 : 0;
+            if (c) g_script.push_back({frame, 3, c});
+        }
         if (!std::strcmp(cmd, "up")) g_script.push_back({frame, 1, dik});
         if (!std::strcmp(cmd, "tap")) g_script.push_back({frame + 2, 1, dik});
     }
@@ -117,7 +149,21 @@ std::string g_settings_dir;
 
 // Windows messages the game's window procedure (0x42c8f0) and message
 // handler (0x414090) read.
-constexpr u32 kWmClose = 0x0010, kWmActivate = 0x0006, kWmActivateApp = 0x001c;
+constexpr u32 kWmClose = 0x0010, kWmActivate = 0x0006, kWmActivateApp = 0x001c, kWmChar = 0x0102;
+
+// WM_CHAR for a UTF-8 text-input event: each character as the ANSI code page
+// (Windows-1252, here Latin-1) code TranslateMessage would give; others dropped.
+void post_chars(const char* utf8) {
+    for (const auto* p = reinterpret_cast<const u8*>(utf8); *p;) {
+        u32 c = *p++;
+        if (c >= 0xc0 && c < 0xe0 && (*p & 0xc0) == 0x80) c = ((c & 0x1f) << 6) | (*p++ & 0x3f);
+        else if (c >= 0x80) {  // a longer sequence or a stray byte: skipped
+            while ((*p & 0xc0) == 0x80) ++p;
+            continue;
+        }
+        if (c < 0x100) sys::post_message(g_wnd, kWmChar, c, 0);
+    }
+}
 
 void* create_window(const char* title, int w, int h) {
     pux::render::gl_window_attributes();
@@ -132,6 +178,7 @@ void* create_window(const char* title, int w, int h) {
     sys::post_message(g_wnd, kWmActivateApp, 1, 0);
     sys::post_message(g_wnd, kWmActivate, 1, 0);
     sys::input_focus(true);
+    SDL_StartTextInput(g_window);  // WM_CHAR: the passwords and the name entry
     return g_wnd;
 }
 
@@ -169,6 +216,15 @@ void events() {
         case SDL_EVENT_KEY_UP:
             if (!e.key.repeat)
                 if (const u32 dik = sys::dik_from_hid(u32(e.key.scancode))) sys::input_key(dik, e.type == SDL_EVENT_KEY_DOWN);
+            // The control characters TranslateMessage makes WM_CHAR of (text
+            // input gives only printable ones); with auto-repeat, as Windows.
+            if (e.type == SDL_EVENT_KEY_DOWN) {
+                const u32 c = e.key.key == SDLK_BACKSPACE ? 8 : e.key.key == SDLK_TAB ? 9 : e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER ? 13 : e.key.key == SDLK_ESCAPE ? 27 : 0;
+                if (c) sys::post_message(g_wnd, kWmChar, c, 0);
+            }
+            break;
+        case SDL_EVENT_TEXT_INPUT:
+            post_chars(e.text.text);
             break;
         case SDL_EVENT_MOUSE_MOTION:
             sys::input_mouse_motion(int32_t(e.motion.xrel), int32_t(e.motion.yrel));
@@ -208,9 +264,11 @@ void on_present(GtDevice* d, unsigned frame) {
         if (s.first == frame) save_shot(d, s.second);
     for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
         const ScriptEvent& e = g_script[g_script_next];
-        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : "quit", e.dik);
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : "quit", e.dik);
         if (e.kind == 2)
             sys::post_message(g_wnd, kWmClose, 0, 0);
+        else if (e.kind == 3)
+            sys::post_message(g_wnd, kWmChar, e.dik, 0);
         else
             sys::input_key(e.dik, e.kind == 0);
     }

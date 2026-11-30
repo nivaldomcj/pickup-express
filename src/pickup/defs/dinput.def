@@ -1,0 +1,4 @@
+; dinput.dll: DirectInput, as the original Pickup.exe uses it
+LIBRARY dinput.dll
+EXPORTS
+  DirectInputCreateA@16

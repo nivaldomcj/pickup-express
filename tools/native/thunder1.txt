@@ -1,0 +1,60 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# password GUGUGAMES typed on the main menu (docs/cheats.md: unlocks Thunder Race and
+# Formula Express), then Um Jogador -> Thunder Race -> the setup as saved -> Iniciar;
+# about 25 s of throttle with alternating turns; then pause, abort, back to the main
+# menu, Finalizar Game, Sair. Start from the default settings (both modes locked).
+# Frames are presented frames (the main menu shows from about frame 100).
+150  type gugugames   # the message shows for 3 s (shot at ~200)
+450  tap 1c   # Um Jogador
+550  tap d0
+600  tap 1c   # Thunder Race
+700  tap d0
+730  tap d0
+760  tap d0
+790  tap d0
+820  tap d0
+850  tap d0   # Iniciar
+900  tap 1c   # the race starts at about frame 1000
+1100 down c8  # throttle
+1150 down cb
+1350 up   cb
+1450 down cd
+1650 up   cd
+1750 down cb
+1950 up   cb
+2050 down cd
+2250 up   cd
+2350 down cb
+2550 up   cb
+2650 down cd
+2850 up   cd
+2900 up   c8
+3000 tap 01   # Esc: pause
+3050 tap d0
+3080 tap d0
+3110 tap d0
+3140 tap d0
+3200 tap 1c   # Abortar o game
+3260 tap 1c   # Sim
+3600 tap d0
+3630 tap d0
+3660 tap d0
+3690 tap d0
+3720 tap d0
+3750 tap d0
+3780 tap d0
+3840 tap 1c   # Voltar
+3900 tap c8
+3960 tap 1c   # Sim
+4100 tap d0
+4130 tap d0
+4160 tap d0
+4190 tap d0
+4220 tap d0
+4250 tap d0
+4280 tap d0
+4340 tap 1c   # Finalizar Game
+4400 tap 1c   # Sim
+4600 tap d0
+4660 tap 1c   # Sair: the game ends
+5100 quit     # (only if it has not)

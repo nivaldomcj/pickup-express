@@ -9,6 +9,13 @@ Type the word on the keyboard. `GUGUGAMES` is typed on the main screen. The
 others work **while playing**, in any mode (Delivery Express / Thunder Race /
 Formula Express). A confirmation message appears.
 
+In the code (0x414090) every code is checked on every typed character (`WM_CHAR`), in
+any screen, against the end of the last 32 characters, ignoring case; the message shows
+for 3 s. Typing a code in a race also presses its keys: the P of `COPA` pauses the game
+and the C of `CINEMA` changes the camera (0x41fa70). All nine, and the debug words
+`showpoints` / `showlines`, were run in the native port (`tools/native/setup1.txt`,
+`thunder1.txt`; [game-port.md](game-port.md)).
+
 | # | Code | Effect | In-game message |
 |---|---|---|---|
 | 1 | `GUGUGAMES` | Unlocks Thunder Race and Formula Express | "Todas as modalidades de Games foram desbloqueadas!" |

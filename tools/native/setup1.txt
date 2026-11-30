@@ -1,0 +1,90 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# race setup's choices and the passwords typed in a race (docs/cheats.md). Um Jogador
+# -> Delivery Express -> Corrida Express; Nome typed (backspaces, then "Nivald"),
+# Personagem two to the right, Carro two to the right, Cenário one to the right
+# (Downtown), Duração do Game one to the left (01:30), No. Jogadores one to the right
+# (more opponents), Iniciar. In the race: each password typed with its message's shot
+# about 60 frames later (CINEMA, VIAGEM, FUTEBOL, FILME, INTERNET, COPA, GAIVOTA,
+# TURISMO, FILME again, SHOWPOINTS, SHOWLINES); then Esc -> Abortar -> Sim, the setup
+# shows the unlocked cars and towns; Voltar -> Sim -> Finalizar Game -> Sim -> Sair.
+# The settings file keeps the unlocks (tools/pucfg.py). Start from the defaults.
+# Frames are presented frames (the main menu shows from about frame 100).
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap d0
+550  tap 1c   # Corrida Express
+600  tap 1c   # Nome (Enter does nothing here; typing replaces the name)
+650  type xx
+700  tap 0e   # backspace
+720  tap 0e
+740  tap 0e
+760  tap 0e
+780  tap 0e
+800  tap 0e
+820  tap 0e
+840  tap 0e
+860  type Nivald
+920  tap 1c
+1000 tap d0   # Personagem
+1050 tap cd
+1100 tap cd
+1150 tap d0   # Carro
+1200 tap cd
+1250 tap cd
+1300 tap d0   # Cenário
+1350 tap cd
+1400 tap d0   # Duração do Game
+1450 tap cb
+1500 tap d0   # No. Jogadores
+1550 tap cd
+1600 tap d0   # Iniciar
+1650 tap 1c   # the race starts at about frame 1750
+1900 down c8
+2000 up   c8
+2100 type cinema
+2400 type viagem
+2700 type futebol
+3000 type filme   # the aerial view on
+3300 type internet
+3600 type copa
+3900 type gaivota
+4200 type turismo
+4500 type filme   # the aerial view off
+4800 type showpoints
+5100 type showlines
+5400 type showpoints
+5450 type showlines
+5600 tap 01   # Esc: pause
+5650 tap d0
+5680 tap d0
+5710 tap d0
+5740 tap d0
+5800 tap 1c   # Abortar o game
+5860 tap 1c   # Sim
+6200 tap d0   # Personagem
+6250 tap d0   # Carro
+6300 tap cd
+6350 tap cd
+6400 tap d0   # Cenário
+6450 tap cd
+6500 tap cd
+6550 tap cd
+6600 tap d0
+6630 tap d0
+6660 tap d0
+6690 tap d0   # Voltar
+6750 tap 1c
+6810 tap c8
+6870 tap 1c   # Sim
+7000 tap d0
+7030 tap d0
+7060 tap d0
+7090 tap d0
+7120 tap d0
+7150 tap d0
+7180 tap d0
+7240 tap 1c   # Finalizar Game
+7300 tap 1c   # Sim
+7500 tap d0
+7560 tap 1c   # Sair: the game ends
+8000 quit     # (only if it has not)

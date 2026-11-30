@@ -1,0 +1,36 @@
+// <cstring> over msvcrt.dll for the standalone Pickup.exe (see <new> here).
+// memcpy, memset, strlen, strcpy, strcat and strcmp are src/game/crt_subst.cpp's
+// (the original inlined them).
+#pragma once
+
+extern "C" {
+void* __cdecl memcpy(void*, const void*, unsigned);
+void* __cdecl memset(void*, int, unsigned);
+void* __cdecl memmove(void*, const void*, unsigned);
+int __cdecl memcmp(const void*, const void*, unsigned);
+unsigned __cdecl strlen(const char*);
+char* __cdecl strcpy(char*, const char*);
+char* __cdecl strcat(char*, const char*);
+int __cdecl strcmp(const char*, const char*);
+int __cdecl strncmp(const char*, const char*, unsigned);
+char* __cdecl strncpy(char*, const char*, unsigned);
+char* __cdecl strchr(const char*, int);
+char* __cdecl strrchr(const char*, int);
+char* __cdecl strstr(const char*, const char*);
+}
+namespace std {
+using size_t = decltype(sizeof 0);
+using ::memcmp;
+using ::memcpy;
+using ::memmove;
+using ::memset;
+using ::strcat;
+using ::strchr;
+using ::strcmp;
+using ::strcpy;
+using ::strlen;
+using ::strncmp;
+using ::strncpy;
+using ::strrchr;
+using ::strstr;
+}  // namespace std

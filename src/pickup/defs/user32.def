@@ -1,0 +1,22 @@
+; user32.dll functions the standalone Pickup.exe calls (src/pickup/win32.h)
+LIBRARY user32.dll
+EXPORTS
+  PeekMessageA@20
+  GetMessageA@16
+  TranslateMessage@4
+  DispatchMessageA@4
+  PostQuitMessage@4
+  DefWindowProcA@16
+  SetWindowTextA@8
+  CreateDialogParamA@20
+  ShowWindow@8
+  UpdateWindow@4
+  DestroyWindow@4
+  LoadIconA@8
+  LoadCursorA@8
+  RegisterClassExA@4
+  UnregisterClassA@8
+  GetSystemMetrics@4
+  CreateWindowExA@48
+  SetActiveWindow@4
+  MessageBoxA@16

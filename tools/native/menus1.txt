@@ -1,0 +1,120 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# main menu's other screens. Recordes (Campeonato with its three levels by Right,
+# Delivery Express and Formula Express with their next town), Configurações (each item's
+# Left / Right), Ajuda (scrolled), Créditos (rolling), Patrocinadores, then Finalizar
+# Game, Sair. Esc goes back one level; before each item the cursor goes to the top with
+# eight Ups (the main menu's cursor is reset by some screens; Up / Down do not wrap).
+# Frames are presented frames (the main menu shows from about frame 100).
+150  tap d0
+180  tap d0   # Recordes
+210  tap 1c
+290  tap 1c   # Campeonato: Iniciante
+370  tap cd   # Intermediário
+450  tap cd   # Profissional
+530  tap 01   # back
+590  tap d0
+620  tap 1c   # Delivery Express
+700  tap cd   # the next town
+780  tap 01
+840  tap d0
+870  tap 1c   # Formula Express
+950  tap cd   # the next town
+1030 tap 01
+1090 tap 01   # back to the main menu
+1170 tap c8
+1182 tap c8
+1194 tap c8
+1206 tap c8
+1218 tap c8
+1230 tap c8
+1242 tap c8
+1254 tap c8
+1296 tap d0
+1326 tap d0
+1356 tap d0   # Configurações
+1386 tap 1c
+1466 tap cd   # Resolução: Right (natively the window size only)
+1546 tap cb   # and back
+1626 tap d0   # Controles
+1656 tap cd
+1736 tap cb
+1816 tap d0   # Volume do Som
+1846 tap cb
+1926 tap cd
+2006 tap d0   # Volume da Música
+2036 tap cb
+2116 tap cd
+2196 tap d0   # Tutorial
+2226 tap cd
+2306 tap cb
+2386 tap 01   # back to the main menu
+2466 tap c8
+2478 tap c8
+2490 tap c8
+2502 tap c8
+2514 tap c8
+2526 tap c8
+2538 tap c8
+2550 tap c8
+2592 tap d0
+2622 tap d0
+2652 tap d0
+2682 tap d0   # Ajuda
+2712 tap 1c
+2792 down d0   # scroll
+2992 up d0
+3052 tap 01   # back
+3132 tap c8
+3144 tap c8
+3156 tap c8
+3168 tap c8
+3180 tap c8
+3192 tap c8
+3204 tap c8
+3216 tap c8
+3258 tap d0
+3288 tap d0
+3318 tap d0
+3348 tap d0
+3378 tap d0   # Créditos
+3408 tap 1c   # the credits roll
+4108 tap 01   # back
+4188 tap c8
+4200 tap c8
+4212 tap c8
+4224 tap c8
+4236 tap c8
+4248 tap c8
+4260 tap c8
+4272 tap c8
+4314 tap d0
+4344 tap d0
+4374 tap d0
+4404 tap d0
+4434 tap d0
+4464 tap d0   # Patrocinadores
+4494 tap 1c
+4574 tap cd
+4654 tap cd
+4734 tap cb
+4814 tap 01   # back
+4894 tap c8
+4906 tap c8
+4918 tap c8
+4930 tap c8
+4942 tap c8
+4954 tap c8
+4966 tap c8
+4978 tap c8
+5020 tap d0
+5050 tap d0
+5080 tap d0
+5110 tap d0
+5140 tap d0
+5170 tap d0
+5200 tap d0   # Finalizar Game
+5230 tap 1c
+5310 tap 1c   # Sim
+5510 tap d0
+5570 tap 1c   # Sair: the game ends
+5970 quit   # (only if it has not)

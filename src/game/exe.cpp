@@ -1,7 +1,7 @@
 #include "game/game.h"
 #include "game/exe.h"
 
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)  // the standalone exe: src/pickup/exe.cpp
 #include <cstdio>
 #include <cstring>
 #include <vector>

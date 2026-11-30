@@ -1,0 +1,17 @@
+// <cctype> over msvcrt.dll for the standalone Pickup.exe (see <new> here).
+#pragma once
+
+extern "C" {
+int __cdecl toupper(int);
+int __cdecl tolower(int);
+int __cdecl isspace(int);
+int __cdecl isdigit(int);
+int __cdecl isalpha(int);
+}
+namespace std {
+using ::isalpha;
+using ::isdigit;
+using ::isspace;
+using ::tolower;
+using ::toupper;
+}  // namespace std

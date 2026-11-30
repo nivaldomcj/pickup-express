@@ -1,0 +1,51 @@
+; msvcrt.dll functions the standalone Pickup.exe calls: the game's C runtime
+; (src/game/crt.h; the functions the original inlined are
+; src/game/crt_subst.cpp's), operator new/delete, the start-up's
+; (src/pickup/entry.cpp) and the shared sources' few standard calls
+; (src/pickup/std). XP's msvcrt.dll exports all of them.
+LIBRARY msvcrt.dll
+EXPORTS
+  __set_app_type
+  _controlfp
+  exit
+  _iob DATA
+  ??2@YAPAXI@Z
+  ??3@YAXPAX@Z
+  _purecall
+  _chkstk
+  rand
+  srand
+  time
+  sprintf
+  vsprintf
+  _vsnprintf
+  _stricmp
+  _strnicmp
+  _strdup
+  _strlwr
+  _strnset
+  free
+  malloc
+  fopen
+  fclose
+  fread
+  fwrite
+  fseek
+  ftell
+  fgets
+  fscanf
+  fprintf
+  vfprintf
+  fputs
+  fputc
+  strstr
+  strchr
+  strrchr
+  strncpy
+  strncmp
+  memmove
+  memcmp
+  toupper
+  tolower
+  getenv
+  abort

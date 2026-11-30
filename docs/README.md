@@ -34,6 +34,8 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [gtmodern.md](gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, XP VM results, Wine (dropped) |
 | [replay.md](replay.md) | Recording and replaying sessions of the original game (`pxrec` DINPUT.dll proxy): what is recorded, the VM setup, first bit-exact replay |
 | [pickup-exe.md](pickup-exe.md) | **Inventory of `Pickup.exe`** for the port: all 620 functions (121 that Ghidra misses, found through the vtables) in 23 areas, the 47 vtables and their classes, the globals, the startup path, the state machine with enter/leave per mode, a leaves-first porting order |
+| [game-port.md](game-port.md) | Porting `Pickup.exe`'s game logic (`src/game`): one source, three builds, the object model, substitution inside the original, how to port a function, the native game |
+| [pickup-standalone.md](pickup-standalone.md) | Our own 32-bit `Pickup.exe` (`src/pickup`, `PUX_STANDALONE`): what it imports, `PickupOriginal.exe` for the original's data and dialog, the start-up, status |
 | [vehicle.md](vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
 | [drive.md](drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
@@ -52,6 +54,8 @@ src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
 src/engine/               engine logic ported from Cc.dll / Pickup.exe (BSP line test, AI graph)
 src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/gtmodern.md)
 src/cc/                   our Cc.dll for the original game, class by class (docs/cc-replacement.md)
+src/game/                 Pickup.exe's game logic, ported (docs/game-port.md)
+src/pickup/               our own Pickup.exe from src/game (docs/pickup-standalone.md)
 build-gtmodern/, build-cc/ their build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)
 tests/                    pux-formats-check (parses every .gti/.ccf of a disc), pux-engine-check

@@ -525,7 +525,7 @@ void state2_enter_0x419f80(Game* g) {
         cd_stop(g);
         if (at<u32>(g, kNet) == 3) {
             u8* champ = ptr<u8>(g, 0x1228);
-            u8* race = ptr<u8>(champ, 0x28) + at<int32_t>(champ, 0x20) * 0x30;
+            u8* race = exe::ptr<u8>(at<u32>(champ, 0x28)) + at<int32_t>(champ, 0x20) * 0x30;  // the races: an address in .data
             unlock(ptr<u8>(g, 0x74), exe::str(0x442d5c), reinterpret_cast<const char*>(race));  // "Town: %s"
             announce_town(g, reinterpret_cast<const char*>(race));
             int32_t opt = at<int32_t>(race, 0x20);

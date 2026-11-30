@@ -1,0 +1,60 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md):
+# Um Jogador -> Formula Express (needs the mode unlocked: tools/pucfg.py --unlock ...
+# "Gamemode: Stuntrace" "Gamemode: Hotgoods" in the native settings folder, or
+# thunder1.txt's GUGUGAMES) -> the setup as saved -> Iniciar; about 25 s of throttle
+# with alternating turns; then pause, abort, back to the main menu, Finalizar Game, Sair.
+# Frames are presented frames (the main menu shows from about frame 100).
+150  tap 1c   # Um Jogador
+250  tap d0
+280  tap d0
+350  tap 1c   # Formula Express
+450  tap d0
+480  tap d0
+510  tap d0
+540  tap d0
+570  tap d0
+600  tap d0   # Iniciar
+650  tap 1c   # the race starts at about frame 750
+900  down c8  # throttle
+950  down cb
+1150 up   cb
+1250 down cd
+1450 up   cd
+1550 down cb
+1750 up   cb
+1850 down cd
+2050 up   cd
+2150 down cb
+2350 up   cb
+2450 down cd
+2650 up   cd
+2700 up   c8
+2800 tap 01   # Esc: pause
+2850 tap d0
+2880 tap d0
+2910 tap d0
+2940 tap d0
+3000 tap 1c   # Abortar o game
+3060 tap 1c   # Sim
+3400 tap d0
+3430 tap d0
+3460 tap d0
+3490 tap d0
+3520 tap d0
+3550 tap d0
+3580 tap d0
+3640 tap 1c   # Voltar
+3700 tap c8
+3760 tap 1c   # Sim
+3900 tap d0
+3930 tap d0
+3960 tap d0
+3990 tap d0
+4020 tap d0
+4050 tap d0
+4080 tap d0
+4140 tap 1c   # Finalizar Game
+4200 tap 1c   # Sim
+4400 tap d0
+4460 tap 1c   # Sair: the game ends
+4900 quit     # (only if it has not)

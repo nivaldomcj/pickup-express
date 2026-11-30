@@ -1,0 +1,49 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# Delivery Express race run to its end. Um Jogador -> Delivery Express -> Corrida Express,
+# Duração do Game one to the left (01:30; the five times wrap), Iniciar; a few seconds of
+# driving, then the clock runs out (about frame 8000). Enter walks Bonus -> Resultados
+# (-> Recordes when the player made one) -> the setup; then Voltar -> Sim -> Finalizar
+# Game -> Sim -> Sair. Frames are presented frames (the main menu shows from about frame
+# 100); the race's end moves by a few hundred frames from run to run.
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap d0
+550  tap 1c   # Corrida Express
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0   # Duração do Game
+800  tap cb   # 01:30
+1100 tap d0
+1130 tap d0   # Iniciar
+1200 tap 1c
+1300 down c8
+1400 down cb
+1600 up   cb
+1700 up   c8
+8900 tap 1c   # Bonus (counting up; Enter skips the count, then goes on)
+9300 tap 1c
+9700 tap 1c   # Resultados
+10100 tap 1c  # (Recordes) or the setup
+10600 tap d0
+10630 tap d0
+10660 tap d0
+10690 tap d0
+10720 tap d0
+10750 tap d0
+10780 tap d0  # Voltar
+10840 tap 1c
+10900 tap c8
+10960 tap 1c  # Sim
+11100 tap d0
+11130 tap d0
+11160 tap d0
+11190 tap d0
+11220 tap d0
+11250 tap d0
+11280 tap d0
+11340 tap 1c  # Finalizar Game
+11400 tap 1c  # Sim
+11600 tap d0
+11660 tap 1c  # Sair: the game ends
+12100 quit    # (only if it has not)

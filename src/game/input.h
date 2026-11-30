@@ -557,7 +557,7 @@ inline bool PUX_THISCALL dijoy_open_0x410a80(void* j, void* inst, void* wnd) {
         eff[7] = 1;            // one axis
         eff[11] = 4;           // sizeof(DICONSTANTFORCE)
         const auto addr = [](u32* p) {  // a pointer field of the 32-bit DIEFFECT
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)  // the real DirectInput
             return reinterpret_cast<u32>(p);
 #else
             (void)p;
@@ -688,7 +688,7 @@ void joystick_force_0x4110d0(void* j, float direction, float force, float second
     p[1] = 0x12;
     p[7] = 1;
     p[11] = 4;
-#ifdef PUX_SUBST
+#if defined(PUX_SUBST) || defined(PUX_STANDALONE)  // the real DirectInput
     p[9] = reinterpret_cast<u32>(&dir);
     p[12] = reinterpret_cast<u32>(&mag);
 #else

@@ -1,0 +1,10 @@
+// <new> for the standalone Pickup.exe (src/pickup): the build is freestanding
+// (no C++ library, no Windows SDK), so the few standard headers the game's
+// shared sources include are these declarations over msvcrt.dll.
+#pragma once
+
+namespace std {
+using size_t = decltype(sizeof 0);
+}
+inline void* operator new(std::size_t, void* p) noexcept { return p; }
+inline void* operator new[](std::size_t, void* p) noexcept { return p; }

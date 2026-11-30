@@ -1344,7 +1344,7 @@ inline void town_update_0x42e270(void* t) {
 inline void* const* const kTownVtable = nullptr;
 #else
 inline void* const kTownVtable[] = {reinterpret_cast<void*>(&town_delete_0x42d420), reinterpret_cast<void*>(&nop_0x4116b0),
-                                    reinterpret_cast<void*>(&town_update_0x42e270<float>)};
+                                    reinterpret_cast<void*>(&town_update_0x42e270<pux::cc::Real>)};
 #endif
 
 // 0x424a00 (game): loads the selected town (+0x12c8): the clock reset, the

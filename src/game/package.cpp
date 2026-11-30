@@ -190,17 +190,17 @@ void prop_show_0x42bd00(void* self) {
 #define SLOT(f) reinterpret_cast<void*>(&f)
 // 0x43da68
 void* const kPackageBodyVtable[20] = {
-    SLOT(package_delete_0x42afe0), SLOT(package_message_0x42b6c0<float>), SLOT(package_update_0x42b0c0<float>),
-    SLOT(package_visual_0x42b560<float>), SLOT(nop_0x411300), SLOT(body_place), SLOT(body_position), SLOT(body_position_ref),
-    SLOT(body_rotation), SLOT(body_obb_copy), SLOT(body_sphere<float>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0),
-    SLOT(ret_this_0x40a680), SLOT(ret0_0x42bee0), SLOT(body_contact<float>), SLOT(nop_0x4116b0), SLOT(body_move<float>), SLOT(nop_0x4116a0),
+    SLOT(package_delete_0x42afe0), SLOT(package_message_0x42b6c0<pux::cc::Real>), SLOT(package_update_0x42b0c0<pux::cc::Real>),
+    SLOT(package_visual_0x42b560<pux::cc::Real>), SLOT(nop_0x411300), SLOT(body_place), SLOT(body_position), SLOT(body_position_ref),
+    SLOT(body_rotation), SLOT(body_obb_copy), SLOT(body_sphere<pux::cc::Real>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0),
+    SLOT(ret_this_0x40a680), SLOT(ret0_0x42bee0), SLOT(body_contact<pux::cc::Real>), SLOT(nop_0x4116b0), SLOT(body_move<pux::cc::Real>), SLOT(nop_0x4116a0),
 };
 // 0x43dac8
 void* const kAnimatedPropVtable[20] = {
-    SLOT(prop_delete_0x42ba50), SLOT(prop_message_0x42bc80), SLOT(prop_update_0x42bac0<float>), SLOT(prop_visual_0x42bc10),
+    SLOT(prop_delete_0x42ba50), SLOT(prop_message_0x42bc80), SLOT(prop_update_0x42bac0<pux::cc::Real>), SLOT(prop_visual_0x42bc10),
     SLOT(nop_0x411300), SLOT(body_place), SLOT(body_position), SLOT(body_position_ref), SLOT(body_rotation), SLOT(body_obb_copy),
-    SLOT(body_sphere<float>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0), SLOT(ret0_0x42bee0), SLOT(ret_this_0x40a680),
-    SLOT(body_contact<float>), SLOT(nop_0x4116b0), SLOT(body_move<float>), SLOT(nop_0x4116a0),
+    SLOT(body_sphere<pux::cc::Real>), SLOT(body_velocity), SLOT(body_mass), SLOT(ret0_0x42bee0), SLOT(ret0_0x42bee0), SLOT(ret_this_0x40a680),
+    SLOT(body_contact<pux::cc::Real>), SLOT(nop_0x4116b0), SLOT(body_move<pux::cc::Real>), SLOT(nop_0x4116a0),
 };
 #undef SLOT
 #endif

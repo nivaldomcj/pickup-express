@@ -894,7 +894,7 @@ inline void PUX_THISCALL deliveryai_reset_0x40c8b0(void* d) {
     u8* g = ptr<u8>(d, player::kGame);
     at<u32>(d, ai::kMove) = 1;
     at<u32>(d, 0xb0) = 0x3f800000;  // 1.0
-    if (at<u32>(g, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(ptr<u8>(ptr<u8>(g, 0x1228), 0x28), 0x2c);
+    if (at<u32>(g, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(g, 0x1228), 0x28)), 0x2c);  // (+0x28: an address in .data)
 }
 // 0x40c800 (game): the same fields as the reset.
 inline void* deliveryai_ctor_0x40c800(void* d, Game* g) {
@@ -909,7 +909,7 @@ inline void* deliveryai_ctor_0x40c800(void* d, Game* g) {
     at<u32>(d, ai::kGoal) = 2;
     at<u32>(d, ai::kMove) = 1;
     at<u32>(d, 0xb0) = 0x3f800000;
-    if (at<u32>(gg, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(ptr<u8>(ptr<u8>(gg, 0x1228), 0x28), 0x2c);
+    if (at<u32>(gg, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(gg, 0x1228), 0x28)), 0x2c);
     return d;
 }
 // 0x40c880 (slot 0).
