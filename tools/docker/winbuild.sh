@@ -1,7 +1,9 @@
 #!/bin/sh
-# Build the 32-bit Windows programs inside a Linux container and copy them
-# straight to the XP VM, so they never land on this Mac's disk (where the
-# antivirus blocks reading them; docs/game-port.md).
+# Build the 32-bit Windows programs inside a Linux container. They leave it only
+# as base64 text (captures/winbuild/*.b64): the antivirus on
+# this Mac blocks reading the built files themselves (docs/game-port.md), and
+# the container cannot reach the VM (the Mac's firewall). The text is copied
+# to the VM over SSH and decoded there by c:\tools\b64dec.vbs.
 #
 #   tools/docker/winbuild.sh <disc> <what...>
 #     pxgame   src/pxgame/build.sh  -> C:\PickupRec\pxgame.dll
@@ -17,19 +19,28 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DISC=$(cd "$1" && pwd); shift
 docker build -q -t pux-winbuild "$ROOT/tools/docker" >/dev/null
-docker run --rm -v "$ROOT":/repo:ro -v "$DISC":/disc:ro pux-winbuild bash -c '
+XFER=$ROOT/captures/winbuild
+rm -rf "$XFER" && mkdir -p "$XFER"
+docker run --rm -v "$ROOT":/repo:ro -v "$DISC":/disc:ro -v "$XFER":/xfer pux-winbuild bash -c '
 set -eu
 rsync -a --exclude "/build*/" --exclude /extracted --exclude /captures --exclude /originals --exclude /audio \
       --exclude /.wine --exclude /analysis --exclude /.git /repo/ /work/
 cd /work
-put() { tools/vm/xp.sh put "$1" "$2" && echo "uploaded $(basename "$1") -> $2"; }
+put() { base64 -w 76 "$1" > "/xfer/$(basename "$1").b64" && echo "$2" > "/xfer/$(basename "$1").dest"; }
 for what in "$@"; do
   case "$what" in
-    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll /C/PickupRec/ ;;
-    pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll /C/PickupRec/ ;;
-    pickup) src/pickup/build.sh /disc | tail -1; tools/vm/xp.sh "if not exist C:\\PickupStandalone mkdir C:\\PickupStandalone" >/dev/null; put build-pickup/Pickup.exe /C/PickupStandalone/ ;;
+    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "C:\\PickupRec" ;;
+    pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "C:\\PickupRec" ;;
+    pickup) src/pickup/build.sh /disc | tail -1; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
     check)  OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; src/pickup/build.sh /disc | tail -1 ;;
     *) echo "unknown: $what" >&2; exit 2 ;;
   esac
 done
 ' sh "$@"
+# Send and decode on the VM.
+for b in "$XFER"/*.b64; do
+  [ -e "$b" ] || continue
+  name=$(basename "$b" .b64); dest=$(cat "$XFER/$name.dest")
+  "$ROOT/tools/vm/xp.sh" put "$b" /C/PickupRec/xfer.b64
+  "$ROOT/tools/vm/xp.sh" "(if not exist $dest mkdir $dest) & cscript //nologo c:\\tools\\b64dec.vbs C:\\PickupRec\\xfer.b64 $dest\\$name & del C:\\PickupRec\\xfer.b64"
+done

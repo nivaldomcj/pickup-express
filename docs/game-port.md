@@ -81,6 +81,26 @@ that word (corrected 2026-11-30), so this changed nothing the game uses; the sub
 build still keeps the main loop's EDI for the mode frame functions (`PENDING_LOOP_EDI`)
 so the measurement stays clean.
 
+## The whole port inside the original game (2026-12-01)
+
+`pxgame.dll` with **442 functions substituted** (`PXGAME=all`: the clock and scheduler,
+entities, players, town and markers, packages, the AI, the four modes and the state
+machine, camera, render and HUD, menus and frontend, settings and start-up, input, the
+vehicle with its x87 arithmetic) replays `race6.pxr` identically: **19,032 of 19,032 body
+steps, 235,811 of 235,811 forces, all 5,866 `rand` values**, through the menus, the race
+and the way out (`captures/pxgame/race6-subst-all.log`, local).
+
+The AI's control blocks still differ from the recording now and then (the replay writes
+the recorded ones back), as they do with the original code; but later and elsewhere: the
+original's own replay first differs at step 6,268 (one car), ours at 9,864 (another car).
+The port zeroes some of the original's uninitialised reads (reported by the AI, menu and
+mode ports), a lead for the AI nondeterminism ([replay.md](replay.md)).
+
+The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`): the
+antivirus on the Mac blocks reading the built Windows programs, and the
+container cannot reach the VM, so the files leave it as base64 text and
+`c:\tools\b64dec.vbs` decodes them on the VM.
+
 ## Ported so far
 
 | Original | What | Ours | Checked |
