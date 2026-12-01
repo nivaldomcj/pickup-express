@@ -63,22 +63,33 @@ const Entry kTable[] = {
 namespace {
 #include "subst/all.inc"
 
+// PXGAME: "all", a list of hexadecimal addresses, or "all,-addr,-addr": all but those.
+u32 parse_hex(const char*& p) {
+    u32 v = 0;
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
+    for (;; ++p) {
+        const char c = *p;
+        const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) return v;
+        v = v * 16 + u32(d);
+    }
+}
 bool chosen(const char* which, u32 addr) {
-    if (which[0] == 'a' && which[1] == 'l' && which[2] == 'l' && !which[3]) return true;
+    bool all = false, listed = false;
     for (const char* p = which; *p;) {
-        u32 v = 0;
-        if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
-        for (;; ++p) {
-            const char c = *p;
-            const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-            if (d < 0) break;
-            v = v * 16 + u32(d);
+        if (p[0] == 'a' && p[1] == 'l' && p[2] == 'l' && (!p[3] || p[3] == ',')) {
+            all = true;
+            p += 3;
+        } else if (*p == '-') {
+            ++p;
+            if (parse_hex(p) == addr) return false;
+        } else if (parse_hex(p) == addr) {
+            listed = true;
         }
-        if (v == addr) return true;
         while (*p && *p != ',') ++p;
         if (*p == ',') ++p;
     }
-    return false;
+    return all || listed;
 }
 
 void jump(u32 from, void* to) {
