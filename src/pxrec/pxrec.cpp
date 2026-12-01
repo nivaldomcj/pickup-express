@@ -7,6 +7,8 @@
 // PXREC=record:<file>   record the session to <file>
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
+// PXLIVE=1               (with replay) go on live when the recording's input ends
+//                        (by default the replay ends there: WM_CLOSE to the game)
 // PXSCRIPT=<file>        (with record) also inject scripted keyboard input:
 //                        lines "<frame> down|up|tap <DIK code, hex>", frame =
 //                        the count of the keyboard's GetDeviceData calls (one
@@ -58,6 +60,8 @@ __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE);
 __declspec(dllimport) BOOL WINAPI FlushFileBuffers(HANDLE);
 __declspec(dllimport) u32 WINAPI GetEnvironmentVariableA(const char*, char*, u32);
 __declspec(dllimport) BOOL WINAPI IsBadReadPtr(const void*, u32);
+__declspec(dllimport) BOOL WINAPI EnumThreadWindows(u32, BOOL(WINAPI*)(void*, long), long);
+__declspec(dllimport) BOOL WINAPI PostMessageA(void*, u32, u32, long);
 __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
 int _fltused = 0;
 void* __cdecl memset(void*, int, u32);
@@ -155,6 +159,22 @@ u32 g_cursor[16];
 bool g_ended[16];
 u32 g_ode_steps, g_ode_mismatches, g_forces, g_force_mismatches;
 
+// The end of the recorded input ends a replay (unless PXLIVE=1): the game's
+// windows get WM_CLOSE, which the game takes as a quit (0x42c8f0), so it
+// leaves as if closed and the summary is written. Without it a replay whose
+// race went another way (the AI's decisions are not replayed exactly) would
+// run on with no input for ever: the recording's way-out keys arrive at other
+// screens. The replay compares only until then anyway.
+bool g_live;
+BOOL WINAPI close_window(void* w, long) {
+    PostMessageA(w, 0x10, 0, 0);  // WM_CLOSE
+    return 1;
+}
+void end_replay() {
+    log("the recording's input ended: the replay ends (PXLIVE=1 to go on live)\r\n");
+    EnumThreadWindows(g_main_thread, &close_window, 0);
+}
+
 // The next record of type t (and device dev, for input), or null.
 const Header* next(Type t, u8 dev = 0) {
     u32& c = g_cursor[t];
@@ -168,6 +188,7 @@ const Header* next(Type t, u8 dev = 0) {
         char line[128];
         wsprintfA(line, "recording ended for record type %d: going on live\r\n", (int)t);
         log(line);
+        if ((t == R_DIDATA || t == R_DISTATE) && !g_live) end_replay();
     }
     return nullptr;
 }
@@ -857,6 +878,8 @@ void setup_rec() {
     real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
+    char live[4];
+    g_live = GetEnvironmentVariableA("PXLIVE", live, sizeof live) == 1 && live[0] == '1';
     char zero[8];
     char fr[16];
     const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);

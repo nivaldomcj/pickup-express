@@ -79,6 +79,14 @@ derived from the game: copy them to `captures/pxrec/` (git-ignored), never into 
 
 `tools/pxr.py summary|keys|bodies|diff` reads recordings (standard library only).
 
+**The end of a replay** (2026-12-01): when the recording's input runs out, the replay ends:
+`pxrec` sends `WM_CLOSE` to the game's windows (the game quits as when closed, 0x42c8f0)
+and writes the summary. Before, it went on with live input, and a replay whose race went
+another way (the AI's decisions are not replayed exactly) never ended: the recording's
+way-out keys arrive at other screens. `PXLIVE=1` keeps going on live. Checked with
+`formula1.pxr` cut at physics step 4,000 (a record boundary): the replay ended by itself
+in about 50 s, mid-race.
+
 ## What replays and what does not (2026-11-29)
 
 | Recording | What | Replay |
@@ -88,6 +96,9 @@ derived from the game: copy them to `captures/pxrec/` (git-ignored), never into 
 | `race6.pxr` | the same script, with the AI's controls written back | **identical**: 19,032 of 19,032 steps and 235,811 of 235,811 forces; 1,503 of 19,032 AI control blocks differed and were written back |
 | `race6.pxr` in **our engine** (2026-11-29) | the player's car replayed through the vehicle port with the recorded controls (`pux-vehicle-replay-check`) | **identical** for 2,773 updates (27.7 s): every force and state; then float-against-x87 drift ([vehicle.md](vehicle.md)) |
 | `thunder1.pxr`, `formula1.pxr` (2026-11-29/30) | references for the other two modes (`tools/xp/scripts/thunder1.txt`, `formula1.txt`; the modes unlocked with `tools/pucfg.py --unlock` on a copy of the settings, the original restored afterwards): about 45 s of hard driving each; three bodies, 9,796 / 12,549 steps | references for porting the modes (step 8) |
+| `thunder1.pxr` replayed by the original code alone (2026-12-01) | the baseline for the substituted replays | 26,090 steps, 6,596 differ; 321,672 forces, 79,919 differ; 2,958 of 26,090 control blocks differ (the first at step 2,614); `rand` 0 of 5,310 |
+| `thunder1.pxr` with all 442 of our functions substituted (2026-12-01) | the port inside the original | the **same** step and force counts as the original alone (26,090 / 6,596; 321,672 / 79,919), `rand` 0 of 5,310; 2,989 control blocks differ, the first at step 10,629: the port's physics and calls match, only the AI's decisions vary, as they do for the original |
+| `formula1.pxr` cut at step 4,000, all substituted (2026-12-01) | the end-of-input check | 3,999 steps, 49,586 forces, 4,000 control blocks, 558 `rand`: **none differ** |
 
 **The physics is deterministic given the controls**: once the cars' control blocks are
 the recorded ones, every force and every step repeats bit for bit. **The AI's decisions
@@ -104,7 +115,12 @@ cause at a time (each experiment a new recording and its replay):
    modes (`scrub`): the AI still diverged.
 3. *`rand`.* Recorded and compared: 5,376-5,889 values, none differ (and now fed back).
 4. *The AI's stray stack read* (below): constant, 4, in every call: not the cause.
-5. What is left (not found yet; milestone 4, AI): the first differing values are AI
+5. *Padding.* The first control block of a Thunder Race differs at +0x130 (+0x131..+0x133:
+   ours `faddf800`, recorded `fffffe00`/`ffffff00`): the vehicle constructor (0x432d10)
+   writes only the byte +0x130 (`mov byte ptr [esi+0x130], bl`), so the three bytes
+   after it are the heap's leftovers. The original code alone shows it too (2026-12-01):
+   not the cause, and not a port difference.
+6. What is left (not found yet; milestone 4, AI): the first differing values are AI
    outputs (throttle against brake, a steering of 0.8 against 1.0) after identical
    physics. Two replays of one recording diverge at the same step with the same values,
    so it is systematic between recording and replay, as if the AI read something that
