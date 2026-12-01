@@ -107,3 +107,23 @@ image: the sources have none outside `PUX_SUBST`, checked with the preprocessor)
 - Unverified until it runs on XP: the dialog from a data-file module, DirectInput with
   real devices, the `long double` instances of the vtables (only the substitution build's
   x87 code has been checked in the game so far).
+
+
+## First runs on Windows XP (2026-12-01)
+
+Our `Pickup.exe` runs on the XP VM (`C:\PickupStandalone`: the game files, the original
+renamed `PickupOriginal.exe`, our exe; built in Docker and sent as hex text,
+`tools/docker/winbuild.sh <disc> pickup`): the menus, the setup screen and a Delivery
+Express race in Country, with the original `Cc.dll` and `gtModern` (`-driver gtModern
+-windowed`). The problems found on the way, all specific to this build:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| "Entry point `_chkstk` not found in msvcrt.dll" | the game folder's own 1999 `msvcrt.dll` has no `_chkstk`; the original links one statically (`0x43cb80`) | our own stack probe (`src/game/leaf.cpp`) |
+| a jump into the heap after loading the language file | that probe left every frame of 4 KB or more 4 bytes short (`lea ecx, [esp+8]` for `[esp+4]`) | corrected |
+| the sound device's init read a garbage `this` | slot functions of our vtables were not `thiscall` in the 32-bit builds (natively there is one convention) | every vtable entry goes through `core.h`'s `slot()`, which only accepts `PUX_THISCALL` functions on 32-bit: a compile error instead of a crash |
+| DirectInput crashed in `kernel32` | `c_dfDIKeyboard` and the other data formats hold the original's absolute addresses (object lists, GUIDs); the lists sit in the tail of `.text` (`0x43b5b0`, `0x43c5c0`, `0x43c630`) | translated copies for DirectInput (`input.h` `di_format`); the exe-data copy starts at `0x43b000` |
+
+Debugging aids: `pickup-crash.log` beside the exe (exception, registers, the stack words
+that point into our image; map them with `Pickup.map`, copied out of the container), and
+the game's own debug log in `pickup.log` with `PUX_LOG=1`.
