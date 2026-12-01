@@ -96,6 +96,15 @@ original's own replay first differs at step 6,268 (one car), ours at 9,864 (anot
 The port zeroes some of the original's uninitialised reads (reported by the AI, menu and
 mode ports), a lead for the AI nondeterminism ([replay.md](replay.md)).
 
+The other two modes (2026-12-01): `thunder1.pxr` and `formula1.pxr` replayed with all 442
+functions substituted first showed the AI's throttle and brake one ulp off in Formula
+Express and Thunder Race: two constants of the AI's speed controller (`0x43d6a0`,
+`0x43d698`) had been written as the decimals 0.18 and 0.216, whose nearest floats are one
+ulp above the exe's (found with `PXGAME=all,-0x40d660`). Fixed, both replays match the
+recordings until the AI's own nondeterminism (first difference at step 7,546 in Formula
+Express, 10,629 in Thunder Race, decisions, not roundings). Left open: the car's +0x130 on
+its very first update (ours `0xfaddf800`, the original's `0xfffffe00`; written back).
+
 The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`): the
 antivirus on the Mac blocks reading the built Windows programs, and the
 container cannot reach the VM, so the files leave it as base64 text and
@@ -146,7 +155,11 @@ program); the player brings only the CD's asset files. So every function the gam
      (`src/game/exe.h`: `exe::str(0x442de0)`, `exe::ref<T>(addr)`, `exe::ptr<T>(addr)`,
      `exe::deref<T>(addr)` for a pointer stored in the data): never copied into our
      sources. A single numeric constant an instruction loads (`fmul [0x43d548]`, 1e-5)
-     may be written in the code with its address in a comment;
+     may be written in the code with its address in a comment; check its bits, not its
+     rounded decimal: the AI's throttle and brake factors 0x43d6a0 and 0x43d698 are
+     0x3e3851eb and 0x3e5d2f1a, one ulp below `0.18f` and `0.216f`, and writing those
+     made every FormulaAI and ThunderRaceAI throttle/brake one ulp high (fixed
+     2026-12-01: `0.17999999f`, `0.21599999f`);
    - a callee in another area that is not ported yet goes in
      `src/game/pending/<area>.def` (`PENDING(name, addr, ret, (params), (args))`,
      `PENDING_BOOL` for a `bool` (AL) return); use the same name the other area will use:

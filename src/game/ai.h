@@ -220,15 +220,18 @@ inline bool clear_line(const CcPosition& a, const CcCoord3d& to) {
 
 // The target speed's clamp to the car's top speed `max`, then throttle
 // (diff > 1.111: diff x 0.18) or brake (diff < -1.111: 0.1 - diff x 0.216)
-// (DemoAI, ThunderRaceAI, FormulaAI).
+// (DemoAI, ThunderRaceAI, FormulaAI). The factors are the exe's floats, one
+// ulp below the nearest floats to 0.18 and 0.216: 0x43d6a0 = 0x3e3851eb
+// (0.17999999), 0x43d698 = 0x3e5d2f1a (0.21599999); `0.18f` and `0.216f`
+// (0x3e3851ec, 0x3e5d2f1b) made the throttle and brake one ulp high.
 template <class X>
 inline void speed_to(void* car, X tgt, float max, float speed) {
     if (tgt > X(max)) tgt = X(max);  // fcom; and 0x4100; jne
     const X diff = tgt - X(speed);
     if (diff > X(1.1111112f))  // 0x43d6a4
-        throttle(car, F(diff * X(0.18f)));  // 0x43d6a0
+        throttle(car, F(diff * X(0.17999999f)));  // 0x43d6a0 (0x3e3851eb)
     else if (diff < X(-1.1111112f))  // 0x43d69c
-        brake(car, F(X(0.1f) - diff * X(0.216f)));  // 0x43d5d0, 0x43d698
+        brake(car, F(X(0.1f) - diff * X(0.21599999f)));  // 0x43d5d0, 0x43d698 (0x3e5d2f1a)
 }
 
 // The steering (DemoAI, ThunderRaceAI, FormulaAI): below the cosine `limit`
