@@ -1,0 +1,30 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md):
+# Formula Express to its finish. Um Jogador -> Formula Express (needs the mode unlocked:
+# tools/pucfg.py --unlock ... "Gamemode: Stuntrace" "Gamemode: Hotgoods"; run with
+# PUX_SETTINGS_DIR set to a folder holding that settings file) -> Iniciar; once the race
+# runs, `win` (a runner aid: the player's laps set to the race's, the game's own code
+# ends the race) -> "Player Venceu!" -> Resultados -> Novo recorde, Enter every 300
+# frames, then quit. Frames are presented frames (the main menu from about frame 100).
+150  tap 1c   # Um Jogador
+250  tap d0
+280  tap d0
+350  tap 1c   # Formula Express
+450  tap d0
+480  tap d0
+510  tap d0
+540  tap d0
+570  tap d0
+600  tap d0   # Iniciar
+650  tap 1c   # the race starts at about frame 750
+900  down c8  # throttle
+1100 win      # the player has driven the race's laps
+1150 up   c8
+2000 tap 1c
+2300 tap 1c
+2600 tap 1c
+2900 tap 1c
+3200 tap 1c
+3500 tap 1c
+3800 tap 1c
+4100 tap 1c
+4400 quit

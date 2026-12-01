@@ -58,7 +58,7 @@ bool g_hidden = false;  // PUX_HIDDEN
 // ---- PUX_SCRIPT / PUX_SHOT ----
 struct ScriptEvent {
     unsigned frame;
-    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character)
+    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character), 4 win
     u32 dik;
 };
 
@@ -96,6 +96,7 @@ bool load_script(const char* path) {
         }
         const int n = std::sscanf(line, "%u %15s %x", &frame, cmd, &dik);
         if (n >= 2 && !std::strcmp(cmd, "quit")) g_script.push_back({frame, 2, 0});
+        if (n >= 2 && !std::strcmp(cmd, "win")) g_script.push_back({frame, 4, 0});
         if (n < 3) continue;
         if (!std::strcmp(cmd, "down") || !std::strcmp(cmd, "tap")) {
             g_script.push_back({frame, 0, dik});
@@ -263,6 +264,48 @@ void events() {
     }
 }
 
+// The script's `<frame> win`: a test aid of this runner, not of the game. In a
+// race (state +0x294 = 3) it hands the game a won position and lets the game's own
+// code end the race, so the end screens can be reached by a script that
+// cannot drive:
+//   Delivery Express (mode 1, single races and championships): the local
+//     player's points (+0x48) above everyone's, the clock (+0x1110) at 1 s;
+//     the mode's frame (0x405bd0) ends the race, its leave (0x405ac0) ranks
+//     the player first.
+//   Formula Express (mode 2): the local player's laps (+0x5c) = the race's
+//     (+0x1178); the mode's frame (0x407610) marks the player finished with
+//     the clock, then the end phases and the results run.
+// Anything else (another mode, not racing) is left alone, with a note; in
+// Delivery Express a `win` with 1 s or less left does nothing, so scripts may
+// repeat it without knowing when each race starts.
+void script_win() {
+    Game* g = pux::cc::ptr_from_bits<Game>(exe::ref<u32>(startup::kGlobalGame));  // the exe's global
+    u8* me = g ? ptr<u8>(g, 0x12dc) : nullptr;
+    if (!me || at<u32>(g, 0x294) != 3) {
+        std::fprintf(stderr, "pux-game: win: not in a race\n");
+        return;
+    }
+    switch (at<u32>(g, 0x2a0)) {
+    case 1: {
+        if (at<i64>(g, 0x1110) <= 100000) return;  // already ending: a repeated `win` changes nothing
+        int32_t best = 0;
+        for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
+            if (p != me && at<int32_t>(p, 0x48) > best) best = at<int32_t>(p, 0x48);
+        at<int32_t>(me, 0x48) = best + 1000;
+        at<i64>(g, 0x1110) = 100000;
+        std::fprintf(stderr, "pux-game: win: Delivery Express, %d points, 1 s left\n", best + 1000);
+        return;
+    }
+    case 2:
+        at<int32_t>(me, 0x5c) = at<int32_t>(g, 0x1178);
+        std::fprintf(stderr, "pux-game: win: Formula Express, %d laps\n", at<int32_t>(g, 0x1178));
+        return;
+    default:
+        std::fprintf(stderr, "pux-game: win: mode %u not handled\n", at<u32>(g, 0x2a0));
+        return;
+    }
+}
+
 // After each presented frame: the screenshots of that frame, then the
 // script's events due (seen by the game's next input poll).
 void on_present(GtDevice* d, unsigned frame) {
@@ -270,11 +313,13 @@ void on_present(GtDevice* d, unsigned frame) {
         if (s.first == frame) save_shot(d, s.second);
     for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
         const ScriptEvent& e = g_script[g_script_next];
-        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : "quit", e.dik);
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : e.kind == 4 ? "win" : "quit", e.dik);
         if (e.kind == 2)
             sys::post_message(g_wnd, kWmClose, 0, 0);
         else if (e.kind == 3)
             sys::post_message(g_wnd, kWmChar, e.dik, 0);
+        else if (e.kind == 4)
+            script_win();
         else
             sys::input_key(e.dik, e.kind == 0);
     }
@@ -307,7 +352,9 @@ int main(int argc, char** argv) {
     // game's C runtime does (crt::fopen: under the game folder, '\\' as the
     // separator, names matched as Windows does).
     pux::cc::native::set_open_file([](const char* path, const char* mode) -> void* { return crt::fopen(path, mode); });
-    const char* pref = SDL_GetPrefPath("pux", "PickupExpress");  // the settings file's folder
+    // The settings file's folder: PUX_SETTINGS_DIR (a test run's own), else the user's.
+    const char* pref = std::getenv("PUX_SETTINGS_DIR");
+    if (!pref || !*pref) pref = SDL_GetPrefPath("pux", "PickupExpress");
     g_settings_dir = pref ? pref : ".";
     if (!g_settings_dir.empty() && g_settings_dir.back() == '/') g_settings_dir.pop_back();
 

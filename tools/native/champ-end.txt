@@ -1,0 +1,79 @@
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# championship to its trophy. Um Jogador -> Delivery Express -> Campeonato -> Novo ->
+# Iniciante (two races) -> Iniciar. In each race `win` (a runner aid: the player's points
+# above everyone's and 1 s left; the game's own code ends the race and ranks the player
+# first); a `win` outside a race, or with 1 s or less left, does nothing, so it is
+# repeated with every Enter. Enter every 300 frames walks the screens: Bonus, Resultados,
+# Novo recorde, the championship's menu (Salvar ... into the next race's loading screen,
+# which waits for Enter), and after the last race the trophy ("Você é o campeão!"), the
+# championship's records, "Quer registrar seus pontos?" and "Seguir para o próximo
+# nível?". Run with PUX_SETTINGS_DIR set to a scratch folder (the run saves records).
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap 1c   # Campeonato
+550  tap 1c   # Novo
+650  tap 1c   # Iniciante
+750  tap d0
+780  tap d0
+810  tap d0   # Iniciar
+870  tap 1c
+1000 tap 1c   # the first race (Country) starts
+1300 win
+1450 tap 1c
+1600 win
+1750 tap 1c
+1900 win
+2050 tap 1c
+2200 win
+2350 tap 1c
+2500 win
+2650 tap 1c
+2800 win
+2950 tap 1c
+3100 win
+3250 tap 1c
+3400 win
+3550 tap 1c
+3700 win
+3850 tap 1c
+4000 win
+4150 tap 1c
+4300 win
+4450 tap 1c
+4600 win
+4750 tap 1c
+4900 win
+5050 tap 1c
+5200 win
+5350 tap 1c
+5500 win
+5650 tap 1c
+5800 win
+5950 tap 1c
+6100 win
+6250 tap 1c
+6400 win
+6550 tap 1c
+6700 win
+6850 tap 1c
+7000 win
+7150 tap 1c
+7300 win
+7450 tap 1c
+7600 win
+7750 tap 1c
+7900 win
+8050 tap 1c
+8200 win
+8350 tap 1c
+8500 win
+8650 tap 1c
+8800 win
+8950 tap 1c
+9100 win
+9250 tap 1c
+9400 win
+9550 tap 1c
+9700 win
+9850 tap 1c
+10000 quit

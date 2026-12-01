@@ -251,6 +251,19 @@ Each single-player feature was run in `build/pux-game` with a script under
 Start each from the default settings file unless noted (natively
 `~/Library/Application Support/pux/PickupExpress/PickupExpress.cfg` on macOS,
 `SDL_GetPrefPath("pux", "PickupExpress")`; `tools/pucfg.py` decodes it).
+`PUX_SETTINGS_DIR=<folder>` gives a run its own settings folder instead, so a run that
+saves records or unlocks leaves the user's file alone.
+
+**`<frame> win`** (2026-12-01) is a script command of the runner (`src/game_main/main.cpp`
+`script_win`), not of the game: in a race it hands the game a won position and the game's
+own code ends the race, for the end screens a blind script cannot drive to. In Delivery
+Express the local player's points (+0x48) go above everyone's and the clock (+0x1110) to
+1 s (0x405bd0 ends the race, 0x405ac0 ranks the player first); in Formula Express the
+player's laps (+0x5c) become the race's (+0x1178; 0x407610 marks the player finished).
+Outside a race, in Thunder Race, or with 1 s or less left it does nothing, so scripts
+repeat it. The original has no such shortcut: its Ctrl keys only toggle debug displays
+(boxes, players, location, sounds, bodies, the FPS graph, the log console; `input.h`
+0x41f536) and its passwords unlock content or toggle displays (`startup.cpp` 0x414090).
 
 | Script | What it runs | Result |
 |---|---|---|
@@ -260,6 +273,8 @@ Start each from the default settings file unless noted (natively
 | `setup1.txt` | the setup: name typed (Backspace, max 6), Personagem, Carro, Cenário, Duração (the five times wrap: 1:30 3:00 5:00 7:30 10:00), No. Jogadores; in the race all the passwords and `showpoints` / `showlines` with their messages; the unlocked cars and towns in the setup; the unlocks saved | ok |
 | `express-end.txt` | a 1:30 Delivery Express to its end: Bonus, Resultados, back to the setup | ok |
 | `thunder-end.txt` | a Thunder Race to its end: the player's bomb runs out, the camera follows another car, "<name> Venceu!", straight back to the setup (the original's 0x406960 requests state 1, no results screen) | ok |
+| `formula-end.txt` | Formula Express to its finish with `win`: "Player Venceu!", Resultados (the AI drivers' estimated times), Novo recorde (the time entered), back to the setup | ok (2026-12-01) |
+| `champ-end.txt` | a championship (Iniciante) to its trophy with `win` in each race: Bonus, Resultados, Novo recorde, Salvar/Continuar/Abortar, the next race's loading screen; after the last race "Você é o campeão!", the championship's records, "Quer registrar seus pontos?", "Seguir para o próximo nível?", and Continuar into Intermediário's first races | ok (2026-12-01) |
 | `champ1.txt` | Campeonato → Novo → Iniciante: the loading screen (portraits, town, "Tecle [Enter]"), Bonus, Resultados, Novo recorde, "Tentar novamente?", the championship menu (Salvar / Continuar / Abortar), the next race, the trophy, "Quer registrar seus pontos?", "Seguir para o próximo nível?" | ok (see below) |
 | `menus1.txt` | Recordes (Campeonato's three levels, Delivery Express and Formula Express towns), Configurações (Resolução 800X600 and back, Controles, both volumes, Tutorial Sim / Não), Ajuda (scrolled), Créditos (rolling), Patrocinadores, Finalizar Game, Sair | ok |
 
