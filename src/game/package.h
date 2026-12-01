@@ -260,7 +260,7 @@ inline void* ptype_drop_nth_0x42ad30(void* type, int32_t n) {
 // ---- PackageBody --------------------------------------------------------------
 
 void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop);
-void* package_delete_0x42afe0(void* self, u32 flags);
+void* PUX_THISCALL package_delete_0x42afe0(void* self, u32 flags);
 void package_collect_0x42b850(void* self, void* car);
 void package_detach_0x42b8d0(void* self);
 
@@ -325,7 +325,7 @@ inline void package_send_delivered(void* self, u32 reward) {
 //   Then (carried) it follows the car: position, rotation and velocity from
 //   the car's slots 6, 8 and 11.
 template <class X>
-void package_update_0x42b0c0(void* self) {
+void PUX_THISCALL package_update_0x42b0c0(void* self) {
     using namespace package;
     using namespace package_detail;
     u8* car = ptr<u8>(self, kCarrier);
@@ -392,7 +392,7 @@ follow : {
 // undelivered, else hidden (0x431b10) unless another such package of the
 // level has the same drop point.
 template <class X>
-void package_visual_0x42b560(void* self) {
+void PUX_THISCALL package_visual_0x42b560(void* self) {
     using namespace package;
     using namespace package_detail;
     if (CcNamedSrtNode* n = node(self, kNode)) place_model(self, n);
@@ -426,7 +426,7 @@ void package_visual_0x42b560(void* self) {
 //     reward +0x14 to the carrier's driver's money, a sound (+0x166c), +0x104
 //     = now - 0.001.
 template <class X>
-void package_message_0x42b6c0(void* self, void* msg) {
+void PUX_THISCALL package_message_0x42b6c0(void* self, void* msg) {
     using namespace package;
     u8* g = package_detail::game_of(self);
     const u32 type = at<u32>(msg, 0x08);
@@ -521,9 +521,9 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
 // ---- AnimatedProp -------------------------------------------------------------
 
 void* prop_ctor_0x42b970(void* self, void* type, Game* g, u32 id, void* spot);
-void* prop_delete_0x42ba50(void* self, u32 flags);
-void prop_visual_0x42bc10(void* self);
-void prop_message_0x42bc80(void* self, void* msg);
+void* PUX_THISCALL prop_delete_0x42ba50(void* self, u32 flags);
+void PUX_THISCALL prop_visual_0x42bc10(void* self);
+void PUX_THISCALL prop_message_0x42bc80(void* self, void* msg);
 void prop_take_0x42bce0(void* self);
 // 0x42bd00: made available again (the game modes' prop timer): with a model,
 // shown and available (package.cpp).
@@ -531,7 +531,7 @@ void prop_show_0x42bd00(void* self);
 
 // 0x42bac0 (slot 2): the 100 Hz update: fall_and_spin (on the ground +0xf5).
 template <class X>
-void prop_update_0x42bac0(void* self) {
+void PUX_THISCALL prop_update_0x42bac0(void* self) {
     package_detail::fall_and_spin<X>(self, prop::kGround);
 }
 

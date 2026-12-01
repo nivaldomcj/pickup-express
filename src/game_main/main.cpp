@@ -25,6 +25,9 @@
 //   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
 //                      made fullscreen or moved (the game's own fullscreen
 //                      setting is ignored); rendering and PUX_SHOT still work.
+//                      The program is a background app (no Dock icon, never
+//                      the active app) and ignores the real keyboard, mouse
+//                      and gamepads: only the script drives it.
 //   PUX_SHOT=<frame>:<path>[,...]  that presented frame saved as a binary PPM
 //                      at the game's resolution (GtDevice::ReadScreen). Keep
 //                      such pictures out of the repository (captures/ or a
@@ -200,6 +203,7 @@ void destroy_window(void*) {
 void events() {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+        if (g_hidden && e.type >= SDL_EVENT_KEY_DOWN && e.type < SDL_EVENT_FINGER_DOWN) continue;  // keys, text, mouse, joysticks, gamepads
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -316,6 +320,7 @@ int main(int argc, char** argv) {
     if (const char* s = std::getenv("PUX_SHOT")) parse_shots(s);
     if (!g_script.empty() || !g_shots.empty()) pux::render::set_present_hook(on_present);
 
+    if (g_hidden) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");  // not activated at launch: the desktop keeps its focus
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;

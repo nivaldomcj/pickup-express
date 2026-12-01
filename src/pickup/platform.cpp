@@ -12,6 +12,14 @@ namespace pux::game::sys {
 // 0x4147e0 is not ported yet: as natively, the line goes out only when
 // PUX_LOG is set, here to the debugger (OutputDebugStringA; DebugView shows
 // it).
+}  // namespace pux::game::sys
+extern "C" {
+struct FILE;
+FILE* __cdecl fopen(const char*, const char*);
+int __cdecl fputs(const char*, FILE*);
+int __cdecl fflush(FILE*);
+}
+namespace pux::game::sys {
 void log(void*, const char* fmt, ...) {
     static int on = -1;
     if (on < 0) {
@@ -28,6 +36,9 @@ void log(void*, const char* fmt, ...) {
     line[end] = '\n';
     line[end + 1] = 0;
     OutputDebugStringA(line);
+    // Also to pickup.log beside the exe (the current folder): readable without a debugger.
+    static FILE* f = fopen("pickup.log", "w");
+    if (f) fputs(line, f), fflush(f);
 }
 
 namespace {

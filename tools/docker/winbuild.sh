@@ -26,12 +26,12 @@ set -eu
 rsync -a --exclude "/build*/" --exclude /extracted --exclude /captures --exclude /originals --exclude /audio \
       --exclude /.wine --exclude /analysis --exclude /.git /repo/ /work/
 cd /work
-put() { base64 -w 76 "$1" > "/xfer/$(basename "$1").b64" && echo "$2" > "/xfer/$(basename "$1").dest"; }
+put() { od -An -v -tx1 "$1" | tr -d " \n" | fold -w 128 > "/xfer/$(basename "$1").b64" && echo "$2" > "/xfer/$(basename "$1").dest"; }
 for what in "$@"; do
   case "$what" in
     pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "C:\\PickupRec" ;;
     pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "C:\\PickupRec" ;;
-    pickup) src/pickup/build.sh /disc | tail -1; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
+    pickup) src/pickup/build.sh /disc | tail -1; cp build-pickup/Pickup.map /xfer/; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
     check)  OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; src/pickup/build.sh /disc | tail -1 ;;
     *) echo "unknown: $what" >&2; exit 2 ;;
   esac

@@ -49,13 +49,14 @@ bool load(const char* path) {
                 for (unsigned i = 0; i < nsec && !bad; ++i) {
                     const u8* s = d + pe + 24 + opt + 40 * i;
                     const u32 vsize = rd32(s + 8), va = 0x400000 + rd32(s + 12), rsize = rd32(s + 16), raw = rd32(s + 20);
-                    if (va < kFirst || va >= kEnd) continue;
-                    const u32 n = rsize < vsize ? rsize : vsize;
-                    if (raw + n > kSize || va + n > kEnd) {
+                    const u32 n = rsize < vsize ? rsize : vsize;  // the bytes in the file
+                    const u32 from = va > kFirst ? va : kFirst, to = va + n < kEnd ? va + n : kEnd;
+                    if (from >= to) continue;
+                    if (raw + n > kSize) {
                         bad = true;
                         break;
                     }
-                    crt::memcpy(copy + (va - kFirst), d + raw, n);
+                    crt::memcpy(copy + (from - kFirst), d + raw + (from - va), to - from);
                     rdata |= va == 0x43d000, data |= va == 0x441000;
                 }
                 ok = rdata && data && !bad;

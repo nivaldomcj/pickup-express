@@ -36,4 +36,33 @@ extern "C" __declspec(naked) void _chkstk() {  // the symbol __chkstk
         ret
     }
 }
+#elif defined(PUX_STANDALONE)
+// Our Pickup.exe: its own stack probe, as the original links one statically
+// (the game folder's 1999 msvcrt.dll does not export _chkstk). EAX = the
+// frame size; each 4 KB page touched in order; ESP lowered by EAX; ECX kept.
+extern "C" __declspec(naked) void _chkstk() {
+    __asm {
+        push ecx
+        lea ecx, [esp + 4]  // the return address's slot: the caller's ESP before the call - 4
+        sub ecx, eax
+        sbb eax, eax
+        not eax
+        and ecx, eax
+        mov eax, esp
+        and eax, 0xfffff000
+    probe:
+        cmp ecx, eax
+        jb next
+        mov eax, ecx
+        pop ecx
+        xchg esp, eax
+        mov eax, dword ptr [eax]
+        mov dword ptr [esp], eax
+        ret
+    next:
+        sub eax, 0x1000
+        test dword ptr [eax], eax
+        jmp probe
+    }
+}
 #endif

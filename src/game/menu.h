@@ -86,14 +86,14 @@ constexpr unsigned kMenu = 0x94, kMainMenu = 0x98, kServerMenu = 0x9c, kExpressM
 
 // ---- vtables -------------------------------------------------------------------
 
-void* menu_delete_0x4299d0(void* m, u32 flags);
-void* menuitem_delete_0x42a220(void* it, u32 flags);
-void* menuitem_first_0x42a550(void* it);
-void* menuitem_parent_0x42a580(void* it);
-void* menuvalue_delete_0x42a5d0(void* it, u32 flags);
-void menuitem_draw_0x42a410(void* it);
-void menutext_draw_0x42a4e0(void* it);
-void menuvalue_draw_0x42a610(void* it);
+void* PUX_THISCALL menu_delete_0x4299d0(void* m, u32 flags);
+void* PUX_THISCALL menuitem_delete_0x42a220(void* it, u32 flags);
+void* PUX_THISCALL menuitem_first_0x42a550(void* it);
+void* PUX_THISCALL menuitem_parent_0x42a580(void* it);
+void* PUX_THISCALL menuvalue_delete_0x42a5d0(void* it, u32 flags);
+void PUX_THISCALL menuitem_draw_0x42a410(void* it);
+void PUX_THISCALL menutext_draw_0x42a4e0(void* it);
+void PUX_THISCALL menuvalue_draw_0x42a610(void* it);
 namespace vt {
 #ifdef PUX_SUBST
 inline void* const* menu() { return reinterpret_cast<void* const*>(0x43d9cc); }
@@ -189,7 +189,7 @@ inline void menuitem_dtor_0x42a240(void* it) {
 }
 
 // 0x42a220 (slot 0, flags): the scalar deleting destructor.
-inline void* menuitem_delete_0x42a220(void* it, u32 flags) {
+inline void* PUX_THISCALL menuitem_delete_0x42a220(void* it, u32 flags) {
     menuitem_dtor_0x42a240(it);
     if (flags & 1) ::operator delete(it);
     return it;
@@ -241,7 +241,7 @@ inline void* menuitem_find_0x42a3a0(void* it, const char* name, bool deep) {
 
 // 0x42a410 (slot 5): the text in the root's font at (x + 3, y + 1), in the
 // selected colour, else the disabled or the normal one.
-inline void menuitem_draw_0x42a410(void* it) {
+inline void PUX_THISCALL menuitem_draw_0x42a410(void* it) {
     using namespace mitem;
     u8* r = ptr<u8>(it, kRoot);
     const unsigned col = ptr<void>(r, menu::kSel) == it ? menu::kColSel : at<u8>(it, kDisabled) ? menu::kColDisabled : menu::kColNormal;
@@ -256,12 +256,12 @@ inline void menuitem_draw_0x42a410(void* it) {
 }
 
 // 0x42a550 (kind 3, slot 1): Enter goes to the first child (or stays).
-inline void* menuitem_first_0x42a550(void* it) {
+inline void* PUX_THISCALL menuitem_first_0x42a550(void* it) {
     if (void* c = ptr<void>(it, mitem::kFirst)) return c;
     return it;
 }
 // 0x42a580 (slot 2; kind 4's slot 1): the parent.
-inline void* menuitem_parent_0x42a580(void* it) { return ptr<void>(it, mitem::kParent); }
+inline void* PUX_THISCALL menuitem_parent_0x42a580(void* it) { return ptr<void>(it, mitem::kParent); }
 
 // 0x42a470 (parent, text, colour): kind 2, a text not selectable in its own
 // colour; in the copy of the text a tab becomes a line break and a line
@@ -286,7 +286,7 @@ void* menutext_ctor_0x42a470(void* it, void* parent, const char* text, u32 colou
 }
 
 // 0x42a4e0 (kind 2, slot 5): the text in the item's colour.
-inline void menutext_draw_0x42a4e0(void* it) {
+inline void PUX_THISCALL menutext_draw_0x42a4e0(void* it) {
     using namespace mitem;
     menu_detail::font(ptr<u8>(it, kRoot))->SetColor(at<CcColorInt>(it, kExtra));
     if (char* s = ptr<char>(it, kText)) {
@@ -317,7 +317,7 @@ inline void* menuvalue_ctor_0x42a590(void* it, void* parent, const char* text, c
     return it;
 }
 // 0x42a5d0 (slot 0, flags): the value freed, then as a MenuItem.
-inline void* menuvalue_delete_0x42a5d0(void* it, u32 flags) {
+inline void* PUX_THISCALL menuvalue_delete_0x42a5d0(void* it, u32 flags) {
     set_vtable(it, vt::menuvalue());
     if (char* v = ptr<char>(it, mitem::kExtra)) crt::free(v);
     menuitem_dtor_0x42a240(it);
@@ -326,7 +326,7 @@ inline void* menuvalue_delete_0x42a5d0(void* it, u32 flags) {
 }
 // 0x42a610 (slot 5): "%s = %s" (selected) or "%s   %s" (text, value), or
 // the text alone ("%s") without a value; colours as 0x42a410.
-inline void menuvalue_draw_0x42a610(void* it) {
+inline void PUX_THISCALL menuvalue_draw_0x42a610(void* it) {
     using namespace mitem;
     u8* r = ptr<u8>(it, kRoot);
     const bool sel = ptr<void>(r, menu::kSel) == it;
@@ -377,7 +377,7 @@ void* menu_ctor_0x4298b0(void* m, GtDevice* dev, void* sound, const char* name) 
 
 // 0x4299d0 (slot 0, flags): font150 and the sound object deleted, then as a
 // MenuItem.
-inline void* menu_delete_0x4299d0(void* m, u32 flags) {
+inline void* PUX_THISCALL menu_delete_0x4299d0(void* m, u32 flags) {
     using namespace menu;
     set_vtable(m, vt::menu());
     if (GtFont* f = ptr<GtFont>(m, kFont)) cc_delete(f);
@@ -641,9 +641,9 @@ void menu_graphics_0x427640(Game* g);
 void general_sounds_0x427da0(Game* g);
 // 0x4204b0 (Game vtable slot 0; code, item): the action of a menu item.
 template <class X>
-void menu_action_0x4204b0(Game* g, u32 code, void* item);
+void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item);
 // 0x420340 (Game +4 vtable slot 0; percent, text): the loading progress.
 template <class X>
-void loading_progress_0x420340(void* self, float percent, const char* text);
+void PUX_THISCALL loading_progress_0x420340(void* self, float percent, const char* text);
 
 }  // namespace pux::game

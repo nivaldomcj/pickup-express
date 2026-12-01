@@ -221,8 +221,10 @@ the main menu, the Gugu Games end screen.
 events (`<frame> tap|down|up <DIK hex>`, `<frame> quit`; frames are presented frames,
 a tap is down then up two frames later), `PUX_SHOT=<frame>:<path.ppm>[,...]` the
 presented frame read back (`GtDevice::ReadScreen`) as a PPM, `PUX_HIDDEN=1` a hidden
-window that is never shown, raised, moved or made fullscreen (use it for every
-unattended run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
+window that is never shown, raised, moved or made fullscreen, in a background app
+(`SDL_HINT_MAC_BACKGROUND_APP`: no Dock icon, never activated, so the desktop keeps its
+focus) that ignores the real keyboard, mouse and gamepads (use it for every unattended
+run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
 scripted key. `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
 the native run the main menu shows from about frame 100 (no intro video natively); the
 path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 550 enter)

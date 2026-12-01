@@ -140,7 +140,7 @@ void town_dtor_0x42d440(void* t) {
 }
 
 // 0x42d420 (flags), slot 0: the destructor, operator delete with flag 1.
-void* town_delete_0x42d420(void* t, u32 flags) {
+void* PUX_THISCALL town_delete_0x42d420(void* t, u32 flags) {
     town_dtor_0x42d440(t);
     if (flags & 1) ::operator delete(t);
     return t;

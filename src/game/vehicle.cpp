@@ -73,7 +73,7 @@ PhOBB* PUX_THISCALL vehicle_mass_obb_0x434120(void* o, PhOBB* out) {
 namespace {
 template <class F>
 void* fp(F f) {
-    return reinterpret_cast<void*>(f);
+    return ::pux::game::slot(f);  // checked: thiscall in the 32-bit builds
 }
 }  // namespace
 

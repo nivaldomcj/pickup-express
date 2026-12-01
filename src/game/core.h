@@ -70,6 +70,16 @@ inline R vcall(O* obj, unsigned i, A... args) {
     using Fn = R(PUX_THISCALL*)(void*, A...);
     return reinterpret_cast<Fn>(vslot(obj, i))(obj, args...);
 }
+// A function as an entry of one of our vtables. The game calls vtable slots
+// thiscall (vcall), so in the 32-bit builds only PUX_THISCALL functions are
+// accepted: a slot function with another calling convention would read its
+// `this` from the stack (a compile error here instead of a crash on XP).
+// Natively there is one convention and any function is accepted.
+template <class R, class... A>
+inline void* slot(R(PUX_THISCALL* f)(A...)) {
+    return reinterpret_cast<void*>(f);
+}
+
 template <class O>
 inline void set_vtable(O* obj, void* const* table) {
     at<u32>(obj, 0) = pux::cc::ptr_bits(const_cast<void**>(table));

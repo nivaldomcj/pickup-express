@@ -11,13 +11,13 @@
 namespace pux::game {
 namespace {
 // _purecall (0x43c9b0): a pure virtual slot.
-[[noreturn]] void purecall() {
+[[noreturn]] void PUX_THISCALL purecall(void*) {
     std::fprintf(stderr, "pure virtual call (Pickup.exe 0x43c9b0)\n");
     std::abort();
 }
 template <class F>
 void* fp(F f) {
-    return reinterpret_cast<void*>(f);
+    return ::pux::game::slot(f);  // checked: thiscall in the 32-bit builds
 }
 }  // namespace
 

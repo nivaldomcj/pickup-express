@@ -342,6 +342,40 @@ namespace input_detail {
 // attached (GetDeviceStatus), created, its data format, cooperative level
 // and buffer size set; then slot 2 (acquire), whose result is returned. Any
 // failure: false.
+// A DIDATAFORMAT of the exe's data (c_dfDIKeyboard and the others, linked in
+// from dinput.lib) as DirectInput gets it. It holds the original's absolute
+// addresses (its object list +0x14, each object's GUID pointer), valid inside
+// the original but not in the copy of its data our standalone exe reads: there
+// a translated copy is made (once per format). Elsewhere the data itself.
+inline const void* di_format(u32 format) {
+#ifdef PUX_STANDALONE
+    struct Copy {
+        u32 addr;
+        u32 head[6];
+        u32 objs[256][4];
+    };
+    static Copy copies[4];
+    for (Copy& c : copies) {
+        if (c.addr == format) return c.head;
+        if (c.addr) continue;
+        const u32* src = exe::ptr<const u32>(format);  // size, object size, flags, data size, objects, object list
+        for (int i = 0; i < 6; ++i) c.head[i] = src[i];
+        const u32 n = c.head[4] < 256 ? c.head[4] : 256;
+        const u32* list = exe::ptr<const u32>(c.head[5]);
+        for (u32 i = 0; i < n; ++i) {
+            for (int k = 0; k < 4; ++k) c.objs[i][k] = list[4 * i + k];
+            if (c.objs[i][0]) c.objs[i][0] = reinterpret_cast<u32>(exe::ptr<const void>(c.objs[i][0]));  // the GUID
+        }
+        c.head[5] = reinterpret_cast<u32>(c.objs);
+        c.addr = format;
+        return c.head;
+    }
+    return nullptr;
+#else
+    return exe::ptr<const void>(format);
+#endif
+}
+
 inline bool di_open(void* d, void* inst, void* wnd, u32 guid, u32 format, u32 level, u32 buffer) {
     at<u8>(d, indev::kAcquired) = 0;
     at<u32>(d, indev::kDevice) = 0;
@@ -351,7 +385,7 @@ inline bool di_open(void* d, void* inst, void* wnd, u32 guid, u32 format, u32 le
     if (com(di(), kCreateDevice, exe::ptr<const void>(guid), &at<u32>(d, indev::kDevice), static_cast<void*>(nullptr)) != 0)
         return false;
     const u32 dev = at<u32>(d, indev::kDevice);
-    if (com(dev, kSetDataFormat, exe::ptr<const void>(format)) != 0) return false;
+    if (com(dev, kSetDataFormat, di_format(format)) != 0) return false;
     if (com(at<u32>(d, indev::kDevice), kSetCooperativeLevel, wnd, level) != 0) return false;
     u32 dipdw[5] = {0x14, 0x10, 0, 0, buffer};  // DIPROPDWORD: header (size, header size, object, how), value
     if (com(at<u32>(d, indev::kDevice), kSetProperty, di_prop(1), static_cast<const void*>(dipdw)) != 0) return false;  // DIPROP_BUFFERSIZE
@@ -528,7 +562,7 @@ inline bool PUX_THISCALL dijoy_open_0x410a80(void* j, void* inst, void* wnd) {
     if (com(at<u32>(j, indev::kJoyDevice), kQueryInterface, exe::ptr<const void>(0x43dd68), &at<u32>(j, indev::kJoyDevice2)) != 0)
         return false;  // IID_IDirectInputDevice2A
     const auto dev2 = [&] { return at<u32>(j, indev::kJoyDevice2); };
-    if (com(dev2(), kSetDataFormat, exe::ptr<const void>(0x43dda8)) != 0) return false;
+    if (com(dev2(), kSetDataFormat, di_format(0x43dda8)) != 0) return false;
     if (com(dev2(), kSetCooperativeLevel, wnd, 5u) != 0) return false;
     u32 dipdw[5] = {0x14, 0x10, 0, 0, 0};  // DIPROPDWORD
     if (com(dev2(), kSetProperty, di_prop(2), static_cast<const void*>(dipdw)) != 0) return false;  // DIPROP_AXISMODE: absolute

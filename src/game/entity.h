@@ -114,7 +114,7 @@ inline void entity_unlink(void* o) {
 // 0x432630: the destructor body.
 inline void entity_dtor(void* o) { entity_unlink(o); }
 // 0x4325e0 (slot 0): scalar deleting destructor.
-inline void* entity_vdelete(void* o, int flags) {
+inline void* PUX_THISCALL entity_vdelete(void* o, int flags) {
     entity_unlink(o);
     if (flags & 1) ::operator delete(o);
     return o;
@@ -166,7 +166,7 @@ inline void task_dtor(void* o) {
     entity_dtor(o);
 }
 // 0x42ce20 (slot 0): scalar deleting destructor.
-inline void* task_vdelete(void* o, int flags) {
+inline void* PUX_THISCALL task_vdelete(void* o, int flags) {
     task_unlink(o);
     entity_dtor(o);
     if (flags & 1) ::operator delete(o);

@@ -18,7 +18,10 @@
 
 namespace pux::game::exe {
 
-constexpr u32 kFirst = 0x43d000, kEnd = 0x44e000;  // .rdata, .data (its virtual size includes the zero-filled tail)
+// From the tail of .text (dinput.lib's data formats are linked there: the
+// object lists at 0x43b5b0, 0x43c5c0, 0x43c630; read as data, never run)
+// through .rdata and .data (its virtual size includes the zero-filled tail).
+constexpr u32 kFirst = 0x43b000, kEnd = 0x44e000;
 
 #ifdef PUX_SUBST
 template <class T = u8>

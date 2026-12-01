@@ -9,7 +9,7 @@
 namespace pux::game {
 
 namespace input_vt {
-#define PUX_VT(f) reinterpret_cast<void*>(&f)
+#define PUX_VT(f) ::pux::game::slot(&f)
 // The base's slots 1-4 are pure (_purecall, 0x43c9b0): never called.
 void* const kBase[6] = {PUX_VT(input_delete_0x40fec0), nullptr, nullptr, nullptr, nullptr, PUX_VT(input_message_none_0x40feb0)};
 void* const kWinKeyboard[6] = {PUX_VT(winkbd_delete_0x40ff50), PUX_VT(winkbd_present_0x40ff40), PUX_VT(winkbd_enable_0x40ffc0),

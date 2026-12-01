@@ -245,15 +245,15 @@ namespace platform_detail {
 // 0x4088d0 / 0x40a4e0 (sample, b): slot 0, a buffer for the sample. The
 // base: none. 2D / 3D: none for a sample without a DirectSound buffer (+0x14),
 // the only kind natively (a buffer needs DirectSound: 0x409740).
-void* snd_buffer_none(void*, void*, u32) { return nullptr; }
-void* snd_buffer(void*, void* sample, u32) {
+void* PUX_THISCALL snd_buffer_none(void*, void*, u32) { return nullptr; }
+void* PUX_THISCALL snd_buffer(void*, void* sample, u32) {
     if (!at<u32>(sample, 0x14)) return nullptr;
     return nullptr;  // not reachable natively: no sample has a DirectSound buffer
 }
-bool snd_init_base(void*, void*) { return true; }  // 0x4086f0
+bool PUX_THISCALL snd_init_base(void*, void*) { return true; }  // 0x4086f0
 // 0x408700: slot 2 of the base, every sound object (0x408ae0's body) and buffer
 // (0x409880) freed.
-void snd_shutdown_base(void* d) {
+void PUX_THISCALL snd_shutdown_base(void* d) {
     while (u8* o = ptr<u8>(d, 0x7c)) {
         fn_0x408ae0(o);
         ::operator delete(o);
@@ -265,7 +265,7 @@ void snd_shutdown_base(void* d) {
 }
 // 0x40a1c0: slot 2 of 2D / 3D: the primary buffer and IDirectSound released
 // (never had natively), then the base's.
-void snd_shutdown(void* d) {
+void PUX_THISCALL snd_shutdown(void* d) {
     input_detail::release(d, 0x84);
     input_detail::release(d, 0x80);
     snd_shutdown_base(d);
@@ -273,14 +273,14 @@ void snd_shutdown(void* d) {
 // 0x40a020 / 0x40a240 (window): slot 1 of 2D / 3D: shut down (slot 2), the
 // base's init, then DirectSoundCreate, which fails natively (no sound
 // device): false.
-bool snd_init(void* d, void*) {
+bool PUX_THISCALL snd_init(void* d, void*) {
     vcall(d, 2);
     snd_init_base(d, nullptr);
     return false;
 }
 // 0x4088e0: slot 3 of the base (and the start of 2D's 0x40a200 and 3D's
 // 0x40a540): false without the IDirectSound (+0x80) or primary buffer (+0x84).
-bool snd_update(void* d) {
+bool PUX_THISCALL snd_update(void* d) {
     if (!at<u32>(d, 0x80) || !at<u32>(d, 0x84)) return false;
     return false;  // not reachable natively
 }
@@ -291,22 +291,22 @@ inline void snd_level(void* d, unsigned off, unsigned flag, float v) {
     at<u8>(d, flag) = 1;
     at<float>(d, off) = v;
 }
-void snd_volume(void* d, float v) { snd_level(d, 0xc, 0x5c, v); }
-void snd_level2(void* d, float v) { snd_level(d, 0x10, 0x5d, v); }
+void PUX_THISCALL snd_volume(void* d, float v) { snd_level(d, 0xc, 0x5c, v); }
+void PUX_THISCALL snd_level2(void* d, float v) { snd_level(d, 0x10, 0x5d, v); }
 // 0x4089b0 (CcPosition*): slot 6, the listener's position (4 dwords) if a
 // coordinate changed; 0x408a30 (velocity): slot 7, 3 dwords to +0x50.
-void snd_position(void* d, void* p) {
+void PUX_THISCALL snd_position(void* d, void* p) {
     if (at<float>(d, 0x14) == at<float>(p, 0) && at<float>(d, 0x18) == at<float>(p, 4) && at<float>(d, 0x1c) == at<float>(p, 8)) return;
     for (unsigned i = 0; i < 0x10; i += 4) at<u32>(d, 0x14 + i) = at<u32>(p, i);
     at<u8>(d, 0x5e) = 1;
 }
-void snd_velocity(void* d, void* v) {
+void PUX_THISCALL snd_velocity(void* d, void* v) {
     if (at<float>(d, 0x50) == at<float>(v, 0) && at<float>(d, 0x54) == at<float>(v, 4) && at<float>(d, 0x58) == at<float>(v, 8)) return;
     for (unsigned i = 0; i < 0xc; i += 4) at<u32>(d, 0x50 + i) = at<u32>(v, i);
     at<u8>(d, 0x60) = 1;
 }
 // 0x408a00 (CcMatrixRot*): slot 8, the listener's rotation (0x2c bytes) unless equal.
-void snd_rotation(void* d, void* r) {
+void PUX_THISCALL snd_rotation(void* d, void* r) {
     if (reinterpret_cast<CcMatrixRot*>(&at<u8>(d, 0x24))->operator==(*static_cast<CcMatrixRot*>(r))) return;
     for (unsigned i = 0; i < 0x2c; i += 4) at<u32>(d, 0x24 + i) = at<u32>(r, i);
     at<u8>(d, 0x5f) = 1;
@@ -314,7 +314,7 @@ void snd_rotation(void* d, void* r) {
 // 0x4087c0: slot 9, a new sound object (0x14: +0x00 the device, +0x04 next,
 // +0x08 prev, +0x0c its sample names, +0x10 its samples), the name "."
 // (0x441100) registered (0x408be0), at the head of the device's list +0x7c.
-void* snd_new_object(void* d) {
+void* PUX_THISCALL snd_new_object(void* d) {
     u8* o = static_cast<u8*>(::operator new(0x14));
     if (!o) return nullptr;
     for (unsigned i = 0; i < 0x14; i += 4) at<u32>(o, i) = 0;
@@ -350,7 +350,7 @@ void* snd_new_object(void* d) {
     }
     return o;
 }
-#define PUX_SND(f) reinterpret_cast<void*>(&f)
+#define PUX_SND(f) ::pux::game::slot(&f)
 void* const kSoundBase[10] = {PUX_SND(snd_buffer_none), PUX_SND(snd_init_base), PUX_SND(snd_shutdown_base), PUX_SND(snd_update),
                               PUX_SND(snd_volume),      PUX_SND(snd_level2),    PUX_SND(snd_position),      PUX_SND(snd_velocity),
                               PUX_SND(snd_rotation),    PUX_SND(snd_new_object)};
@@ -415,15 +415,15 @@ void fn_0x408620(void* d) {
 // connecting fails; the critical sections are not made (nothing else reads
 // them).
 namespace platform_detail {
-bool link_receive(void*, void*) { return false; }  // slot 0: no message (and no peer to time out)
-bool link_send(void*, void*) { return false; }     // slot 1: no peer, not connected: nothing sent
-void link_service(void*) {}                        // slot 2: no peer to resend to / not connected
-void link_nop(void*) {}                            // 0x401030: the bases' slot 2
+bool PUX_THISCALL link_receive(void*, void*) { return false; }  // slot 0: no message (and no peer to time out)
+bool PUX_THISCALL link_send(void*, void*) { return false; }     // slot 1: no peer, not connected: nothing sent
+void PUX_THISCALL link_service(void*) {}                        // slot 2: no peer to resend to / not connected
+void PUX_THISCALL link_nop(void*) {}                            // 0x401030: the bases' slot 2
 // 0x401320 (n): the hosts' slot 4, the maximum of peers +0x8c.
-void host_set_max(void* h, u32 n) { at<u32>(h, 0x8c) = n; }
+void PUX_THISCALL host_set_max(void* h, u32 n) { at<u32>(h, 0x8c) = n; }
 // 0x403160 / 0x401330: the hosts' slot 5, closed: no thread, peer, queued
 // packet or socket natively; the buffers +0xb0, +0xac freed.
-void host_close(void* h) {
+void PUX_THISCALL host_close(void* h) {
     ::operator delete(ptr<void>(h, 0xb0));
     at<u32>(h, 0xb0) = 0;
     ::operator delete(ptr<void>(h, 0xac));
@@ -431,7 +431,7 @@ void host_close(void* h) {
 }
 // 0x4045f0 / 0x402220: the clients' slot 5, closed: the buffers +0x38, +0x34,
 // +0x30 freed, not connecting nor connected.
-void client_close(void* c) {
+void PUX_THISCALL client_close(void* c) {
     static constexpr unsigned kBufs[3] = {0x38, 0x34, 0x30};
     for (unsigned off : kBufs) {
         ::operator delete(ptr<void>(c, off));
@@ -442,19 +442,19 @@ void client_close(void* c) {
 }
 // 0x404340 / 0x401f50: the clients' slot 4, connect: the socket does not
 // open, so slot 5 (close) and false.
-bool client_connect(void* c) {
+bool PUX_THISCALL client_connect(void* c) {
     if (at<u8>(c, 0x1c) || at<u8>(c, 0x1d)) return true;  // not reachable natively
     vcall(c, 5);
     return false;
 }
 // 0x4041b0 / 0x401da0 (port): the clients' slot 6, a datagram to the server:
 // no socket (-1), false.
-bool client_send_to(void*, u32) { return false; }
-void* host_delete(void* h, u32 flags);
-void* client_delete(void* c, u32 flags);
-void* nethost_delete(void* h, u32 flags);    // 0x4010d0
-void* netclient_delete(void* c, u32 flags);  // 0x401d80
-#define PUX_NET(f) reinterpret_cast<void*>(&f)
+bool PUX_THISCALL client_send_to(void*, u32) { return false; }
+void* PUX_THISCALL host_delete(void* h, u32 flags);
+void* PUX_THISCALL client_delete(void* c, u32 flags);
+void* PUX_THISCALL nethost_delete(void* h, u32 flags);    // 0x4010d0
+void* PUX_THISCALL netclient_delete(void* c, u32 flags);  // 0x401d80
+#define PUX_NET(f) ::pux::game::slot(&f)
 void* const kNetHost[6] = {nullptr, nullptr, PUX_NET(link_nop), PUX_NET(nethost_delete), nullptr, nullptr};  // slots 0, 1, 4, 5 pure
 void* const kNetClient[6] = {nullptr, nullptr, PUX_NET(link_nop), PUX_NET(netclient_delete), nullptr, nullptr};
 void* const kUdpHost[6] = {PUX_NET(link_receive), PUX_NET(link_send),    PUX_NET(link_service),
@@ -466,24 +466,24 @@ void* const kUdpClient[7] = {PUX_NET(link_receive),   PUX_NET(link_send),    PUX
 void* const kIpxClient[7] = {PUX_NET(link_receive),   PUX_NET(link_send),    PUX_NET(link_service), PUX_NET(client_delete),
                              PUX_NET(client_connect), PUX_NET(client_close), PUX_NET(client_send_to)};
 #undef PUX_NET
-void* nethost_delete(void* h, u32 flags) {
+void* PUX_THISCALL nethost_delete(void* h, u32 flags) {
     set_vtable(h, kNetHost);
     if (flags & 1) ::operator delete(h);
     return h;
 }
-void* netclient_delete(void* c, u32 flags) {
+void* PUX_THISCALL netclient_delete(void* c, u32 flags) {
     set_vtable(c, kNetClient);
     if (flags & 1) ::operator delete(c);
     return c;
 }
 // 0x402f00 / 0x4012d0 (flags): the hosts' slot 3: closed, (the critical
 // sections deleted,) the base's vtable, freed with flag 1.
-void* host_delete(void* h, u32 flags) {
+void* PUX_THISCALL host_delete(void* h, u32 flags) {
     host_close(h);
     return nethost_delete(h, flags);
 }
 // 0x404170 / 0x401d40 (flags): the clients' slot 3.
-void* client_delete(void* c, u32 flags) {
+void* PUX_THISCALL client_delete(void* c, u32 flags) {
     client_close(c);
     return netclient_delete(c, flags);
 }

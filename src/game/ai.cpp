@@ -11,13 +11,13 @@
 namespace pux::game {
 namespace {
 // _purecall (0x43c9b0): the Driver's slots 3 (reset) and 4 (think).
-[[noreturn]] void ai_purecall() {
+[[noreturn]] void PUX_THISCALL ai_purecall(void*) {
     std::fprintf(stderr, "pure virtual call (Pickup.exe 0x43c9b0)\n");
     std::abort();
 }
 template <class F>
 void* fp(F f) {
-    return reinterpret_cast<void*>(f);
+    return ::pux::game::slot(f);  // checked: thiscall in the 32-bit builds
 }
 }  // namespace
 

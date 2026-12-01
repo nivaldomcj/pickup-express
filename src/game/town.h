@@ -66,7 +66,7 @@ inline void* vehicle_next_package_0x438360(void* car, void* prev);
 
 // 0x420340 (menu.h): the loading progress, the game's CcCallback slot 0.
 template <class X>
-void loading_progress_0x420340(void* self, float percent, const char* text);
+void PUX_THISCALL loading_progress_0x420340(void* self, float percent, const char* text);
 
 
 // 0x42b970 (package.h): an animated prop (boost) placed at a spot.
@@ -339,7 +339,7 @@ void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant
 // 0x42d440: the destructor body (town.cpp).
 void town_dtor_0x42d440(void* t);
 // 0x42d420 (flags): the scalar deleting destructor (slot 0).
-void* town_delete_0x42d420(void* t, u32 flags);
+void* PUX_THISCALL town_delete_0x42d420(void* t, u32 flags);
 // 0x42dbe0: unloads the scene, markers and textures (town.cpp).
 void obj_0x42dbe0(void* t);
 
@@ -397,14 +397,14 @@ inline void marker_copy_rot(CcMatrixRot& to, CcSrtNode* from) {
 // ---- the marker classes ------------------------------------------------------
 
 // 0x430970: Marker slot 1 (every marker kind): fld dword [0x43d588] = 5.0.
-inline float marker_slot1_0x430970(void*) { return 5.0f; }
+inline float PUX_THISCALL marker_slot1_0x430970(void*) { return 5.0f; }
 
 // 0x431520 (flags): Marker's scalar deleting destructor: its own vtable,
 // operator delete with flag 1.
-inline void* marker_delete_0x431520(void* m, u32 flags);
-inline void* const kMarkerVtable[] = {reinterpret_cast<void*>(&marker_delete_0x431520),
-                                      reinterpret_cast<void*>(&marker_slot1_0x430970)};
-inline void* marker_delete_0x431520(void* m, u32 flags) {
+inline void* PUX_THISCALL marker_delete_0x431520(void* m, u32 flags);
+inline void* const kMarkerVtable[] = {slot(&marker_delete_0x431520),
+                                      slot(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL marker_delete_0x431520(void* m, u32 flags) {
     set_vtable(m, vtable_of(kMarkerVtable, 0x43db7c));
     if (flags & 1) ::operator delete(m);
     return m;
@@ -429,9 +429,9 @@ inline void* marker_base_delete(void* m, u32 flags) {
 
 // 0x4315e0 (flags): AnimRef's scalar deleting destructor: out of the town's
 // list +0x19c (next +4, previous +8, town +0xc).
-inline void* animref_delete_0x4315e0(void* a, u32 flags);
-inline void* const kAnimRefVtable[] = {reinterpret_cast<void*>(&animref_delete_0x4315e0)};
-inline void* animref_delete_0x4315e0(void* a, u32 flags) {
+inline void* PUX_THISCALL animref_delete_0x4315e0(void* a, u32 flags);
+inline void* const kAnimRefVtable[] = {slot(&animref_delete_0x4315e0)};
+inline void* PUX_THISCALL animref_delete_0x4315e0(void* a, u32 flags) {
     set_vtable(a, vtable_of(kAnimRefVtable, 0x43db78));
     if (u8* n = ptr<u8>(a, marker::kAnimNext)) at<u32>(n, marker::kAnimPrev) = at<u32>(a, marker::kAnimPrev);
     if (u8* p = ptr<u8>(a, marker::kAnimPrev))
@@ -443,10 +443,10 @@ inline void* animref_delete_0x4315e0(void* a, u32 flags) {
 }
 
 // 0x431630 (flags): SpawnPoint's scalar deleting destructor (list +0x1a4).
-inline void* spawnpoint_delete_0x431630(void* m, u32 flags);
-inline void* const kSpawnPointVtable[] = {reinterpret_cast<void*>(&spawnpoint_delete_0x431630),
-                                          reinterpret_cast<void*>(&marker_slot1_0x430970)};
-inline void* spawnpoint_delete_0x431630(void* m, u32 flags) {
+inline void* PUX_THISCALL spawnpoint_delete_0x431630(void* m, u32 flags);
+inline void* const kSpawnPointVtable[] = {slot(&spawnpoint_delete_0x431630),
+                                          slot(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL spawnpoint_delete_0x431630(void* m, u32 flags) {
     set_vtable(m, vtable_of(kSpawnPointVtable, 0x43db60));
     marker_unlink(m, marker::kTown, town::kSpawns);
     return marker_base_delete(m, flags);
@@ -454,20 +454,20 @@ inline void* spawnpoint_delete_0x431630(void* m, u32 flags) {
 
 // 0x431c40 (flags): AiPoint's scalar deleting destructor (list +0x1bc; its
 // town at +0x1c).
-inline void* aipoint_delete_0x431c40(void* m, u32 flags);
-inline void* const kAiPointVtable[] = {reinterpret_cast<void*>(&aipoint_delete_0x431c40),
-                                       reinterpret_cast<void*>(&marker_slot1_0x430970)};
-inline void* aipoint_delete_0x431c40(void* m, u32 flags) {
+inline void* PUX_THISCALL aipoint_delete_0x431c40(void* m, u32 flags);
+inline void* const kAiPointVtable[] = {slot(&aipoint_delete_0x431c40),
+                                       slot(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL aipoint_delete_0x431c40(void* m, u32 flags) {
     set_vtable(m, vtable_of(kAiPointVtable, 0x43db70));
     marker_unlink(m, marker::kAiTown, town::kAiPoints);
     return marker_base_delete(m, flags);
 }
 
 // 0x431c90 (flags): FuelPoint's scalar deleting destructor (list +0x1c4).
-inline void* fuelpoint_delete_0x431c90(void* m, u32 flags);
-inline void* const kFuelPointVtable[] = {reinterpret_cast<void*>(&fuelpoint_delete_0x431c90),
-                                         reinterpret_cast<void*>(&marker_slot1_0x430970)};
-inline void* fuelpoint_delete_0x431c90(void* m, u32 flags) {
+inline void* PUX_THISCALL fuelpoint_delete_0x431c90(void* m, u32 flags);
+inline void* const kFuelPointVtable[] = {slot(&fuelpoint_delete_0x431c90),
+                                         slot(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL fuelpoint_delete_0x431c90(void* m, u32 flags) {
     set_vtable(m, vtable_of(kFuelPointVtable, 0x43db68));
     marker_unlink(m, marker::kTown, town::kFuels);
     return marker_base_delete(m, flags);
@@ -475,10 +475,10 @@ inline void* fuelpoint_delete_0x431c90(void* m, u32 flags) {
 
 // 0x4317f0 (flags): PickupPoint's scalar deleting destructor (list +0x1ac;
 // both lists freed).
-inline void* pickuppoint_delete_0x4317f0(void* m, u32 flags);
-inline void* const kPickupPointVtable[] = {reinterpret_cast<void*>(&pickuppoint_delete_0x4317f0),
-                                           reinterpret_cast<void*>(&marker_slot1_0x430970)};
-inline void* pickuppoint_delete_0x4317f0(void* m, u32 flags) {
+inline void* PUX_THISCALL pickuppoint_delete_0x4317f0(void* m, u32 flags);
+inline void* const kPickupPointVtable[] = {slot(&pickuppoint_delete_0x4317f0),
+                                           slot(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL pickuppoint_delete_0x4317f0(void* m, u32 flags) {
     set_vtable(m, vtable_of(kPickupPointVtable, 0x43db84));
     marker_unlink(m, marker::kTown, town::kPickups);
     if (void* l = ptr<void>(m, marker::kPickAllow)) crt::free(l);
@@ -513,9 +513,9 @@ inline void* pickuppoint_ctor_0x431760(void* m, void* t, CcNull* n, const char* 
 
 // 0x431a30: DropPoint's destructor body: out of the list +0x1b4, the arrow
 // deleted (DeleteHierarchy), the lists freed, the base's vtable.
-inline void* droppoint_delete_0x431a10(void* m, u32 flags);
-inline void* const kDropPointVtable[] = {reinterpret_cast<void*>(&droppoint_delete_0x431a10),
-                                         reinterpret_cast<void*>(&marker_slot1_0x430970)};
+inline void* PUX_THISCALL droppoint_delete_0x431a10(void* m, u32 flags);
+inline void* const kDropPointVtable[] = {slot(&droppoint_delete_0x431a10),
+                                         slot(&marker_slot1_0x430970)};
 inline void droppoint_dtor_0x431a30(void* m) {
     set_vtable(m, vtable_of(kDropPointVtable, 0x43db8c));
     marker_unlink(m, marker::kTown, town::kDrops);
@@ -525,7 +525,7 @@ inline void droppoint_dtor_0x431a30(void* m) {
     set_vtable(m, vtable_of(kMarkerVtable, 0x43db7c));
 }
 // 0x431a10 (flags): DropPoint's scalar deleting destructor.
-inline void* droppoint_delete_0x431a10(void* m, u32 flags) {
+inline void* PUX_THISCALL droppoint_delete_0x431a10(void* m, u32 flags) {
     droppoint_dtor_0x431a30(m);
     if (flags & 1) ::operator delete(m);
     return m;
@@ -1252,7 +1252,7 @@ inline bool town_load_0x42d500(void* t) {
 // whose type's +0x11 is clear, 5 until the car's body +0x4c is not 0, 6
 // while the car's +0x1128 is below 10.
 template <class X>
-inline void town_update_0x42e270(void* t) {
+inline void PUX_THISCALL town_update_0x42e270(void* t) {
     u8* const g = ptr<u8>(t, town::kGame);
     if (ptr<void>(g, game::kTown) != t) return;
     const int32_t count = at<int32_t>(t, 0x1e0);
@@ -1343,8 +1343,8 @@ inline void town_update_0x42e270(void* t) {
 #ifdef PUX_SUBST
 inline void* const* const kTownVtable = nullptr;
 #else
-inline void* const kTownVtable[] = {reinterpret_cast<void*>(&town_delete_0x42d420), reinterpret_cast<void*>(&nop_0x4116b0),
-                                    reinterpret_cast<void*>(&town_update_0x42e270<pux::cc::Real>)};
+inline void* const kTownVtable[] = {slot(&town_delete_0x42d420), slot(&nop_0x4116b0),
+                                    slot(&town_update_0x42e270<pux::cc::Real>)};
 #endif
 
 // 0x424a00 (game): loads the selected town (+0x12c8): the clock reset, the

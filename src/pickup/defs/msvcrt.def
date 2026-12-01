@@ -12,7 +12,6 @@ EXPORTS
   ??2@YAPAXI@Z
   ??3@YAXPAX@Z
   _purecall
-  _chkstk
   rand
   srand
   time
@@ -37,6 +36,7 @@ EXPORTS
   fprintf
   vfprintf
   fputs
+  fflush
   fputc
   strstr
   strchr

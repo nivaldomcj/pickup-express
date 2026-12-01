@@ -23,3 +23,5 @@ EXPORTS
   GetCommandLineA@0
   GetStartupInfoA@4
   ExitProcess@4
+  AddVectoredExceptionHandler@8
+  VirtualQuery@12

@@ -28,10 +28,11 @@ bool load(const char* path) {
     for (unsigned i = 0; i < nsec; ++i) {
         const size_t s = pe + 24 + opt + 40 * i;
         const u32 vsize = rd32(s + 8), va = 0x400000 + rd32(s + 12), rsize = rd32(s + 16), raw = rd32(s + 20);
-        if (va < kFirst || va >= kEnd) continue;
-        const u32 n = rsize < vsize ? rsize : vsize;
-        if (raw + n > d.size() || va + n > kEnd) return false;
-        std::memcpy(g_copy + (va - kFirst), &d[raw], n);
+        const u32 n = rsize < vsize ? rsize : vsize;  // the bytes in the file
+        const u32 from = va > kFirst ? va : kFirst, to = va + n < kEnd ? va + n : kEnd;  // their part in kFirst..kEnd
+        if (from >= to) continue;
+        if (raw + n > d.size()) return false;
+        std::memcpy(g_copy + (from - kFirst), &d[raw + (from - va)], to - from);
         rdata |= va == 0x43d000, data |= va == 0x441000;
     }
     return rdata && data;

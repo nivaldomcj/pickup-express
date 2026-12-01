@@ -80,7 +80,7 @@ void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot,
 // 0x42afe0 (slot 0): detached, out of the level's list, the model deleted
 // (no null test, as the original), the drop marker hidden (0x431b10), the
 // PhysicsBody's destructor body (0x4114a0); freed with flag 1.
-void* package_delete_0x42afe0(void* self, u32 flags) {
+void* PUX_THISCALL package_delete_0x42afe0(void* self, u32 flags) {
     using namespace package;
     set_vtable_of(self, kPackageBodyVtable_or_null(), kVtable);
     package_detach_0x42b8d0(self);
@@ -143,7 +143,7 @@ void* prop_ctor_0x42b970(void* self, void* type, Game* g, u32 id, void* spot) {
 
 // 0x42ba50 (slot 0): out of the level's list, the model deleted (no null
 // test), the PhysicsBody's destructor body (0x4114a0); freed with flag 1.
-void* prop_delete_0x42ba50(void* self, u32 flags) {
+void* PUX_THISCALL prop_delete_0x42ba50(void* self, u32 flags) {
     using namespace prop;
     set_vtable_of(self, kAnimatedPropVtable_or_null(), kVtable);
     unlink_level(self, package::kLevelProps);
@@ -154,14 +154,14 @@ void* prop_delete_0x42ba50(void* self, u32 flags) {
 }
 
 // 0x42bc10 (slot 3): the model follows the body.
-void prop_visual_0x42bc10(void* self) {
+void PUX_THISCALL prop_visual_0x42bc10(void* self) {
     if (CcNamedSrtNode* n = node(self, prop::kNode)) place_model(self, n);
 }
 
 // 0x42bc80 (slot 1): message 0x15 (taken by the car whose id is +0x10, found
 // in the level by 0x42def0): handled (0x40fa70) and a sound at the prop
 // (sample game +0x1668). The boost itself is the car's (0x438e10, 0x42bce0).
-void prop_message_0x42bc80(void* self, void* msg) {
+void PUX_THISCALL prop_message_0x42bc80(void* self, void* msg) {
     if (at<u32>(msg, 0x08) != 0x15) return;
     if (!town_car_by_id_0x42def0(level(self), at<u32>(msg, 0x10))) return;
     msg_broadcast_0x40fa70(msg, ptr<Game>(self, 0x10), 1);
@@ -187,7 +187,7 @@ void prop_show_0x42bd00(void* self) {
 }
 
 #ifndef PUX_SUBST
-#define SLOT(f) reinterpret_cast<void*>(&f)
+#define SLOT(f) ::pux::game::slot(&f)
 // 0x43da68
 void* const kPackageBodyVtable[20] = {
     SLOT(package_delete_0x42afe0), SLOT(package_message_0x42b6c0<pux::cc::Real>), SLOT(package_update_0x42b0c0<pux::cc::Real>),

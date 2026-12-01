@@ -68,13 +68,13 @@ inline void* sound_load_0x408c90(void* snd, const char* fmt, const char* a, cons
 
 // ---- VehicleType (0x432660..0x432cd0) ---------------------------------------
 
-void* vehicletype_delete_0x432850(void* t, u32 flags);
-bool vehicletype_load_0x432930(void* t);
-void* vehicletype_create_0x432cd0(void* t, u32 id, void* spawn);
+void* PUX_THISCALL vehicletype_delete_0x432850(void* t, u32 flags);
+bool PUX_THISCALL vehicletype_load_0x432930(void* t);
+void* PUX_THISCALL vehicletype_create_0x432cd0(void* t, u32 id, void* spawn);
 inline void* const kVehicleTypeVtable[] = {
-    reinterpret_cast<void*>(&vehicletype_delete_0x432850),
-    reinterpret_cast<void*>(&vehicletype_load_0x432930),
-    reinterpret_cast<void*>(&vehicletype_create_0x432cd0),
+    slot(&vehicletype_delete_0x432850),
+    slot(&vehicletype_load_0x432930),
+    slot(&vehicletype_create_0x432cd0),
 };
 
 // 0x432660 (game, folder, stem): the names (stem, folder, the stem again as
@@ -154,7 +154,7 @@ inline void vehicletype_dtor_0x432870(void* t) {
 }
 
 // 0x432850 (flags): the scalar deleting destructor (slot 0).
-inline void* vehicletype_delete_0x432850(void* t, u32 flags) {
+inline void* PUX_THISCALL vehicletype_delete_0x432850(void* t, u32 flags) {
     vehicletype_dtor_0x432870(t);
     if (flags & 1) ::operator delete(t);
     return t;
@@ -168,7 +168,7 @@ inline bool vehicletype_loaded_0x432920(void* t) { return at<u8>(t, vtype::kLoad
 // textures, the engine sound (.wav), +0x12 = the .avi opens, then the .ccf
 // (LoadScene flags 0x2000) and its blueprint "root" (the scene deleted).
 // False on a missing file, a bad magic, no scene or no "root".
-inline bool vehicletype_load_0x432930(void* t) {
+inline bool PUX_THISCALL vehicletype_load_0x432930(void* t) {
     if (at<u8>(t, vtype::kLoaded)) return true;
     // The original's frame: the magic, the 32-byte name and the path buffer
     // in a row. The name is not NUL-terminated in the file: when its 32
@@ -226,7 +226,7 @@ inline bool vehicletype_load_0x432930(void* t) {
 
 // 0x432cd0 (slot 2; id, spawn): loads the type, then a car (operator
 // new(0x1250), 0x432d10(type, game, id, spawn)); 0 if either fails.
-inline void* vehicletype_create_0x432cd0(void* t, u32 id, void* spawn) {
+inline void* PUX_THISCALL vehicletype_create_0x432cd0(void* t, u32 id, void* spawn) {
     if (!vcall<bool>(t, 1)) return nullptr;
     void* car = ::operator new(vehicle_alloc_size());  // 0x1250 (natively the Car's own size: vehicle.h)
     if (!car) return nullptr;
@@ -235,13 +235,13 @@ inline void* vehicletype_create_0x432cd0(void* t, u32 id, void* spawn) {
 
 // ---- PackageType (0x42a750..0x42a9d0) ---------------------------------------
 
-void* packagetype_delete_0x42a830(void* t, u32 flags);
-bool packagetype_load_0x42a910(void* t);
-void* packagetype_spawn_0x42a9d0(void* t, u32 id, void* spot, void* pickup, void* drop);
+void* PUX_THISCALL packagetype_delete_0x42a830(void* t, u32 flags);
+bool PUX_THISCALL packagetype_load_0x42a910(void* t);
+void* PUX_THISCALL packagetype_spawn_0x42a9d0(void* t, u32 id, void* spot, void* pickup, void* drop);
 inline void* const kPackageTypeVtable[] = {
-    reinterpret_cast<void*>(&packagetype_delete_0x42a830),
-    reinterpret_cast<void*>(&packagetype_load_0x42a910),
-    reinterpret_cast<void*>(&packagetype_spawn_0x42a9d0),
+    slot(&packagetype_delete_0x42a830),
+    slot(&packagetype_load_0x42a910),
+    slot(&packagetype_spawn_0x42a9d0),
 };
 
 // 0x42a750 (game, folder): not loaded, +0x11 = folder is "aftonbladet",
@@ -292,7 +292,7 @@ inline void packagetype_dtor_0x42a850(void* t) {
 }
 
 // 0x42a830 (flags): the scalar deleting destructor (slot 0).
-inline void* packagetype_delete_0x42a830(void* t, u32 flags) {
+inline void* PUX_THISCALL packagetype_delete_0x42a830(void* t, u32 flags) {
     packagetype_dtor_0x42a850(t);
     if (flags & 1) ::operator delete(t);
     return t;
@@ -301,7 +301,7 @@ inline void* packagetype_delete_0x42a830(void* t, u32 flags) {
 // 0x42a910 (slot 1): loads the type once: Packages\<p>\<p>.ccf into its
 // world, the blueprint "root", the textures <p>256 and <p>64. The loaded
 // scene is never deleted (as the original).
-inline bool packagetype_load_0x42a910(void* t) {
+inline bool PUX_THISCALL packagetype_load_0x42a910(void* t) {
     if (at<u8>(t, ptype::kLoaded)) return true;
     char path[0x104];
     char* const name = ptr<char>(t, ptype::kName);
@@ -321,7 +321,7 @@ inline bool packagetype_load_0x42a910(void* t) {
 // 0x42a9d0 (slot 2; id, spot, pickup, drop): loads the type, then a
 // PackageBody (operator new(0x120), 0x42ae40(type, game, ...)); 0 if
 // either fails.
-inline void* packagetype_spawn_0x42a9d0(void* t, u32 id, void* spot, void* pickup, void* drop) {
+inline void* PUX_THISCALL packagetype_spawn_0x42a9d0(void* t, u32 id, void* spot, void* pickup, void* drop) {
     if (!vcall<bool>(t, 1)) return nullptr;
     void* p = ::operator new(0x120);
     if (!p) return nullptr;

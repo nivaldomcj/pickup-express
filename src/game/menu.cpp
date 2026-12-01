@@ -18,7 +18,7 @@ namespace pux::game {
 namespace {
 template <class F>
 void* fp(F f) {
-    return reinterpret_cast<void*>(f);
+    return ::pux::game::slot(f);  // checked: thiscall in the 32-bit builds
 }
 }  // namespace
 namespace vt {
@@ -72,7 +72,7 @@ inline void dispatch(Msg*) {}
 // posted again); then on a redraw the frame tick (0x419980) and the render
 // (0x414960), which draws each player's +0x20 as a loading bar.
 template <class X>
-void loading_progress_0x420340(void* self, float percent, const char* text) {
+void PUX_THISCALL loading_progress_0x420340(void* self, float percent, const char* text) {
     Game* g = reinterpret_cast<Game*>(static_cast<u8*>(self) - 4);
     if (u8* o = ptr<u8>(g, game::kLocalPlayer)) {
         const int32_t a = static_cast<int32_t>(static_cast<i64>(X(percent)));  // _ftol (0x43c9c0)
@@ -782,7 +782,7 @@ void champ_races(Game* g, u8* c) {
 // 4, drawn 8, Enter 1, Esc 2). The game's requests: +0x284 the state, +0x288
 // / +0x28c its sub-states, +0x290 the mode (frame.h).
 template <class X>
-void menu_action_0x4204b0(Game* g, u32 code, void* item) {
+void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
     using namespace handler_detail;
     if (code == 1) {
         switch (at<u32>(item, mitem::kAction)) {

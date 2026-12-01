@@ -22,8 +22,8 @@ namespace startup_vt {
 // loading progress (0x420340). (Cc's own calls through the +4 base expect a
 // C++ CcCallback there, whose vtable pointer is 8 bytes natively: see
 // town.h's scene load.)
-void* const kGame[1] = {reinterpret_cast<void*>(&menu_action_0x4204b0<pux::cc::Real>)};
-void* const kGameCallback[1] = {reinterpret_cast<void*>(&loading_progress_0x420340<pux::cc::Real>)};
+void* const kGame[1] = {slot(&menu_action_0x4204b0<pux::cc::Real>)};
+void* const kGameCallback[1] = {slot(&loading_progress_0x420340<pux::cc::Real>)};
 }  // namespace startup_vt
 #endif
 

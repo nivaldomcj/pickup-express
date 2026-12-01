@@ -20,6 +20,13 @@
 #include "game/sys.h"
 
 extern "C" {
+struct FILE;
+FILE* __cdecl fopen(const char*, const char*);
+int __cdecl fprintf(FILE*, const char*, ...);
+int __cdecl fclose(FILE*);
+__declspec(dllimport) void* __stdcall AddVectoredExceptionHandler(unsigned long first, void* handler);
+__declspec(dllimport) unsigned long __stdcall VirtualQuery(const void* address, void* info, unsigned long size);
+__declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void* module, char* name, unsigned long size);
 void __cdecl __set_app_type(int);
 unsigned __cdecl _controlfp(unsigned value, unsigned mask);
 __attribute__((noreturn)) void __cdecl exit(int);
@@ -96,9 +103,52 @@ int show_command() {
     return 10;                                          // SW_SHOWDEFAULT
 }
 
+// Faults are logged to pickup-crash.log beside the exe (code, address,
+// registers, the stack words that point into our image): a test build has no
+// debugger attached. Map the addresses with build-pickup/Pickup.map.
+struct ExceptionPointers {
+    unsigned* record;    // EXCEPTION_RECORD: code, flags, next, address, nparams, info[]
+    unsigned char* ctx;  // x86 CONTEXT
+};
+long __stdcall crash_log(ExceptionPointers* ep) {
+    static int left = 4;
+    const unsigned code = ep->record[0];
+    if (code == 0x40010006 || code == 0x406d1388 || code == 0x4001000a || code == 0x80000003 || left <= 0) return 0;
+    --left;
+    FILE* f = fopen("pickup-crash.log", "a");
+    if (!f) return 0;
+    auto reg = [ep](int off) { return *reinterpret_cast<const unsigned*>(ep->ctx + off); };
+    const unsigned base = reinterpret_cast<unsigned>(GetModuleHandleA(nullptr));
+    fprintf(f, "EXCEPTION %08x at %08x (info %08x %08x); image base %08x\n", code, ep->record[3], ep->record[5], ep->record[6], base);
+    fprintf(f, "  eip %08x esp %08x ebp %08x eax %08x ebx %08x ecx %08x edx %08x esi %08x edi %08x\n", reg(0xb8), reg(0xc4), reg(0xb4),
+            reg(0xb0), reg(0xa4), reg(0xac), reg(0xa8), reg(0xa0), reg(0x9c));
+    struct Mbi {
+        void *base, *alloc_base;
+        unsigned protect0, size, state, protect, type;
+    } mbi{};
+    char mod[260] = "?";
+    if (VirtualQuery(reinterpret_cast<void*>(ep->record[3]), &mbi, sizeof mbi))
+        if (!GetModuleFileNameA(mbi.alloc_base, mod, sizeof mod)) mod[0] = '-', mod[1] = 0;
+    fprintf(f, "  fault address in allocation %08x (%s), state %x type %x protect %x\n", reinterpret_cast<unsigned>(mbi.alloc_base), mod,
+            mbi.state, mbi.type, mbi.protect);
+    const unsigned* st = reinterpret_cast<const unsigned*>(reg(0xc4));
+    fprintf(f, "  stack top:");
+    for (int i = 0; i < 12; ++i) fprintf(f, " %08x", st[i]);
+    fprintf(f, "\n");
+    const unsigned* const pe = reinterpret_cast<const unsigned*>(base + *reinterpret_cast<const unsigned*>(base + 0x3c));
+    const unsigned size = pe[0x50 / 4];  // OptionalHeader.SizeOfImage
+    fprintf(f, "  stack words in the image:");
+    for (int i = 0; i < 2048 && reinterpret_cast<unsigned>(st + i) < 0x7fff0000; ++i)
+        if (st[i] >= base && st[i] < base + size) fprintf(f, " [%x]%08x", i * 4, st[i]);
+    fprintf(f, "\n");
+    fclose(f);
+    return 0;  // EXCEPTION_CONTINUE_SEARCH
+}
+
 }  // namespace
 
 extern "C" __attribute__((noreturn)) void __cdecl WinMainCRTStartup() {
+    AddVectoredExceptionHandler(1, reinterpret_cast<void*>(&crash_log));
     __set_app_type(2);           // _GUI_APP
     _controlfp(0x10000, 0x30000);  // _PC_53, _MCW_PC
     run_initializers();
