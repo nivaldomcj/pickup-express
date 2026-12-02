@@ -392,9 +392,11 @@ void countdown(Game* g) {
 //      graph (+0x12f9).
 //   7. The countdown text; the fade (+0x1128): the screen filled black with
 //      alpha step x 255 / length (or (length - step) when +0x112c is 0).
-//   8. The engine sound (+0x70) of the local player's car (not in mode 4).
-//   9. The sound listener at the camera (position and rotation; volume 0
-//      when paused, else 1), the sound device's update; Present unless
+//   8. The joystick's force feedback (+0x70) from the local player's car
+//      (not in mode 4).
+//   9. The sound listener at the camera (position and rotation; the master
+//      pitch 0 when paused, which halts every voice in place, else 1:
+//      docs/sound.md), the sound device's update; Present unless
 //      +0x27; the CD track restarted when MCI reports it stopped.
 template <class X>
 void frame_render_0x414960(Game* g) {

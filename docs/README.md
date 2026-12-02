@@ -8,6 +8,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 |---|---|
 | [archives.md](archives.md) | The 5 source ZIPs, disc images, how they were extracted, what's on each disc |
 | [audio.md](audio.md) | CD-audio soundtrack rip and cross-disc comparison |
+| [sound.md](sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
 | [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |

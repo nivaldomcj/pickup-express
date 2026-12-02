@@ -577,7 +577,7 @@ void* vehicle_ctor_0x432d10(void* o, void* type, Game* g, u32 id, const Spawn* s
 #endif
     if (vehicle_is_player_0x433e20(o)) car_camera_0x43a2b0<X>(o, true);
     // the engine sound: a buffer of the type's sound at the car's centre of
-    // mass, with its velocity, volume 0.3, distances 50..200, looping
+    // mass, with its velocity, pitch 0.3 (0x409e50: +0x30), distances 50..200, looping
     u8* rec = ptr<u8>(o, vehicle::kRecord);
     at<u32>(o, vehicle::kEngineSound) = fn_0x409320(ptr<void>(rec, vtype::kSound), 1);
     if (void* buf = fn_0x409710(ptr<void>(ptr<u8>(o, vehicle::kRecord), vtype::kSound), at<u32>(o, vehicle::kEngineSound))) {
@@ -984,13 +984,13 @@ float engine_pitch(pv::Car& car) {
 //     driver's AI graph nodes +0xa8 (green), +0xac (red), +0xa4 (blue); 2 the
 //     point +0xa0 (green); 3 and 4 the nodes +0xa4 (green), +0xa8 (red).
 //  2. 0x436420..0x43657d: the engine sound (the type's sound +0x44, buffer
-//     id +0x1108; started looping, volume 0.3 (ctor), 50..200, when it is
+//     id +0x1108; started looping, pitch 0.3 (ctor), 50..200, when it is
 //     not found): pitch by the speed, position and velocity.
 //  3. 0x43657d..0x436616: the horn (game +0x1664, id +0x1118): moved with
 //     the car while it plays; started (10..50) on +0x15b; +0x15b cleared.
-//  4. 0x436616..0x4366ca: the skid sound (game +0x1678, id +0x110c) while
-//     +0x15e, else stopped.
-//  5. 0x4366ca..0x436800: the scrape sound (game +0x167c, id +0x1110)
+//  4. 0x436616..0x4366ca: the refuelling sound (game +0x1678, Refuling.wav,
+//     id +0x110c) while +0x15e, else stopped.
+//  5. 0x4366ca..0x436800: the tyre skid (game +0x167c, skidhard.wav, id +0x1110)
 //     while +0x14c > 0: volume +0x14c / 2 (at most 1), pitch (+0x14c - 2) x
 //     0.02 + 1; else stopped.
 //  6. 0x436800..0x4369c2: a crash sound unless one plays (game +0x12f0's
@@ -1095,7 +1095,7 @@ void PUX_THISCALL vehicle_frame_0x435ee0(void* o) {
         at<u8>(o, 0x15b) = 0;
     }
 
-    // 4. 0x436616..0x4366ca: the skid sound; started (looping) when missing,
+    // 4. 0x436616..0x4366ca: the refuelling sound; started (looping) when missing,
     // then looked up again with the result unused (as the original)
     if (at<u8>(o, 0x15e)) {
         if (void* b = fn_0x409710(ptr<void>(game(), 0x1678), at<u32>(o, 0x110c))) {
@@ -1111,7 +1111,7 @@ void PUX_THISCALL vehicle_frame_0x435ee0(void* o) {
         fn_0x409dc0(b, 0);
     }
 
-    // 5. 0x4366ca..0x436800: the scrape sound (fcomp 0x43d520; and 0x4100)
+    // 5. 0x4366ca..0x436800: the tyre skid (fcomp 0x43d520; and 0x4100)
     if (X(f(0x14c)) > X(0.0f)) {
         void* b = fn_0x409710(ptr<void>(game(), 0x167c), at<u32>(o, 0x1110));
         if (!b) {

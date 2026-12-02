@@ -70,7 +70,7 @@ void fn_0x402f50(void*, u32) {}
 
 // ---- sound (milestone 5) ----
 
-// 0x409350 (sample, loop, b) / 0x409390 (sample, volume, pitch, loop) /
+// 0x409350 (sample, loop, want 3D) / 0x409390 (sample, volume, pitch, loop) /
 // 0x409440 (sample, position, loop): a buffer of the sample's device (slot 0)
 // set and played. With no DirectSound buffer behind the sample there is none:
 // 0, nothing changed (and natively no sample is ever loaded).

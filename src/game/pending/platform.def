@@ -32,7 +32,7 @@ PENDING_PLATFORM(fn_0x402f50, 0x402f50, void, (void* link, u32 port), (link, por
 PENDING_PLATFORM(fn_0x40a220, 0x40a220, void*, (void* o, Game* g), (o, g))
 PENDING_PLATFORM(fn_0x40a000, 0x40a000, void*, (void* o, Game* g), (o, g))
 PENDING_PLATFORM(fn_0x408620, 0x408620, void, (void* o), (o))
-PENDING_PLATFORM(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
+PENDING_PLATFORM(fn_0x409350, 0x409350, void, (void* sample, u32 loop, u32 want3d), (sample, loop, want3d))
 PENDING_PLATFORM(fn_0x409390, 0x409390, void, (void* sample, float a, float b, u32 loop), (sample, a, b, loop))
 PENDING_PLATFORM(fn_0x409440, 0x409440, void, (void* sample, void* pos, u32 loop), (sample, pos, loop))
 PENDING_PLATFORM(fn_0x408880, 0x408880, void*, (void* dev, void* prev), (dev, prev))
