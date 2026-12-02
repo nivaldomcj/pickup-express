@@ -449,7 +449,8 @@ void patch_kind(void* obj, u8 kind) {
 // number of rand calls followed the real playback time, and a replay's fed-back rand
 // values went to other callers (the package timer and choices). GetStatus (buffer
 // vtable slot 9) is recorded (DSSTATUS: value the status, payload the HRESULT) and
-// replayed. The original only (its DirectSoundCreate, by ordinal, at IAT 0x43d2a4).
+// replayed. The original's DirectSoundCreate is imported by ordinal (IAT 0x43d2a4), our
+// exe's by name.
 using DsCreate = HRESULT(WINAPI*)(const void*, void**, void*);
 using DsCreateBuffer = HRESULT(WINAPI*)(void*, const void*, void**, void*);
 using DsDuplicate = HRESULT(WINAPI*)(void*, void*, void**);
@@ -1495,7 +1496,10 @@ void setup_rec() {
     real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
-    if (!our_exe()) patch_dsound();  // our exe is silent: no DirectSound
+    // The original imports DirectSoundCreate by ordinal (its slot 0x43d2a4); our exe by
+    // name (5.3): the same hooks, so its sound status replays and logs as the original's.
+    if (!our_exe()) patch_dsound();
+    else real_ds_create = reinterpret_cast<DsCreate>(patch_import("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(&hook_ds_create)));
     char dbg[4];
     if (GetEnvironmentVariableA("PXDBG", dbg, sizeof dbg) == 1 && dbg[0] == '1')
         g_dbg = true, real_ods = reinterpret_cast<decltype(real_ods)>(patch_import("kernel32.dll", "OutputDebugStringA", reinterpret_cast<void*>(&hook_ods)));

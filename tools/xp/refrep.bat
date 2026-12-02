@@ -8,7 +8,8 @@ rem they name the town ("PathFinder: m_nPositions"). Start it from the desktop (
 rem box), not over SSH. ORIGONLY=1 skips our exe; a second replay of the same name
 rem overwrites its logs. REPGAME=<PXGAME value> (e.g. all) replays the original with our
 rem ported functions substituted (docs/game-port.md), its log <name>-orig-game.log.
-rem PXDSLOG=1: the DirectSound calls too, kept as <name>-ds-orig[-game].log (docs/sound.md).
+rem PXDSLOG=1: the DirectSound calls too, kept as <name>-ds-orig[-game].log and
+rem <name>-ds-ours.log (docs/sound.md).
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 set PXGAME=%REPGAME%
 set TAG=
@@ -29,8 +30,10 @@ if exist pxds.log copy /y pxds.log C:\PickupRec\%1-ds-orig%TAG%.log >nul
 if "%ORIGONLY%"=="1" goto skipours
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
 cd /d C:\PickupStandalone
+if exist pxds.log del pxds.log
 start "" /wait Pickup.exe -driver gtDirect3D
 copy /y pxrec.log C:\PickupRec\%1-ours.log >nul
+if exist pxds.log copy /y pxds.log C:\PickupRec\%1-ds-ours.log >nul
 :skipours
 shift
 goto next

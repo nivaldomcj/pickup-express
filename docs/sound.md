@@ -761,3 +761,22 @@ updates to their Stops and Releases. The log's first lines show the 3D path the 
 GetCaps, the cooperative level 3 (exclusive), `SetSpeakerConfig(5)`, a 0x24-byte primary
 (flags `0x11`) at 22,050 Hz 16-bit stereo, the listener with its three factors, then one
 static buffer per sample (flags `0x600b2`) filled with one Lock and Unlock.
+
+**Our standalone exe (5.3, 2026-12-02).** `sys::ds_create` is dsound.dll's
+`DirectSoundCreate` (`src/pickup/defs/dsound.def`; imported by name, where the original
+uses ordinal 1), so our `Pickup.exe` plays its sound through DirectSound with the engine
+above. `pxrec` hooks that import by name, so the recorded buffer status and creations
+apply to our exe as to the original. `race7.pxr` replayed on XP by the original and by our
+exe (`refrep.bat` with `PXDSLOG=1`):
+
+| | Original | Our exe |
+|---|---|---|
+| steps, forces | 16,848 / 206,106, none differ | the same, none differ |
+| AI control blocks written back | 0 | **0** (2,447 to 2,896 while it was silent) |
+| `rand` values | 5,632, none differ | 5,632, none differ |
+| buffers created | 95 | 95 |
+| DirectSound calls | 30,802 | **30,802, identical** |
+
+That the sound is heard as in the original follows from the identical calls; it was not
+listened to over VNC (the VM's sound card is VMware's emulated one).
+

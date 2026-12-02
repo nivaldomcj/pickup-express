@@ -24,6 +24,7 @@ no MSVC runtime.
 | Objects, vtables | the original's | ours (the native arrays) | ours |
 | Functions not ported | the original's (`orig<>(addr)`) | none (`not_ported` aborts) | none |
 | Win32, DirectInput | the exe's import slots | direct imports | emulated (`sys.cpp`) |
+| DirectSound (since 5.3, 2026-12-02) | the exe's `DirectSoundCreate` (ordinal 1) | dsound.dll's, by name | none yet ("Sound - Off"; 5.4) |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
 | Sound, CD music, AVI, network | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
@@ -34,7 +35,7 @@ everywhere except the platform layer:
 
 | File | What the standalone build does |
 |---|---|
-| `src/game/sys.h` | Every `sys::` call is the Win32 function (`src/pickup/win32.h`): message pump, window class and window, `DirectInputCreateA`, `QueryPerformanceCounter`, `GetTickCount`. The renderer dialog's template comes from `PickupOriginal.exe` (below). The CD mixer and MCI are the native stand-ins (`src/pickup/platform.cpp`), as milestone 4 is silent |
+| `src/game/sys.h` | Every `sys::` call is the Win32 function (`src/pickup/win32.h`): message pump, window class and window, `DirectInputCreateA`, `DirectSoundCreate` (the sound engine: [sound.md](sound.md)), `QueryPerformanceCounter`, `GetTickCount`. The renderer dialog's template comes from `PickupOriginal.exe` (below). The CD mixer and MCI are the native stand-ins (`src/pickup/platform.cpp`), as milestone 4 is silent |
 | `src/game/crt.h` | msvcrt's functions, as declared for the substitution build; `FindFirstFileA`/`OutputDebugStringA` direct |
 | `src/game/crt_subst.cpp` | the functions the original inlined (`memcpy`, `memset`, `strlen`, `strcpy`, `strcat`, `strcmp`), ours as in the substitution build |
 | `src/game/sys.cpp`, `crt.cpp`, `exe.cpp` | the native emulation left out |

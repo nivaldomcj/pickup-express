@@ -288,9 +288,8 @@ inline int32_t di_create(void* inst, u32 version, u32* out) {
     return DirectInputCreateA(inst, version, reinterpret_cast<void**>(out), nullptr);
 }
 inline u32 tick_count() { return GetTickCount(); }
-// DirectSoundCreate: none yet in our exe (milestone 5.3: dsound.dll): DSERR_NODRIVER,
-// as the original without a sound card ("Sound - Off").
-inline int32_t ds_create(u32*) { return int32_t(0x88780078u); }
+// DirectSoundCreate(0, out, 0): dsound.dll's, as the original (which imports it by ordinal).
+inline int32_t ds_create(u32* out) { return DirectSoundCreate(nullptr, reinterpret_cast<void**>(out), nullptr); }
 inline void set_active_window(void* w) { SetActiveWindow(w); }
 inline void* module_handle() { return GetModuleHandleA(nullptr); }
 inline void create_directory(const char* path) { CreateDirectoryA(path, nullptr); }

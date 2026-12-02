@@ -64,6 +64,7 @@ PUX_WINAPI int ShellExecuteExA(void* info);
 
 // dinput.dll
 PUX_WINAPI long DirectInputCreateA(void* instance, unsigned long version, void** out, void* outer);
+PUX_WINAPI long DirectSoundCreate(const void* guid, void** out, void* outer);  // dsound.dll
 
 #undef PUX_WINAPI
 

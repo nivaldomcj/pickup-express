@@ -388,7 +388,10 @@ DirectSound calls (it is silent until Milestone 5): its car calls `rand` in ever
 so its replays of the original's recordings still hand values to other callers and
 still need the AI's controls written back (c412c: 2,447 blocks). For our exe to replay
 them exactly, its sound layer will have to take a crash sound's lifetime from the
-recording the same way (Milestone 5).
+recording the same way (Milestone 5). **Done for our standalone exe (5.3, 2026-12-02)**:
+with real DirectSound and `pxrec` hooking its `DirectSoundCreate` (imported by name),
+`race7.pxr` replays in it with no AI control block written back
+([sound.md](sound.md#4-the-port-52-2026-12-02)).
 
 ## The AI's decisions (4.13, 2026-12-02)
 
@@ -412,10 +415,13 @@ callers of `rand` and of the clock are our functions in `pxgame.dll`, so `pxrec`
 compare callers (or log `PXFRAMES`) when `PXGAME` is set, nor with our exe; the counts
 match.
 
-Our own `Pickup.exe` still needs the AI's controls written back (the reference table
-above): silent, it calls `rand` in every frame where the original skips a call for a
-playing crash sound. That waits for its sound layer (Milestone 5), which will have to take
-the buffers' lifetimes from the recording in a replay, as `pxrec` does for the original.
+Our own `Pickup.exe` needed the AI's controls written back while it was silent (the
+reference table above): it called `rand` in every frame where the original skips a call
+for a playing crash sound. Since 5.3 (2026-12-02) it plays through DirectSound with our
+port of the sound engine, `pxrec` feeds it the recorded buffer status as it does the
+original, and `race7.pxr` replays in it with **no AI control block written back** and the
+original's DirectSound calls ([sound.md](sound.md#4-the-port-52-2026-12-02)). The native
+game will need the same from its sound emulation (5.4, 5.5).
 
 ## First result (2026-11-29)
 

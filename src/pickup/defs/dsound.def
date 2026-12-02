@@ -1,0 +1,5 @@
+; dsound.dll: DirectSound (the original imports DirectSoundCreate by ordinal 1; by name here,
+; which dsound.dll exports too, so pxrec finds it in our import table)
+LIBRARY dsound.dll
+EXPORTS
+  DirectSoundCreate@12
