@@ -817,7 +817,12 @@ port's identical DirectSound calls); only what DirectSound does with them is our
 sound, the number of `rand` calls follows real playback time, as in the original (a car's
 crash sound, [replay.md](replay.md)). So scripted, unattended runs stay silent and keep
 the silent game's behaviour unless `PUX_SOUND=1` is given. Replays of the native game
-taking the buffers' lifetimes from a recording are 5.5.
+taking the buffers' lifetimes from a recording were planned (5.5) but have nothing to act
+on: `pux-game` has no replay of recordings (`pxrec` is for the Windows builds; native runs
+follow the real clock), and its float physics drifts from a recording of the original
+after a while anyway (decision B, `tests/vehicle_replay_check.cpp`). Where replays exist
+(the original, our standalone exe) the recorded buffer status is fed back (sections 4 and
+[replay.md](replay.md)). Closed that way on 2026-12-02.
 
 **Checked** (2026-12-02, macOS):
 - `race2.txt` hidden with `PUX_SOUND=1`, `SDL_AUDIO_DRIVER=dummy` (the mix pulled in real

@@ -421,7 +421,9 @@ for a playing crash sound. Since 5.3 (2026-12-02) it plays through DirectSound w
 port of the sound engine, `pxrec` feeds it the recorded buffer status as it does the
 original, and `race7.pxr` replays in it with **no AI control block written back** and the
 original's DirectSound calls ([sound.md](sound.md#4-the-port-52-2026-12-02)). The native
-game will need the same from its sound emulation (5.4, 5.5).
+game has no replays of recordings to feed (its physics is float and its runs follow the
+real clock), so this ends with our exe (5.5;
+[sound.md](sound.md#5-the-native-backend-54-2026-12-02)).
 
 ## First result (2026-11-29)
 
