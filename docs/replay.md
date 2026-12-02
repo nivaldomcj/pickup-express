@@ -70,7 +70,12 @@ c:\tools\pxrec.bat replay C:\PickupRec\<name>.pxr
 `[folder]` (default `C:\PickupRec`) runs another copy: `C:\PickupStandalone` or
 `C:\PickupAll` hold our own `Pickup.exe` ([pickup-standalone.md](pickup-standalone.md#the-whole-path-on-windows-xp-2026-12-01)),
 with which pxrec works too (it finds our exe's car vtable through the exported `pux_pxrec`);
-`[option]` goes to the game (`-windowed`). A recording replays only with its renderer (the
+`[option]` goes to the game (`-windowed`). Scripts may also have `<frame> win` (record
+mode, a test aid as pux-game's: the race in progress won, Delivery or Formula Express).
+`PXDBG=1` copies the exe's `OutputDebugStringA` lines into `pxrec.log` and, every 500th
+vehicle update, the car's scoring fields, the game's package limits and the town's bodies
+(position, carrier, package type): for setting two runs side by side
+(`c:\tools\dbgrep.bat <recording> <folder>`). A recording replays only with its renderer (the
 x87 precision control differs between gtDirect3D, gtModern and gtSoftware).
 
 **Start it from the desktop session** (Win+R, the Run box, over VNC), **not over SSH**:
@@ -131,6 +136,14 @@ cause at a time (each experiment a new recording and its replay):
    physics. Two replays of one recording diverge at the same step with the same values,
    so it is systematic between recording and replay, as if the AI read something that
    the proxy's recording itself changes (timing, or memory it does not cover).
+7. *Packages* (2026-12-02, a lead). A championship recorded by our own `Pickup.exe` and
+   replayed by the original (`PXDBG=1` samples every 500 vehicle updates): the physics and
+   all 21,479 `rand` values match, but from about update 2,500 the town's packages do not:
+   the original creates one where ours created two, at other pickup points, and two
+   replays of the same recording by the original differ from each other there as well.
+   The AI drives to packages, so a package choice that does not replay would also explain
+   its decisions. Not found yet: what the package choice (0x405bd0 → 0x406600, its free
+   pickup and drop points 0x42aa20..0x42ad30) reads that the recording does not cover.
 
 ### The AI's stray stack read (corrected 2026-11-30: there is none)
 

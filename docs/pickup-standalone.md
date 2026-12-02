@@ -144,10 +144,11 @@ Runs of our `Pickup.exe` on the XP VM, launched from the Run box (`c:\tools\pxre
 | Thunder Race: `thunder1.txt` (menus, `GUGUGAMES`, a race, pause, abort, exit), recorded by pxrec | gtDirect3D full screen | the whole script ran and the game exited itself |
 | Delivery Express, Formula Express, Thunder Race: the original's recordings replayed | gtDirect3D full screen | below |
 | `formula1-cut.pxr` replayed | gtSoftware full screen | runs to its end and exits itself |
-| Championship (`champ1.txt`: Delivery Express, Campeonato, Novo, Iniciante, the first race with the throttle held, Enter every 300 polls), in `C:\PickupAll` (our `Cc.dll` too) | gtDirect3D full screen | the race runs out its clock; Bonus, Resultados, "Tentar novamente?" (the player lost; Sim restarts the race), the race again, then by hand Não, "Quer registrar seus pontos?" Não, the main menu, exit. The way to the next race and the trophy needs a won race, not covered on XP (natively: `tools/native/champ-end.txt`) |
+| Championship (`champ1.txt`: Delivery Express, Campeonato, Novo, Iniciante, the first race with the throttle held, Enter every 300 polls), in `C:\PickupAll` (our `Cc.dll` too) | gtDirect3D full screen | the race runs out its clock; Bonus, Resultados, "Tentar novamente?" (the player lost; Sim restarts the race), the race again, then by hand Não, "Quer registrar seus pontos?" Não, the main menu, exit. |
+| Championship to its trophy (`champ2.txt`: pxrec's `win` in each race, then Enter), in `C:\PickupAll` | gtDirect3D full screen | both Iniciante races won; Resultados (Nivald 300, Johnny 150, Penny 100), "Você é o campeão!", "Quer registrar seus pontos?" Sim opens `www.gugugames.com` (`ShellExecuteA`), "Seguir para o próximo nível?" Sim: the next level's first race (Country) loads |
 | `race6.pxr` replayed in `C:\PickupAll` (our exe and our `Cc.dll`: nothing of the original's code) | gtDirect3D full screen | 19,032 steps, 235,811 forces, 5,889 `rand`: none differ |
 
-Not covered: the championship past a won race (above), network play (milestone 7), sound and CD music (milestones 5, 6).
+Not covered: network play (milestone 7), sound and CD music (milestones 5, 6).
 
 ### Replays of the original's recordings
 
@@ -180,6 +181,20 @@ original exe (`C:\PickupRec`) and by ours (`C:\PickupStandalone`): frames 100, 3
 (menus), 1200, 2000, 3000 and 4500 (the race) are **byte-identical** (`fc /b`), and both
 runs report the same differences from the recording (19,015 steps, 235,763 forces: the
 renderer's precision, above); only the AI's control blocks differ (2,864 and 2,871).
+
+### A championship recorded by our exe, replayed by the original
+
+`ours-champ1.pxr` (the lost race, its end screens, the retry), recorded by our exe with our
+`Cc.dll`: replayed by our exe with the original `Cc.dll`, **none of** 72,612 steps, 950,811
+forces, 21,479 `rand` differ. Replayed by the original exe (alone, with `PXGAME=all`, or
+with `PXZERO=1`), the physics match until the retry (step 36,309), where the cars start
+elsewhere: the end screens' points differ (the original's Bonus: Diana 300, Nivald 0;
+ours: Nivald 300, Diana 150), and the retry's start order follows them. pxrec's `PXDBG=1`
+samples (below) show why: from about the second minute the **packages** differ (where and
+when new ones appear, so who picks up what), with the same `rand` values; and two replays of
+the same recording by the original differ from each other there too. So the original's
+package spawning does not replay, like its AI's decisions ([replay.md](replay.md)); not a
+difference of our exe that the replays can show.
 
 ### pxrec with our exe: the system's `dinput.dll`
 

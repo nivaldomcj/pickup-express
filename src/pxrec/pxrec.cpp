@@ -7,10 +7,12 @@
 // PXREC=record:<file>   record the session to <file>
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
+// PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
 // PXLIVE=1               (with replay) go on live when the recording's input ends
 //                        (by default the replay ends there: WM_CLOSE to the game)
 // PXSCRIPT=<file>        (with record) also inject scripted keyboard input:
-//                        lines "<frame> down|up|tap <DIK code, hex>", frame =
+//                        lines "<frame> down|up|tap <DIK code, hex>" or "<frame>
+//                        win" (a test aid: wins the race in progress), frame =
 //                        the count of the keyboard's GetDeviceData calls (one
 //                        per game frame); '#' starts a comment
 // PXSNAP=<n>             (with record) snapshot the first n vehicle updates: the
@@ -242,6 +244,23 @@ void patch_slot(void** vtable, int slot, void* hook, void** orig) {
     VirtualProtect(&vtable[slot], 4, old, &old);
 }
 
+// ---- the game's debug log (PXDBG=1) ------------------------------------------------------
+// The exe's OutputDebugStringA (the game's log 0x4147e0, its keyboard log, ours
+// alike), copied into pxrec.log with "dbg: ": the game's own account of a run, to
+// set beside a replay's differences.
+void(WINAPI* real_ods)(const char*);
+bool g_dbg;  // PXDBG=1
+void WINAPI hook_ods(const char* s) {
+    if (s && main_thread()) {
+        log("dbg: ");
+        log(s);
+        u32 n = 0;
+        while (s[n]) ++n;
+        if (!n || s[n - 1] != '\n') log("\r\n");
+    }
+    if (real_ods) real_ods(s);
+}
+
 // ---- clock, seed ----------------------------------------------------------------------
 
 BOOL(WINAPI* real_qpc)(i64*);
@@ -334,12 +353,13 @@ void __cdecl hook_srand(u32 seed) {
 
 struct Key {
     u32 frame;
-    u8 kind;  // 0 down, 1 up, 2 tap (down now, up next frame)
+    u8 kind;  // 0 down, 1 up, 2 tap (down now, up next frame), 3 win (no key)
     u8 dik;
 };
 Key g_script[4096];
 u32 g_nscript, g_next_key, g_kbd_frames;
 void* g_keyboard;  // the GUID_SysKeyboard device
+bool g_win_pending;  // a script's "win" (record mode), applied by the next vehicle update
 
 u32 parse_hex(const char*& p) {
     u32 v = 0;
@@ -373,10 +393,10 @@ void load_script(const char* path) {
         u32 frame = 0;
         while (*p >= '0' && *p <= '9') frame = frame * 10 + u32(*p++ - '0');
         while (*p == ' ' || *p == '\t') ++p;
-        const u8 kind = *p == 'd' ? 0 : *p == 'u' ? 1 : 2;
-        while (*p && *p != ' ' && *p != '\t') ++p;
+        const u8 kind = *p == 'd' ? 0 : *p == 'u' ? 1 : *p == 'w' ? 3 : 2;
+        while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') ++p;
         while (*p == ' ' || *p == '\t') ++p;
-        const u8 dik = (u8)parse_hex(p);
+        const u8 dik = kind == 3 ? 0 : (u8)parse_hex(p);
         g_script[g_nscript++] = {frame, kind, dik};
         if (kind == 2) g_script[g_nscript++] = {frame + 1, 1, dik};
         while (*p && *p != '\n') ++p;
@@ -396,6 +416,11 @@ void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
     const u32 frame = g_kbd_frames++;
     while (g_next_key < g_nscript && g_script[g_next_key].frame <= frame) {
         const Key& k = g_script[g_next_key];
+        if (k.kind == 3) {  // win: at the next vehicle update (hook_vupdate)
+            g_win_pending = true;
+            ++g_next_key;
+            continue;
+        }
         if (!data || elem < 16 || *inout >= room) return;  // no room: next frame
         u32* e = reinterpret_cast<u32*>(static_cast<u8*>(data) + *inout * elem);
         e[0] = k.dik;                   // dwOfs: the DIK code
@@ -752,8 +777,64 @@ void snap_blocks(u32 car, bool post) {
     }
 }
 
+// A script's "<frame> win" (a test aid, as pux-game's `win`, docs/game-port.md): in a
+// race (game +0x294 = 3), Delivery Express (+0x2a0 = 1): the local player's points
+// (+0x12dc -> +0x48) above everyone's by 1000 and 1 s left on the clock (+0x1110),
+// unless 1 s or less is left already; Formula Express (2): the player's laps (+0x5c) =
+// the race's (+0x1178). The game's own code then ends the race. Players: +0x1230, next +0x4.
+void apply_win(u32 car) {
+    g_win_pending = false;
+    const u32 g = rd(car + 0x10);
+    const u32 me = g ? rd(g + 0x12dc) : 0;
+    if (!me || rd(g + 0x294) != 3) return log("win: not in a race\r\n");
+    char line[100];
+    const u32 mode = rd(g + 0x2a0);
+    if (mode == 1) {
+        i64& clock = *reinterpret_cast<i64*>(g + 0x1110);
+        if (clock <= 100000) return;
+        int best = 0;
+        for (u32 p = rd(g + 0x1230), k = 0; p && k < 16; p = rd(p + 4), ++k)
+            if (p != me && int(rd(p + 0x48)) > best) best = int(rd(p + 0x48));
+        *reinterpret_cast<int*>(me + 0x48) = best + 1000;
+        clock = 100000;
+        wsprintfA(line, "win: Delivery Express, %d points, 1 s left\r\n", best + 1000);
+    } else if (mode == 2) {
+        *reinterpret_cast<u32*>(me + 0x5c) = rd(g + 0x1178);
+        wsprintfA(line, "win: Formula Express, %u laps\r\n", rd(g + 0x1178));
+    } else {
+        wsprintfA(line, "win: mode %u not handled\r\n", mode);
+    }
+    log(line);
+}
+
 void hook_vupdate_impl(void* self, void* edx) {
     const u32 car = reinterpret_cast<u32>(self);
+    if (g_win_pending && main_thread() && g_mode == M_RECORD) apply_win(car);
+    // PXDBG: every 500th vehicle update, the car's scoring fields (driver points
+    // +0x48, money +0x4c, race points +0x54; car fuel burnt +0x112c, odometer
+    // +0x1130, tank +0x1128, packages +0xf8), to set two runs side by side.
+    static u32 dbg_n;
+    if (g_dbg && main_thread() && ++dbg_n % 500 == 0) {
+        const u32 d = rd(car + 0xf4);
+        char line[200];
+        wsprintfA(line, "veh %u: car %08x drv %08x pts %d money %08x r %d fuel %08x odo %08x tank %08x pk %08x\r\n", dbg_n, car, d,
+                  d ? int(rd(d + 0x48)) : 0, d ? rd(d + 0x4c) : 0, d ? int(rd(d + 0x54)) : 0, rd(car + 0x112c), rd(car + 0x1130),
+                  rd(car + 0x1128), rd(car + 0xf8));
+        log(line);
+        const u32 gm = rd(car + 0x10);
+        wsprintfA(line, "  game: 1170 %08x 1174 %08x 2a4 %08x 116c %08x 1228 %08x\r\n", rd(gm + 0x1170), rd(gm + 0x1174), rd(gm + 0x2a4),
+                  rd(gm + 0x116c), rd(gm + 0x1228));
+        log(line);
+        // the town's bodies (car +0x60 -> +0x188, next +0x58): position +0xc0, +0xf8
+        const u32 level = rd(car + 0x60);
+        for (u32 o = level ? rd(level + 0x188) : 0, k = 0; o && k < 32; o = rd(o + 0x58), ++k) {
+            const u32 t = rd(o) != rd(car) ? rd(o + 0x114) : 0;
+            const u32 tn = t ? rd(t + 0x14) : 0;
+            wsprintfA(line, "  body %u: %08x %08x %08x f8 %08x type %s\r\n", k, rd(o + 0xc0), rd(o + 0xc4), rd(o + 0xc8), rd(o + 0xf8),
+                      tn && readable(tn, 1) ? reinterpret_cast<const char*>(tn) : "-");
+            log(line);
+        }
+    }
     // PXRESTART: the no-contact timer just under its limit (500,000 ticks), so this
     // update restarts the car on the game's own path (0x42c470, the spawn choice,
     // the car's spawn slot). Before the snapshot, which then holds it.
@@ -955,6 +1036,9 @@ void setup_rec() {
     real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
+    char dbg[4];
+    if (GetEnvironmentVariableA("PXDBG", dbg, sizeof dbg) == 1 && dbg[0] == '1')
+        g_dbg = true, real_ods = reinterpret_cast<decltype(real_ods)>(patch_import("kernel32.dll", "OutputDebugStringA", reinterpret_cast<void*>(&hook_ods)));
     char live[4];
     g_live = GetEnvironmentVariableA("PXLIVE", live, sizeof live) == 1 && live[0] == '1';
     char zero[8];

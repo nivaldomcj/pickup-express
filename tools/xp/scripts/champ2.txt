@@ -1,0 +1,43 @@
+# pxrec input script (docs/replay.md), champ2: a championship to its trophy, with pxrec's
+# `win` (a test aid: the player's points above everyone's and 1 s left; nothing outside a
+# race). Um Jogador -> Delivery Express -> Campeonato -> Novo -> Iniciante -> Iniciar; then
+# `win` and, 150 polls later, Enter, every 300 polls: the races end won, Enter walks Bonus,
+# Resultados, the championship's menu and the next race's loading screen. Stops at poll
+# 6000, before "Quer registrar seus pontos?" (Sim opens a web page): the rest by hand.
+# Frames are keyboard polls (about 36 a second on the XP VM).
+700  tap 1c   # Um Jogador
+850  tap 1c   # Delivery Express
+1000 tap 1c   # Campeonato
+1150 tap 1c   # Novo
+1300 tap 1c   # Iniciante
+1450 tap d0
+1480 tap d0
+1510 tap d0   # Iniciar
+1570 tap 1c
+1800 tap 1c   # the first race starts (the loading screen waits for Enter)
+2100 win
+2250 tap 1c
+2400 win
+2550 tap 1c
+2700 win
+2850 tap 1c
+3000 win
+3150 tap 1c
+3300 win
+3450 tap 1c
+3600 win
+3750 tap 1c
+3900 win
+4050 tap 1c
+4200 win
+4350 tap 1c
+4500 win
+4650 tap 1c
+4800 win
+4950 tap 1c
+5100 win
+5250 tap 1c
+5400 win
+5550 tap 1c
+5700 win
+5850 tap 1c
