@@ -92,7 +92,13 @@ with which pxrec works too (it finds our exe's car vtable through the exported `
 mode, a test aid as pux-game's: the race in progress won, Delivery or Formula Express).
 Since 2026-12-02 a win is recorded as record 18 `WIN` (value: the count of main-thread
 vehicle updates at which it was applied), and a replay applies it at the same update;
-before, a replay of a recording with wins diverged at the first one.
+before, a replay of a recording with wins diverged at the first one. In Delivery Express a win
+also holds the player's car's fuel burnt at 0 until the race ends, since the race's
+places rank fuel efficiency ([game-port.md](game-port.md), corrected 2026-12-02). A
+`win` while no race runs (no vehicle update since the previous keyboard poll) is
+dropped, as pux-game does: kept pending, it landed on the next race's first frame,
+where no car has moved yet, every car scored the best efficiency and the tie went to an
+AI car (two championships recorded on the original lost that way).
 `PXDBG=1` copies the exe's `OutputDebugStringA` lines into `pxrec.log` and, every 500th
 vehicle update, the car's scoring fields, the game's package limits and the town's bodies
 (position, carrier, package type): for setting two runs side by side
@@ -213,6 +219,33 @@ reverse again, throttle with turns; then race2's way out. Each replay's town was
 in our exe's log: rooms `Downtown`, `check1`..`check4`; `China`, `1_Torg`; `dock`,
 `tunnel`; `a`..`dd` for Up'n DownTown (Country has `Suburb`).
 
+**Recorded again on 2026-12-02** with the sound buffers' status and creation (4.12) and
+`PXFRAMES=1`; the first set (made before 4.12, without them) is kept in
+`captures/pxrec/v1/` and described after the table. Replayed by the original and by our
+exe:
+
+| Recording | Steps | Forces | `rand` | Original: AI blocks written back; statuses overridden; buffers | Our exe: AI blocks written back |
+|---|---|---|---|---|---|
+| `express-downtown` | 26,556 | 313,829 | 6,956 | 0; 54 of 9,436; 125 | 2,493 |
+| `express-chinatown` | 28,818 | 350,873 | 6,869 | 0; 38 of 9,648; 124 | 2,716 |
+| `express-docks` | 24,720 | 311,138 | 6,027 | 0; 44 of 9,647; 120 | 1,239 |
+| `express-upndown` | 23,349 | 289,893 | 7,112 | 0; 45 of 9,475; 117 | 2,896 |
+| `thunder-downtown` | 24,639 | 294,793 | 6,000 | 0; 47 of 9,766; 159 | 1,675 |
+| `thunder-chinatown` | 24,801 | 290,725 | 6,177 | 0; 46 of 9,209; 160 | 1,852 |
+| `thunder-docks` | 19,530 | 233,474 | 6,675 | 0; 31 of 8,976; 122 | 1,114 |
+| `thunder-upndown` | 25,077 | 299,714 | 6,153 | 0; 27 of 8,424; 116 | 1,403 |
+| `champ2` (below) | 5,862 | 72,782 | 1,437 | 0; 16 of 1,614; 85 | 0 |
+
+**In all eighteen replays no step and no force differs, and the original repeats its
+recordings completely**: no AI control block written back, every `rand` value and caller
+and every clock caller as recorded, no buffer created otherwise, and its per-frame log
+(`PXFRAMES`) the recording's line for line (`champ2`'s replay logs one frame more, after
+the input ended). Our exe matches the physics but, silent, calls `rand` in frames where
+the original skipped a call for a playing crash sound, so its AI still needs the
+recorded controls (champ2's races, each won within seconds, needed none).
+
+The first set (before 4.12), for the record:
+
 | Recording | Steps | Forces | `rand` in the recording | Original: `rand` compared, AI control blocks written back | Our exe: `rand` compared, AI control blocks written back |
 |---|---|---|---|---|---|
 | `express-downtown` | 25,452 | 307,275 | 7,003 | 7,003; 2,520 | 7,003; 2,559 |
@@ -224,14 +257,13 @@ in our exe's log: rooms `Downtown`, `check1`..`check4`; `China`, `1_Torg`; `dock
 | `thunder-docks` | 26,943 | 318,405 | 6,417 | 6,416; 0 | 6,417; 1,684 |
 | `thunder-upndown` | 24,057 | 268,591 | 6,338 | 6,337; 116 | 6,338; 1,784 |
 
-**In all sixteen replays no step and no force differs**, and every `rand` value compared
-matches (the comparison cannot see a value going to another consumer: item 7 above). The
-AI's controls are written back, as for race6 (none needed in two of the original's Thunder
-Race replays). Two things to note:
+In those sixteen replays no step and no force differed either, and every `rand` value
+compared matched (the comparison cannot see a value going to another consumer: item 7
+above); the AI's controls had to be written back. Two things to note:
 
-- **The original calls `rand` fewer times replaying its own recording than it did while
-  recording** in five of the eight (24, 18, 18, 1 and 1 fewer), each replay ending at
-  the same step. Our exe reaches the recorded number in all eight; "compared" stops
+- **The original called `rand` fewer times replaying its own recording than it did
+  while recording** in five of the eight (24, 18, 18, 1 and 1 fewer), each replay ending
+  at the same step. Our exe reached the recorded number in all eight; "compared" stops
   there (calls beyond the recording go live), so it may call more often, and being
   silent it calls in every frame where the original skips a call for a playing crash
   sound. (Corrected 2026-12-02: this first read "uses exactly the recorded number".)
@@ -244,21 +276,22 @@ Race replays). Two things to note:
 
 **The championship** (`champ2.pxr`, `tools/xp/scripts/champ2.txt`: Delivery Express,
 Campeonato, Novo, Iniciante, with `win` in each race), recorded with the original. Its two
-races (Country with one opponent, Downtown with two) were won: Bonus Nivald 300,
-Resultados Nivald 300 / Sarah 150, Novo recorde, then the questions that follow a won
-championship (the trophy screen itself went by between screenshots). The original ran ahead of the script's timing on
-our exe, so the last Enters answered "Quer registrar seus pontos?" Sim, which opened
+races (Country, then Downtown with Diana and Biker) were won (Bonus Nivald 300, Novo
+recorde; the trophy screen went by between screenshots), then "Quer registrar seus
+pontos?" Sim, which opened
 `www.gugugames.com` in Internet Explorer (the site is dead: "cannot display the
-webpage"), and "Seguir para o próximo nível?" Continuar; Intermediário's loading screen
-was closed by hand (Alt+F4). Both replays (each also opening IE; the game was clicked back
-to the front, as while recording) apply the two recorded wins and match the recording
-completely: 5,322 steps, 66,494 forces, 5,322 control blocks, 989 `rand` values, **none
-differ, in the original and in our exe**, and both pass the same screens. The first
-recording of this script on the original, before wins were recorded
-(`champ2-nowin.pxr`, kept on the VM only), applied three wins, ended with Resultados
-Johnny 300, Nivald 150, Penny 100 and "Tentar novamente?", and its replays (original
-and ours alike) diverged from step 4,174 on, presumably at the first win, which replays did
-not apply then (not checked); why that run lost was not looked into.
+webpage"; the game was clicked back to the front), "Seguir para o próximo nível?"
+Continuar; Intermediário's loading screen was closed by hand (Alt+F4). Both replays
+(each opening IE too, handled the same way) apply the two recorded wins and pass the
+same screens. Getting there took a correction of `win` itself (2026-12-02): the race's
+places rank fuel efficiency, not the points `win` raised, and a `win` scripted in the
+menus was kept for the next race's first frame, where every car ties at the best
+efficiency and an AI car places first. Three recordings lost that way: the first of the
+morning (`champ2-nowin.pxr`, before wins were recorded at all; its replays diverged from
+step 4,174 on) and two of the afternoon (`champ2-lost.pxr`, `champ2-lost2.pxr`, whose
+per-frame logs show the wins landing on the races' first frames), all kept on the VM
+only. A morning recording that won (by chance: the standing car's odometer stayed 0)
+replayed with no difference in both executables too; it is in `captures/pxrec/v1/`.
 
 ## Why the package choice did not replay (4.12, 2026-12-02)
 

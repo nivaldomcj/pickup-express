@@ -260,7 +260,13 @@ saves records or unlocks leaves the user's file alone.
 `script_win`), not of the game: in a race it hands the game a won position and the game's
 own code ends the race, for the end screens a blind script cannot drive to. In Delivery
 Express the local player's points (+0x48) go above everyone's and the clock (+0x1110) to
-1 s (0x405bd0 ends the race, 0x405ac0 ranks the player first); in Formula Express the
+1 s (0x405bd0 ends the race), and the player's car's fuel burnt (+0x112c) is held at 0
+until the race ends: the race's places rank fuel efficiency (0x405ac0: +0x54 = 10,000 −
+10,000 / rate × fuel burnt / distance, or 10,000 for a car that never moved; ranked by
+0x41c7a0), so the player scores 10,000, the best. (Corrected 2026-12-02: the points alone
+do not decide the places; a standing car won only while its odometer stayed 0, which a
+nudge from another car spoils; one championship recorded on the original lost that
+way.) In Formula Express the
 player's laps (+0x5c) become the race's (+0x1178; 0x407610 marks the player finished).
 Outside a race, in Thunder Race, or with 1 s or less left it does nothing, so scripts
 repeat it. The original has no such shortcut: its Ctrl keys only toggle debug displays

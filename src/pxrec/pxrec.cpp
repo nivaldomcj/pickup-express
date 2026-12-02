@@ -524,9 +524,11 @@ Key g_script[4096];
 u32 g_nscript, g_next_key, g_kbd_frames;
 void* g_keyboard;  // the GUID_SysKeyboard device
 bool g_win_pending;  // a script's "win" (record mode), applied by the next vehicle update
-// Main-thread vehicle updates so far, and (replay) the count at which the recording's
-// next win (R_WIN, value: that count) is applied: 0 for none.
-u32 g_win_count, g_win_at;
+u32 g_win_count;     // main-thread vehicle updates so far (below)
+u32 g_win_count_at_poll;  // ... at the previous keyboard poll
+// (Replay) the count of vehicle updates at which the recording's next win (R_WIN,
+// value: that count) is applied: 0 for none.
+u32 g_win_at;
 
 u32 parse_hex(const char*& p) {
     u32 v = 0;
@@ -581,10 +583,16 @@ void load_script(const char* path) {
 // Appends this frame's scripted key events to a GetDeviceData result.
 void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
     const u32 frame = g_kbd_frames++;
+    const bool racing = g_win_count != g_win_count_at_poll;  // vehicle updates since the previous poll
+    g_win_count_at_poll = g_win_count;
     while (g_next_key < g_nscript && g_script[g_next_key].frame <= frame) {
         const Key& k = g_script[g_next_key];
-        if (k.kind == 3) {  // win: at the next vehicle update (hook_vupdate)
-            g_win_pending = true;
+        if (k.kind == 3) {  // win: at the next vehicle update (hook_vupdate), if racing
+            // Only while a race runs (vehicle updates since the previous poll): a win
+            // kept from the menus would land on the next race's first frame, where no
+            // car has moved, all tie at the best efficiency and an AI car places first.
+            if (racing) g_win_pending = true;
+            else log("win: not in a race (dropped)\r\n");
             ++g_next_key;
             continue;
         }
@@ -962,8 +970,22 @@ void snap_blocks(u32 car, bool post) {
 // A script's "<frame> win" (a test aid, as pux-game's `win`, docs/game-port.md): in a
 // race (game +0x294 = 3), Delivery Express (+0x2a0 = 1): the local player's points
 // (+0x12dc -> +0x48) above everyone's by 1000 and 1 s left on the clock (+0x1110),
-// unless 1 s or less is left already; Formula Express (2): the player's laps (+0x5c) =
-// the race's (+0x1178). The game's own code then ends the race. Players: +0x1230, next +0x4.
+// unless 1 s or less is left already; and, since the race's places rank fuel
+// efficiency (0x405ac0: +0x54 = 10,000 - 10,000 / rate x fuel burnt / distance, ranked
+// by 0x41c7a0), the player's car's fuel burnt (+0x112c) held at 0 until the race ends
+// (hold_win): 10,000, the best (corrected 2026-12-02; before, a standing car won only
+// while its odometer stayed 0). Formula Express (2): the player's laps (+0x5c) = the
+// race's (+0x1178). The game's own code then ends the race. Players: +0x1230, next +0x4.
+u32 g_win_car;  // the car whose fuel burnt is held at 0 (Delivery Express), or 0
+void hold_win(u32 car) {
+    if (!g_win_car) return;
+    const u32 g = rd(car + 0x10);
+    if (!g || rd(g + 0x294) != 3 || rd(g + 0x2a0) != 1 || *reinterpret_cast<const i64*>(g + 0x1110) > 100000) {
+        g_win_car = 0;  // the race is over (a new one starts with more than 1 s)
+        return;
+    }
+    if (car == g_win_car) *reinterpret_cast<float*>(car + 0x112c) = 0.0f;
+}
 void apply_win(u32 car) {
     g_win_pending = false;
     const u32 g = rd(car + 0x10);
@@ -979,6 +1001,8 @@ void apply_win(u32 car) {
             if (p != me && int(rd(p + 0x48)) > best) best = int(rd(p + 0x48));
         *reinterpret_cast<int*>(me + 0x48) = best + 1000;
         clock = 100000;
+        g_win_car = rd(me + 0x44);
+        if (g_win_car) *reinterpret_cast<float*>(g_win_car + 0x112c) = 0.0f;
         wsprintfA(line, "win: Delivery Express, %d points, 1 s left\r\n", best + 1000);
     } else if (mode == 2) {
         *reinterpret_cast<u32*>(me + 0x5c) = rd(g + 0x1178);
@@ -1007,6 +1031,7 @@ void hook_vupdate_impl(void* self, void* edx) {
         ++g_win_count;
         if (g_mode == M_RECORD && g_win_pending) record(R_WIN, 0, g_win_count, nullptr, 0), apply_win(car);
         else if (g_mode == M_REPLAY && g_win_count == g_win_at) apply_win(car), g_win_at = next_win();
+        hold_win(car);
     }
     // PXDBG: every 500th vehicle update, the car's scoring fields (driver points
     // +0x48, money +0x4c, race points +0x54; car fuel burnt +0x112c, odometer

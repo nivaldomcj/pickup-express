@@ -8,7 +8,11 @@
 # (2026-12-02): the last Enters answered "Quer registrar seus pontos?" Sim (the web page;
 # the site is dead) and "Seguir para o próximo nível?" Continuar; the next level's
 # loading screen was then closed by hand (Alt+F4). An earlier recording on the original
-# (three wins applied, not two) lost the championship; why was not looked into.
+# (three wins applied, not two) lost the championship, presumably as two later ones did
+# (their per-frame logs show it): wins scripted in the menus were kept for the next
+# race's first frame, where every car ties at the best fuel
+# efficiency and an AI car places first. pxrec now drops a win outside a race and holds
+# the player's fuel burnt at 0 after one (docs/replay.md).
 700  tap 1c   # Um Jogador
 850  tap 1c   # Delivery Express
 1000 tap 1c   # Campeonato

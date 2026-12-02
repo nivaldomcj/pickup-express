@@ -270,14 +270,29 @@ void events() {
 // cannot drive:
 //   Delivery Express (mode 1, single races and championships): the local
 //     player's points (+0x48) above everyone's, the clock (+0x1110) at 1 s;
-//     the mode's frame (0x405bd0) ends the race, its leave (0x405ac0) ranks
-//     the player first.
+//     the mode's frame (0x405bd0) ends the race. Its leave (0x405ac0) ranks
+//     the places by fuel efficiency (+0x54 = 10,000 - 10,000 / rate x fuel
+//     burnt +0x112c / distance +0x1130), so the player's car's fuel burnt is
+//     held at 0 until the race ends (hold_win, each frame): 10,000, the best.
+//     (Corrected 2026-12-02: before, a standing car won only while its
+//     odometer stayed 0.)
 //   Formula Express (mode 2): the local player's laps (+0x5c) = the race's
 //     (+0x1178); the mode's frame (0x407610) marks the player finished with
 //     the clock, then the end phases and the results run.
 // Anything else (another mode, not racing) is left alone, with a note; in
 // Delivery Express a `win` with 1 s or less left does nothing, so scripts may
 // repeat it without knowing when each race starts.
+u8* g_win_car;  // the car whose fuel burnt is held at 0, or null
+void hold_win() {
+    if (!g_win_car) return;
+    Game* g = pux::cc::ptr_from_bits<Game>(exe::ref<u32>(startup::kGlobalGame));
+    u8* me = g ? ptr<u8>(g, 0x12dc) : nullptr;
+    if (!me || at<u32>(g, 0x294) != 3 || at<u32>(g, 0x2a0) != 1 || at<i64>(g, 0x1110) > 100000) {
+        g_win_car = nullptr;  // the race is over (a new one starts with more than 1 s)
+        return;
+    }
+    if (ptr<u8>(me, 0x44) == g_win_car) at<float>(g_win_car, 0x112c) = 0.0f;
+}
 void script_win() {
     Game* g = pux::cc::ptr_from_bits<Game>(exe::ref<u32>(startup::kGlobalGame));  // the exe's global
     u8* me = g ? ptr<u8>(g, 0x12dc) : nullptr;
@@ -293,6 +308,8 @@ void script_win() {
             if (p != me && at<int32_t>(p, 0x48) > best) best = at<int32_t>(p, 0x48);
         at<int32_t>(me, 0x48) = best + 1000;
         at<i64>(g, 0x1110) = 100000;
+        g_win_car = ptr<u8>(me, 0x44);
+        if (g_win_car) at<float>(g_win_car, 0x112c) = 0.0f;
         std::fprintf(stderr, "pux-game: win: Delivery Express, %d points, 1 s left\n", best + 1000);
         return;
     }
@@ -309,6 +326,7 @@ void script_win() {
 // After each presented frame: the screenshots of that frame, then the
 // script's events due (seen by the game's next input poll).
 void on_present(GtDevice* d, unsigned frame) {
+    hold_win();
     for (const auto& s : g_shots)
         if (s.first == frame) save_shot(d, s.second);
     for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
