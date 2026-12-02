@@ -399,7 +399,7 @@ void state1_frame_0x41adc0(Game* g) {
             host_lobby(g);
         } else if (joining(g)) {
             if (u8* item = item_named(g, 0x25)) {
-                const bool ok = !locked(cfg, exe::str(0x442db0), player_character_name_0x42c270(ptr<u8>(g, kLocal))) &&
+                const bool ok = !locked(cfg, exe::str(0x442db0), player_vehicle_name_0x42c270(ptr<u8>(g, kLocal))) &&
                                 vehicletype_loaded_0x432920(ptr<u8>(ptr<u8>(g, kLocal), 0x40));
                 at<u8>(item, 0x19) = ok ? 0 : 1;
             }
@@ -413,7 +413,7 @@ void state1_frame_0x41adc0(Game* g) {
         } else if (u8* item = item_named(g, 0x24)) {
             u8* town = ptr<u8>(g, 0x12c8);
             bool off = town && locked(cfg, exe::str(0x442d5c), ptr<const char>(town, 0x154));  // "Town: %s"
-            if (!off) off = locked(cfg, exe::str(0x442db0), player_character_name_0x42c270(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
+            if (!off) off = locked(cfg, exe::str(0x442db0), player_vehicle_name_0x42c270(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
             if (!off) off = !vehicletype_loaded_0x432920(ptr<u8>(ptr<u8>(g, kLocal), 0x40));
             at<u8>(item, 0x19) = off ? 1 : 0;
         }

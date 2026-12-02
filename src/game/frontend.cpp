@@ -148,7 +148,7 @@ void frontend_players_0x428080(Game* g) {
             if (GtTexture* b = tex(g, 0x11c0)) badge<X>(g, b, r);
         }
         centred_name<X>(g, r + 0x10, player_name_0x42c240(p));
-        centred_name<X>(g, r + 0x20, player_character_name_0x42c270(p));
+        centred_name<X>(g, r + 0x20, player_vehicle_name_0x42c270(p));
     }
 }
 
@@ -611,7 +611,7 @@ void ranking_row(Game* g, u8* p, float y) {
     font(g, 0x1654)->Printf(90.0f, y, player_name_0x42c240(p));  // (the name as the format)
     fo->halign = GTFONTALIGN_START;
     fo->valign = GTFONTALIGN_CENTRE;
-    font(g, 0x1654)->Printf(320.0f, y, player_character_name_0x42c270(p));
+    font(g, 0x1654)->Printf(320.0f, y, player_vehicle_name_0x42c270(p));
 }
 // The credits' background: an 11 x 11 grid of quads over the screen, each
 // corner moved by sin / cos of the time and of sqrt(column + row), shaded

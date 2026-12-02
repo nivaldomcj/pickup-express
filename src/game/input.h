@@ -40,7 +40,7 @@
 //   0xc 0xe 0x10 / 0xd 0xf 0x11  joystick x y z / rx ry rz, -255..255 (y
 //              inverted), every axis at every poll         DIJoystick
 //
-// The game fields the handlers use: +0x20 (byte) no screenshots, +0x24 (byte)
+// The game fields the handlers use: +0x20 (byte) -cdrun: no screenshots, +0x24 (byte)
 // a championship is on, +0x64 / +0x65 (bytes) up / down held (sub-state 10),
 // +0x74 the settings (+0x30: the joystick steers), +0x78 (float) the mouse's
 // steering (-1..1), +0x84 any modifier, +0x85 Ctrl, +0x86 / +0x87 left /
@@ -60,7 +60,7 @@
 // choices, +0x12dc the local player (+0x44 its car), +0x12e0 the car the
 // camera follows, +0x12e8 the GtDevice, +0x12f4..+0x12f9 and +0x309 (bytes)
 // debug displays (Ctrl+B P L S I F, Ctrl+D), +0x161c (byte) paused, +0x161d
-// (byte) the HUD hidden (Ctrl+Tab), +0x161f..+0x1622 (bytes) an arrow's press
+// (byte) the HUD shown (Ctrl+Tab toggles), +0x161f..+0x1622 (bytes) an arrow's press
 // time wanted (+0x1628..+0x1640: up, down, left, right), +0x1623 (byte), +0x2a0
 // the mode, +0x2a4 the game kind (2 network, 3 championship), +0x2a8 (byte),
 // +0x284 / +0x288 / +0x28c / +0x290 state requests, +0x294 the state, +0x298

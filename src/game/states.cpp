@@ -62,7 +62,7 @@ void host_lobby(Game* g) {
         if (ready && loaded) {
             u8* town = ptr<u8>(g, 0x12c8);
             off = (town && locked(cfg, exe::str(0x442d5c), ptr<const char>(town, 0x154))) ||  // "Town: %s"
-                  locked(cfg, exe::str(0x442db0), player_character_name_0x42c270(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
+                  locked(cfg, exe::str(0x442db0), player_vehicle_name_0x42c270(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
         }
         at<u8>(item, 0x19) = off ? 1 : 0;
     }

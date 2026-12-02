@@ -73,8 +73,8 @@ bool PUX_THISCALL s_0x42c1a0(void* p) { return player_is_here_0x42c1a0(p); }
 u32 PUX_THISCALL s_0x42c1e0(void* p) { return player_finished_0x42c1e0(p); }  // xor eax; setg al
 void PUX_THISCALL s_0x42c1f0(void* p, u32 v) { player_set_48_0x42c1f0(p, v); }
 char* PUX_THISCALL s_0x42c240(void* p) { return player_name_0x42c240(p); }
-char* PUX_THISCALL s_0x42c250(void* p) { return player_car_name_0x42c250(p); }
-char* PUX_THISCALL s_0x42c270(void* p) { return player_character_name_0x42c270(p); }
+char* PUX_THISCALL s_0x42c250(void* p) { return player_character_name_0x42c250(p); }
+char* PUX_THISCALL s_0x42c270(void* p) { return player_vehicle_name_0x42c270(p); }
 
 // ---- settings ----
 // cdecl (settings, format, ...): eax 0 or 1 (xor eax; setne al).
@@ -177,8 +177,8 @@ const Entry kTable_leaf[] = {
     LEAF(0x42c1e0, "player: +0x48 > 0"),
     LEAF(0x42c1f0, "player: set +0x48 and broadcast"),
     LEAF(0x42c240, "player: name"),
-    LEAF(0x42c250, "player: car name"),
-    LEAF(0x42c270, "player: character name"),
+    LEAF(0x42c250, "player: character name"),
+    LEAF(0x42c270, "player: vehicle type name"),
     LEAF(0x40ef00, "settings: is locked"),
     LEAF(0x40f330, "settings: get +0x24"),
     LEAF(0x40f340, "settings: set +0x24"),

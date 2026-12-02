@@ -59,7 +59,7 @@ u8 PUX_THISCALL s_0x412490(Game* g) { return game_init_0x412490(g) ? 1 : 0; }
 void PUX_THISCALL s_0x4134a0(Game* g) { game_shutdown_0x4134a0(g); }
 void PUX_THISCALL s_0x414090(Game* g, void* wnd, u32 msg, u32 wp, u32 lp) { game_window_message_0x414090(g, wnd, msg, wp, lp); }
 void PUX_THISCALL s_0x424840(Game* g, u32 ch) { game_name_entry_0x424840(g, ch); }
-void PUX_THISCALL s_0x424940(Game* g, u32 ch) { game_address_entry_0x424940(g, ch); }
+void PUX_THISCALL s_0x424940(Game* g, u32 ch) { game_chat_entry_0x424940(g, ch); }
 u8 PUX_THISCALL s_0x4148f0(Game*) { return message_pump_0x4148f0() ? 1 : 0; }  // (this is not read)
 
 #define STARTUP(a, n) {a, reinterpret_cast<void*>(&s_##a), n}

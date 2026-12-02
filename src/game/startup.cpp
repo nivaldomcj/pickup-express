@@ -653,7 +653,7 @@ void game_window_message_0x414090(Game* g, void* wnd, u32 msg, u32 wparam, u32 l
         if (u8* menu = ptr<u8>(g, 0x94))
             if (u8* item = ptr<u8>(menu, 0x50)) {
                 if (!crt::stricmp(text(g, 0x11), ptr<char>(item, 0x1c))) game_name_entry_0x424840(g, ch);
-                if (!crt::stricmp(text(g, 0x32), ptr<char>(item, 0x1c))) game_address_entry_0x424940(g, ch);
+                if (!crt::stricmp(text(g, 0x32), ptr<char>(item, 0x1c))) game_chat_entry_0x424940(g, ch);
             }
         for (unsigned i = 0; i < 0x1f; ++i) at<u8>(g, 0x2a9 + i) = at<u8>(g, 0x2aa + i);  // rep movsb
         at<u8>(g, 0x2c8) = u8(ch);
@@ -749,7 +749,7 @@ void game_name_entry_0x424840(Game* g, u32 wch) {
     player_set_name(ptr<void>(g, 0x12dc), buf);  // 0x42c3d0
 }
 
-void game_address_entry_0x424940(Game* g, u32 wch) {
+void game_chat_entry_0x424940(Game* g, u32 wch) {
     const char ch = char(wch);
     char* s = &at<char>(g, 0x108c);
     switch (kind(kAddressKind, ch)) {

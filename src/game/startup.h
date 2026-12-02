@@ -3,7 +3,7 @@
 // object"): the Game constructor 0x411c40 and destructor 0x412450, its init
 // 0x412490 and shutdown 0x4134a0, the window-message handler 0x414090 with the
 // typed passwords (docs/cheats.md) and the two text-entry helpers it calls
-// (0x424840 the player's name, 0x424940 the server address), the message
+// (0x424840 the player's name, 0x424940 the chat line), the message
 // pump 0x4148f0, the renderer dialog's procedure 0x42c870, the window
 // procedure 0x42c8f0 and WinMain 0x42c940. Windows calls go through sys::
 // (sys.h, "startup & window"); callees not ported yet: pending/startup.def.
@@ -21,7 +21,7 @@
 //   +0x70 joystick  +0x74 settings (settings.h)  +0x78..+0x90 input state
 //   +0x94 active menu  +0x98..+0xcc menus  +0x2a8 (byte) the name entry starts
 //   empty  +0x2a9..+0x2c8 the last 32 characters typed  +0x2c9 the password
-//   message (64)  +0x108c server address (text entry)  +0x10b0 UdpHost
+//   message (64)  +0x108c the chat line (text entry)  +0x10b0 UdpHost
 //   +0x10b4 UdpClient  +0x10b8 IpxHost?  +0x10bc IpxClient  +0x1108 (i64)
 //   the message's countdown  +0x117c GtTextureGroup (Menu, ".")
 //   +0x1180 a sound object  +0x1184..+0x1224 textures and images
@@ -69,9 +69,9 @@ void game_shutdown_0x4134a0(Game* g);
 void game_window_message_0x414090(Game* g, void* wnd, u32 msg, u32 wparam, u32 lparam);
 // 0x424840 (character): the local player's name typed (6 characters at most).
 void game_name_entry_0x424840(Game* g, u32 ch);
-// 0x424940 (character): the server address typed (+0x108c, up to 150 pixels
+// 0x424940 (character): the chat line typed (+0x108c, up to 150 pixels
 // of font +0x164c).
-void game_address_entry_0x424940(Game* g, u32 ch);
+void game_chat_entry_0x424940(Game* g, u32 ch);
 // 0x4148f0: every waiting window message translated and dispatched; false
 // once WM_QUIT was among them.
 bool message_pump_0x4148f0();

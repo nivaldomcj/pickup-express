@@ -347,8 +347,8 @@ void menus_build_0x425330(Game* g) {
 //
 // The game fields the handler uses (beyond menu.h's): +0x08 the MCI CD
 // device, +0x0c the CD playing, +0x14 its saved position, +0x18 (byte) CD
-// paused, +0x1c the mixer's CD volume control, +0x20 (byte) settings not
-// saved, +0x21 (byte) no CD audio, +0x23 (byte) championship page reset,
+// paused, +0x1c the mixer's CD volume control, +0x20 (byte) -cdrun (settings not
+// saved), +0x21 (byte) no CD audio, +0x23 (byte) championship page reset,
 // +0x24 (byte) a championship is on, +0x30a (byte) chat cursor blink,
 // +0x70c the 32 chat lines (0x4c: +0x0 player id, +0x4 sender, +0xc text),
 // +0x108c the chat input, +0x10ac (byte) network host, +0x10b0 / +0x10b8
@@ -634,8 +634,8 @@ void send_result(Game* g) {
     crt::sprintf(url, exe::str(0x442ff0), lang(g, 0x80));
     for (unsigned i = 0; i < 0x40; ++i) b[i] = u8(crt::rand());
     copy(reinterpret_cast<char*>(b) + 0x04, player_name_0x42c240(ptr<void>(g, 0x12dc)));
-    copy(reinterpret_cast<char*>(b) + 0x14, player_car_name_0x42c250(ptr<void>(g, 0x12dc)));
-    copy(reinterpret_cast<char*>(b) + 0x24, player_character_name_0x42c270(ptr<void>(g, 0x12dc)));
+    copy(reinterpret_cast<char*>(b) + 0x14, player_character_name_0x42c250(ptr<void>(g, 0x12dc)));
+    copy(reinterpret_cast<char*>(b) + 0x24, player_vehicle_name_0x42c270(ptr<void>(g, 0x12dc)));
     u32 level;
     if (crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x442ce0)) == 0)  // "easy"
         level = 0x16;
@@ -702,7 +702,7 @@ inline void announce_server(Game* g) {
 // unlocked (+0x12c2). The current one is looked up by the player's name of
 // it (0x42c270) each time.
 inline u8* find_vtype(Game* g) {
-    const char* name = player_character_name_0x42c270(ptr<void>(g, 0x12dc));
+    const char* name = player_vehicle_name_0x42c270(ptr<void>(g, 0x12dc));
     u8* v = nullptr;
     do v = v ? ptr<u8>(v, 0x4) : ptr<u8>(g, 0x124c);
     while (v && crt::stricmp(ptr<char>(v, 0x14), name) != 0);
@@ -984,7 +984,7 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
             config_set_24_0x40f340(settings(g), config_get_24_0x40f330(settings(g)) - 1);
         return;
     }
-    case 36: {  // the tutorial on / off (strings 0x78 / 0x77) in the panel or right of the item
+    case 36: {  // the input, mouse / joystick (settings +0x30; strings 0x77 / 0x78) in the panel or right of the item
         flags(item, 0, 1, 1);
         if (code == 8) {
             if (!menuitem_selected_0x42a2d0(item)) return;
@@ -1398,7 +1398,7 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
         flags(item, 0, 1, 1);
         if (!ptr<u8>(g, 0x12dc)) return;
         if (code != 4 && code != 3) return;
-        const char* name = player_car_name_0x42c250(ptr<void>(g, 0x12dc));
+        const char* name = player_character_name_0x42c250(ptr<void>(g, 0x12dc));
         u8* c = nullptr;
         do c = c ? ptr<u8>(c, 0x0) : ptr<u8>(g, 0x1244);
         while (c && crt::stricmp(ptr<char>(c, 0xc), name) != 0);
@@ -1647,7 +1647,7 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
         mixer_set(d);
         return;
     }
-    case 42: {  // the auto-camera? (settings +0x31) on / off (strings 8 / 9)
+    case 42: {  // the Delivery Express tutorial (settings +0x31) on / off (strings 8 / 9; info 0x73)
         flags(item, 0, 1, 1);
         if (code == 8) {
             if (!menuitem_selected_0x42a2d0(item)) return;

@@ -144,6 +144,14 @@ cause at a time (each experiment a new recording and its replay):
    The AI drives to packages, so a package choice that does not replay would also explain
    its decisions. Not found yet: what the package choice (0x405bd0 → 0x406600, its free
    pickup and drop points 0x42aa20..0x42ad30) reads that the recording does not cover.
+   A candidate from the port (2026-12-02, not tested yet): the car's per-frame pass,
+   slot 4 `0x435ee0`, calls `rand()` once per frame whenever the car's crash sound is not
+   playing (`src/game/vehicle.h`, step 6), and whether a DirectSound buffer is still
+   playing depends on real audio time, not on anything recorded. Since the replay feeds
+   back the recorded `rand` values in order, a different number of these calls would hand
+   the package and AI code other values while the `rand` comparison still finds no
+   difference. Every random choice of a package (its type from the bag, `rand() % count`
+   for the points, the next timer) would then shift.
 
 ### The AI's stray stack read (corrected 2026-11-30: there is none)
 

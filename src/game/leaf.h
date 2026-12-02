@@ -473,8 +473,8 @@ inline bool drop_denies_0x431be0(void* m, void* type) {
 }
 
 // ---- players (0x42c180-0x42c270; 0x42c1f0 is in messages.h) ---------------------------
-// Player: +0x14 the game, +0x18 computer driver, +0x28 name, +0x3c car type,
-// +0x40 character, +0x48 (finish position?).
+// Player: +0x14 the game, +0x18 computer driver, +0x28 name, +0x3c character,
+// +0x40 vehicle type, +0x48 (mode 2: finish time; mode 3: bomb time left).
 
 // 0x42c180: is the local player (the game's +0x12dc); false for 0.
 inline bool player_is_local_0x42c180(void* p) { return p && p == ptr<void>(ptr<u8>(p, 0x14), 0x12dc); }
@@ -494,13 +494,13 @@ inline char* player_name_0x42c240(void* p) {
     char* s = ptr<char>(p, 0x28);
     return s ? s : exe::ptr<char>(0x443588);
 }
-// 0x42c250: the car type's name (+0x3c, its +0xc), or "[N/A]".
-inline char* player_car_name_0x42c250(void* p) {
+// 0x42c250: the character's name (+0x3c, its +0xc), or "[N/A]".
+inline char* player_character_name_0x42c250(void* p) {
     u8* c = ptr<u8>(p, 0x3c);
     return c ? ptr<char>(c, 0xc) : exe::ptr<char>(0x443588);
 }
-// 0x42c270: the character's name (+0x40, its +0x14), or "[N/A]".
-inline char* player_character_name_0x42c270(void* p) {
+// 0x42c270: the vehicle type's name (+0x40, its +0x14), or "[N/A]".
+inline char* player_vehicle_name_0x42c270(void* p) {
     u8* c = ptr<u8>(p, 0x40);
     return c ? ptr<char>(c, 0x14) : exe::ptr<char>(0x443588);
 }

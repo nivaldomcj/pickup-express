@@ -6,9 +6,9 @@
 // The game fields it reads:
 //   +0x08 MCI CD device id  +0x0c CD track  +0x21 (byte) music disabled
 //   +0x25 window active  +0x26 (byte) device ready  +0x27 (byte) skip the
-//   next Present (cleared every frame)  +0x70 engine-sound object (with
-//   +0x74 settings: 0x40f390 sound on)  +0x94 frontend object (the pause
-//   menu in a race)  +0x10b0..+0x10bc input devices (slot 2 each frame)
+//   next Present (cleared every frame)  +0x70 the joystick (with
+//   +0x74 settings: 0x40f390 the joystick steers)  +0x94 frontend object (the pause
+//   menu in a race)  +0x10b0..+0x10bc the network links (slot 2 each frame)
 //   +0x10c0 / +0x10c8 QPC frequency and zero (clock.h)  +0x10f0 frame
 //   seconds  +0x1100 i64 the FPS graph's last tick  +0x1108 i64 the
 //   countdown (clock.h)  +0x1124 / +0x1128 / +0x112c the fade (step,
@@ -519,7 +519,7 @@ void frame_render_0x414960(Game* g) {
         dev->Fill(CcColorInt{u32(a) << 24}, 0.0f, 0.0f, dev->screen_w, dev->screen_h, GT_ALPHA_BLEND, false);
     }
     if (ptr<u8>(g, 0x70) && config_get_30_0x40f390(ptr<u8>(g, 0x74))) {
-        // The engine sound: 0x4110d0(sound, side x 0.2 + r, forward x r x
+        // The wheel's force feedback: 0x4110d0(joystick, side x 0.2 + r, forward x r x
         // 0.1 + side x 0.2, frame seconds), r the car's +0x154 (unidentified),
         // forward and side the car's velocity along its axes (0x4351b0,
         // 0x435200).

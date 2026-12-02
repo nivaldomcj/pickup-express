@@ -33,17 +33,25 @@ than 0x94 bytes or without the `PCF3` magic.
 | 0x04 | char[16] | player name (typed in game) | `Nivald` |
 | 0x14 | char[16] | character | `Spike` |
 | 0x24 | char[16] | car | `Family` |
-| 0x34 | char[16] | unknown (`None` — controller? last town?) | `None` |
-| 0x44 | u8 | unknown flag | |
-| 0x45 | char[…] | second player name (multiplayer?) | `Player` |
-| 0x58 | i32 | unknown | |
-| 0x5c | char[16] | second player character | `Spike` |
-| 0x6c | char[16] | second player car | `Pop` |
+| 0x34 | char[16] | the saved championship's level (`Easy`, `Medium`, `Hard`; `None` when there is none) | `None` |
+| 0x44 | u8 | that championship's next race | |
+| 0x45 | char[…] | the championship player's name | `Player` |
+| 0x58 | i32 | the championship player's money so far | |
+| 0x5c | char[16] | the championship player's character | `Spike` |
+| 0x6c | char[16] | the championship player's car | `Pop` |
 | 0x7c | i32 | number of records tables | 3 |
 | 0x80 | i32 | number of locked items | 12 |
-| 0x84 | i32 | unknown | 1 |
-| 0x88 | f32 | volume (sound or music) | 1.0 |
-| 0x8c | f32 | volume (sound or music) | 1.0 |
+| 0x84 | i32 | resolution: 0 = 320×240, 1 = 640×480, 2 = 800×600 | 1 |
+| 0x88 | f32 | effects volume | 1.0 |
+| 0x8c | f32 | CD music volume (read back from the mixer at exit; 0 with `-disablemusic`) | 1.0 |
+| 0x90 | u8 | input: 0 mouse and keyboard, 1 the joystick steers | |
+| 0x91 | u8 | the Delivery Express tutorial (default 1; cleared at the first Delivery Express town load) | |
+
+Meanings from the port (`src/game/settings.cpp`, `menu.cpp`, 2026-12-02). The game
+saves the championship fields from the menu "save championship" (not with `-cdrun`).
+**A bug in the original:** load fills the championship player's name, character and car
+from the main fields 0x04 / 0x14 / 0x24, so 0x45 / 0x5c / 0x6c are written but never
+read, and a continued championship plays as the main player.
 
 Bytes not listed are often **uninitialized memory** (stack/heap pointers such as
 `…7c90…`, `…de0d…`) written as-is, so two files with the same content can differ.
@@ -51,7 +59,10 @@ File size = 0x94 + 356 × tables + 64 × locked.
 
 ## Records table (356 bytes each)
 
-`char[16]` level name (`Easy`, `Medium`, `Hard`) + 4 bytes, then 6 entries of 56 bytes:
+`char[16]` name + `u32` number, then 6 entries of 56 bytes. A table is keyed by both:
+the championship tables by level and 0xffffffff, Delivery Express by town and time
+limit (ticks), Formula Express by town and laps; Delivery Express and the championship
+keep points, Formula Express a time.
 
 | Offset | Type | Meaning |
 |---|---|---|
@@ -59,7 +70,7 @@ File size = 0x94 + 356 × tables + 64 × locked.
 | 16 | char[16] | portrait character |
 | 32 | char[16] | car |
 | 48 | i32 | points |
-| 52 | i32 | probably a time in 10 µs ticks (defaults 36,000,000 … = 360 s, +20 s per row) — to confirm |
+| 52 | i32 | a time in 10 µs ticks (defaults 36,000,000 … = 360 s, +20 s per row) |
 
 Defaults (same in all three levels; shown in game as Iniciante / Intermediário / Profissional):
 
@@ -79,7 +90,10 @@ in code and only saved later.
 
 When no valid file exists, the game creates the list below. Each string is
 content that is still **locked**; the secret passwords ([cheats.md](../cheats.md))
-match them one to one, so unlocking presumably removes the string (to verify):
+match them one to one, and unlocking removes the string (`0x40f480`). COPA and
+GUGUGAMES also unlock "Championship: Easy" and "Gamemode: Express", which are not in
+the default list. Winning a championship unlocks by level (pickup-exe.md, state 2
+sub-state 8):
 
 | Locked item | Unlocked by |
 |---|---|
@@ -93,6 +107,14 @@ match them one to one, so unlocking presumably removes the string (to verify):
 
 (`-express` / `-bomb` are the two variants of each town, matching the
 `downtown-express.ccf` / `downtown-bomb.ccf` naming on the disc.)
+
+## Order of the records and locked items
+
+Load inserts each record and each locked item at the head of its list (`0x40e710`,
+`0x40f520`), new ones go there too (`0x40ef70`, `0x40f3d0`), and save writes the lists
+from the head (`0x40eae0`). So **every load-then-save reverses the on-disc order** of
+the records tables and of the locked items; two files with the same content can differ
+in order as well as in the uninitialised bytes. The port keeps this.
 
 ## Also in the init code
 

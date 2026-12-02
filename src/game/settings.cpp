@@ -430,8 +430,8 @@ inline void* record_enter(u8* r, unsigned i, void* player, u32 points, u32 time)
     at<u32>(e, 0x38) = points;
     at<u32>(e, 0x3c) = time;
     crt::strcpy(reinterpret_cast<char*>(e + 0x01), player_name_0x42c240(player));
-    crt::strcpy(reinterpret_cast<char*>(e + 0x11), player_car_name_0x42c250(player));
-    crt::strcpy(reinterpret_cast<char*>(e + 0x21), player_character_name_0x42c270(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x11), player_character_name_0x42c250(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x21), player_vehicle_name_0x42c270(player));
     return e;
 }
 // _ftol (0x43c9c0) of a float: truncation, the low word.

@@ -166,8 +166,8 @@ inline void msg_player_info_0x40fc40(void* msg, void* p) {
     const float v = at<float>(p, 0x20);
     at<float>(msg, 0x14) = v < 0.0f ? 0.0f : pux::cc::x87::quiet(v);  // fcomp; test ah, 5; jp
     msg_detail::copy(reinterpret_cast<char*>(msg) + 0x1c, player_name_0x42c240(p));
-    msg_detail::copy(reinterpret_cast<char*>(msg) + 0x3c, player_car_name_0x42c250(p));
-    msg_detail::copy(reinterpret_cast<char*>(msg) + 0x5c, player_character_name_0x42c270(p));
+    msg_detail::copy(reinterpret_cast<char*>(msg) + 0x3c, player_character_name_0x42c250(p));
+    msg_detail::copy(reinterpret_cast<char*>(msg) + 0x5c, player_vehicle_name_0x42c270(p));
 }
 
 // 0x40fcc0 (message, car): a car's state packed for the network: +0x10, +0x14

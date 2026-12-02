@@ -350,8 +350,9 @@ X spawn_distance(void* s) {
 //   11 the sender ready (+0x1a); 12, 13 game options +0x116c, +0x1178;
 //   14 the race starts (state 3, the town's CD track); 15 the town chosen;
 //   16 back to the menus or results; 17 a remote car created; 19 a car
-//   deleted; 20 a package created; 28 a player's money; 29 the packages
-//   reset and given to one car
+//   deleted; 20 a package created; 28 a player's money; 29 Thunder Race:
+//   the bomb given to one car (every player's +0x48 cleared, the car's
+//   driver gets the time left)
 template <class X>
 void game_message_0x41d470(Game* g, u8* m) {
     using namespace player;
