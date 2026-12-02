@@ -540,7 +540,9 @@ inline void sound_sample_free_0x408d80(void* s) {
 inline bool sound_sample_load_0x408e60(void* s, const char* path) {
     using namespace sound_detail;
     crt::File* f = crt::fopen(path, exe::str(0x441104));
-    set_ptr(s, snd::kSFile, f);
+#if __SIZEOF_POINTER__ == 4
+    set_ptr(s, snd::kSFile, f);  // (natively the C library's FILE is outside the arena; nothing reads +0x24)
+#endif
     if (!f) return false;
     auto fourcc = [](u8* c) {
         int32_t v = int8_t(c[0]);

@@ -28,6 +28,13 @@
 //                      The program is a background app (no Dock icon, never
 //                      the active app) and ignores the real keyboard, mouse
 //                      and gamepads: only the script drives it.
+//   PUX_SOUND=0|1      the game's sound (the emulated DirectSound, played
+//                      through SDL audio): on by default, off with PUX_HIDDEN
+//                      (scripted runs stay silent and keep the silent game's
+//                      timing: docs/sound.md). Off: "Sound - Off".
+//   PUX_SOUND_WAV=<path>  the mix also written there (16-bit stereo WAV at
+//                      44,100 Hz); with SDL_AUDIO_DRIVER=dummy a silent check.
+//                      Keep such recordings out of the repository.
 //   PUX_SHOT=<frame>:<path>[,...]  that presented frame saved as a binary PPM
 //                      at the game's resolution (GtDevice::ReadScreen). Keep
 //                      such pictures out of the repository (captures/ or a
@@ -35,6 +42,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,6 +62,50 @@ using namespace pux::game;
 
 SDL_Window* g_window = nullptr;
 bool g_hidden = false;  // PUX_HIDDEN
+
+// ---- PUX_SOUND: the emulated DirectSound's mix, pulled by SDL's audio thread ----
+SDL_AudioStream* g_audio = nullptr;
+std::FILE* g_wav = nullptr;  // PUX_SOUND_WAV
+unsigned g_wav_bytes = 0;
+void wav_header(unsigned bytes) {
+    auto u32le = [](unsigned v) { std::fputc(int(v & 0xff), g_wav), std::fputc(int((v >> 8) & 0xff), g_wav),
+                                  std::fputc(int((v >> 16) & 0xff), g_wav), std::fputc(int(v >> 24), g_wav); };
+    auto u16le = [](unsigned v) { std::fputc(int(v & 0xff), g_wav), std::fputc(int((v >> 8) & 0xff), g_wav); };
+    std::fseek(g_wav, 0, SEEK_SET);
+    std::fputs("RIFF", g_wav), u32le(36 + bytes), std::fputs("WAVEfmt ", g_wav), u32le(16);
+    u16le(1), u16le(2), u32le(44100), u32le(44100 * 4), u16le(4), u16le(16);
+    std::fputs("data", g_wav), u32le(bytes);
+}
+void SDLCALL audio_pull(void*, SDL_AudioStream* stream, int additional, int) {
+    static std::vector<float> buf;
+    static std::vector<int16_t> pcm;
+    const int frames = additional / int(2 * sizeof(float));
+    if (frames <= 0) return;
+    buf.resize(size_t(frames) * 2);
+    sys::sound_mix(buf.data(), frames);
+    SDL_PutAudioStreamData(stream, buf.data(), frames * int(2 * sizeof(float)));
+    if (g_wav) {
+        pcm.resize(buf.size());
+        for (size_t i = 0; i < buf.size(); ++i) pcm[i] = int16_t(std::lround(buf[i] * 32767.0f));
+        g_wav_bytes += unsigned(std::fwrite(pcm.data(), 2, pcm.size(), g_wav) * 2);
+    }
+}
+void open_audio() {
+    constexpr int kRate = 44100;
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        std::fprintf(stderr, "sound: %s\n", SDL_GetError());
+        return;
+    }
+    const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, kRate};
+    g_audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_pull, nullptr);
+    if (!g_audio) {
+        std::fprintf(stderr, "sound: %s\n", SDL_GetError());
+        return;
+    }
+    if (const char* p = std::getenv("PUX_SOUND_WAV"); p && (g_wav = std::fopen(p, "wb"))) wav_header(0);
+    sys::sound_open(kRate);
+    SDL_ResumeAudioStreamDevice(g_audio);
+}
 
 // ---- PUX_SCRIPT / PUX_SHOT ----
 struct ScriptEvent {
@@ -390,6 +442,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
+    bool sound = !g_hidden;
+    if (const char* s = std::getenv("PUX_SOUND")) sound = s[0] == '1';
+    if (sound) open_audio();
     sys::qpc_hook = qpc;
     sys::qpf_hook = qpf;
     sys::tick_count_hook = ticks;
@@ -406,6 +461,8 @@ int main(int argc, char** argv) {
     if (cmd.find("-driver") == std::string::npos) cmd += std::string(cmd.empty() ? "" : " ") + "-driver gtgl";
     static std::string cmdline = cmd;
     const int r = game_main(cmdline.c_str(), 1);
+    if (g_audio) SDL_DestroyAudioStream(g_audio);  // the audio thread stopped
+    if (g_wav) wav_header(g_wav_bytes), std::fclose(g_wav);
     SDL_Quit();
     return r;
 }

@@ -780,3 +780,52 @@ exe (`refrep.bat` with `PXDSLOG=1`):
 That the sound is heard as in the original follows from the identical calls; it was not
 listened to over VNC (the VM's sound card is VMware's emulated one).
 
+## 5. The native backend (5.4, 2026-12-02)
+
+Natively the game's DirectSound is emulated (`src/game/sys_sound.cpp`, as DirectInput is
+in `sys.cpp`), and `src/game_main/main.cpp` plays the result through an SDL3 audio stream
+(44,100 Hz stereo float). `pux_game` itself does not depend on SDL: its audio thread calls
+`sys::sound_mix`.
+
+The emulated objects are COM-shaped, in the arena (the game keeps their 32-bit words):
+- the IDirectSound
+- its buffers: the primary, and static secondary buffers whose duplicates share their data
+- their IDirectSound3DBuffer interfaces
+- the primary's IDirectSound3DListener
+
+They implement every method the game calls (section 1.3); the other slots answer
+`E_NOTIMPL`. `DirectSoundCreate` fails with `DSERR_NODRIVER` (so the game shows
+"Sound - Off", as before) until the program has opened an output.
+
+The mixing follows DirectSound's documented model. It is **not** measured against XP's
+mixer:
+
+| What | How |
+|---|---|
+| volume, pan | hundredths of a decibel: gain 10^(v/2000); a positive pan lowers the left channel, a negative one the right |
+| frequency | 0 = the buffer's own rate; linear resampling to the output rate |
+| play, stop | Stop pauses at the position; a one-shot that reaches its end stops and rewinds; GetStatus reports PLAYING (and LOOPING) |
+| 3D distance | inverse-distance rolloff from the min distance (`min / (min + rolloff · (d − min))`), muted at the max distance (the game's buffers have `DSBCAPS_MUTE3DATMAXDISTANCE`) |
+| 3D pan | the direction's component on the listener's right axis (top × front, left-handed), equal-power |
+| Doppler | the source's and listener's velocities along the direction, speed of sound 343 units/s (distance factor 1), clamped to ×¼..×4. The game moves only the sources (cars' body velocities); the listener's velocity stays 0 |
+| deferred settings | the game's 3D calls are all `DS3D_DEFERRED`: applied at `CommitDeferredSettings` (every frame) |
+
+The game's volumes, pans and frequencies are the original's exactly (sections 4 and the
+port's identical DirectSound calls); only what DirectSound does with them is ours.
+
+**Sound in native runs** (`PUX_SOUND`): on by default, **off with `PUX_HIDDEN`**. With
+sound, the number of `rand` calls follows real playback time, as in the original (a car's
+crash sound, [replay.md](replay.md)). So scripted, unattended runs stay silent and keep
+the silent game's behaviour unless `PUX_SOUND=1` is given. Replays of the native game
+taking the buffers' lifetimes from a recording are 5.5.
+
+**Checked** (2026-12-02, macOS):
+- `race2.txt` hidden with `PUX_SOUND=1`, `SDL_AUDIO_DRIVER=dummy` (the mix pulled in real
+  time, silently) and `PUX_SOUND_WAV`. The game says "Sound - Using 3D" and runs to the
+  end.
+- The 45 s WAV has the menu's short sounds, centred (−31 to −23 dB RMS per second), and
+  the race's engines, louder (about −13 dB) with small left/right differences from the 3D
+  pan. 211 of 3,952,640 samples clip, all in one second (a crash, likely).
+- Not yet listened to, and the 2D device ("Sound - Using 2D", `SetPan` from the game's
+  own panning) not exercised.
+

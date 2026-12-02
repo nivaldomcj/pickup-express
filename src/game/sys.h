@@ -296,7 +296,12 @@ inline void create_directory(const char* path) { CreateDirectoryA(path, nullptr)
 #else
 int32_t di_create(void* inst, u32 version, u32* out);  // the emulated IDirectInputA (DirectInput 7)
 extern u32 (*tick_count_hook)();                         // GetTickCount: a live millisecond clock by default
-int32_t ds_create(u32* out);  // DirectSoundCreate: none yet (milestone 5.4: emulated over SDL audio)
+int32_t ds_create(u32* out);  // the emulated IDirectSound (sys_sound.cpp); DSERR_NODRIVER until sound_open
+// The emulated DirectSound's output (sys_sound.cpp), for the native program:
+// sound_open(rate) once an output stream exists (before the game starts);
+// sound_mix fills the next frames (interleaved stereo float), on its audio thread.
+void sound_open(int rate);
+void sound_mix(float* out, int frames);
 inline u32 tick_count() { return tick_count_hook(); }
 inline void set_active_window(void*) {}
 inline void* module_handle() { return nullptr; }
