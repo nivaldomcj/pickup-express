@@ -834,3 +834,23 @@ after a while anyway (decision B, `tests/vehicle_replay_check.cpp`). Where repla
 - Not yet listened to, and the 2D device ("Sound - Using 2D", `SetPan` from the game's
   own panning) not exercised.
 
+## 6. The volume setting (5.6, 2026-12-02)
+
+The effects volume needed no new code. It was ported in milestone 4:
+- **the menu** (Configurações → Volume do Som, action case 40, `menu.cpp`): Left −0.1
+  (at least 0), Right +0.1 (at most 1.0), through the device's slot 4
+- **start-up** sets it from the settings (`startup.cpp`: settings +0x28, `PickupExpress.cfg`
+  +0x88)
+- **quit** saves the device's +0x0c back
+
+The sound engine (sections 4 and 5) turns it into every voice's
+`SetVolume(_ftol(1000 · ln(master × volume)))`. Checked:
+
+| Where | How | Result |
+|---|---|---|
+| XP, the original vs our exe | `volume1.pxr` (`tools/xp/scripts/volume1.txt`: four Lefts, 1.0 → 0.6, then race2's race), replayed by both with `PXDSLOG=1` | both replays exact (24,696 steps, 5,737 `rand`, 105 buffers); **33,034 DirectSound calls, identical**; the lowered level appears as `SetVolume(-510)` (`_ftol(1000 ln 0.6)`) 133 times |
+| native, the menu | `menus1.txt` with three more Lefts instead of the Right, `PUX_SOUND_WAV` | the same menu sound peaks at 9623, 8527, 7444, 6387, 5349 for 1.0 … 0.6: DirectSound's 10^(1000 ln v / 2000) to the sample |
+| native, saved and read back | the next run from that settings folder | its first sounds already at 0.6 (5349) |
+
+The music volume (case 41) is the CD mixer line: milestone 6.
+
