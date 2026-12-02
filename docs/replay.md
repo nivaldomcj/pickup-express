@@ -203,6 +203,9 @@ frame ticks in `0x405bd0`), vehicle-type constants, line checks against static g
 and `rand`. (DemoAI and ThunderRaceAI do read a few fields before writing them:
 `+0xac..+0xb4` at `0x40c088`, `+0xb8` at `0x40b0c6`.)
 
+That outside cause was found in 4.12: the AI got `rand` values meant for other callers
+([below](#why-the-package-choice-did-not-replay-412-2026-12-02)).
+
 ## Reference recordings of the other towns (2026-12-02)
 
 Delivery Express and Thunder Race in the four towns besides Country (race6 and
@@ -379,6 +382,33 @@ so its replays of the original's recordings still hand values to other callers a
 still need the AI's controls written back (c412c: 2,447 blocks). For our exe to replay
 them exactly, its sound layer will have to take a crash sound's lifetime from the
 recording the same way (Milestone 5).
+
+## The AI's decisions (4.13, 2026-12-02)
+
+4.12's cause explains the AI's nondeterminism too: with the sound buffers' status
+recorded, the AI's control blocks no longer differ in any replay of the original. The
+check on race6's own script (`tools/xp/scripts/race2.txt`, recorded again as
+`race7.pxr` with `PXFRAMES=1`; Country, three cars): `refrec.bat race7`, then
+`refrep.bat race7` with `ORIGONLY=1`, and again with `REPGAME=all` as well:
+
+| Replay | Steps | Forces | AI control blocks differing | `rand` values | Clock calls | Buffers created |
+|---|---|---|---|---|---|---|
+| the original | 16,848, 0 differ | 206,106, 0 differ | **0** | 5,632, callers all as recorded | 4,881, callers all as recorded | 95, as recorded |
+| the original with all 442 of our functions substituted (`PXGAME=all`, `REPGAME=all` in `refrep.bat`) | 16,848, 0 differ | 206,106, 0 differ | **0** | 5,632 | 4,881 | 95, as recorded |
+| the same, again (callers no longer compared) | 16,848, 0 differ | 206,106, 0 differ | **0** | 5,632 | 4,881 | 95, as recorded |
+
+Before 4.12 the same script needed 1,503 control blocks written back (race6), and with
+the port substituted the first one differed later (step 9,864 against the original's
+6,268), which looked like a lead to the uninitialised reads the port zeroes. It was the
+sound timing: those differences moved with each run. In the substituted replays the
+callers of `rand` and of the clock are our functions in `pxgame.dll`, so `pxrec` does not
+compare callers (or log `PXFRAMES`) when `PXGAME` is set, nor with our exe; the counts
+match.
+
+Our own `Pickup.exe` still needs the AI's controls written back (the reference table
+above): silent, it calls `rand` in every frame where the original skips a call for a
+playing crash sound. That waits for its sound layer (Milestone 5), which will have to take
+the buffers' lifetimes from the recording in a replay, as `pxrec` does for the original.
 
 ## First result (2026-11-29)
 

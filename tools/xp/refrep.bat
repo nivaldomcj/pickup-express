@@ -6,9 +6,12 @@ rem C:\PickupRec\ref.cfg as recorded; pxrec.log kept as C:\PickupRec\<name>-orig
 rem <name>-ours.log. PXDBG=1 (and PUX_LOG=1 for our exe) puts the game's log in them, so
 rem they name the town ("PathFinder: m_nPositions"). Start it from the desktop (the Run
 rem box), not over SSH. ORIGONLY=1 skips our exe; a second replay of the same name
-rem overwrites its logs.
+rem overwrites its logs. REPGAME=<PXGAME value> (e.g. all) replays the original with our
+rem ported functions substituted (docs/game-port.md), its log <name>-orig-game.log.
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
-set PXGAME=
+set PXGAME=%REPGAME%
+set TAG=
+if not "%REPGAME%"=="" set TAG=-game
 set PXDBG=1
 set PUX_LOG=1
 set PXLIVE=
@@ -19,7 +22,7 @@ set PXREC=replay:C:\PickupRec\%1.pxr
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
 cd /d C:\PickupRec
 start "" /wait Pickup.exe -driver gtDirect3D
-copy /y pxrec.log C:\PickupRec\%1-orig.log >nul
+copy /y pxrec.log C:\PickupRec\%1-orig%TAG%.log >nul
 if "%ORIGONLY%"=="1" goto skipours
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
 cd /d C:\PickupStandalone

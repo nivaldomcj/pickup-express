@@ -95,7 +95,11 @@ The AI's control blocks still differ from the recording now and then (the replay
 the recorded ones back), as they do with the original code; but later and elsewhere: the
 original's own replay first differs at step 6,268 (one car), ours at 9,864 (another car).
 The port zeroes some of the original's uninitialised reads (reported by the AI, menu and
-mode ports), a lead for the AI nondeterminism ([replay.md](replay.md)).
+mode ports), a lead for the AI nondeterminism ([replay.md](replay.md)). **Answered 2026-12-02 (4.12, 4.13)**:
+not those reads but the crash sounds' real playback time, which decided how many `rand`
+calls each frame made; with the sound buffers' status recorded, `race7.pxr` (race6's
+script) replays with all 442 functions substituted and **no AI control block differing**
+([replay.md](replay.md#the-ais-decisions-413-2026-12-02)).
 
 The other two modes (2026-12-01): `thunder1.pxr` and `formula1.pxr` replayed with all 442
 functions substituted first showed the AI's throttle and brake one ulp off in Formula

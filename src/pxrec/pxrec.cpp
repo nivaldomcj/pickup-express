@@ -411,11 +411,18 @@ void scrub() { scrub_pages(6); }
 // then the caller, GetTickCount's the caller): a replay of the original compares them,
 // to find a clock call that one run makes and the other does not (4.12).
 u32 g_clock_calls, g_clock_caller_mismatches;
-int g_ours_clock = -1;
+int g_ours_clock = -1;  // 1 when callers are not comparable: our exe, or PXGAME set (the
+                        // substituted functions call from pxgame.dll); also gates PXFRAMES
+struct PuxExe;
+const PuxExe* our_exe();
+bool callers_differ_by_build() {
+    char v[4];
+    return our_exe() != nullptr || GetEnvironmentVariableA("PXGAME", v, sizeof v) > 0;
+}
 struct PuxExe;
 const PuxExe* our_exe();
 void check_clock_caller(const char* what, u32 caller, u32 was) {
-    if (g_ours_clock < 0) g_ours_clock = our_exe() != nullptr;
+    if (g_ours_clock < 0) g_ours_clock = callers_differ_by_build();
     if (g_ours_clock) return;
     ++g_clock_calls;
     if (was == caller || ++g_clock_caller_mismatches > 30) return;
@@ -430,7 +437,7 @@ void check_clock_caller(const char* what, u32 caller, u32 was) {
 bool g_frames;
 u32 g_rand_total;
 void log_frame() {
-    if (g_ours_clock < 0) g_ours_clock = our_exe() != nullptr;
+    if (g_ours_clock < 0) g_ours_clock = callers_differ_by_build();
     if (g_ours_clock) return;
     const u32 g = *reinterpret_cast<const u32*>(0x44db60);
     char line[160];
@@ -612,7 +619,7 @@ void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
 // now with the recording (to find what else draws from it) and, in the original, the
 // caller (to find a call that one run makes and the other does not: 4.12), then
 // returns the recorded value.
-int g_is_ours = -1;  // our_exe(), once
+int g_is_ours = -1;  // callers_differ_by_build(), once
 int rand_impl(u32 caller) {
     int r = real_rand();
     if (!main_thread() || g_mode == M_OFF) return r;
@@ -626,7 +633,7 @@ int rand_impl(u32 caller) {
             wsprintfA(line, "rand %u (after %u steps): %d, recorded %d\r\n", g_rands, g_ode_steps, r, (int)h->value);
             log(line);
         }
-        if (g_is_ours < 0) g_is_ours = our_exe() != nullptr;
+        if (g_is_ours < 0) g_is_ours = callers_differ_by_build();
         if (h->size >= 4 && !g_is_ours) {
             const u32 was = *reinterpret_cast<const u32*>(payload(h));
             ++g_rand_callers;
