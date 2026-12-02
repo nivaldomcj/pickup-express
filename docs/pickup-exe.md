@@ -178,7 +178,7 @@ more, six callers or more, or a large virtual method) and gives the rest as rang
 | `0x411c40` | 2049 | Game constructor (0x1698): command-line options (windowed, cdrun, disablemusic, stdkeyboard, ...) |
 | `0x412490` | 4067 | Game init (4 KB): renderer plugin LoadLibrary/GtOpenDevice, fonts, language, PickupExpress.cfg and locks, sound device, input devices, content scans, menus, camera, help text |
 | `0x4134a0` | 3044 | Game shutdown (3 KB): free everything, mixer/CD volume restore, save config |
-| `0x4147e0` | 260 | debug log (vsprintf with time stamp "%02d:%02d:%02d:%02d"; 14 callers); the port writes it only with `PUX_LOG` set |
+| `0x4147e0` | 260 | the log, which is the console's text (Ctrl+D): vsprintf into 0x100 bytes, the oldest of 256 lines (+0x708) freed and the rest moved down, the new line at +0x30c as "%02d%:%02d:%02d:%02d %s" with the game time (hours, minutes **% 24**, seconds, hundredths; msvcrt prints the stray `%:` as `:`); 14 callers. No debugger output ([cheats.md](cheats.md#debug-words-keys-and-the-console)) |
 | `0x419980` | 654 | per-frame tick: input, scheduler, input events, state machine (leave/enter/frame per state and mode) |
 | `0x419c30` | 843 | state 1 (main menus) enter: menus, "Polling Servers" |
 | `0x419f80` | 2608 | state 2 (screens between races) enter: by sub-state +0x29c: loading (town load, info image), results, ... |
@@ -734,7 +734,7 @@ Ctrl+I bodies (+0x12f8). On the title screen (state 1, sub-state 1) Ctrl+D also 
 attract-demo timer +0x1288 to 300, which starts the demo at once, and sets +0x1168 (the
 demo never ends) when Shift is held, clears it otherwise. Modifier flags: +0x84 any, +0x85 Ctrl, +0x88 Shift, +0x8b Alt, +0x8e
 the Windows keys, with the left and right keys of each beside them (+0x86..+0x90).
-These keys are read from the port; they have not been tried in the original (4.10).
+All of them were tried on the original on XP (2026-12-02): [cheats.md](cheats.md#debug-words-keys-and-the-console).
 
 ### Sound (DirectSound)
 
@@ -1201,7 +1201,7 @@ The 0x1698-byte `Game` (global `0x44db60`), the fields the port uses
 | +0x2a4 | player mode: 0 single, 2 network, 3 championship |
 | +0x2a8 / +0x2a9..+0x2c8 | the next character starts a new name / the last 32 characters typed (passwords) |
 | +0x2c9 | the password message (64) |
-| +0x309 / +0x30c | console shown / its lines |
+| +0x309 / +0x30c..+0x708 | console shown / its 256 lines, newest first (`0x4147e0`) |
 | +0x30a / +0x70c / +0x108c | chat cursor blink / 32 chat lines of 0x4c / the chat line being typed |
 | +0x10ac | network host (default 1) |
 | +0x10b0 / +0x10b4 / +0x10b8 / +0x10bc | UdpHost / UdpClient / IpxHost? / IpxClient |

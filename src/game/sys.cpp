@@ -16,6 +16,7 @@ void log(void* game, const char* fmt, ...) {
 }
 }  // namespace pux::game::sys
 #elif !defined(PUX_STANDALONE)  // the standalone exe's: src/pickup/platform.cpp
+#include "game/startup.h"  // game_log_line_0x4147e0
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -36,14 +37,18 @@ int quit_code = 0;
 void post_quit(int code) { quit_posted = true, quit_code = code; }
 void sleep(u32 ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
-void log(void*, const char* fmt, ...) {
-    static const bool on = std::getenv("PUX_LOG") != nullptr;
-    if (!on) return;
+// 0x4147e0: the line formatted into 0x100 bytes as the original's vsprintf
+// buffer, then the console's (game_log_line_0x4147e0, startup.h); with
+// PUX_LOG set also to stderr.
+void log(void* game, const char* fmt, ...) {
+    char text[0x100];
     va_list ap;
     va_start(ap, fmt);
-    std::vfprintf(stderr, fmt, ap);
-    std::fputc('\n', stderr);
+    std::vsnprintf(text, sizeof text, fmt, ap);
     va_end(ap);
+    if (game) game_log_line_0x4147e0(game, text);
+    static const bool on = std::getenv("PUX_LOG") != nullptr;
+    if (on) std::fprintf(stderr, "%s\n", text);
 }
 }  // namespace pux::game::sys
 #endif

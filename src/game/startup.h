@@ -67,6 +67,16 @@ void game_shutdown_0x4134a0(Game* g);
 // then the passwords), Alt+Enter (fullscreen toggled); any other message to
 // the mouse, keyboard and joystick (slot 5).
 void game_window_message_0x414090(Game* g, void* wnd, u32 msg, u32 wparam, u32 lparam);
+// 0x4147e0 (game, format, ...): the game's log, which is the console's text
+// (Ctrl+D shows it, render.cpp). The varargs are formatted by sys::log (into
+// 0x100 bytes, as the original's vsprintf buffer; longer lines are cut
+// here, they overran it there); this keeps the rest: the oldest of the 256
+// lines (+0x708) freed, the others moved down one, and the new line at
+// +0x30c, "%02d%:%02d:%02d:%02d %s" (0x442bd8) with the game time +0x10e0 as
+// hours % 24, minutes % 24 (sic: the original's modulus), seconds % 60 and
+// hundredths, _strdup'ed. msvcrt prints the stray "%:" as ":" (seen on XP),
+// so the line reads "00:00:33:23 text".
+void game_log_line_0x4147e0(void* game, const char* text);
 // 0x424840 (character): the local player's name typed (6 characters at most).
 void game_name_entry_0x424840(Game* g, u32 ch);
 // 0x424940 (character): the chat line typed (+0x108c, up to 150 pixels

@@ -1,18 +1,15 @@
 // The sys:: functions of the standalone Pickup.exe (PUX_STANDALONE) that are
 // not a single Win32 call (those are inline in src/game/sys.h): the game's
-// debug log and, until CD music (milestone 6), the CD mixer and MCI as the
+// log (the console's lines) and, until CD music (milestone 6), the CD mixer and MCI as the
 // native build has them (src/game/sys.cpp).
 #include "game/game.h"
 #include "game/sys.h"
 
 extern "C" int __cdecl _vsnprintf(char*, unsigned, const char*, __builtin_va_list);
 
-namespace pux::game::sys {
-
-// 0x4147e0 is not ported yet: as natively, the line goes out only when
-// PUX_LOG is set, here to the debugger (OutputDebugStringA; DebugView shows
-// it).
-}  // namespace pux::game::sys
+namespace pux::game {
+void game_log_line_0x4147e0(void* game, const char* text);  // startup.h
+}
 extern "C" {
 struct FILE;
 FILE* __cdecl fopen(const char*, const char*);
@@ -20,23 +17,30 @@ int __cdecl fputs(const char*, FILE*);
 int __cdecl fflush(FILE*);
 }
 namespace pux::game::sys {
-void log(void*, const char* fmt, ...) {
+// 0x4147e0: the line formatted into 0x100 bytes as the original's vsprintf
+// buffer, then the console's (game_log_line_0x4147e0). With PUX_LOG set,
+// also to the debugger (OutputDebugStringA; DebugView shows it) and to
+// pickup.log beside the exe (the current folder), readable without one.
+void log(void* game, const char* fmt, ...) {
+    char text[0x100];
+    __builtin_va_list ap;
+    __builtin_va_start(ap, fmt);
+    const int n = _vsnprintf(text, sizeof text - 1, fmt, ap);
+    __builtin_va_end(ap);
+    text[n < 0 || n > int(sizeof text - 1) ? sizeof text - 1 : unsigned(n)] = 0;
+    if (game) game_log_line_0x4147e0(game, text);
     static int on = -1;
     if (on < 0) {
         char v[4];
         on = GetEnvironmentVariableA("PUX_LOG", v, sizeof v) != 0;
     }
     if (!on) return;
-    char line[0x500];
-    __builtin_va_list ap;
-    __builtin_va_start(ap, fmt);
-    const int n = _vsnprintf(line, sizeof line - 2, fmt, ap);
-    __builtin_va_end(ap);
-    const unsigned end = n < 0 || n > int(sizeof line - 2) ? sizeof line - 2 : unsigned(n);
-    line[end] = '\n';
-    line[end + 1] = 0;
+    char line[0x102];
+    const unsigned len = static_cast<unsigned>(__builtin_strlen(text));
+    __builtin_memcpy(line, text, len);
+    line[len] = '\n';
+    line[len + 1] = 0;
     OutputDebugStringA(line);
-    // Also to pickup.log beside the exe (the current folder): readable without a debugger.
     static FILE* f = fopen("pickup.log", "w");
     if (f) fputs(line, f), fflush(f);
 }

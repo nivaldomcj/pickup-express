@@ -210,7 +210,7 @@ void car_box(CcCamera* cam, const PhOBB* ob) {
 // A wheel of a car (0x4160e5..0x4163e7): from the car's position (slot 6)
 // plus its rotation (slot 8) applied by column to the wheel's +0x2c, to the
 // same of +0x2c + +0x3c (the sum kept unrounded); red when the wheel's
-// byte +0x14 is set, else blue.
+// byte +0x14 (ground contact, docs/vehicle.md) is set, else blue.
 template <class X>
 void wheel_line(CcCamera* cam, void* w, const CcCoord3d& pos, const CcMatrixRot& rot, u32 colour) {
     const X x1 = X(at<float>(w, 0x3c)) + X(at<float>(w, 0x2c));

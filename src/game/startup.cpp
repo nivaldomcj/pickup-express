@@ -717,6 +717,18 @@ void game_window_message_0x414090(Game* g, void* wnd, u32 msg, u32 wparam, u32 l
         if (void* d = ptr<void>(g, off)) vcall<void>(d, 5, wnd, msg, wparam, lparam);
 }
 
+// ---- 0x4147e0: the log, the console's lines -----------------------------------------
+void game_log_line_0x4147e0(void* g, const char* text) {
+    if (void* oldest = ptr<void>(g, 0x708)) crt::free(oldest);
+    for (unsigned off = 0x708; off != 0x30c; off -= 4) at<u32>(g, off) = at<u32>(g, off - 4);  // 0xff words
+    const i64 t = at<i64>(g, 0x10e0);  // _alldiv, _allrem: signed
+    char line[0x400];
+    // 0x442bd8 "%02d%:%02d:%02d:%02d %s" as msvcrt prints it.
+    crt::sprintf(line, "%02d:%02d:%02d:%02d %s", int32_t(t / 360000000 % 24), int32_t(t / 6000000 % 24),
+                 int32_t(t / 100000 % 60), int32_t(t / 1000 % 100), text);
+    set_ptr(g, 0x30c, crt::strdup(line));
+}
+
 // ---- 0x424840, 0x424940: the text entries ---------------------------------------------
 namespace startup_detail {
 // The switch of both (characters 0..0x1b by table, the rest the default):
