@@ -63,9 +63,15 @@ while the AI cars drive).
 plus `DINPUT.dll`. `c:\tools\pxrec.bat` (`tools/xp/pxrec.bat`):
 
 ```bat
-c:\tools\pxrec.bat record C:\PickupRec\<name>.pxr [script|-] [driver]
+c:\tools\pxrec.bat record C:\PickupRec\<name>.pxr [script|-] [driver|-] [folder|-] [option]
 c:\tools\pxrec.bat replay C:\PickupRec\<name>.pxr
 ```
+
+`[folder]` (default `C:\PickupRec`) runs another copy: `C:\PickupStandalone` or
+`C:\PickupAll` hold our own `Pickup.exe` ([pickup-standalone.md](pickup-standalone.md#the-whole-path-on-windows-xp-2026-12-01)),
+with which pxrec works too (it finds our exe's car vtable through the exported `pux_pxrec`);
+`[option]` goes to the game (`-windowed`). A recording replays only with its renderer (the
+x87 precision control differs between gtDirect3D, gtModern and gtSoftware).
 
 **Start it from the desktop session** (Win+R, the Run box, over VNC), **not over SSH**:
 Bitvise SSH Server puts an SSH command's child processes in a job and terminates the job

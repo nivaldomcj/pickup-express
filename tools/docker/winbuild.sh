@@ -9,13 +9,14 @@
 #     pxgame   src/pxgame/build.sh  -> C:\PickupRec\pxgame.dll
 #     pxrec    src/pxrec/build.sh   -> C:\PickupRec\DINPUT.dll
 #     pickup   src/pickup/build.sh  -> C:\PickupStandalone\Pickup.exe
+#     cc       src/cc/build.sh      -> C:\PickupAll\Cc.dll (our exe with our Cc.dll)
 #     check    build pxgame and pickup, upload nothing (link check)
 #
 # Needs Docker running. The sources are copied into the container (the repo is
 # mounted read-only); the disc is mounted read-only; the VM credentials come
 # from .vm/ as for tools/vm/xp.sh.
 set -eu
-[ $# -ge 2 ] || { echo "usage: $0 <disc> pxgame|pxrec|pickup|check ..." >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: $0 <disc> pxgame|pxrec|pickup|cc|check ..." >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DISC=$(cd "$1" && pwd); shift
 docker build -q -t pux-winbuild "$ROOT/tools/docker" >/dev/null
@@ -32,6 +33,7 @@ for what in "$@"; do
     pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "C:\\PickupRec" ;;
     pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "C:\\PickupRec" ;;
     pickup) src/pickup/build.sh /disc | tail -1; cp build-pickup/Pickup.map /xfer/; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
+    cc)     src/cc/build.sh /disc | tail -1; put build-cc/Cc.dll "C:\\PickupAll" ;;
     check)  OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; src/pickup/build.sh /disc | tail -1 ;;
     *) echo "unknown: $what" >&2; exit 2 ;;
   esac

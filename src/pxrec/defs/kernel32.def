@@ -7,6 +7,7 @@ EXPORTS
   VirtualProtect@16
   VirtualAlloc@16
   GetCurrentThreadId@0
+  GetLastError@0
   CreateFileA@28
   WriteFile@20
   ReadFile@20

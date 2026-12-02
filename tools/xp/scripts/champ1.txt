@@ -1,0 +1,56 @@
+# pxrec input script (docs/replay.md), champ1: Um Jogador -> Delivery Express -> Campeonato ->
+# Novo -> Iniciante -> Iniciar; the first race (Country) with the throttle held, until its
+# time runs out; Enter every 300 polls walks the end screens (Bonus, Resultados, the
+# championship menu) into the second race. Frames are keyboard polls (about 36 a second on
+# the XP VM). Ends with the keyboard live, in the second race.
+700  tap 1c   # Um Jogador
+850  tap 1c   # Delivery Express
+1000 tap 1c   # Campeonato
+1150 tap 1c   # Novo
+1300 tap 1c   # Iniciante
+1450 tap d0
+1480 tap d0
+1510 tap d0   # Iniciar
+1570 tap 1c
+1800 tap 1c   # the first race starts (the loading screen waits for Enter)
+2000 down c8  # throttle
+2300 tap 1c
+2600 tap 1c
+2900 tap 1c
+3200 tap 1c
+3500 tap 1c
+3800 tap 1c
+4100 tap 1c
+4400 tap 1c
+4700 tap 1c
+5000 tap 1c
+5300 tap 1c
+5600 tap 1c
+5900 tap 1c
+6200 tap 1c
+6500 tap 1c
+6800 tap 1c
+7100 tap 1c
+7400 tap 1c
+7700 tap 1c
+8000 tap 1c
+8300 tap 1c
+8600 tap 1c
+8900 tap 1c
+9200 tap 1c
+9500 tap 1c
+9800 tap 1c
+10100 tap 1c
+10400 tap 1c
+10700 tap 1c
+11000 tap 1c
+11300 tap 1c
+11600 tap 1c
+11900 tap 1c
+12200 tap 1c
+12500 tap 1c
+12800 tap 1c
+13100 tap 1c
+13400 tap 1c
+13700 tap 1c
+14000 up c8

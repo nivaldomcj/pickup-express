@@ -96,7 +96,7 @@ image: the sources have none outside `PUX_SUBST`, checked with the preprocessor)
 
 - Builds and links with no undefined symbols; the native and substitution builds still
   build.
-- **Not run yet.** Needs the XP VM. Under Wine on the Mac it could not be tried: the
+- Not run yet at that date (it has run since: [first runs](#first-runs-on-windows-xp-2026-12-01), [the whole path](#the-whole-path-on-windows-xp-2026-12-01)). Needs the XP VM. Under Wine on the Mac it could not be tried: the
   Mac's antivirus blocks every read of the built exe ("Operation not permitted", as for
   `pxgame.dll`, [game-port.md](game-port.md#substitution)); a bisection by object files
   (linked with `/force:unresolved`) found a 5 KB exe of only `src/pickup/*.cpp` and
@@ -127,3 +127,67 @@ Express race in Country, with the original `Cc.dll` and `gtModern` (`-driver gtM
 Debugging aids: `pickup-crash.log` beside the exe (exception, registers, the stack words
 that point into our image; map them with `Pickup.map`, copied out of the container), and
 the game's own debug log in `pickup.log` with `PUX_LOG=1`.
+
+## The whole path on Windows XP (2026-12-01)
+
+Runs of our `Pickup.exe` on the XP VM, launched from the Run box (`c:\tools\pxrec.bat`,
+`tools/xp/pxrec.bat`, now with a folder and a game option; `c:\tools\pux.bat <folder>
+<driver> [option]`: our exe with `PUX_LOG=1`, no pxrec). Folders: `C:\PickupStandalone`
+(our exe, the original `Cc.dll`) and `C:\PickupAll` (our exe and our `Cc.dll`, built by
+`tools/docker/winbuild.sh <disc> cc`).
+
+| What | Renderer | Result |
+|---|---|---|
+| Main menu, Finalizar Game, the Gugu Games screen, Sair | gtModern windowed, gtDirect3D full screen, gtSoftware full screen | exits cleanly; the settings file rewritten with its lists reversed, as the original does at every load and save (`settings.h`) |
+| Attract demo ("TRAILER", mode 4), left idle on the menu | gtDirect3D full screen | runs; a key returns to the menu |
+| Recordes (the tables), Configurações (resolution preview, tutorial switch), Ajuda (`Menu\Help.txt`), Créditos, Multiplayer and its server menu, Patrocinadores | gtSoftware full screen | all shown; Enter on a sponsor opens its site (`ShellExecuteA`, Internet Explorer), the game minimises and comes back full screen |
+| Thunder Race: `thunder1.txt` (menus, `GUGUGAMES`, a race, pause, abort, exit), recorded by pxrec | gtDirect3D full screen | the whole script ran and the game exited itself |
+| Delivery Express, Formula Express, Thunder Race: the original's recordings replayed | gtDirect3D full screen | below |
+| `formula1-cut.pxr` replayed | gtSoftware full screen | runs to its end and exits itself |
+| Championship (`champ1.txt`: Delivery Express, Campeonato, Novo, Iniciante, the first race with the throttle held, Enter every 300 polls), in `C:\PickupAll` (our `Cc.dll` too) | gtDirect3D full screen | the race runs out its clock; Bonus, Resultados, "Tentar novamente?" (the player lost; Sim restarts the race), the race again, then by hand Não, "Quer registrar seus pontos?" Não, the main menu, exit. The way to the next race and the trophy needs a won race, not covered on XP (natively: `tools/native/champ-end.txt`) |
+| `race6.pxr` replayed in `C:\PickupAll` (our exe and our `Cc.dll`: nothing of the original's code) | gtDirect3D full screen | 19,032 steps, 235,811 forces, 5,889 `rand`: none differ |
+
+Not covered: the championship past a won race (above), network play (milestone 7), sound and CD music (milestones 5, 6).
+
+### Replays of the original's recordings
+
+pxrec (`src/pxrec`) works with our exe: the exe exports `pux_pxrec` (`src/pickup/entry.cpp`),
+where its car vtable is, and pxrec hooks that instead of the original's `0x43dbb0`; the AI
+stack thunks (the original's stray stack read, which ours does not have) and `PXGAME` stay
+out. Recorded by the original exe, replayed by ours, gtDirect3D:
+
+| Recording | Physics steps | Forces | `rand` | Control blocks differing (written back) |
+|---|---|---|---|---|
+| `formula1-cut.pxr` | 3,999, none differ | 49,586, none differ | 558, none differ | 1 (the padding byte +0x130) |
+| `formula1.pxr` | 37,647, none differ | 451,848, none differ | 7,042, none differ | 53 |
+| `thunder1.pxr` | 26,090, none differ | 321,672, none differ | 5,674, none differ | 805 |
+| `race6.pxr` | 19,032, none differ | 235,811, none differ | 5,889, none differ | 1,789 |
+
+The control blocks that differ are the AI's decisions, which do not replay in the original
+either ([replay.md](replay.md)); pxrec writes the recorded ones back. With them written back
+our exe reproduces the recordings exactly; the original's own replay of `thunder1.pxr`
+differs in 6,596 steps (its AI's stray stack read, [replay.md](replay.md)).
+
+A replay needs the recording's renderer: with gtModern or gtSoftware the physics differ from
+the first step by an ulp (the renderers leave the x87 precision control differently from
+gtDirect3D), for the original exe as for ours.
+
+### Screens
+
+`race6.pxr` replayed with gtModern, which writes chosen frames as TGA files
+(`GTMODERN_SHOT`, `c:\tools\shotrep.bat <recording> <folder> "<frame>,..."`), by the
+original exe (`C:\PickupRec`) and by ours (`C:\PickupStandalone`): frames 100, 300, 700
+(menus), 1200, 2000, 3000 and 4500 (the race) are **byte-identical** (`fc /b`), and both
+runs report the same differences from the recording (19,015 steps, 235,763 forces: the
+renderer's precision, above); only the AI's control blocks differ (2,864 and 2,871).
+
+### pxrec with our exe: the system's `dinput.dll`
+
+pxrec loaded the system's `dinput.dll` from its `DllMain`. In our exe that fails with
+`ERROR_NOACCESS` (998), during the static imports, so `DirectInputCreateA` failed, the
+keyboard did not open and the game stopped right after "Sound - Off" without a message. pxrec
+now loads it at the first `DirectInputCreateA` for our exe, and still from `DllMain` for
+the original (its recordings were made that way, and a replay needs the heap laid out as in
+the recording). pxrec also logs the devices' set-up calls (`CreateDevice`, `SetDataFormat`,
+`SetCooperativeLevel`, `SetProperty`, a failing `Acquire`); the joystick's `CreateDevice`
+fails with `REGDB_E_CLASSNOTREG` on the VM (no joystick), as for the original.

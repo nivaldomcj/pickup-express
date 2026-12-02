@@ -31,6 +31,10 @@
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
 //
+// Our own Pickup.exe (src/pickup) works too: it exports pux_pxrec, where its car
+// vtable is, which pxrec hooks instead of the original's 0x43dbb0; the AI stack
+// thunks and PXGAME are for the original only.
+//
 // No CRT library: kernel32, user32 and msvcrt.dll's memcpy/memcmp/memset, no
 // static constructors.
 
@@ -52,6 +56,7 @@ __declspec(dllimport) u32 WINAPI GetSystemDirectoryA(char*, u32);
 __declspec(dllimport) BOOL WINAPI VirtualProtect(void*, u32, u32, u32*);
 __declspec(dllimport) void* WINAPI VirtualAlloc(void*, u32, u32, u32);
 __declspec(dllimport) u32 WINAPI GetCurrentThreadId();
+__declspec(dllimport) u32 WINAPI GetLastError();
 __declspec(dllimport) HANDLE WINAPI CreateFileA(const char*, u32, u32, void*, u32, u32, HANDLE);
 __declspec(dllimport) BOOL WINAPI WriteFile(HANDLE, const void*, u32, u32*, void*);
 __declspec(dllimport) BOOL WINAPI ReadFile(HANDLE, void*, u32, u32*, void*);
@@ -488,8 +493,53 @@ HRESULT WINAPI hook_get_data(void* self, u32 elem, void* data, u32* inout, u32 f
     scrub();
     return r;
 }
+// The devices' set-up calls, logged with their results (IDirectInputDeviceA slots
+// 6 SetProperty, 7 Acquire, 11 SetDataFormat, 13 SetCooperativeLevel): a device
+// that does not open stops the game at start-up without a message.
+HRESULT(WINAPI* real_set_property)(void*, const void*, const void*);
+HRESULT(WINAPI* real_acquire)(void*);
+HRESULT(WINAPI* real_set_format)(void*, const void*);
+HRESULT(WINAPI* real_set_level)(void*, void*, u32);
+void log_call(const char* what, void* dev, HRESULT r) {
+    char line[100];
+    wsprintfA(line, "device %d %s: %08x\r\n", device_index(dev), what, (u32)r);
+    log(line);
+}
+HRESULT WINAPI hook_set_property(void* d, const void* guid, const void* p) {
+    const HRESULT r = real_set_property(d, guid, p);
+    log_call("SetProperty", d, r);
+    return r;
+}
+HRESULT WINAPI hook_acquire(void* d) {
+    const HRESULT r = real_acquire(d);
+    if (r < 0) log_call("Acquire", d, r);  // also called every frame
+    return r;
+}
+HRESULT WINAPI hook_set_format(void* d, const void* f) {
+    const HRESULT r = real_set_format(d, f);
+    log_call("SetDataFormat", d, r);
+    return r;
+}
+HRESULT WINAPI hook_set_level(void* d, void* w, u32 level) {
+    const HRESULT r = real_set_level(d, w, level);
+    log_call("SetCooperativeLevel", d, r);
+    return r;
+}
 HRESULT WINAPI hook_create_device(void* self, const Guid* guid, void** out, void* outer) {
     const HRESULT r = real_create_device(self, guid, out, outer);
+    log_call("CreateDevice", out ? *out : nullptr, r);
+    if (r >= 0 && out && *out) {
+        void** vt = *static_cast<void***>(*out);
+        void* o = nullptr;
+        patch_slot(vt, 6, reinterpret_cast<void*>(&hook_set_property), &o);
+        if (o) real_set_property = reinterpret_cast<decltype(real_set_property)>(o), o = nullptr;
+        patch_slot(vt, 7, reinterpret_cast<void*>(&hook_acquire), &o);
+        if (o) real_acquire = reinterpret_cast<decltype(real_acquire)>(o), o = nullptr;
+        patch_slot(vt, 11, reinterpret_cast<void*>(&hook_set_format), &o);
+        if (o) real_set_format = reinterpret_cast<decltype(real_set_format)>(o), o = nullptr;
+        patch_slot(vt, 13, reinterpret_cast<void*>(&hook_set_level), &o);
+        if (o) real_set_level = reinterpret_cast<decltype(real_set_level)>(o);
+    }
     if (r >= 0 && out && *out) {
         void** vt = *static_cast<void***>(*out);
         void* o9 = nullptr;
@@ -824,6 +874,35 @@ void ai_extra_impl(u32* slot, int cls) {
 
 HRESULT(WINAPI* real_create)(void*, u32, void**, void*);
 
+// The system's dinput.dll. For our own Pickup.exe at the first DirectInputCreateA:
+// from DllMain (the loader lock, during the exe's static imports) it fails there
+// with ERROR_NOACCESS (998). For the original, from DllMain (setup_rec).
+bool load_real_dinput() {
+    if (real_create) return true;
+    char sys[260];
+    const u32 n = GetSystemDirectoryA(sys, 240);
+    __builtin_memcpy(sys + n, "\\dinput.dll", 12);
+    void* real = LoadLibraryA(sys);
+    const u32 err = real ? 0 : GetLastError();
+    real_create = reinterpret_cast<decltype(real_create)>(real ? GetProcAddress(real, "DirectInputCreateA") : nullptr);
+    if (!real_create && g_mode != M_OFF) {
+        char line[340];
+        wsprintfA(line, "%s: %s (error %u)\r\n", sys, real ? "no DirectInputCreateA" : "not loaded", err);
+        log(line);
+    }
+    return real_create != nullptr;
+}
+
+// src/pickup/entry.cpp's export: our own Pickup.exe instead of the original.
+struct PuxExe {
+    u32 version;
+    void* const* vehicle;
+};
+const PuxExe* our_exe() {
+    const PuxExe* p = reinterpret_cast<const PuxExe*>(GetProcAddress(GetModuleHandleA(nullptr), "pux_pxrec"));
+    return p && p->version == 1 ? p : nullptr;
+}
+
 void open_files(const char* spec) {
     const bool rec = __builtin_memcmp(spec, "record:", 7) == 0;
     const bool rep = __builtin_memcmp(spec, "replay:", 7) == 0;
@@ -858,11 +937,9 @@ void open_files(const char* spec) {
 
 void setup_rec() {
     g_main_thread = GetCurrentThreadId();  // static imports load on the main thread
-    char sys[260];
-    const u32 n = GetSystemDirectoryA(sys, 240);
-    __builtin_memcpy(sys + n, "\\dinput.dll", 12);
-    void* real = LoadLibraryA(sys);
-    real_create = reinterpret_cast<decltype(real_create)>(real ? GetProcAddress(real, "DirectInputCreateA") : nullptr);
+    // The original's recordings were made with the system's dinput.dll loaded here,
+    // and a replay needs the heap laid out as in the recording: kept for the original.
+    if (!our_exe()) load_real_dinput();
     char spec[300];
     const u32 len = GetEnvironmentVariableA("PXREC", spec, sizeof spec);
     if (!len || len >= sizeof spec) return;
@@ -911,14 +988,19 @@ void setup_rec() {
                   real_malloc_cc != nullptr);
         log(zline);
     }
-    {
+    // Our own Pickup.exe (src/pickup) exports where its vtables are; its AI has no
+    // stray stack read, so the think thunks stay out (they would write into its frames).
+    const PuxExe* ours = our_exe();
+    if (!ours) {
         static void* const thunks[4] = {reinterpret_cast<void*>(&think_thunk_0), reinterpret_cast<void*>(&think_thunk_1),
                                         reinterpret_cast<void*>(&think_thunk_2), reinterpret_cast<void*>(&think_thunk_3)};
         static const u32 vtables[4] = {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c};
         for (int k = 0; k < 4; ++k) patch_slot(reinterpret_cast<void**>(vtables[k]), 4, thunks[k], &g_real_think[k]);
+    } else {
+        log("our own Pickup.exe (pux_pxrec): its car vtable; no AI stack thunks\r\n");
     }
     void* vu = nullptr;
-    patch_slot(reinterpret_cast<void**>(0x43dbb0), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);
+    patch_slot(ours ? const_cast<void**>(ours->vehicle) : reinterpret_cast<void**>(0x43dbb0), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);
     real_vupdate = reinterpret_cast<decltype(real_vupdate)>(vu);
     char line[200];
     wsprintfA(line, "forces patched: %d %d %d\r\n", real_force != nullptr, real_impulse != nullptr, real_static != nullptr);
@@ -967,7 +1049,7 @@ __declspec(naked) void entry_stub() {
 void hook_entry() {
     char which[4];
     const u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);
-    if (!n) return;
+    if (!n || our_exe()) return;  // substitution is for the original exe only
     const u8* image = reinterpret_cast<const u8*>(0x400000);
     const u32 pe = *reinterpret_cast<const u32*>(image + 0x3c);
     g_entry = 0x400000 + *reinterpret_cast<const u32*>(image + pe + 0x28);  // OptionalHeader.AddressOfEntryPoint
@@ -1013,8 +1095,13 @@ BOOL WINAPI DllMainCRTStartup(void*, u32 reason, void*) {
 }
 // The only DINPUT.dll export Pickup.exe imports.
 HRESULT WINAPI DirectInputCreateA(void* inst, u32 version, void** out, void* outer) {
-    if (!real_create) return (HRESULT)0x80004005;  // E_FAIL
+    if (!load_real_dinput()) return (HRESULT)0x80004005;  // E_FAIL
     const HRESULT r = real_create(inst, version, out, outer);
+    if (g_mode != M_OFF) {
+        char line[100];
+        wsprintfA(line, "DirectInputCreateA(%08x, %x): %08x\r\n", reinterpret_cast<u32>(inst), version, (u32)r);
+        log(line);
+    }
     if (r >= 0 && out && *out && g_mode != M_OFF) {
         void* o3 = nullptr;
         patch_slot(*static_cast<void***>(*out), 3, reinterpret_cast<void*>(&hook_create_device), &o3);

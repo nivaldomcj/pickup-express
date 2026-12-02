@@ -158,3 +158,14 @@ extern "C" __attribute__((noreturn)) void __cdecl WinMainCRTStartup() {
     pux::pickup::g_original_resources = LoadLibraryExA(path, nullptr, 2);  // LOAD_LIBRARY_AS_DATAFILE
     exit(pux::game::game_main(args(), show_command()));
 }
+
+// For pxrec (src/pxrec, docs/replay.md): what it hooks in the original at fixed
+// addresses (the car vtable 0x43dbb0), where it is in this exe. pxrec finds it by
+// name in the exe's export table; without it, pxrec takes the exe for the original.
+namespace pux::game::vt {
+extern void* const kVehicle[21];
+}
+extern "C" __declspec(dllexport) const struct {
+    unsigned version;
+    void* const* vehicle;  // slot 2: the update (0x435250)
+} pux_pxrec = {1, pux::game::vt::kVehicle};
