@@ -8,6 +8,8 @@
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
 // PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
+// PXFRAMES=1             (the original) a line per frame: steps, rand calls, the
+//                        game's frame delta, package timer and clock (4.12)
 // PXLIVE=1               (with replay) go on live when the recording's input ends
 //                        (by default the replay ends there: WM_CLOSE to the game)
 // PXSCRIPT=<file>        (with record) also inject scripted keyboard input:
@@ -29,7 +31,9 @@
 //   QueryPerformanceCounter / QueryPerformanceFrequency / GetTickCount (kernel32),
 //   time and srand (msvcrt), every IDirectInputDevice::GetDeviceData and
 //   GetDeviceState result (devices numbered in creation order), and after every
-//   CcODE::EulerODE (Cc.dll), the body's state array. Clock, seed and input
+//   CcODE::EulerODE (Cc.dll), the body's state array; in the original also every
+//   IDirectSoundBuffer::GetStatus and buffer creation (a sound's lifetime decides
+//   rand calls: 4.12). Clock, seed and input
 //   are patched in Pickup.exe's import table and the devices' vtables; nothing
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
@@ -142,7 +146,7 @@ void log(const char* text) {
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
 enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
-                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN };
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -166,6 +170,7 @@ u32 g_data_size;
 u32 g_cursor[32];
 bool g_ended[32];
 u32 g_ode_steps, g_ode_mismatches, g_forces, g_force_mismatches;
+u32 g_steps_total;  // the physics steps in either mode (PXFRAMES)
 
 // The end of the recorded input ends a replay (unless PXLIVE=1): the game's
 // windows get WM_CLOSE, which the game takes as a quit (0x42c8f0), so it
@@ -245,6 +250,120 @@ void patch_slot(void** vtable, int slot, void* hook, void** orig) {
     VirtualProtect(&vtable[slot], 4, old, &old);
 }
 
+// ---- DirectSound buffers' status (4.12) ---------------------------------------------------
+// Every frame the sound device's update (0x4088e0) deletes each buffer that
+// IDirectSoundBuffer::GetStatus no longer reports playing, and a car's per-frame pass
+// (0x435ee0) calls rand() only when its crash sound's buffer is gone (0x408850): the
+// number of rand calls followed the real playback time, and a replay's fed-back rand
+// values went to other callers (the package timer and choices). GetStatus (buffer
+// vtable slot 9) is recorded (DSSTATUS: value the status, payload the HRESULT) and
+// replayed. The original only (its DirectSoundCreate, by ordinal, at IAT 0x43d2a4).
+using DsCreate = HRESULT(WINAPI*)(const void*, void**, void*);
+using DsCreateBuffer = HRESULT(WINAPI*)(void*, const void*, void**, void*);
+using DsDuplicate = HRESULT(WINAPI*)(void*, void*, void**);
+using DsGetStatus = HRESULT(WINAPI*)(void*, u32*);
+DsCreate real_ds_create;
+DsCreateBuffer real_ds_create_buffer;
+DsDuplicate real_ds_duplicate;
+struct StatusSlot {
+    void** vtable;
+    DsGetStatus real;
+};
+StatusSlot g_status_slots[8];
+void scrub();
+u32 g_ds_status_calls, g_ds_status_changed, g_ds_creates, g_ds_create_changed;
+u32 g_frame_count;  // PXFRAMES' frame number (counted when PXFRAMES is set)
+HRESULT WINAPI hook_ds_status(void* self, u32* status) {
+    void** vt = *static_cast<void***>(self);
+    DsGetStatus real = nullptr;
+    for (const StatusSlot& s : g_status_slots)
+        if (s.vtable == vt) real = s.real;
+    if (!real) return 0x80004005;  // E_FAIL: cannot happen (only patched vtables lead here)
+    HRESULT r = real(self, status);
+    if (!main_thread() || g_mode == M_OFF) return r;
+    if (g_mode == M_RECORD) {
+        record(R_DSSTATUS, 0, status ? *status : 0, &r, 4);
+    } else if (const Header* h = next(R_DSSTATUS)) {
+        ++g_ds_status_calls;
+        if (status && *status != h->value && ++g_ds_status_changed <= 10) {
+            char line[120];
+            wsprintfA(line, "sound status %u (frame %u): %x, recorded %x\r\n", g_ds_status_calls, g_frame_count, *status, h->value);
+            log(line);
+        }
+        if (status) *status = h->value;
+        __builtin_memcpy(&r, payload(h), 4);
+    }
+    scrub();
+    return r;
+}
+// A buffer's creation (CreateSoundBuffer, DuplicateSoundBuffer): its HRESULT recorded
+// (DSCREATE, value the HRESULT); a replay logs the ones that differ and, where the
+// recording failed, fails too (the new buffer released).
+HRESULT created(HRESULT r, void** out) {
+    if (!main_thread() || g_mode == M_OFF) return r;
+    if (g_mode == M_RECORD) {
+        record(R_DSCREATE, 0, (u32)r, nullptr, 0);
+    } else if (const Header* h = next(R_DSCREATE)) {
+        ++g_ds_creates;
+        if ((u32)r != h->value) {
+            if (++g_ds_create_changed <= 10) {
+                char line[120];
+                wsprintfA(line, "sound buffer %u (frame %u): created %x, recorded %x\r\n", g_ds_creates, g_frame_count, (u32)r, h->value);
+                log(line);
+            }
+            if (int(h->value) < 0 && r >= 0 && out && *out) {
+                using Release = u32(WINAPI*)(void*);
+                reinterpret_cast<Release>((*static_cast<void***>(*out))[2])(*out);
+                *out = nullptr;
+                r = (HRESULT)h->value;
+            }
+        }
+    }
+    return r;
+}
+void hook_buffer(void* buffer) {
+    void** vt = *static_cast<void***>(buffer);
+    for (StatusSlot& s : g_status_slots) {
+        if (s.vtable == vt) return;
+        if (!s.vtable) {
+            void* o = nullptr;
+            patch_slot(vt, 9, reinterpret_cast<void*>(&hook_ds_status), &o);
+            s.vtable = vt, s.real = reinterpret_cast<DsGetStatus>(o);
+            return;
+        }
+    }
+}
+HRESULT WINAPI hook_ds_create_buffer(void* self, const void* desc, void** out, void* outer) {
+    HRESULT r = real_ds_create_buffer(self, desc, out, outer);
+    if (r >= 0 && out && *out) hook_buffer(*out);
+    return created(r, out);
+}
+HRESULT WINAPI hook_ds_duplicate(void* self, void* original, void** out) {
+    HRESULT r = real_ds_duplicate(self, original, out);
+    if (r >= 0 && out && *out) hook_buffer(*out);
+    return created(r, out);
+}
+HRESULT WINAPI hook_ds_create(const void* guid, void** out, void* outer) {
+    const HRESULT r = real_ds_create(guid, out, outer);
+    if (r >= 0 && out && *out) {
+        void** vt = *static_cast<void***>(*out);
+        void* o = nullptr;
+        patch_slot(vt, 3, reinterpret_cast<void*>(&hook_ds_create_buffer), &o);
+        if (o) real_ds_create_buffer = reinterpret_cast<DsCreateBuffer>(o), o = nullptr;
+        patch_slot(vt, 5, reinterpret_cast<void*>(&hook_ds_duplicate), &o);
+        if (o) real_ds_duplicate = reinterpret_cast<DsDuplicate>(o);
+    }
+    return r;
+}
+void patch_dsound() {
+    void** slot = reinterpret_cast<void**>(0x43d2a4);
+    u32 old;
+    VirtualProtect(slot, 4, 0x04, &old);
+    real_ds_create = reinterpret_cast<DsCreate>(*slot);
+    *slot = reinterpret_cast<void*>(&hook_ds_create);
+    VirtualProtect(slot, 4, old, &old);
+}
+
 // ---- the game's debug log (PXDBG=1) ------------------------------------------------------
 // The exe's OutputDebugStringA (the game's log 0x4147e0, its keyboard log, ours
 // alike), copied into pxrec.log with "dbg: ": the game's own account of a run, to
@@ -270,7 +389,7 @@ u32(WINAPI* real_tick)();
 i64(__cdecl* real_time)(i64*);  // msvcrt's time() (32-bit time_t in msvcrt 6: the low half)
 void(__cdecl* real_srand)(u32);
 int(__cdecl* real_rand)();
-u32 g_rands, g_rand_mismatches;
+u32 g_rands, g_rand_mismatches, g_rand_callers, g_rand_caller_mismatches;
 
 u32 real_tick_now() { return real_tick ? real_tick() : 0; }
 
@@ -288,15 +407,55 @@ __attribute__((noinline)) void scrub_pages(int n) {
 }
 void scrub() { scrub_pages(6); }
 
-BOOL hook_qpc_impl(i64* v) {
+// The clock's callers (return addresses, since 2026-12-02: QPC's payload is the value
+// then the caller, GetTickCount's the caller): a replay of the original compares them,
+// to find a clock call that one run makes and the other does not (4.12).
+u32 g_clock_calls, g_clock_caller_mismatches;
+int g_ours_clock = -1;
+struct PuxExe;
+const PuxExe* our_exe();
+void check_clock_caller(const char* what, u32 caller, u32 was) {
+    if (g_ours_clock < 0) g_ours_clock = our_exe() != nullptr;
+    if (g_ours_clock) return;
+    ++g_clock_calls;
+    if (was == caller || ++g_clock_caller_mismatches > 30) return;
+    char line[160];
+    wsprintfA(line, "%s %u (after %u steps): called from %08x, recorded from %08x\r\n", what, g_clock_calls, g_ode_steps, caller, was);
+    log(line);
+}
+// PXFRAMES=1 (the original only): at each frame's clock tick (the QPC call that
+// returns to 0x41cec4), the physics steps and rand calls so far and the game's
+// (0x44db60) frame delta +0x10e8, package timer +0x1140 and race clock +0x1110 (low
+// words, as left by the previous frame): a recording's and a replay's logs side by side.
+bool g_frames;
+u32 g_rand_total;
+void log_frame() {
+    if (g_ours_clock < 0) g_ours_clock = our_exe() != nullptr;
+    if (g_ours_clock) return;
+    const u32 g = *reinterpret_cast<const u32*>(0x44db60);
+    char line[160];
+    wsprintfA(line, "f %u: steps %u rands %u dt %d next %d clock %d\r\n", ++g_frame_count, g_steps_total, g_rand_total,
+              g ? *reinterpret_cast<const int*>(g + 0x10e8) : 0, g ? *reinterpret_cast<const int*>(g + 0x1140) : 0,
+              g ? *reinterpret_cast<const int*>(g + 0x1110) : 0);
+    log(line);
+}
+BOOL hook_qpc_impl(i64* v, u32 caller) {
     const BOOL r = real_qpc(v);
     if (!main_thread()) return r;
-    if (g_mode == M_RECORD) record(R_QPC, 0, (u32)r, v, 8);
-    else if (const Header* h = next(R_QPC)) __builtin_memcpy(v, payload(h), 8);
+    if (g_mode == M_RECORD) {
+        u32 rec[3];
+        __builtin_memcpy(rec, v, 8);
+        rec[2] = caller;
+        record(R_QPC, 0, (u32)r, rec, 12);
+    } else if (const Header* h = next(R_QPC)) {
+        __builtin_memcpy(v, payload(h), 8);
+        if (h->size >= 12) check_clock_caller("qpc", caller, *reinterpret_cast<const u32*>(payload(h) + 8));
+    }
+    if (g_frames && caller == 0x41cec4) log_frame();
     return r;
 }
 BOOL WINAPI hook_qpc(i64* v) {
-    const auto r = hook_qpc_impl(v);
+    const auto r = hook_qpc_impl(v, reinterpret_cast<u32>(__builtin_return_address(0)));
     scrub();
     return r;
 }
@@ -312,15 +471,19 @@ BOOL WINAPI hook_qpf(i64* v) {
     scrub();
     return r;
 }
-u32 hook_tick_impl() {
+u32 hook_tick_impl(u32 caller) {
     u32 r = real_tick();
     if (!main_thread()) return r;
-    if (g_mode == M_RECORD) record(R_TICK, 0, r, nullptr, 0);
-    else if (const Header* h = next(R_TICK)) r = h->value;
+    if (g_mode == M_RECORD) {
+        record(R_TICK, 0, r, &caller, 4);
+    } else if (const Header* h = next(R_TICK)) {
+        r = h->value;
+        if (h->size >= 4) check_clock_caller("tick", caller, *reinterpret_cast<const u32*>(payload(h)));
+    }
     return r;
 }
 u32 WINAPI hook_tick() {
-    const auto r = hook_tick_impl();
+    const auto r = hook_tick_impl(reinterpret_cast<u32>(__builtin_return_address(0)));
     scrub();
     return r;
 }
@@ -436,27 +599,40 @@ void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
     }
 }
 
-// msvcrt rand, as Pickup.exe calls it (the AI uses it): recorded; a replay compares
-// what rand gives now with the recording (to find what else draws from it), then
+// msvcrt rand, as Pickup.exe calls it (the AI uses it): recorded with its caller (the
+// return address, a 4-byte payload since 2026-12-02); a replay compares what rand gives
+// now with the recording (to find what else draws from it) and, in the original, the
+// caller (to find a call that one run makes and the other does not: 4.12), then
 // returns the recorded value.
-int rand_impl() {
+int g_is_ours = -1;  // our_exe(), once
+int rand_impl(u32 caller) {
     int r = real_rand();
     if (!main_thread() || g_mode == M_OFF) return r;
+    ++g_rand_total;
     if (g_mode == M_RECORD) {
-        record(R_RAND, 0, (u32)r, nullptr, 0);
+        record(R_RAND, 0, (u32)r, &caller, 4);
     } else if (const Header* h = next(R_RAND)) {
         ++g_rands;
+        char line[160];
         if ((u32)r != h->value && ++g_rand_mismatches <= 10) {
-            char line[160];
             wsprintfA(line, "rand %u (after %u steps): %d, recorded %d\r\n", g_rands, g_ode_steps, r, (int)h->value);
             log(line);
+        }
+        if (g_is_ours < 0) g_is_ours = our_exe() != nullptr;
+        if (h->size >= 4 && !g_is_ours) {
+            const u32 was = *reinterpret_cast<const u32*>(payload(h));
+            ++g_rand_callers;
+            if (was != caller && ++g_rand_caller_mismatches <= 30) {
+                wsprintfA(line, "rand %u (after %u steps): called from %08x, recorded from %08x\r\n", g_rands, g_ode_steps, caller, was);
+                log(line);
+            }
         }
         r = (int)h->value;
     }
     return r;
 }
 int __cdecl hook_rand() {
-    const int r = rand_impl();
+    const int r = rand_impl(reinterpret_cast<u32>(__builtin_return_address(0)));
     scrub();
     return r;
 }
@@ -602,8 +778,10 @@ void hook_euler_impl(void* self, void* edx, float dt) {
     __builtin_memcpy(rec + 1, state, (u32)count * 4);
     if (g_mode == M_RECORD) {
         record(R_ODE, 0, reinterpret_cast<u32>(self), rec, (u32)(count + 1) * 4);
+        ++g_steps_total;
         return;
     }
+    ++g_steps_total;
     const Header* h = next(R_ODE);
     if (!h) return;
     ++g_ode_steps;
@@ -1057,11 +1235,14 @@ void setup_rec() {
     real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
+    if (!our_exe()) patch_dsound();  // our exe is silent: no DirectSound
     char dbg[4];
     if (GetEnvironmentVariableA("PXDBG", dbg, sizeof dbg) == 1 && dbg[0] == '1')
         g_dbg = true, real_ods = reinterpret_cast<decltype(real_ods)>(patch_import("kernel32.dll", "OutputDebugStringA", reinterpret_cast<void*>(&hook_ods)));
     char live[4];
     g_live = GetEnvironmentVariableA("PXLIVE", live, sizeof live) == 1 && live[0] == '1';
+    char frames[4];
+    g_frames = GetEnvironmentVariableA("PXFRAMES", frames, sizeof frames) == 1 && frames[0] == '1';
     char zero[8];
     char fr[16];
     const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);
@@ -1185,6 +1366,12 @@ void finish() {
         log(line);
         wsprintfA(line, "rand: %u compared, %u differ; AI stack values: %u compared, %u differ\r\n", g_rands, g_rand_mismatches,
                   g_aiextra, g_aiextra_mismatches);
+        log(line);
+        wsprintfA(line, "rand callers: %u compared, %u differ; clock callers: %u compared, %u differ\r\n", g_rand_callers,
+                  g_rand_caller_mismatches, g_clock_calls, g_clock_caller_mismatches);
+        log(line);
+        wsprintfA(line, "sound status: %u replayed, %u differed from the real playback; buffers: %u created, %u differed\r\n",
+                  g_ds_status_calls, g_ds_status_changed, g_ds_creates, g_ds_create_changed);
         log(line);
     }
     if (g_log != kInvalid) CloseHandle(g_log);

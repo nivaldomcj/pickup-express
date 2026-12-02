@@ -6,6 +6,10 @@
     python3 -I tools/pxr.py bodies <file.pxr> [n]   the first n states of every body
     python3 -I tools/pxr.py diff <a.pxr> <b.pxr>    first step that differs, overall and per body
     python3 -I tools/pxr.py snaps <file.pxr>        vehicle snapshots (PXSNAP)
+    python3 -I tools/pxr.py callers rand|qpc|tick <a.pxr> [b.pxr]
+                                                    calls per caller (recorded since 2026-12-02);
+                                                    with b, side by side and the first call
+                                                    whose caller differs
 
 A recording is "PXR1" then records: type (u8), device (u8), payload size
 (u16), value (u32), payload. A body state (type 8) is dt then the CcODE state
@@ -16,7 +20,8 @@ import struct
 import sys
 
 NAMES = {1: "QPC", 2: "QPF", 3: "TICK", 4: "TIME", 5: "SRAND", 6: "DIDATA", 7: "DISTATE", 8: "ODE", 9: "DEVICE",
-         10: "FORCE", 11: "VEHIN", 12: "RAND", 13: "AIEXTRA", 14: "VEHPRE", 15: "VEHPOST", 16: "MEM", 17: "ROOMS", 18: "WIN"}
+         10: "FORCE", 11: "VEHIN", 12: "RAND", 13: "AIEXTRA", 14: "VEHPRE", 15: "VEHPOST", 16: "MEM", 17: "ROOMS", 18: "WIN",
+         19: "DSSTATUS", 20: "DSCREATE"}
 KEYBOARD = bytes.fromhex("612b1d6fa0d5cf11bfc7444553540000")
 MOUSE = bytes.fromhex("602b1d6fa0d5cf11bfc7444553540000")
 
@@ -54,6 +59,42 @@ def summary(path):
     print(f"bodies: {len(bodies)}")
     for b, n in sorted(bodies.items(), key=lambda kv: -kv[1]):
         print(f"  {b:08x} {n:7} steps")
+
+
+CALLER_AT = {"rand": (12, 0), "qpc": (1, 8), "tick": (3, 0)}  # record type, caller's offset in the payload
+
+
+def calls_of(kind, path):
+    """(caller or None, value, physics steps so far) per record of that kind."""
+    rtype, at = CALLER_AT[kind]
+    calls, steps = [], 0
+    for t, dev, value, p in records(path):
+        if t == 8:
+            steps += 1
+        elif t == rtype:
+            calls.append((struct.unpack_from("<I", p, at)[0] if len(p) >= at + 4 else None, value, steps))
+    return calls
+
+
+def callers(kind, a, b=None):
+    runs = [calls_of(kind, a)] + ([calls_of(kind, b)] if b else [])
+    counts = [{} for _ in runs]
+    for run, c in zip(runs, counts):
+        for caller, _, _ in run:
+            c[caller] = c.get(caller, 0) + 1
+    print("caller    " + " ".join(f"{len(r):9}" for r in runs))
+    for caller in sorted(set().union(*counts), key=lambda k: -1 if k is None else k):
+        name = "none    " if caller is None else f"{caller:08x}"
+        marks = "" if len(runs) == 1 or counts[0].get(caller, 0) == counts[1].get(caller, 0) else "  *"
+        print(name + "  " + " ".join(f"{c.get(caller, 0):9}" for c in counts) + marks)
+    if b:
+        for i, (x, y) in enumerate(zip(*runs)):
+            if x[0] != y[0]:
+                print(f"first different caller: call {i + 1} (after {x[2]} / {y[2]} steps): "
+                      f"{x[0] or 0:08x} / {y[0] or 0:08x}")
+                break
+        else:
+            print("callers identical over the shorter run")
 
 
 def keys(path):
@@ -157,6 +198,8 @@ def main():
         bodies(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5)
     elif cmd == "snaps":
         snaps(sys.argv[2])
+    elif cmd == "callers":
+        callers(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
     elif cmd == "diff":
         sys.exit(diff(sys.argv[2], sys.argv[3]))
     else:

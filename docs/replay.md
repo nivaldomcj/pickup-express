@@ -14,12 +14,13 @@ With `PXREC` set it then patches, in memory only:
 
 | What | How | Why |
 |---|---|---|
-| `QueryPerformanceCounter`, `QueryPerformanceFrequency`, `GetTickCount` | `Pickup.exe`'s import table | the game clock: the number of 100 Hz physics steps per frame depends on it ([engine-timing.md](engine-timing.md)) |
+| `QueryPerformanceCounter`, `QueryPerformanceFrequency`, `GetTickCount` | `Pickup.exe`'s import table | the game clock: the number of 100 Hz physics steps per frame depends on it ([engine-timing.md](engine-timing.md)); QPC and GetTickCount with the caller's return address since 2026-12-02 |
 | msvcrt `time`, `srand` | import table | the random seed (`rand` itself is deterministic) |
 | `IDirectInputDevice::GetDeviceData` and `GetDeviceState` | the device vtable, after `CreateDevice` | input: the mouse (device 0) and the keyboard (device 1), both buffered |
 | `CcODE::EulerODE` (`Cc.dll`) | import table | after each step, the body's state array (13 floats for a `CcRigidBody`: position, quaternion, momentum, angular momentum), plus `dt` |
 | `CcRigidBody::ApplyForce`, `ApplyImpulse`, `StaticCollision` (`Cc.dll`) | import table | every force with its arguments: a replay finds the first force that differs, before it reaches a state |
-| msvcrt `rand` | import table | the values (recorded, compared, and fed back) |
+| msvcrt `rand` | import table | the values (recorded, compared, and fed back), with each call's return address since 2026-12-02 (compared in the original's replays) |
+| `IDirectSoundBuffer::GetStatus` (the original only, since 2026-12-02) | `DirectSoundCreate`'s IAT slot `0x43d2a4` (imported by ordinal), then `IDirectSound` slots 3 and 5 (`CreateSoundBuffer`, `DuplicateSoundBuffer`), then each buffer vtable's slot 9 | a sound buffer lives as long as its real playback, and a car calls `rand` only while its crash sound's buffer is gone: record 19 `DSSTATUS` (value the status, payload the HRESULT), fed back ([4.12](#why-the-package-choice-did-not-replay-412-2026-12-02)) |
 | the vehicle update (vftable `0x43dbb0` slot 2, `0x435250`) | vftable | each car's control block `+0x104..+0x133` (throttle, brake, steering…) before its update; **written back in a replay** (below) |
 | the AI think methods (vftables `0x43d650`, `0x43d6cc`, `0x43d6f8`, `0x43d76c`, slot 4) | vftable, naked thunks | the caller's stack dword the method reads by mistake (below); written back in a replay |
 
@@ -54,6 +55,11 @@ three cars.
 refuelled, or jumped: a restart's teleport), staging each update's records until it is
 known; for long runs such as `tools/xp/scripts/idle1.txt` (the player waits at the start
 while the AI cars drive).
+`PXFRAMES=1` (the original, either mode) logs a line per frame at the clock tick (the QPC
+call returning to `0x41cec4`): the physics steps and `rand` calls so far, and the game's
+frame delta `+0x10e8`, package timer `+0x1140` and race clock `+0x1110` (as the previous
+frame left them); a recording's log and its replay's can be diffed line by line. Set it
+like `PXZERO`: `cmd /c "set PXFRAMES=1&& c:\tools\refrec.bat <name> & c:\tools\refrep.bat <name>"`.
 `PXRESTART=<n>` (record mode) sets the n-th vehicle update's no-contact timer (+0x124) to
 499,500, just under its limit, so that update restarts its car on the game's own path.
 
@@ -128,7 +134,9 @@ in about 50 s, mid-race.
 
 **The physics is deterministic given the controls**: once the cars' control blocks are
 the recorded ones, every force and every step repeats bit for bit. **The AI's decisions
-do not repeat** from the recorded input, clock and seed. How that was narrowed down, one
+do not repeat** from the recorded input, clock and seed. (Since 2026-12-02 they do, in the
+original, once the sound buffers' status is recorded too:
+[4.12](#why-the-package-choice-did-not-replay-412-2026-12-02).) How that was narrowed down, one
 cause at a time (each experiment a new recording and its replay):
 
 1. *Heap layout.* The bodies' heap addresses differ between recording and replay (the
@@ -166,10 +174,8 @@ cause at a time (each experiment a new recording and its replay):
    back the recorded `rand` values in order, a different number of these calls would hand
    the package and AI code other values while the `rand` comparison still finds no
    difference. Every random choice of a package (its type from the bag, `rand() % count`
-   for the points, the next timer) would then shift. Supporting it (2026-12-02): the
-   original, replaying its own recordings of the other towns, used up to 24 fewer `rand`
-   values than it had recording them, while our silent exe used exactly the recorded
-   number ([below](#reference-recordings-of-the-other-towns-2026-12-02)).
+   for the points, the next timer) would then shift. **Confirmed (4.12, 2026-12-02)**:
+   [below](#why-the-package-choice-did-not-replay-412-2026-12-02).
 
 ### The AI's stray stack read (corrected 2026-11-30: there is none)
 
@@ -207,7 +213,7 @@ reverse again, throttle with turns; then race2's way out. Each replay's town was
 in our exe's log: rooms `Downtown`, `check1`..`check4`; `China`, `1_Torg`; `dock`,
 `tunnel`; `a`..`dd` for Up'n DownTown (Country has `Suburb`).
 
-| Recording | Steps | Forces | `rand` in the recording | Original: `rand` used, AI control blocks written back | Our exe: `rand` used, AI control blocks written back |
+| Recording | Steps | Forces | `rand` in the recording | Original: `rand` compared, AI control blocks written back | Our exe: `rand` compared, AI control blocks written back |
 |---|---|---|---|---|---|
 | `express-downtown` | 25,452 | 307,275 | 7,003 | 7,003; 2,520 | 7,003; 2,559 |
 | `express-chinatown` | 32,289 | 391,645 | 7,107 | 7,083; 3,021 | 7,107; 3,012 |
@@ -223,12 +229,13 @@ matches (the comparison cannot see a value going to another consumer: item 7 abo
 AI's controls are written back, as for race6 (none needed in two of the original's Thunder
 Race replays). Two things to note:
 
-- **The original uses fewer `rand` values replaying its own recording than it did while
+- **The original calls `rand` fewer times replaying its own recording than it did while
   recording** in five of the eight (24, 18, 18, 1 and 1 fewer), each replay ending at
-  the same step. Our exe uses exactly the recorded number in all eight. So the original's
-  number of `rand` calls for the same input varies between runs, which is what item 7's
-  candidate predicts (a call that depends on whether a sound is playing); our exe is
-  silent, so it cannot vary that way. A lead for 4.12, not a proof.
+  the same step. Our exe reaches the recorded number in all eight; "compared" stops
+  there (calls beyond the recording go live), so it may call more often, and being
+  silent it calls in every frame where the original skips a call for a playing crash
+  sound. (Corrected 2026-12-02: this first read "uses exactly the recorded number".)
+  The cause was found in 4.12: [below](#why-the-package-choice-did-not-replay-412-2026-12-02).
 - The AI's path differs between the modes: `PathFinder: m_nPositions` is 115 in Thunder
   Race against 198 in Delivery Express for Downtown, 99/193 for Chinatown, 243/308 for
   Docks, 132/280 for Up'n DownTown (Country: 194 in Delivery Express). Each mode loads its
@@ -241,7 +248,7 @@ races (Country with one opponent, Downtown with two) were won: Bonus Nivald 300,
 Resultados Nivald 300 / Sarah 150, Novo recorde, then the questions that follow a won
 championship (the trophy screen itself went by between screenshots). The original ran ahead of the script's timing on
 our exe, so the last Enters answered "Quer registrar seus pontos?" Sim, which opened
-`www.gugugames.com` in Internet Explorer (the VM has no internet: "cannot display the
+`www.gugugames.com` in Internet Explorer (the site is dead: "cannot display the
 webpage"), and "Seguir para o próximo nível?" Continuar; Intermediário's loading screen
 was closed by hand (Alt+F4). Both replays (each also opening IE; the game was clicked back
 to the front, as while recording) apply the two recorded wins and match the recording
@@ -252,6 +259,93 @@ recording of this script on the original, before wins were recorded
 Johnny 300, Nivald 150, Penny 100 and "Tentar novamente?", and its replays (original
 and ours alike) diverged from step 4,174 on, presumably at the first win, which replays did
 not apply then (not checked); why that run lost was not looked into.
+
+## Why the package choice did not replay (4.12, 2026-12-02)
+
+**Cause: a crash sound's real playback time decides how many `rand` calls a frame
+makes.** Found with the callers of `rand` and of the clock, which `pxrec` now records
+(the return address; the replay of the original compares them and logs the first 30
+that differ; `tools/pxr.py callers rand|qpc|tick` lists them per caller):
+
+1. `c412.pxr` (the Chinatown script recorded again): the original's replay matched
+   every caller up to call 401, then ran the package block (`0x406670` ×n in
+   `0x406600`'s search for a free point, `0x4066c6`, `0x4066e8`, then `0x405d6b`, the
+   next package's timer in `0x405bd0`) three calls earlier than the recording, before
+   a frame's three crash-sound calls (`0x436823`, `0x435ee0` step 6) instead of after.
+   93 of 6,934 callers differed; the replay made 6,934 calls against 6,947 recorded.
+2. `c412b.pxr`, with the clock's callers recorded: **all 5,569 QPC callers matched**
+   (5,565 of them the frame's tick, return address `0x41cec4`), so every frame's delta
+   was the recorded one. The first caller to differ (call 2,090) was a crash-sound call
+   where the recording had the package block.
+3. The recording itself: of 5,565 frames, 1,995 have three crash-sound calls (one per
+   car), 428 two, 129 one, 3,013 none (menus): a car skips its call while its crash
+   sound is still playing.
+
+The mechanism, in the original's code:
+
+- The main loop runs, per iteration, the message pump, the tick (the clock, the 100 Hz
+  physics steps, the mode's frame: `0x405bd0` with the package timer `+0x1140`), then the
+  render (`0x414960`), whose step 4 calls every body's slot 4. The car's slot 4
+  (`0x435ee0`, step 6) calls `rand()` for a crash sound's pitch **only when
+  `0x408850` finds no buffer with the car's crash-sound id** (`+0x1114`) in the sound
+  device's list.
+- Every frame the sound device's update (`0x4088e0`, first part of `0x40a540`)
+  **deletes each buffer that `IDirectSoundBuffer::GetStatus` no longer reports
+  playing** (unless its flags `+0x58`/`+0x59` keep it). So a crash sound's buffer stays
+  in the list for as many frames as its real playback lasts, which depends on the
+  sound hardware's timing, not on anything recorded.
+- A replay feeds the recorded `rand` values back in call order. One crash-sound call
+  more or less in a frame hands every later value to another caller: the package timer
+  (`0x405d6b`) gets another value, the next package comes a frame earlier or later, and
+  its type, points and pickup and drop points (`0x406600`) change. The `rand` value
+  comparison sees nothing, since `rand` itself still returns the recorded sequence.
+
+**The fix** (`pxrec`, 2026-12-02): `IDirectSoundBuffer::GetStatus` is recorded and fed
+back (the table at the top), so in a replay every buffer lives exactly as many frames as
+in the recording; so is each buffer's creation (`CreateSoundBuffer`,
+`DuplicateSoundBuffer`: record 20 `DSCREATE`, the HRESULT; where the recording failed,
+the replay fails too). A replay logs the first ten statuses and creations that differ
+from the real ones, with `PXFRAMES`' frame number. `c412c.pxr` (the Chinatown script, recorded with the statuses, before the creations were
+recorded, and with `PXFRAMES=1`), replayed by the original:
+
+| | Compared | Differ |
+|---|---|---|
+| physics steps | 32,415 | 0 |
+| forces | 401,596 | 0 |
+| **AI control blocks** | 32,415 | **0** (none written back; 1,461 to 3,021 before, for the same script) |
+| `rand` values and their callers | 7,214 | 0 |
+| clock callers | 5,569 | 0 |
+| per-frame log (`rand` calls, frame delta, package timer, race clock) | 5,565 frames | 0 |
+
+38 of the 8,899 `GetStatus` results fed back differed from the real playback in that
+run: each of them would have moved a crash-sound `rand` call. With them replayed the
+original repeats itself completely, **the AI's decisions included**, so this is also
+the likely answer to 4.13 (the AI's nondeterminism); the AI read `rand` values meant for
+other callers.
+
+Thunder Race in Docks (`tools/xp/scripts/thunder-docks.txt`):
+
+| Recording | Replay by the original | AI control blocks differing | `rand` callers differing | Per-frame log | Statuses overridden |
+|---|---|---|---|---|---|
+| `t412b.pxr` (statuses and creations recorded) | first | 0 of 18,303 | 0 of 6,494 | identical | 25 of 8,996 |
+| `t412b.pxr` | second | 0 | 0 | identical | 29 |
+| `t412.pxr` (statuses only: recorded before creations were) | first and second | 351 of 26,526, both times | 5 of 5,757, the same 5 | differs from frame 1,555 | 3,897 of 8,947 |
+
+Steps, forces and clock callers matched in all of them; 125 buffers were created in
+`t412b`'s recording and in both replays, none differently. `t412`'s statuses lose step
+at frame 1,446: a looping buffer (status `0x15`) sits elsewhere in the sequence, so the
+buffer list itself differed from the recording; from there the fed-back statuses go to
+the wrong buffers. Its two replays agree with each other exactly, so the difference lies
+between that recording and its replays. That a buffer's creation went otherwise while
+recording is the likely reason (inferred: `t412` has no `DSCREATE` records to show it).
+
+Older recordings have no `DSSTATUS` records: their replays go live for it (the log says
+"recording ended for record type 19") and behave as before. Our exe makes no
+DirectSound calls (it is silent until Milestone 5): its car calls `rand` in every frame,
+so its replays of the original's recordings still hand values to other callers and
+still need the AI's controls written back (c412c: 2,447 blocks). For our exe to replay
+them exactly, its sound layer will have to take a crash sound's lifetime from the
+recording the same way (Milestone 5).
 
 ## First result (2026-11-29)
 

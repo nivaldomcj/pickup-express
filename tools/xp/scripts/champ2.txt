@@ -5,8 +5,8 @@
 # Resultados, the championship's menu and the next race's loading screen. Stops at poll
 # 6000, before "Quer registrar seus pontos?" (Sim opens a web page): the rest by hand.
 # Frames are keyboard polls (about 36 a second on the XP VM). The original went faster
-# (2026-12-02): the last Enters answered "Quer registrar seus pontos?" Sim (the web page,
-# which the VM cannot load) and "Seguir para o próximo nível?" Continuar; the next level's
+# (2026-12-02): the last Enters answered "Quer registrar seus pontos?" Sim (the web page;
+# the site is dead) and "Seguir para o próximo nível?" Continuar; the next level's
 # loading screen was then closed by hand (Alt+F4). An earlier recording on the original
 # (three wins applied, not two) lost the championship; why was not looked into.
 700  tap 1c   # Um Jogador
