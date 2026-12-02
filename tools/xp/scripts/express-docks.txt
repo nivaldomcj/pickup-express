@@ -1,0 +1,74 @@
+# pxrec input script (docs/replay.md), express-docks: a reference of Delivery Express in
+# Docks (4.11). Um Jogador -> Delivery Express -> Corrida Express -> Cenário: Right 3
+# time(s) from Country -> Duração do Game: Right 3 times, 03:00 to 10:00 (in a heavy town the
+# polls run at about 11 a second, so a 3-minute race could end before the way out) ->
+# Iniciar (the race starts by itself). The drive: reverse with the wheel turned (a spawn
+# point may face a wall), throttle with turns, reverse again, throttle with turns (about
+# 1,300 polls); then race2's way out (pause, abort, Voltar, Finalizar Game, Sair). Needs the
+# towns unlocked (tools/pucfg.py --unlock). Frames are keyboard polls (36 a second in the
+# menus, fewer in a race on the XP VM with gtDirect3D).
+700   tap 1c   # Um Jogador
+820   tap 1c   # Delivery Express
+940   tap d0
+1000  tap 1c   # Corrida Express
+1150  tap d0
+1180  tap d0
+1210  tap d0   # Cenário
+1240  tap cd   # next town
+1270  tap cd   # next town
+1300  tap cd   # Docks
+1330  tap d0   # Duração do Game
+1360  tap cd
+1390  tap cd
+1420  tap cd   # 10:00
+1450  tap d0
+1480  tap d0   # Iniciar
+1540  tap 1c   # start
+2540  down d0   # reverse (brake, then backwards)
+2545  down cb   # with the wheel left
+2790  up   cb
+2790  up   d0
+2800  down c8   # throttle
+2840  down cb   # left
+2990  up   cb
+3040  down cd   # right
+3190  up   cd
+3240  up   c8
+3250  down d0   # reverse again
+3255  down cd   # with the wheel right
+3440  up   cd
+3440  up   d0
+3450  down c8   # throttle
+3490  down cb   # left
+3620  up   cb
+3670  down cd   # right
+3800  up   cd
+3840  up   c8
+3940  tap 01   # Esc: pause
+4000  tap d0
+4030  tap d0
+4060  tap d0
+4090  tap d0
+4140  tap 1c   # Abortar o game
+4200  tap 1c   # Sim
+4540  tap d0
+4570  tap d0
+4600  tap d0
+4630  tap d0
+4660  tap d0
+4690  tap d0
+4720  tap d0
+4780  tap 1c   # Voltar
+4840  tap c8
+4900  tap 1c   # Sim
+5140  tap d0
+5170  tap d0
+5200  tap d0
+5230  tap d0
+5260  tap d0
+5290  tap d0
+5320  tap d0
+5380  tap 1c   # Finalizar Game
+5440  tap 1c   # Sim
+5640  tap d0
+5700  tap 1c   # Sair

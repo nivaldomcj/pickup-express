@@ -16,7 +16,7 @@ import struct
 import sys
 
 NAMES = {1: "QPC", 2: "QPF", 3: "TICK", 4: "TIME", 5: "SRAND", 6: "DIDATA", 7: "DISTATE", 8: "ODE", 9: "DEVICE",
-         10: "FORCE", 11: "VEHIN", 12: "RAND", 13: "AIEXTRA", 14: "VEHPRE", 15: "VEHPOST", 16: "MEM", 17: "ROOMS"}
+         10: "FORCE", 11: "VEHIN", 12: "RAND", 13: "AIEXTRA", 14: "VEHPRE", 15: "VEHPOST", 16: "MEM", 17: "ROOMS", 18: "WIN"}
 KEYBOARD = bytes.fromhex("612b1d6fa0d5cf11bfc7444553540000")
 MOUSE = bytes.fromhex("602b1d6fa0d5cf11bfc7444553540000")
 

@@ -1,0 +1,70 @@
+# pxrec input script (docs/replay.md), thunder-downtown: a reference of Thunder Race in
+# Downtown (4.11). Um Jogador -> Thunder Race -> Cenário: Right 1 time(s) from Country ->
+# Tempo: Right 3 times, to the longest (each bomb then lasts 3 minutes, so no car is lost
+# during the drive and the race cannot end before the way out) -> Iniciar. The drive:
+# reverse with the wheel turned, throttle with turns, reverse again, throttle with turns
+# (about 1,300 polls); then thunder1's way out (pause, abort, Voltar, Finalizar Game, Sair).
+# Needs the mode and towns unlocked (tools/pucfg.py --unlock). Frames are keyboard polls (36
+# a second in the menus, fewer in a race on the XP VM with gtDirect3D).
+700   tap 1c   # Um Jogador
+820   tap d0
+880   tap 1c   # Thunder Race
+1000  tap d0
+1030  tap d0
+1060  tap d0   # Cenário
+1090  tap cd   # Downtown
+1120  tap d0   # Tempo
+1150  tap cd
+1180  tap cd
+1210  tap cd   # 10:00
+1240  tap d0
+1270  tap d0   # Iniciar
+1330  tap 1c   # start
+2230  down d0   # reverse (brake, then backwards)
+2235  down cb   # with the wheel left
+2480  up   cb
+2480  up   d0
+2490  down c8   # throttle
+2530  down cb   # left
+2680  up   cb
+2730  down cd   # right
+2880  up   cd
+2930  up   c8
+2940  down d0   # reverse again
+2945  down cd   # with the wheel right
+3130  up   cd
+3130  up   d0
+3140  down c8   # throttle
+3180  down cb   # left
+3310  up   cb
+3360  down cd   # right
+3490  up   cd
+3530  up   c8
+3630  tap 01   # Esc: pause
+3690  tap d0
+3720  tap d0
+3750  tap d0
+3780  tap d0
+3830  tap 1c   # Abortar o game
+3890  tap 1c   # Sim
+4230  tap d0
+4260  tap d0
+4290  tap d0
+4320  tap d0
+4350  tap d0
+4380  tap d0
+4410  tap d0
+4470  tap 1c   # Voltar
+4530  tap c8
+4590  tap 1c   # Sim
+4830  tap d0
+4860  tap d0
+4890  tap d0
+4920  tap d0
+4950  tap d0
+4980  tap d0
+5010  tap d0
+5070  tap 1c   # Finalizar Game
+5130  tap 1c   # Sim
+5330  tap d0
+5390  tap 1c   # Sair

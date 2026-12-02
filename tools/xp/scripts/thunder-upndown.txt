@@ -1,0 +1,73 @@
+# pxrec input script (docs/replay.md), thunder-upndown: a reference of Thunder Race in
+# Up'n DownTown (4.11). Um Jogador -> Thunder Race -> Cenário: Right 4 time(s) from Country ->
+# Tempo: Right 3 times, to the longest (each bomb then lasts 3 minutes, so no car is lost
+# during the drive and the race cannot end before the way out) -> Iniciar. The drive:
+# reverse with the wheel turned, throttle with turns, reverse again, throttle with turns
+# (about 1,300 polls); then thunder1's way out (pause, abort, Voltar, Finalizar Game, Sair).
+# Needs the mode and towns unlocked (tools/pucfg.py --unlock). Frames are keyboard polls (36
+# a second in the menus, fewer in a race on the XP VM with gtDirect3D).
+700   tap 1c   # Um Jogador
+820   tap d0
+880   tap 1c   # Thunder Race
+1000  tap d0
+1030  tap d0
+1060  tap d0   # Cenário
+1090  tap cd   # next town
+1120  tap cd   # next town
+1150  tap cd   # next town
+1180  tap cd   # Up'n DownTown
+1210  tap d0   # Tempo
+1240  tap cd
+1270  tap cd
+1300  tap cd   # 10:00
+1330  tap d0
+1360  tap d0   # Iniciar
+1420  tap 1c   # start
+2320  down d0   # reverse (brake, then backwards)
+2325  down cb   # with the wheel left
+2570  up   cb
+2570  up   d0
+2580  down c8   # throttle
+2620  down cb   # left
+2770  up   cb
+2820  down cd   # right
+2970  up   cd
+3020  up   c8
+3030  down d0   # reverse again
+3035  down cd   # with the wheel right
+3220  up   cd
+3220  up   d0
+3230  down c8   # throttle
+3270  down cb   # left
+3400  up   cb
+3450  down cd   # right
+3580  up   cd
+3620  up   c8
+3720  tap 01   # Esc: pause
+3780  tap d0
+3810  tap d0
+3840  tap d0
+3870  tap d0
+3920  tap 1c   # Abortar o game
+3980  tap 1c   # Sim
+4320  tap d0
+4350  tap d0
+4380  tap d0
+4410  tap d0
+4440  tap d0
+4470  tap d0
+4500  tap d0
+4560  tap 1c   # Voltar
+4620  tap c8
+4680  tap 1c   # Sim
+4920  tap d0
+4950  tap d0
+4980  tap d0
+5010  tap d0
+5040  tap d0
+5070  tap d0
+5100  tap d0
+5160  tap 1c   # Finalizar Game
+5220  tap 1c   # Sim
+5420  tap d0
+5480  tap 1c   # Sair

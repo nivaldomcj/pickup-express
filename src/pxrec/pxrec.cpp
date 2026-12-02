@@ -12,9 +12,10 @@
 //                        (by default the replay ends there: WM_CLOSE to the game)
 // PXSCRIPT=<file>        (with record) also inject scripted keyboard input:
 //                        lines "<frame> down|up|tap <DIK code, hex>" or "<frame>
-//                        win" (a test aid: wins the race in progress), frame =
-//                        the count of the keyboard's GetDeviceData calls (one
-//                        per game frame); '#' starts a comment
+//                        win" (a test aid: wins the race in progress; recorded,
+//                        and a replay applies it at the same vehicle update),
+//                        frame = the count of the keyboard's GetDeviceData calls
+//                        (one per game frame); '#' starts a comment
 // PXSNAP=<n>             (with record) snapshot the first n vehicle updates: the
 //                        car before and after, and what the update reads or
 //                        writes outside it (docs/vehicle.md)
@@ -141,7 +142,7 @@ void log(const char* text) {
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
 enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
-                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS };
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -162,8 +163,8 @@ void record(Type t, u8 dev, u32 value, const void* payload, u32 size) {
 // Replay: the whole file in memory, a cursor per type.
 u8* g_data;
 u32 g_data_size;
-u32 g_cursor[16];
-bool g_ended[16];
+u32 g_cursor[32];
+bool g_ended[32];
 u32 g_ode_steps, g_ode_mismatches, g_forces, g_force_mismatches;
 
 // The end of the recorded input ends a replay (unless PXLIVE=1): the game's
@@ -360,6 +361,9 @@ Key g_script[4096];
 u32 g_nscript, g_next_key, g_kbd_frames;
 void* g_keyboard;  // the GUID_SysKeyboard device
 bool g_win_pending;  // a script's "win" (record mode), applied by the next vehicle update
+// Main-thread vehicle updates so far, and (replay) the count at which the recording's
+// next win (R_WIN, value: that count) is applied: 0 for none.
+u32 g_win_count, g_win_at;
 
 u32 parse_hex(const char*& p) {
     u32 v = 0;
@@ -807,9 +811,25 @@ void apply_win(u32 car) {
     log(line);
 }
 
+// The recording's next R_WIN (without next()'s end-of-type message): its vehicle update.
+u32 next_win() {
+    u32& c = g_cursor[R_WIN];
+    while (c + sizeof(Header) <= g_data_size) {
+        const Header* h = reinterpret_cast<const Header*>(g_data + c);
+        c += sizeof(Header) + h->size;
+        if (h->type == R_WIN) return h->value;
+    }
+    return 0;
+}
+
 void hook_vupdate_impl(void* self, void* edx) {
     const u32 car = reinterpret_cast<u32>(self);
-    if (g_win_pending && main_thread() && g_mode == M_RECORD) apply_win(car);
+    // A win is recorded (R_WIN) and a replay applies it at the same vehicle update.
+    if (main_thread() && g_mode != M_OFF) {
+        ++g_win_count;
+        if (g_mode == M_RECORD && g_win_pending) record(R_WIN, 0, g_win_count, nullptr, 0), apply_win(car);
+        else if (g_mode == M_REPLAY && g_win_count == g_win_at) apply_win(car), g_win_at = next_win();
+    }
     // PXDBG: every 500th vehicle update, the car's scoring fields (driver points
     // +0x48, money +0x4c, race points +0x54; car fuel burnt +0x112c, odometer
     // +0x1130, tank +0x1128, packages +0xf8), to set two runs side by side.
@@ -1012,6 +1032,7 @@ void open_files(const char* spec) {
     if (n != g_data_size || g_data_size < 4 || __builtin_memcmp(g_data, &kMagic, 4)) return log("not a pxrec recording\r\n");
     for (u32& c : g_cursor) c = 4;
     g_mode = M_REPLAY;
+    g_win_at = next_win();
     wsprintfA(line, "replaying %s (%u bytes)\r\n", path, g_data_size);
     log(line);
 }

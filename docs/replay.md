@@ -67,11 +67,26 @@ c:\tools\pxrec.bat record C:\PickupRec\<name>.pxr [script|-] [driver|-] [folder|
 c:\tools\pxrec.bat replay C:\PickupRec\<name>.pxr
 ```
 
+For a batch of references, `c:\tools\refrec.bat <name>...` (`tools/xp/refrec.bat`)
+records each `C:\PickupRec\<name>.txt` into `<name>.pxr` with the original, one after the
+other, and `c:\tools\refrep.bat <name>...` (`tools/xp/refrep.bat`) replays each with the
+original and then with our `Pickup.exe` (`C:\PickupStandalone`), keeping the logs as
+`<name>-rec.log`, `<name>-orig.log` and `<name>-ours.log`. Both copy
+`C:\PickupRec\ref.cfg` (a copy of the settings with everything unlocked) over the
+settings file before each run: the game rewrites its settings on exit, reversing its
+lists ([pickupexpress-cfg.md](formats/pickupexpress-cfg.md)), so each run must start from
+the same file. The replays set `PXDBG=1` and `PUX_LOG=1`, which puts our exe's game log
+(the town's rooms, `PathFinder: m_nPositions`) in its log; the original's log does not
+reach `pxrec` (it has no `OutputDebugStringA`). Restore the real settings file afterwards.
+
 `[folder]` (default `C:\PickupRec`) runs another copy: `C:\PickupStandalone` or
 `C:\PickupAll` hold our own `Pickup.exe` ([pickup-standalone.md](pickup-standalone.md#the-whole-path-on-windows-xp-2026-12-01)),
 with which pxrec works too (it finds our exe's car vtable through the exported `pux_pxrec`);
 `[option]` goes to the game (`-windowed`). Scripts may also have `<frame> win` (record
 mode, a test aid as pux-game's: the race in progress won, Delivery or Formula Express).
+Since 2026-12-02 a win is recorded as record 18 `WIN` (value: the count of main-thread
+vehicle updates at which it was applied), and a replay applies it at the same update;
+before, a replay of a recording with wins diverged at the first one.
 `PXDBG=1` copies the exe's `OutputDebugStringA` lines into `pxrec.log` and, every 500th
 vehicle update, the car's scoring fields, the game's package limits and the town's bodies
 (position, carrier, package type): for setting two runs side by side
@@ -151,7 +166,10 @@ cause at a time (each experiment a new recording and its replay):
    back the recorded `rand` values in order, a different number of these calls would hand
    the package and AI code other values while the `rand` comparison still finds no
    difference. Every random choice of a package (its type from the bag, `rand() % count`
-   for the points, the next timer) would then shift.
+   for the points, the next timer) would then shift. Supporting it (2026-12-02): the
+   original, replaying its own recordings of the other towns, used up to 24 fewer `rand`
+   values than it had recording them, while our silent exe used exactly the recorded
+   number ([below](#reference-recordings-of-the-other-towns-2026-12-02)).
 
 ### The AI's stray stack read (corrected 2026-11-30: there is none)
 
@@ -172,6 +190,68 @@ inputs are the physics state, the race time left (`game+0x1110`, counted down by
 frame ticks in `0x405bd0`), vehicle-type constants, line checks against static geometry
 and `rand`. (DemoAI and ThunderRaceAI do read a few fields before writing them:
 `+0xac..+0xb4` at `0x40c088`, `+0xb8` at `0x40b0c6`.)
+
+## Reference recordings of the other towns (2026-12-02)
+
+Delivery Express and Thunder Race in the four towns besides Country (race6 and
+thunder1 are Country; Formula Express has only Downtown's stunt track, which formula1
+covers). Scripts: `tools/xp/scripts/express-<town>.txt` and `thunder-<town>.txt`, recorded
+with `refrec.bat`, replayed with `refrep.bat`, all with gtDirect3D from `ref.cfg`. The
+setup's Cenário list starts at Country; Right gives Downtown, Chinatown, Docks, Up'n
+DownTown, in both modes. The race time is set to 10:00 (Right ×3 on "Duração do Game" or
+"Tempo"; in Thunder Race each bomb then lasts 3 minutes): in a race the keyboard polls,
+which are the script's frames, run at about 11 a second on the VM against 36 in the menus,
+and a first attempt at 3:00 nearly timed out before its way out. The drive (about 1,300
+polls): reverse with the wheel turned (one spawn point faced a wall), throttle with turns,
+reverse again, throttle with turns; then race2's way out. Each replay's town was checked
+in our exe's log: rooms `Downtown`, `check1`..`check4`; `China`, `1_Torg`; `dock`,
+`tunnel`; `a`..`dd` for Up'n DownTown (Country has `Suburb`).
+
+| Recording | Steps | Forces | `rand` in the recording | Original: `rand` used, AI control blocks written back | Our exe: `rand` used, AI control blocks written back |
+|---|---|---|---|---|---|
+| `express-downtown` | 25,452 | 307,275 | 7,003 | 7,003; 2,520 | 7,003; 2,559 |
+| `express-chinatown` | 32,289 | 391,645 | 7,107 | 7,083; 3,021 | 7,107; 3,012 |
+| `express-docks` | 25,110 | 304,533 | 7,200 | 7,182; 1,822 | 7,200; 1,905 |
+| `express-upndown` | 19,650 | 228,304 | 7,061 | 7,043; 1,232 | 7,061; 2,184 |
+| `thunder-downtown` | 25,416 | 307,449 | 6,387 | 6,387; 0 | 6,387; 2 |
+| `thunder-chinatown` | 27,516 | 328,792 | 6,195 | 6,195; 255 | 6,195; 1,812 |
+| `thunder-docks` | 26,943 | 318,405 | 6,417 | 6,416; 0 | 6,417; 1,684 |
+| `thunder-upndown` | 24,057 | 268,591 | 6,338 | 6,337; 116 | 6,338; 1,784 |
+
+**In all sixteen replays no step and no force differs**, and every `rand` value compared
+matches (the comparison cannot see a value going to another consumer: item 7 above). The
+AI's controls are written back, as for race6 (none needed in two of the original's Thunder
+Race replays). Two things to note:
+
+- **The original uses fewer `rand` values replaying its own recording than it did while
+  recording** in five of the eight (24, 18, 18, 1 and 1 fewer), each replay ending at
+  the same step. Our exe uses exactly the recorded number in all eight. So the original's
+  number of `rand` calls for the same input varies between runs, which is what item 7's
+  candidate predicts (a call that depends on whether a sound is playing); our exe is
+  silent, so it cannot vary that way. A lead for 4.12, not a proof.
+- The AI's path differs between the modes: `PathFinder: m_nPositions` is 115 in Thunder
+  Race against 198 in Delivery Express for Downtown, 99/193 for Chinatown, 243/308 for
+  Docks, 132/280 for Up'n DownTown (Country: 194 in Delivery Express). Each mode loads its
+  own files of the town (`Towns/<town>/<town>-bomb.*` and `-express.*` on the disc);
+  which of them holds the path was not checked.
+
+**The championship** (`champ2.pxr`, `tools/xp/scripts/champ2.txt`: Delivery Express,
+Campeonato, Novo, Iniciante, with `win` in each race), recorded with the original. Its two
+races (Country with one opponent, Downtown with two) were won: Bonus Nivald 300,
+Resultados Nivald 300 / Sarah 150, Novo recorde, then the questions that follow a won
+championship (the trophy screen itself went by between screenshots). The original ran ahead of the script's timing on
+our exe, so the last Enters answered "Quer registrar seus pontos?" Sim, which opened
+`www.gugugames.com` in Internet Explorer (the VM has no internet: "cannot display the
+webpage"), and "Seguir para o próximo nível?" Continuar; Intermediário's loading screen
+was closed by hand (Alt+F4). Both replays (each also opening IE; the game was clicked back
+to the front, as while recording) apply the two recorded wins and match the recording
+completely: 5,322 steps, 66,494 forces, 5,322 control blocks, 989 `rand` values, **none
+differ, in the original and in our exe**, and both pass the same screens. The first
+recording of this script on the original, before wins were recorded
+(`champ2-nowin.pxr`, kept on the VM only), applied three wins, ended with Resultados
+Johnny 300, Nivald 150, Penny 100 and "Tentar novamente?", and its replays (original
+and ours alike) diverged from step 4,174 on, presumably at the first win, which replays did
+not apply then (not checked); why that run lost was not looked into.
 
 ## First result (2026-11-29)
 

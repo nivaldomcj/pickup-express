@@ -1,0 +1,27 @@
+@echo off
+rem refrep.bat <name> [<name> ...]: replay each C:\PickupRec\<name>.pxr with the original
+rem (C:\PickupRec) and then with our Pickup.exe (C:\PickupStandalone), gtDirect3D, one
+rem after the other (start /wait; a replay ends when its input runs out), each from
+rem C:\PickupRec\ref.cfg as recorded; pxrec.log kept as C:\PickupRec\<name>-orig.log and
+rem <name>-ours.log. PXDBG=1 (and PUX_LOG=1 for our exe) puts the game's log in them, so
+rem they name the town ("PathFinder: m_nPositions"). Start it from the desktop (the Run
+rem box), not over SSH.
+set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
+set PXGAME=
+set PXDBG=1
+set PUX_LOG=1
+set PXLIVE=
+set PXSCRIPT=
+:next
+if "%1"=="" goto :eof
+set PXREC=replay:C:\PickupRec\%1.pxr
+copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
+cd /d C:\PickupRec
+start "" /wait Pickup.exe -driver gtDirect3D
+copy /y pxrec.log C:\PickupRec\%1-orig.log >nul
+copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
+cd /d C:\PickupStandalone
+start "" /wait Pickup.exe -driver gtDirect3D
+copy /y pxrec.log C:\PickupRec\%1-ours.log >nul
+shift
+goto next
