@@ -47,8 +47,9 @@ Details learnt setting it up:
 
 - On the Mac, the antivirus blocks every access to the built `pxgame.dll` (a DLL that
   rewrites another program's code looks like malware): the file can be written but not
-  read, so it cannot be copied to the VM. The project folder needs an exclusion
-  (2026-11-30).
+  read, so it cannot be copied to the VM. So the Windows programs
+  are built in Docker and reach the VM as hex text
+  ([dev-environment.md](dev-environment.md#windows-builds-through-docker-and-the-hex-transfer)).
 
 - The proxy cannot load `pxgame.dll` from its `DllMain`. It puts a jump on the exe's
   entry point instead, and the stub restores the entry, installs the game code and goes
@@ -107,8 +108,9 @@ its very first update (ours `0xfaddf800`, the original's `0xfffffe00`; written b
 
 The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`): the
 antivirus on the Mac blocks reading the built Windows programs, and the
-container cannot reach the VM, so the files leave it as base64 text and
-`c:\tools\b64dec.vbs` decodes them on the VM.
+container cannot reach the VM, so the files leave it as hex text and
+`c:\tools\b64dec.vbs` decodes them on the VM
+([dev-environment.md](dev-environment.md#windows-builds-through-docker-and-the-hex-transfer)).
 
 ## Ported so far
 

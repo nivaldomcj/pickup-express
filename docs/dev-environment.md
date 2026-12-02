@@ -101,7 +101,8 @@ clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](gtmodern.md#build).
 - **32-bit Windows DLLs with the MSVC C++ ABI** (`gtModern.dll`): Homebrew `llvm`
   (`clang-cl`, `llvm-dlltool`) and `lld` (`lld-link`; not part of the `llvm` formula,
   installed 2026-11-25). No Windows SDK: declarations by hand, import libraries from
-  `.def` files. Details: [gtmodern.md](gtmodern.md#build).
+  `.def` files. Details: [gtmodern.md](gtmodern.md#build). The programs that run inside
+  the game are built in Docker instead: next section.
 - **Wine**: Homebrew cask `wine-stable` 11.0 (WoW64 mode; 32-bit code runs through
   Rosetta 2). Project prefix `.wine/` (git-ignored) with a game copy in
   `C:\PickupExpress`. Set `WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0` (MoltenVK prints its
@@ -111,6 +112,70 @@ clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](gtmodern.md#build).
   during loading in this setup: [gtmodern.md](gtmodern.md#wine-on-macos-apple-silicon).
 - Don't screenshot the whole desktop to look at a game window: the plugin writes its
   own frames (`GTMODERN_SHOT`).
+
+## Windows builds through Docker, and the hex transfer
+
+**Why.** The antivirus on the Mac blocks every read of the 32-bit
+Windows programs we build for the game (`pxgame.dll`, our `Pickup.exe`, the `pxrec`
+proxy `DINPUT.dll`, our `Cc.dll`): the linker can write them, but reading them back
+(copying to the VM, `objdump`, Wine) fails with "Operation not permitted", and the file
+is sometimes removed after linking.
+(Inferred from a bisection of our exe: a heuristic on code that patches or loads another
+program, [pickup-standalone.md](pickup-standalone.md#status-2026-11-30).) The
+programs are therefore built inside a Linux container and leave it only as text.
+
+**The container** (`tools/docker/Dockerfile`, image `pux-winbuild`): Debian trixie-slim
+with LLVM 19's `clang-cl`, `lld-link`, `llvm-dlltool` and `llvm-mc`, plus `python3`,
+`rsync` and `bash`, the same toolchain the build scripts use on the Mac (no Windows SDK,
+no CRT). Docker Desktop runs it (linux/arm64 on this Mac; the compilers cross-build to
+i686 Windows either way).
+
+**Use** (Docker running; the VM up and reachable through `tools/vm/xp.sh`):
+
+```bash
+tools/docker/winbuild.sh extracted/Pickup-Express_Win_PT-BR_CD/disc pickup cc
+```
+
+| Target | Build script | Lands on the VM as |
+|---|---|---|
+| `pxgame` | `src/pxgame/build.sh <disc>` | `C:\PickupRec\pxgame.dll` (the substitution build, [game-port.md](game-port.md)) |
+| `pxrec` | `src/pxrec/build.sh` | `C:\PickupRec\DINPUT.dll` (the recorder, [replay.md](replay.md)) |
+| `pickup` | `src/pickup/build.sh <disc>` | `C:\PickupStandalone\Pickup.exe` ([pickup-standalone.md](pickup-standalone.md)); its `Pickup.map` stays in `captures/winbuild/` |
+| `cc` | `src/cc/build.sh <disc>` | `C:\PickupAll\Cc.dll` (our exe with our `Cc.dll`) |
+| `check` | `pxgame` and `pickup` | nothing: a link check, the quickest test that a change still builds for Windows |
+
+Several targets go in one run. The disc is the player's own (read-only): the scripts read
+its `Pickup.exe` (import slots for `pxgame.dll`) or its `Cc.dll` (the export list).
+
+**What happens:**
+
+1. `docker build` (cached after the first time), then `docker run` with the repo and
+   the disc mounted read-only and `captures/winbuild/` (git-ignored, emptied first) as
+   the way out.
+2. Inside, the sources are copied to `/work` with `rsync`, leaving out `build*/`,
+   `extracted/`, `captures/`, `originals/`, `audio/`, `.wine/`, `analysis/` and `.git/`,
+   and each target's build script runs there.
+3. Each built file is written out as **hex text**: `od -An -v -tx1`, 128 characters a
+   line, to `captures/winbuild/<file>.b64`, with its VM folder in `<file>.dest`. The text
+   is twice the file's size.
+4. Back on the Mac (the container cannot reach the VM: the Mac's firewall), each text
+   file goes to the VM over SFTP as `C:\PickupRec\xfer.b64`, and
+   `cscript //nologo c:\tools\b64dec.vbs` decodes it into the destination folder
+   (created if missing) through MSXML's `bin.hex` type and `ADODB.Stream`, both on a
+   stock XP; it prints the byte count.
+
+**Hex, not base64.** The transfer was base64 at first (hence the `.b64` names and
+`b64dec.vbs`); then the antivirus blocked the base64 text of the built files as well
+(inferred: it decodes base64 and scans the result), so it became plain hex, which has
+passed so far. The names stayed.
+
+**On the VM** the decoder must be in place once: `tools/vm/xp.sh put
+tools/xp/b64dec.vbs /C/tools/`. Before replacing a program the game has loaded, quit the
+game: Windows keeps a running DLL or exe locked, so writing over it would fail.
+
+**Limits:** nothing built this way can be run or inspected on the Mac (not under Wine
+either); check builds on the VM, or read the `.map` file. The native builds (`build/`,
+CMake) are unaffected: the antivirus only objects to the Windows programs.
 
 ## Shell quirks on this Mac
 

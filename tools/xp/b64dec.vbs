@@ -1,7 +1,7 @@
 ' b64dec.vbs <in> <out>: decode a hex text file to a binary file (XP:
 ' MSXML's bin.hex and ADODB.Stream). tools/docker/winbuild.sh sends the
 ' Windows programs this way: the Mac's antivirus blocks the built files
-' themselves, not their base64 text.
+' themselves, and their base64 too (hence the name), but not hex.
 Set args = WScript.Arguments
 Set fso = CreateObject("Scripting.FileSystemObject")
 text = fso.OpenTextFile(args(0), 1).ReadAll

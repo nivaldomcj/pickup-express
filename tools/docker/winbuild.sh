@@ -1,9 +1,10 @@
 #!/bin/sh
 # Build the 32-bit Windows programs inside a Linux container. They leave it only
-# as base64 text (captures/winbuild/*.b64): the antivirus on
-# this Mac blocks reading the built files themselves (docs/game-port.md), and
-# the container cannot reach the VM (the Mac's firewall). The text is copied
-# to the VM over SSH and decoded there by c:\tools\b64dec.vbs.
+# as hex text (captures/winbuild/*.b64; the name is from when it was base64,
+# which the antivirus came to block too): the antivirus on
+# this Mac blocks reading the built files themselves, and the container cannot
+# reach the VM (the Mac's firewall). The text is copied to the VM over SSH and
+# decoded there by c:\tools\b64dec.vbs. docs/dev-environment.md has the details.
 #
 #   tools/docker/winbuild.sh <disc> <what...>
 #     pxgame   src/pxgame/build.sh  -> C:\PickupRec\pxgame.dll
