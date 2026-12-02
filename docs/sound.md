@@ -709,3 +709,55 @@ odd whole second: the icon is drawn and, on the frame it appears (+0x15f was 0),
 Case-insensitive file names: a port on a case-sensitive file system must open
 `General\Pickup.wav` as `General/pickup.wav` (the native game's `crt::fopen` already
 matches names as Windows does: [game-port.md](game-port.md)).
+
+## 4. The port (5.2, 2026-12-02)
+
+`src/game/sound.h` ports all 54 functions of the range from the assembly (two helpers,
+`0x408a90` and `0x408be0`, inlined where they are called), with the original's classes and
+fields as they are: the game reads them directly. `src/game/sound.cpp` gives the native
+vtables and the names the game calls (`src/game/pending/platform.def`), and
+`src/pxgame/subst/sound.inc` the 51 substitutes in the original's conventions.
+
+- **DirectSound** goes through `com()` on the interfaces' vtables, on the objects
+  `sys::ds_create` gives:
+  - in the substitution build, the exe's `DirectSoundCreate` (import slot `0x43d2a4`), so
+    `pxrec`'s hooks see our calls as the original's
+  - in our standalone exe, nothing yet (5.3: dsound.dll)
+  - natively, nothing yet (5.4: an emulation over SDL audio)
+
+  Where there is none, `DirectSoundCreate` fails with `DSERR_NODRIVER` and the game runs
+  with "Sound - Off", as before.
+- **The x87 parts** are written with `X` (long double in the 32-bit builds, so
+  bit-identical under the game's precision control): the volume `1000 · ln`, the 2D
+  emulation's distance (the z difference kept unrounded, as in the original's x87 stack)
+  and pan (`ln(1 − c²) / ln 2`, both through `fldln2; fyl2x`: `game/fpu.h` `ln`), the
+  frequency, and `_ftol` truncation.
+- **The quirks are kept**:
+  - `SetFrequency(0)` before every Play
+  - the volume clamps that set no dirty flag
+  - the voice counts that only grow
+  - `SetVolume(-9999)` on every new voice
+  - the loader's `true` after a failed `CreateSoundBuffer`
+  - a pending Play that first stops and rewinds the voice
+- **Natively**, a `DSBUFFERDESC`'s `lpwfxFormat` is a 32-bit word, so the
+  `WAVEFORMATEX` it points to is put in the arena (`sound_detail::Scratch`), not on the
+  stack.
+
+**Checked on XP** (`race7.pxr`, race6's script recorded with the sound status). The
+original replayed it twice: alone, and with all 493 of our functions substituted (the
+442 from before and these 51). Both runs had `PXDSLOG=1`.
+
+| | Original alone | All 493 substituted |
+|---|---|---|
+| steps, forces, AI control blocks | 16,848 / 206,106 / 16,848, none differ | the same, none differ |
+| `rand` values | 5,632, none differ | 5,632, none differ |
+| buffers created | 95, as recorded | 95, as recorded |
+| DirectSound calls (`pxds.log`) | 30,802 | **30,802, identical** (`diff`: no difference) |
+
+So our engine makes exactly the original's DirectSound calls, with the same arguments
+(volumes, pans, frequencies, positions, flags) in the same order, from
+`DirectSoundCreate` through the 3D primary, the listener and every voice's per-frame
+updates to their Stops and Releases. The log's first lines show the 3D path the VM takes:
+GetCaps, the cooperative level 3 (exclusive), `SetSpeakerConfig(5)`, a 0x24-byte primary
+(flags `0x11`) at 22,050 Hz 16-bit stereo, the listener with its three factors, then one
+static buffer per sample (flags `0x600b2`) filled with one Lock and Unlock.

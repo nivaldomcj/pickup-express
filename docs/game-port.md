@@ -89,7 +89,9 @@ entities, players, town and markers, packages, the AI, the four modes and the st
 machine, camera, render and HUD, menus and frontend, settings and start-up, input, the
 vehicle with its x87 arithmetic) replays `race6.pxr` identically: **19,032 of 19,032 body
 steps, 235,811 of 235,811 forces, all 5,866 `rand` values**, through the menus, the race
-and the way out (`captures/pxgame/race6-subst-all.log`, local).
+and the way out (`captures/pxgame/race6-subst-all.log`, local). Since 2026-12-02 the
+sound engine is ported too (51 more, **493**: [sound.md](sound.md#4-the-port-52-2026-12-02)),
+and `race7.pxr` replays with all of them and the same DirectSound calls as the original.
 
 The AI's control blocks still differ from the recording now and then (the replay writes
 the recorded ones back), as they do with the original code; but later and elsewhere: the

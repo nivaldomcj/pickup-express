@@ -275,6 +275,10 @@ inline int32_t di_create(void* inst, u32 version, u32* out) {
     return (**reinterpret_cast<int32_t(__stdcall**)(void*, u32, u32*, void*)>(0x43d29c))(inst, version, out, nullptr);
 }
 inline u32 tick_count() { return (**reinterpret_cast<u32(__stdcall**)()>(0x43d2dc))(); }
+// DirectSoundCreate(0, out, 0) (dsound ordinal 1, slot 0x43d2a4): the IDirectSound's word.
+inline int32_t ds_create(u32* out) {
+    return (**reinterpret_cast<int32_t(__stdcall**)(const void*, u32*, void*)>(0x43d2a4))(nullptr, out, nullptr);
+}
 inline void set_active_window(void* w) { (**reinterpret_cast<void*(__stdcall**)(void*)>(0x43d3e0))(w); }
 inline void* module_handle() { return (**reinterpret_cast<void*(__stdcall**)(const char*)>(0x43d2d8))(nullptr); }
 inline void create_directory(const char* path) { (**reinterpret_cast<int(__stdcall**)(const char*, void*)>(0x43d300))(path, nullptr); }
@@ -284,12 +288,16 @@ inline int32_t di_create(void* inst, u32 version, u32* out) {
     return DirectInputCreateA(inst, version, reinterpret_cast<void**>(out), nullptr);
 }
 inline u32 tick_count() { return GetTickCount(); }
+// DirectSoundCreate: none yet in our exe (milestone 5.3: dsound.dll): DSERR_NODRIVER,
+// as the original without a sound card ("Sound - Off").
+inline int32_t ds_create(u32*) { return int32_t(0x88780078u); }
 inline void set_active_window(void* w) { SetActiveWindow(w); }
 inline void* module_handle() { return GetModuleHandleA(nullptr); }
 inline void create_directory(const char* path) { CreateDirectoryA(path, nullptr); }
 #else
 int32_t di_create(void* inst, u32 version, u32* out);  // the emulated IDirectInputA (DirectInput 7)
 extern u32 (*tick_count_hook)();                         // GetTickCount: a live millisecond clock by default
+int32_t ds_create(u32* out);  // DirectSoundCreate: none yet (milestone 5.4: emulated over SDL audio)
 inline u32 tick_count() { return tick_count_hook(); }
 inline void set_active_window(void*) {}
 inline void* module_handle() { return nullptr; }

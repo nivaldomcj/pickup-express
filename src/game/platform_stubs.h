@@ -8,19 +8,7 @@
 //
 // | Original | What | Native | Replaced by |
 // |---|---|---|---|
-// | 0x409350, 0x409390, 0x409440 | play a sample (one-shot; volume and pitch; at a position) | nothing (the original gets no buffer for a sample without a DirectSound buffer and returns 0) | milestone 5 |
-// | 0x408880 | the sound device's next buffer (list +0x78) | ported (no buffers natively: none) | milestone 5 |
-// | 0x408ae0 | a sound object's names and samples freed, itself unlinked | ported (DirectSound calls only on buffers, which never exist natively) | milestone 5 |
-// | 0x408d80 | a sample's buffers, DirectSound buffer and name freed | ported (as above) | milestone 5 |
-// | 0x408e40, 0x408e50 | a sample's name, its +0x1c | ported | milestone 5 |
-// | 0x409880 | a sound buffer unlinked and its DirectSound buffers released | ported (as above) | milestone 5 |
-// | 0x409f70, 0x409fc0, 0x409ff0 | a buffer playing, its play cursor, its sample | ported; without a DirectSound buffer false / 0 | milestone 5 |
-// | 0x409320, 0x409710 | a sample played (its buffer's id); a sample's buffer by id | 0; ported (no buffers natively: null) | milestone 5 |
-// | 0x4094c0, 0x409590 | a sample played at a position (with its levels): the buffer's id | 0 (no sample natively; one without a DirectSound buffer gets no buffer) | milestone 5 |
-// | 0x409df0 | a buffer's volume | nothing (as the original without the buffer's DirectSound buffer) | milestone 5 |
-// | 0x408850 | the device's buffer by id (list +0x78) | ported (no buffers natively: null) | milestone 5 |
-// | 0x409d90, 0x409dc0, 0x409e50, 0x409e80, 0x409ec0, 0x409f20 | a buffer's looping, play / stop, levels, position, velocity, distances | nothing (the original does nothing without the buffer's DirectSound buffer +0x20) | milestone 5 |
-// | 0x408c90 | load a sound into a sample (cdecl, vsprintf path) | sound_load_0x408c90: null (the original returns a sample with no DirectSound buffer, which every caller only plays or frees: no difference) | milestone 5 |
+// | 0x408590..0x40a610 | the sound engine | ported (src/game/sound.h, milestone 5): natively DirectSoundCreate fails ("Sound - Off") until its emulation (5.4) | |
 // | 0x424fc0 | the CD device and the mixer's CD line opened | with +0x21 nothing; else +0x08 and +0x1c cleared and the open fails | milestone 6 |
 // | 0x425150, 0x425270 | play a CD track; resume it | nothing (the MCI CD device +0x08 is never open natively: the original then returns false, or true with +0x21 "no CD audio", and changes nothing) | milestone 6 |
 // | 0x43b1c0, 0x43b1f0 | an AVI object (0x1c) made / closed | ported without AVIFileInit / AVIFileExit (no handles to release) | a video decoder (not scheduled) |
@@ -38,7 +26,7 @@ namespace pux::game {
 
 #ifndef PUX_SUBST
 // 0x408c90 (sound object, format, ...): cdecl, called by content.h and the
-// menus (sound_load_0x408c90). Natively null: see above.
+// menus (sound_load_0x408c90); sound.cpp's.
 void* sound_load_0x408c90(void* snd, const char* fmt, const char* a, const char* b);
 #endif
 

@@ -52,6 +52,24 @@ inline float ratio<float>(i64 a, i64 b) {
 }
 #endif
 
+// fldln2; fxch; fyl2x: the natural logarithm, as the sound code takes it
+// (0x409910: volumes in hundredths of a decibel, the 2D pan's log2).
+template <class X>
+X ln(X v);
+#ifdef CC_PORTABLE
+template <>
+inline float ln<float>(float v) {
+    return static_cast<float>(std::log(static_cast<double>(v)));
+}
+#else
+template <>
+inline long double ln<long double>(long double v) {
+    long double r;
+    __asm__("fldln2\n\tfxch %%st(1)\n\tfyl2x" : "=t"(r) : "0"(v));
+    return r;
+}
+#endif
+
 #ifndef CC_PORTABLE
 template <>
 inline float ticks_to_seconds<long double>(i64 ticks) {

@@ -55,6 +55,13 @@ three cars.
 refuelled, or jumped: a restart's teleport), staging each update's records until it is
 known; for long runs such as `tools/xp/scripts/idle1.txt` (the player waits at the start
 while the AI cars drive).
+`PXDSLOG=1` (since 2026-12-02) logs every DirectSound call of the main thread into
+`pxds.log`: the keyboard poll it came in, the object (`ds`, `p` the primary buffer, `b<n>`
+the n-th other buffer, `3b<n>` its 3D interface, `l` the listener), the method, its
+arguments (floats as hex, pointers by their contents) and its result. Two replays of one
+recording, the original alone and with our sound engine substituted, must log the same
+lines ([sound.md](sound.md#4-the-port-52-2026-12-02)); `refrep.bat` keeps it as
+`<name>-ds-orig[-game].log`.
 `PXFRAMES=1` (the original, either mode) logs a line per frame at the clock tick (the QPC
 call returning to `0x41cec4`): the physics steps and `rand` calls so far, and the game's
 frame delta `+0x10e8`, package timer `+0x1140` and race clock `+0x1110` (as the previous

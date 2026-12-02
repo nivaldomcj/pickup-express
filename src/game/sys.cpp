@@ -417,6 +417,10 @@ const u8 kDikFromHid[0xe8] = {
 
 u32 (*tick_count_hook)() = dinput::steady_ms;
 
+// DirectSoundCreate: no DirectSound yet natively (milestone 5.4): DSERR_NODRIVER, as
+// the original without a sound card, so the game runs with "Sound - Off".
+int32_t ds_create(u32*) { return int32_t(0x88780078u); }
+
 int32_t di_create(void*, u32, u32* out) {
     dinput::g_di.vtable = pux::cc::ptr_bits(const_cast<void**>(dinput::kDiVtable));
     *out = pux::cc::ptr_bits(&dinput::g_di);

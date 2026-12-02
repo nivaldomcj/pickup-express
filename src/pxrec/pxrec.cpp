@@ -8,6 +8,7 @@
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
 // PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
+// PXDSLOG=1              every DirectSound call into pxds.log (docs/sound.md)
 // PXFRAMES=1             (the original) a line per frame: steps, rand calls, the
 //                        game's frame delta, package timer and clock (4.12)
 // PXLIVE=1               (with replay) go on live when the recording's input ends
@@ -250,6 +251,197 @@ void patch_slot(void** vtable, int slot, void* hook, void** orig) {
     VirtualProtect(&vtable[slot], 4, old, &old);
 }
 
+// ---- the DirectSound call log (PXDSLOG=1, 5.2) ----------------------------------------------
+// Every DirectSound call of the game's main thread, one line each into pxds.log:
+// the keyboard poll it came in (the frame), the object (ds, p the primary
+// buffer, b<n> the n-th other buffer, 3b<n> its 3D interface, l the listener),
+// the method, its arguments (floats as hex; pointers by what they point to)
+// and its result. Two runs of one recording (the original alone, and with our
+// sound engine substituted, PXGAME) must log the same lines: docs/sound.md.
+// Opt-in: without it no other method is hooked.
+bool g_dslog_on;
+HANDLE g_dslog = kInvalid;
+char g_dsbuf[1 << 16];
+u32 g_dsused, g_polls;  // g_polls: the keyboard's GetDeviceData calls (main thread)
+void ds_flush() {
+    if (g_dslog == kInvalid || !g_dsused) return;
+    u32 w;
+    WriteFile(g_dslog, g_dsbuf, g_dsused, &w, nullptr);
+    g_dsused = 0;
+}
+void ds_put(const char* text) {
+    u32 n = 0;
+    while (text[n]) ++n;
+    if (g_dsused + n > sizeof g_dsbuf) ds_flush();
+    __builtin_memcpy(g_dsbuf + g_dsused, text, n);
+    g_dsused += n;
+}
+enum DsKind : u8 { K_DS, K_BUF, K_3DB, K_LIS };
+struct DsObj {
+    void* p;
+    u8 kind, primary;
+    u32 n;
+};
+DsObj g_dsobjs[8192];
+u32 g_ndsobjs, g_nbufs;
+const DsObj* ds_find(void* p) {
+    for (u32 i = g_ndsobjs; i-- > 0;)
+        if (g_dsobjs[i].p == p) return &g_dsobjs[i];
+    return nullptr;
+}
+void ds_add(void* p, u8 kind, u8 primary, u32 n) {
+    if (g_ndsobjs < 8192) g_dsobjs[g_ndsobjs++] = {p, kind, primary, n};
+}
+void ds_name(void* p, char* out) {
+    const DsObj* o = ds_find(p);
+    if (!o) return (void)wsprintfA(out, "?");
+    if (o->kind == K_DS) return (void)wsprintfA(out, "ds");
+    if (o->kind == K_LIS) return (void)wsprintfA(out, "l");
+    if (o->primary) return (void)wsprintfA(out, o->kind == K_3DB ? "3p" : "p");
+    wsprintfA(out, o->kind == K_3DB ? "3b%u" : "b%u", o->n);
+}
+// "<poll> <object> <method>" then the caller's text, " = <result>".
+void ds_line(void* self, const char* method, const char* args, HRESULT r) {
+    char name[16], line[400];
+    ds_name(self, name);
+    wsprintfA(line, "%u %s %s%s = %x\r\n", g_polls, name, method, args, r);
+    ds_put(line);
+}
+struct DsMethod {
+    u8 kind, slot, nargs;
+    const char* name;
+};
+constexpr DsMethod kDsMethods[] = {
+    {K_DS, 2, 0, "Release"},           {K_DS, 4, 1, "GetCaps"},
+    {K_DS, 6, 2, "SetCooperativeLevel"}, {K_DS, 9, 1, "SetSpeakerConfig"},
+    {K_BUF, 0, 2, "QueryInterface"},   {K_BUF, 2, 0, "Release"},
+    {K_BUF, 4, 2, "GetCurrentPosition"}, {K_BUF, 11, 7, "Lock"},
+    {K_BUF, 12, 3, "Play"},            {K_BUF, 13, 1, "SetCurrentPosition"},
+    {K_BUF, 14, 1, "SetFormat"},       {K_BUF, 15, 1, "SetVolume"},
+    {K_BUF, 16, 1, "SetPan"},          {K_BUF, 17, 1, "SetFrequency"},
+    {K_BUF, 18, 0, "Stop"},            {K_BUF, 19, 4, "Unlock"},
+    {K_BUF, 20, 0, "Restore"},         {K_3DB, 2, 0, "Release"},
+    {K_3DB, 16, 2, "SetMaxDistance"},  {K_3DB, 17, 2, "SetMinDistance"},
+    {K_3DB, 18, 2, "SetMode"},         {K_3DB, 19, 4, "SetPosition"},
+    {K_3DB, 20, 4, "SetVelocity"},     {K_LIS, 2, 0, "Release"},
+    {K_LIS, 11, 2, "SetDistanceFactor"}, {K_LIS, 12, 2, "SetDopplerFactor"},
+    {K_LIS, 13, 7, "SetOrientation"},  {K_LIS, 14, 4, "SetPosition"},
+    {K_LIS, 15, 2, "SetRolloffFactor"}, {K_LIS, 16, 4, "SetVelocity"},
+    {K_LIS, 17, 0, "CommitDeferredSettings"},
+};
+constexpr u32 kNDsMethods = sizeof kDsMethods / sizeof kDsMethods[0];
+struct DsVt {
+    void** vt;
+    u8 kind;
+    void* orig[32];
+};
+DsVt g_dsvts[16];
+void patch_kind(void* obj, u8 kind);
+HRESULT ds_call(u32 e, void* self, u32* a) {
+    const DsMethod& m = kDsMethods[e];
+    void** vt = *static_cast<void***>(self);
+    void* f = nullptr;
+    for (const DsVt& v : g_dsvts)
+        if (v.vt == vt && v.kind == m.kind) f = v.orig[m.slot];
+    if (!f) return 0x80004005;  // E_FAIL: cannot happen (only patched vtables lead here)
+    using F0 = HRESULT(WINAPI*)(void*);
+    using F1 = HRESULT(WINAPI*)(void*, u32);
+    using F2 = HRESULT(WINAPI*)(void*, u32, u32);
+    using F3 = HRESULT(WINAPI*)(void*, u32, u32, u32);
+    using F4 = HRESULT(WINAPI*)(void*, u32, u32, u32, u32);
+    using F7 = HRESULT(WINAPI*)(void*, u32, u32, u32, u32, u32, u32, u32);
+    HRESULT r = 0;
+    switch (m.nargs) {
+    case 0: r = reinterpret_cast<F0>(f)(self); break;
+    case 1: r = reinterpret_cast<F1>(f)(self, a[0]); break;
+    case 2: r = reinterpret_cast<F2>(f)(self, a[0], a[1]); break;
+    case 3: r = reinterpret_cast<F3>(f)(self, a[0], a[1], a[2]); break;
+    case 4: r = reinterpret_cast<F4>(f)(self, a[0], a[1], a[2], a[3]); break;
+    default: r = reinterpret_cast<F7>(f)(self, a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
+    }
+    if (!main_thread()) return r;
+    char args[200] = "";
+    const u32* p0 = reinterpret_cast<const u32*>(a ? a[0] : 0);
+    if (m.kind == K_BUF && m.slot == 0) {  // QueryInterface: the IID's first dword; the new interface
+        const u32 iid = p0 ? p0[0] : 0;
+        wsprintfA(args, " %08x", iid);
+        if (r >= 0 && a[1]) {
+            void* q = *reinterpret_cast<void**>(a[1]);
+            const DsObj* o = ds_find(self);
+            const u8 kind = iid == 0x279afa84u ? K_LIS : K_3DB;
+            ds_add(q, kind, o ? o->primary : 0, o ? o->n : 0);
+            patch_kind(q, kind);
+        }
+    } else if (m.kind == K_DS && m.slot == 6) {
+        wsprintfA(args, " %u", a[1]);  // the level (not the window)
+    } else if (m.kind == K_DS && m.slot == 4) {
+    } else if (m.kind == K_BUF && m.slot == 14) {  // SetFormat: tag, channels, rate, bits
+        const u8* w = reinterpret_cast<const u8*>(a[0]);
+        wsprintfA(args, " %u %u %u %u", *reinterpret_cast<const unsigned short*>(w), *reinterpret_cast<const unsigned short*>(w + 2),
+                  *reinterpret_cast<const u32*>(w + 4), *reinterpret_cast<const unsigned short*>(w + 14));
+    } else if (m.kind == K_BUF && m.slot == 11) {  // Lock: offset, bytes, flags; the two sizes given
+        const u32* n1 = reinterpret_cast<const u32*>(a[3]);
+        const u32* n2 = reinterpret_cast<const u32*>(a[5]);
+        wsprintfA(args, " %u %u %x -> %u %u", a[0], a[1], a[6], n1 ? *n1 : 0, n2 ? *n2 : 0);
+    } else if (m.kind == K_BUF && m.slot == 19) {  // Unlock: the two sizes
+        wsprintfA(args, " %u %u", a[1], a[3]);
+    } else if (m.kind == K_BUF && m.slot == 4) {  // GetCurrentPosition: the play cursor (real time)
+        wsprintfA(args, " -> %u", p0 ? *p0 : 0);
+    } else {
+        char* o = args;
+        for (u32 i = 0; i < m.nargs; ++i) o += wsprintfA(o, " %x", a[i]);
+    }
+    if (g_dslog_on) ds_line(self, m.name, args, r);
+    return r;
+}
+template <u32 E> HRESULT WINAPI ds_t0(void* s) { return ds_call(E, s, nullptr); }
+template <u32 E> HRESULT WINAPI ds_t1(void* s, u32 a0) { u32 a[1] = {a0}; return ds_call(E, s, a); }
+template <u32 E> HRESULT WINAPI ds_t2(void* s, u32 a0, u32 a1) { u32 a[2] = {a0, a1}; return ds_call(E, s, a); }
+template <u32 E> HRESULT WINAPI ds_t3(void* s, u32 a0, u32 a1, u32 a2) { u32 a[3] = {a0, a1, a2}; return ds_call(E, s, a); }
+template <u32 E> HRESULT WINAPI ds_t4(void* s, u32 a0, u32 a1, u32 a2, u32 a3) {
+    u32 a[4] = {a0, a1, a2, a3};
+    return ds_call(E, s, a);
+}
+template <u32 E> HRESULT WINAPI ds_t7(void* s, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6) {
+    u32 a[7] = {a0, a1, a2, a3, a4, a5, a6};
+    return ds_call(E, s, a);
+}
+template <u32 E>
+constexpr void* ds_thunk() {
+    constexpr u8 n = kDsMethods[E].nargs;
+    if constexpr (n == 0) return reinterpret_cast<void*>(&ds_t0<E>);
+    else if constexpr (n == 1) return reinterpret_cast<void*>(&ds_t1<E>);
+    else if constexpr (n == 2) return reinterpret_cast<void*>(&ds_t2<E>);
+    else if constexpr (n == 3) return reinterpret_cast<void*>(&ds_t3<E>);
+    else if constexpr (n == 4) return reinterpret_cast<void*>(&ds_t4<E>);
+    else return reinterpret_cast<void*>(&ds_t7<E>);
+}
+#define PX_T(i) ds_thunk<i>()
+void* const kDsThunks[kNDsMethods] = {PX_T(0),  PX_T(1),  PX_T(2),  PX_T(3),  PX_T(4),  PX_T(5),  PX_T(6),  PX_T(7),
+                                      PX_T(8),  PX_T(9),  PX_T(10), PX_T(11), PX_T(12), PX_T(13), PX_T(14), PX_T(15),
+                                      PX_T(16), PX_T(17), PX_T(18), PX_T(19), PX_T(20), PX_T(21), PX_T(22), PX_T(23),
+                                      PX_T(24), PX_T(25), PX_T(26), PX_T(27), PX_T(28), PX_T(29), PX_T(30)};
+#undef PX_T
+static_assert(kNDsMethods == 31);
+// Every logged method of that kind of interface, once per vtable.
+void patch_kind(void* obj, u8 kind) {
+    if (!g_dslog_on || !obj) return;
+    void** vt = *static_cast<void***>(obj);
+    for (const DsVt& v : g_dsvts)
+        if (v.vt == vt && v.kind == kind) return;
+    for (DsVt& v : g_dsvts) {
+        if (v.vt) continue;
+        v.vt = vt, v.kind = kind;
+        for (u32 e = 0; e < kNDsMethods; ++e) {
+            if (kDsMethods[e].kind != kind) continue;
+            void* o = nullptr;
+            patch_slot(vt, kDsMethods[e].slot, kDsThunks[e], &o);
+            if (o) v.orig[kDsMethods[e].slot] = o;
+        }
+        return;
+    }
+}
+
 // ---- DirectSound buffers' status (4.12) ---------------------------------------------------
 // Every frame the sound device's update (0x4088e0) deletes each buffer that
 // IDirectSoundBuffer::GetStatus no longer reports playing, and a car's per-frame pass
@@ -293,6 +485,11 @@ HRESULT WINAPI hook_ds_status(void* self, u32* status) {
         if (status) *status = h->value;
         __builtin_memcpy(&r, payload(h), 4);
     }
+    if (g_dslog_on) {
+        char args[24];
+        wsprintfA(args, " -> %x", status ? *status : 0);
+        ds_line(self, "GetStatus", args, r);
+    }
     scrub();
     return r;
 }
@@ -333,18 +530,48 @@ void hook_buffer(void* buffer) {
         }
     }
 }
+// A new buffer named and its methods hooked (PXDSLOG), and its creation logged.
+void ds_created(void* self, const char* method, const char* args, HRESULT r, void** out, u8 primary) {
+    if (!g_dslog_on || !main_thread()) return;
+    char line[200];
+    if (r >= 0 && out && *out) {
+        ds_add(*out, K_BUF, primary, primary ? 0 : ++g_nbufs);
+        patch_kind(*out, K_BUF);
+        char name[16];
+        ds_name(*out, name);
+        wsprintfA(line, "%s -> %s", args, name);
+    } else {
+        wsprintfA(line, "%s", args);
+    }
+    ds_line(self, method, line, r);
+}
 HRESULT WINAPI hook_ds_create_buffer(void* self, const void* desc, void** out, void* outer) {
     HRESULT r = real_ds_create_buffer(self, desc, out, outer);
     if (r >= 0 && out && *out) hook_buffer(*out);
-    return created(r, out);
+    r = created(r, out);
+    const u32* d = static_cast<const u32*>(desc);
+    char args[64];
+    wsprintfA(args, " %x %x %u", d[0], d[1], d[2]);  // size, flags, bytes
+    ds_created(self, "CreateSoundBuffer", args, r, out, (d[1] & 1) != 0);
+    return r;
 }
 HRESULT WINAPI hook_ds_duplicate(void* self, void* original, void** out) {
     HRESULT r = real_ds_duplicate(self, original, out);
     if (r >= 0 && out && *out) hook_buffer(*out);
-    return created(r, out);
+    r = created(r, out);
+    char args[32] = " ";
+    ds_name(original, args + 1);
+    ds_created(self, "DuplicateSoundBuffer", args, r, out, 0);
+    return r;
 }
 HRESULT WINAPI hook_ds_create(const void* guid, void** out, void* outer) {
     const HRESULT r = real_ds_create(guid, out, outer);
+    if (g_dslog_on && main_thread()) {
+        if (r >= 0 && out && *out) ds_add(*out, K_DS, 0, 0), patch_kind(*out, K_DS);
+        char line[64];
+        wsprintfA(line, "%u DirectSoundCreate = %x\r\n", g_polls, r);
+        ds_put(line);
+    }
     if (r >= 0 && out && *out) {
         void** vt = *static_cast<void***>(*out);
         void* o = nullptr;
@@ -695,6 +922,7 @@ HRESULT hook_get_data_impl(void* self, u32 elem, void* data, u32* inout, u32 fla
     const u32 room = inout ? *inout : 0;
     HRESULT r = real_get_data(self, elem, data, inout, flags);
     if (!main_thread() || g_mode == M_OFF || !inout) return r;
+    if (self == g_keyboard) ++g_polls;
     const u8 dev = (u8)device_index(self);
     if (g_mode == M_RECORD) {
         if (self == g_keyboard && g_nscript && r >= 0) inject_keys(data, elem, inout, room);
@@ -1275,6 +1503,11 @@ void setup_rec() {
     g_live = GetEnvironmentVariableA("PXLIVE", live, sizeof live) == 1 && live[0] == '1';
     char frames[4];
     g_frames = GetEnvironmentVariableA("PXFRAMES", frames, sizeof frames) == 1 && frames[0] == '1';
+    char dslog[4];
+    if (GetEnvironmentVariableA("PXDSLOG", dslog, sizeof dslog) == 1 && dslog[0] == '1') {
+        g_dslog = CreateFileA("pxds.log", 0x40000000 /* GENERIC_WRITE */, 1, nullptr, 2 /* CREATE_ALWAYS */, 0x80, nullptr);
+        g_dslog_on = g_dslog != kInvalid;
+    }
     char zero[8];
     char fr[16];
     const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);
@@ -1387,6 +1620,8 @@ void setup() {
 }
 
 void finish() {
+    ds_flush();
+    if (g_dslog != kInvalid) CloseHandle(g_dslog), g_dslog = kInvalid;
     char line[160];
     if (g_mode == M_RECORD) {
         flush_rec();
