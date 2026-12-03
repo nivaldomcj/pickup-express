@@ -1,0 +1,73 @@
+# pxrec input script (docs/replay.md, docs/cd-music.md 6.3), music1: the CD music's calls.
+# Configuracoes -> Volume da Musica: Left, Left, Right (1.0 -> 0.9 -> 0.8 -> 0.9: mixer reads
+# and writes); back; Um Jogador -> Delivery Express -> Corrida Express; Enter on Carro (the
+# CD paused for the car's .avi, none on the disc: resumed from the saved position, 0x425270);
+# Iniciar; then race2's race (its frames + 910), pause, abort and way out: the town's track,
+# then track 2 again. Frames are keyboard polls.
+700  tap d0
+730  tap d0
+760  tap d0   # Configuracoes
+820  tap 1c
+900  tap d0
+930  tap d0
+960  tap d0   # Volume da Musica
+1020 tap cb   # Left: -0.1
+1080 tap cb
+1140 tap cd   # Right: +0.1
+1220 tap 01   # back to the main menu
+1290 tap c8
+1302 tap c8
+1314 tap c8
+1326 tap c8
+1338 tap c8
+1350 tap c8
+1362 tap c8
+1374 tap c8
+1500 tap 1c   # Um Jogador
+1620 tap 1c   # Delivery Express
+1740 tap d0
+1800 tap 1c   # Corrida Express
+1950 tap d0
+1980 tap d0   # Carro
+2040 tap 1c   # Enter: the car's .avi (none): CD paused and resumed
+2120 tap d0
+2150 tap d0
+2180 tap d0
+2210 tap d0   # Iniciar
+2270 tap 1c
+2810 down c8  # throttle
+3010 down cb  # steer left
+3050 up   cb
+3310 down cd  # steer right
+3360 up   cd
+3610 up   c8
+3610 down d0  # brake
+3760 up   d0
+4110 tap 01   # Esc: pause
+4170 tap d0
+4200 tap d0
+4230 tap d0
+4260 tap d0
+4310 tap 1c   # Abortar o game
+4370 tap 1c   # Sim
+4710 tap d0
+4740 tap d0
+4770 tap d0
+4800 tap d0
+4830 tap d0
+4860 tap d0
+4890 tap d0
+4950 tap 1c   # Voltar
+5010 tap c8
+5070 tap 1c   # Sim
+5310 tap d0
+5340 tap d0
+5370 tap d0
+5400 tap d0
+5430 tap d0
+5460 tap d0
+5490 tap d0
+5550 tap 1c   # Finalizar Game
+5610 tap 1c   # Sim
+5810 tap d0
+5870 tap 1c   # Sair

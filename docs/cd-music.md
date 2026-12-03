@@ -91,6 +91,49 @@ Checked: `race7.pxr` replayed on XP (the disc image mounted at `D:`, 7 tracks) w
 5,632 `rand` values, no AI control block differing). That their MCI calls are the
 original's is 6.3's check.
 
+## Calls logged and replayed (6.3, 2026-12-03)
+
+`pxrec` hooks the original's WINMM import slots (`0x43d424`–`0x43d434`). Recording, it
+keeps each MCI and mixer call's result and the value the game reads back (`MCI_STATUS`'s
+`dwReturn`, the mixer control's value). Replaying, it makes the real call (the music still
+plays) and hands the game the recorded result and value, so a track restarted when MCI
+reports it stopped, the position the pause keeps and the volume bar follow the recording
+rather than the real disc. With `PXDSLOG=1` every call is a line of `pxds.log`:
+`<poll> mci <device> <message> <flags> <arguments> = <result>` and `<poll> mixer <call> …`.
+
+`music1.pxr` (`tools/xp/scripts/music1.txt`):
+1. Configurações → Volume da Música: Left, Left, Right.
+2. Um Jogador → Delivery Express → Corrida Express, Enter on Carro: the CD paused for the
+   car's `.avi`, none on the disc, so resumed by 0x425270.
+3. race2's race, with its pause, abort and way out.
+
+The original's calls, from its replay (5,747 per-frame `MCI_STATUS` mode polls and the
+volume bar's per-frame reads left out):
+
+| Poll | Calls |
+|---|---|
+| 0 | `OPEN` "cdaudio" → device 1; `SET` format 10 (TMSF); `GetLineInfo` (CD) → line 0x70000; `GetLineControls` (volume) → control 0x12; `SetControlDetails` 0xffff (the saved music volume 1.0); `STOP`; `STATUS` tracks → 7; `STATUS` length of track 2 → 0x0e0605 (05:06:14); `PLAY` from 2 to 0x0e060502 |
+| 1021, 1081, 1141 | `SetControlDetails` 0xe665 (0.9), 0xcccb (0.8), 0xe664 (0.9 again: one less, from the float round trip through 0.8) |
+| 2041 | `STATUS` position → 0x29350002 (track 2 at 0:53 + 41 frames); `STOP`; `STATUS` length of track 2; `PLAY` `MCI_NOTIFY` from 0x29350002 to the track's end |
+| 2327 | the race: `STOP`; `STATUS` tracks, length of track 3 → 0x303b04; `PLAY` from 3 to 0x303b0403 (the town's track) |
+| 4371 | the race aborted: track 2 again, as at start-up |
+| 5873 | quit: `STOP`; `CLOSE` of all devices, `MCI_WAIT` |
+
+Replayed on XP by the original alone and with all 496 functions substituted (the three CD
+functions, the menu, the frame, states and start-up among them):
+
+| | Original alone | All 496 substituted |
+|---|---|---|
+| steps, forces, AI control blocks | 15,744 / 195,499 / 15,744, none differ | the same, none differ |
+| `rand` values | 5,770, none differ | 5,770, none differ |
+| MCI / mixer results replayed | 5,767 / 704 | 5,767 / 704 |
+| replies the real calls gave differently | 1: the pause's position (real 0x09350002, recorded 0x29350002) | 1: the same call (real 0x3f330002, at 0:51) |
+| `pxds.log` (DirectSound, MCI and mixer calls) | 38,592 lines, 6,471 of them MCI and mixer | **identical** |
+
+So the ported CD functions make the original's MCI and mixer calls, with the same
+arguments, in the same order. The one reply that differed shows why the replies are
+recorded: where the real disc is when the player pauses depends on real time.
+
 ## Track spans
 
 MCI's track lengths on the XP VM ([vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music),

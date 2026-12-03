@@ -8,7 +8,7 @@
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
 // PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
-// PXDSLOG=1              every DirectSound call into pxds.log (docs/sound.md)
+// PXDSLOG=1              every DirectSound, MCI and mixer call into pxds.log (docs/sound.md, cd-music.md)
 // PXFRAMES=1             (the original) a line per frame: steps, rand calls, the
 //                        game's frame delta, package timer and clock (4.12)
 // PXLIVE=1               (with replay) go on live when the recording's input ends
@@ -147,7 +147,7 @@ void log(const char* text) {
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
 enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
-                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE };
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE, R_MCI, R_MIXER };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -590,6 +590,142 @@ void patch_dsound() {
     real_ds_create = reinterpret_cast<DsCreate>(*slot);
     *slot = reinterpret_cast<void*>(&hook_ds_create);
     VirtualProtect(slot, 4, old, &old);
+}
+
+// ---- CD music: MCI and the mixer (6.3) ----------------------------------------------------
+// The game's mciSendCommandA and mixer calls (WINMM; the original's import slots
+// 0x43d424..0x43d434). Recorded: every call's result (MCI: value the result, payload
+// MCI_STATUS's dwReturn; MIXER: dev the call, value the result, payload the control's
+// value for mixerGetControlDetailsA). Replayed: the real call is made (the music plays),
+// then the result and the value read are the recorded ones, so the game's choices (a
+// track restarted when MCI says it stopped, the pause's saved position, the volume bar)
+// follow the recording, not where the real disc is. With PXDSLOG=1 each call is also a
+// line of pxds.log.
+using MciSend = u32(WINAPI*)(u32, u32, u32, u32*);
+using MixerCall = u32(WINAPI*)(u32, u32*, u32);
+MciSend real_mci;
+MixerCall real_mixer_get, real_mixer_controls, real_mixer_line, real_mixer_set;
+u32 g_mci_calls, g_mci_changed, g_mixer_calls, g_mixer_changed;
+enum MixerKind : u8 { MX_GET = 1, MX_CONTROLS, MX_LINE, MX_SET };
+// The result r and the value *out (if any) recorded, or replaced by the recording's.
+void cd_reply(Type t, u8 kind, u32& r, u32* out, u32& calls, u32& changed, const char* what) {
+    if (!main_thread() || g_mode == M_OFF) return;
+    if (g_mode == M_RECORD) {
+        record(t, kind, r, out, out ? 4 : 0);
+        return;
+    }
+    const Header* h = next(t);
+    if (!h) return;
+    ++calls;
+    u32 v = out ? *out : 0;
+    if (out && h->size == 4) __builtin_memcpy(&v, payload(h), 4);
+    if ((h->value != r || h->dev != kind || (out && v != *out)) && ++changed <= 10) {
+        char line[160];
+        wsprintfA(line, "%s %u (poll %u): %x -> %x, recorded %x -> %x (call %u, recorded %u)\r\n", what, calls, g_polls, r,
+                  out ? *out : 0, h->value, v, kind, h->dev);
+        log(line);
+    }
+    r = h->value;
+    if (out) *out = v;
+}
+const char* mci_name(u32 msg) {
+    switch (msg) {
+    case 0x803: return "OPEN";
+    case 0x804: return "CLOSE";
+    case 0x806: return "PLAY";
+    case 0x808: return "STOP";
+    case 0x80d: return "SET";
+    case 0x814: return "STATUS";
+    default: return "?";
+    }
+}
+u32 WINAPI hook_mci(u32 dev, u32 msg, u32 flags, u32* p) {
+    u32 r = real_mci(dev, msg, flags, p);
+    cd_reply(R_MCI, 0, r, msg == 0x814 && p ? &p[1] : nullptr, g_mci_calls, g_mci_changed, "mci");
+    if (g_dslog_on && main_thread()) {
+        char args[160] = "", *o = args;
+        if (msg == 0x803 && p && (flags & 0x2000)) {  // MCI_OPEN_TYPE: the type's name, then the device id
+            o += wsprintfA(o, " %s", reinterpret_cast<const char*>(p[2]));
+            if (r == 0) wsprintfA(o, " -> %u", p[1]);
+        } else if (msg == 0x80d && p && (flags & 0x400)) {
+            wsprintfA(o, " format %u", p[1]);
+        } else if (msg == 0x814 && p) {  // the item (and track), the value returned
+            o += wsprintfA(o, " item %u", p[2]);
+            if (flags & 0x10) o += wsprintfA(o, " track %u", p[3]);
+            wsprintfA(o, " -> %x", p[1]);
+        } else if (msg == 0x806 && p) {  // from / to (TMSF), notify (the window's handle varies: not logged)
+            if (flags & 0x4) o += wsprintfA(o, " from %x", p[1]);
+            if (flags & 0x8) o += wsprintfA(o, " to %x", p[2]);
+            if (flags & 0x1) wsprintfA(o, " notify");
+        }
+        char line[260];
+        wsprintfA(line, "%u mci %x %s %x%s = %x\r\n", g_polls, dev, mci_name(msg), flags, args, r);
+        ds_put(line);
+    }
+    return r;
+}
+// MIXERCONTROLDETAILS: +4 the control, +0x14 the value's address (one channel, 4 bytes).
+u32 WINAPI hook_mixer_get(u32 mixer, u32* d, u32 flags) {
+    u32 r = real_mixer_get(mixer, d, flags);
+    u32* value = d ? reinterpret_cast<u32*>(d[5]) : nullptr;
+    cd_reply(R_MIXER, MX_GET, r, value, g_mixer_calls, g_mixer_changed, "mixer");
+    if (g_dslog_on && main_thread()) {
+        char line[120];
+        wsprintfA(line, "%u mixer GetControlDetails %x control %x = %x -> %x\r\n", g_polls, flags, d ? d[1] : 0, r, value ? *value : 0);
+        ds_put(line);
+    }
+    return r;
+}
+u32 WINAPI hook_mixer_set(u32 mixer, u32* d, u32 flags) {
+    u32 r = real_mixer_set(mixer, d, flags);
+    const u32* value = d ? reinterpret_cast<const u32*>(d[5]) : nullptr;
+    cd_reply(R_MIXER, MX_SET, r, nullptr, g_mixer_calls, g_mixer_changed, "mixer");
+    if (g_dslog_on && main_thread()) {
+        char line[120];
+        wsprintfA(line, "%u mixer SetControlDetails %x control %x %x = %x\r\n", g_polls, flags, d ? d[1] : 0, value ? *value : 0, r);
+        ds_put(line);
+    }
+    return r;
+}
+// MIXERLINEA: +0xc the line, +0x18 the component type.
+u32 WINAPI hook_mixer_line(u32 mixer, u32* l, u32 flags) {
+    u32 r = real_mixer_line(mixer, l, flags);
+    cd_reply(R_MIXER, MX_LINE, r, nullptr, g_mixer_calls, g_mixer_changed, "mixer");
+    if (g_dslog_on && main_thread()) {
+        char line[120];
+        wsprintfA(line, "%u mixer GetLineInfo %x type %x = %x -> line %x\r\n", g_polls, flags, l ? l[6] : 0, r, l ? l[3] : 0);
+        ds_put(line);
+    }
+    return r;
+}
+// MIXERLINECONTROLSA: +4 the line, +8 the control type, +0x14 the controls (MIXERCONTROLA: +4 its id).
+u32 WINAPI hook_mixer_controls(u32 mixer, u32* c, u32 flags) {
+    u32 r = real_mixer_controls(mixer, c, flags);
+    cd_reply(R_MIXER, MX_CONTROLS, r, nullptr, g_mixer_calls, g_mixer_changed, "mixer");
+    if (g_dslog_on && main_thread()) {
+        const u32* ctl = c ? reinterpret_cast<const u32*>(c[5]) : nullptr;
+        char line[140];
+        wsprintfA(line, "%u mixer GetLineControls %x line %x type %x = %x -> control %x\r\n", g_polls, flags, c ? c[1] : 0,
+                  c ? c[2] : 0, r, ctl ? ctl[1] : 0);
+        ds_put(line);
+    }
+    return r;
+}
+void* swap_slot(u32 address, void* hook) {
+    void** slot = reinterpret_cast<void**>(address);
+    u32 old;
+    VirtualProtect(slot, 4, 0x04, &old);
+    void* real = *slot;
+    *slot = hook;
+    VirtualProtect(slot, 4, old, &old);
+    return real;
+}
+void patch_winmm() {
+    real_mci = reinterpret_cast<MciSend>(swap_slot(0x43d424, reinterpret_cast<void*>(&hook_mci)));
+    real_mixer_get = reinterpret_cast<MixerCall>(swap_slot(0x43d428, reinterpret_cast<void*>(&hook_mixer_get)));
+    real_mixer_controls = reinterpret_cast<MixerCall>(swap_slot(0x43d42c, reinterpret_cast<void*>(&hook_mixer_controls)));
+    real_mixer_line = reinterpret_cast<MixerCall>(swap_slot(0x43d430, reinterpret_cast<void*>(&hook_mixer_line)));
+    real_mixer_set = reinterpret_cast<MixerCall>(swap_slot(0x43d434, reinterpret_cast<void*>(&hook_mixer_set)));
 }
 
 // ---- the game's debug log (PXDBG=1) ------------------------------------------------------
@@ -1498,7 +1634,7 @@ void setup_rec() {
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
     // The original imports DirectSoundCreate by ordinal (its slot 0x43d2a4); our exe by
     // name (5.3): the same hooks, so its sound status replays and logs as the original's.
-    if (!our_exe()) patch_dsound();
+    if (!our_exe()) patch_dsound(), patch_winmm();  // (our exe's MCI: 6.4)
     else real_ds_create = reinterpret_cast<DsCreate>(patch_import("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(&hook_ds_create)));
     char dbg[4];
     if (GetEnvironmentVariableA("PXDBG", dbg, sizeof dbg) == 1 && dbg[0] == '1')
@@ -1643,6 +1779,9 @@ void finish() {
         log(line);
         wsprintfA(line, "sound status: %u replayed, %u differed from the real playback; buffers: %u created, %u differed\r\n",
                   g_ds_status_calls, g_ds_status_changed, g_ds_creates, g_ds_create_changed);
+        log(line);
+        wsprintfA(line, "cd music: %u MCI and %u mixer results replayed, %u and %u differed from the real calls\r\n", g_mci_calls,
+                  g_mixer_calls, g_mci_changed, g_mixer_changed);
         log(line);
     }
     if (g_log != kInvalid) CloseHandle(g_log);

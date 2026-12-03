@@ -21,6 +21,7 @@ With `PXREC` set it then patches, in memory only:
 | `CcRigidBody::ApplyForce`, `ApplyImpulse`, `StaticCollision` (`Cc.dll`) | import table | every force with its arguments: a replay finds the first force that differs, before it reaches a state |
 | msvcrt `rand` | import table | the values (recorded, compared, and fed back), with each call's return address since 2026-12-02 (compared in the original's replays) |
 | `IDirectSoundBuffer::GetStatus` (the original only, since 2026-12-02) | `DirectSoundCreate`'s IAT slot `0x43d2a4` (imported by ordinal), then `IDirectSound` slots 3 and 5 (`CreateSoundBuffer`, `DuplicateSoundBuffer`), then each buffer vtable's slot 9 | a sound buffer lives as long as its real playback, and a car calls `rand` only while its crash sound's buffer is gone: record 19 `DSSTATUS` (value the status, payload the HRESULT), fed back ([4.12](#why-the-package-choice-did-not-replay-412-2026-12-02)) |
+| `mciSendCommandA` and the mixer (the original only, since 2026-12-03) | `Pickup.exe`'s WINMM import slots `0x43d424`–`0x43d434` | the CD music: the per-frame `MCI_STATUS` mode decides when a track restarts, the pause keeps the real disc position, the volume item reads the mixer: record 21 `MCI` (value the result, payload `MCI_STATUS`'s `dwReturn`) and 22 `MIXER` (dev the call, value the result, payload the control's value read), fed back after the real call (the music still plays) ([cd-music.md](cd-music.md#calls-logged-and-replayed-63-2026-12-03)) |
 | the vehicle update (vftable `0x43dbb0` slot 2, `0x435250`) | vftable | each car's control block `+0x104..+0x133` (throttle, brake, steering…) before its update; **written back in a replay** (below) |
 | the AI think methods (vftables `0x43d650`, `0x43d6cc`, `0x43d6f8`, `0x43d76c`, slot 4) | vftable, naked thunks | the caller's stack dword the method reads by mistake (below); written back in a replay |
 
@@ -55,8 +56,8 @@ three cars.
 refuelled, or jumped: a restart's teleport), staging each update's records until it is
 known; for long runs such as `tools/xp/scripts/idle1.txt` (the player waits at the start
 while the AI cars drive).
-`PXDSLOG=1` (since 2026-12-02) logs every DirectSound call of the main thread into
-`pxds.log`: the keyboard poll it came in, the object (`ds`, `p` the primary buffer, `b<n>`
+`PXDSLOG=1` (since 2026-12-02; MCI and mixer calls since 2026-12-03) logs every
+DirectSound call of the main thread into `pxds.log`: the keyboard poll it came in, the object (`ds`, `p` the primary buffer, `b<n>`
 the n-th other buffer, `3b<n>` its 3D interface, `l` the listener), the method, its
 arguments (floats as hex, pointers by their contents) and its result. Two replays of one
 recording, the original alone and with our sound engine substituted, must log the same
