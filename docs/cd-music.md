@@ -161,6 +161,24 @@ reports. `MCI_PLAY` from `track:00:00:00` to `track:<length>` therefore plays a 
 `INDEX 01` up to the next track's `INDEX 01`, the next track's pregap silence included.
 Track files cut that way from the player's image play what the original plays.
 
+## The track files: `tools/cdtracks.py` (6.5, 2026-12-03)
+
+`python3 -I tools/cdtracks.py <image.cue | image.ccd> <out folder>` writes
+`TrackNN.wav` for every audio track of the player's image (16-bit stereo 44,100 Hz, the
+image's samples unchanged; standard library only, no ffmpeg), each spanning its
+`INDEX 01` to the next track's (the last to the disc's end); `--check` only prints the
+lengths. It reads cue sheets (one or several files, `BINARY` / `MOTOROLA` / `WAVE`, data
+tracks of any sector size, `PREGAP` / `POSTGAP` silence) and CloneCD `.ccd` + `.img` (the
+TOC's track starts and lead-out).
+
+| Check | Result |
+|---|---|
+| lengths of the PT-BR BIN/CUE and of the Internet Archive CloneCD image (the VM's) vs MCI on the VM | tracks 1–6 equal; track 7 05:22:62 (24,212 sectors) in both images, **05:22:61 by MCI**: XP's CD driver reports the last track one frame short (cause not verified), so the original plays it to one frame before the disc's end. The files keep every sector; the emulation (6.6) reports MCI's length |
+| PT-BR files vs the earlier ffmpeg rip (`tools/rip.py`, `audio/`) | identical samples, all six tracks |
+| PT-BR vs Internet Archive image | the same music read **661 frames (15 ms) earlier** by the IA dump: aligned, 79,456,955 frames compared over the six tracks joined, none differ. A read offset between the two dumps; each file copies its own dump as a drive plays it |
+
+Writing the six PT-BR tracks takes 0.3 s; they are 302 MB.
+
 ## Track file format (decided 2026-12-03)
 
 The port plays **WAV** files (16-bit stereo 44,100 Hz, the CD's samples unchanged): 1:1

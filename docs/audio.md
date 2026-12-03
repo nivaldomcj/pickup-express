@@ -7,6 +7,8 @@ to stay in the drive for music while playing.
 
 ## Rip
 
+For the port the track files come from `tools/cdtracks.py` (no ffmpeg; cue sheets and
+CloneCD images; identical samples: [cd-music.md](cd-music.md#the-track-files-toolscdtrackspy-65-2026-12-03)).
 `tools/rip.py` reads track boundaries from the cue sheet and pipes raw PCM
 (16-bit LE, 44.1 kHz, stereo) into ffmpeg. Output: `audio/<zip-name>/Track NN.wav`.
 
