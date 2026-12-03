@@ -78,6 +78,14 @@ Lines from several threads are whole (one append each). `pxlink.log`: every mess
 hands the game (`recv`) or takes from it (`send`), by poll: link, type, size, flag, peer,
 result and the bytes; a recording's and its replay's can be diffed, and so can the
 original's and ours (7.3).
+`PXNETDROP=<percent>` (with `PXNETLOG=1`; since 2026-12-03, 7.2.6) throws away that share of
+the datagrams this machine receives: the `recvfrom` hook reads the next one instead, logs the
+dropped one as `recvfrom dropped`, and the recording's summary counts them ("net: 171 of 1842
+received datagrams dropped"). The choice is a linear congruential generator with a fixed
+seed, so the sequence of choices repeats; which datagrams it hits follows the timing. Nothing
+else changes: the recording keeps what the links handed the game, so a lossy session replays
+like any other (net7's VM6, [network-protocol.md](network-protocol.md#six-humans-a-seventh-and-packet-loss-net7-726-2026-12-03)).
+Set it only when recording.
 A replay's compared sends report how many bytes differ and where the first is: some
 messages carry stack leftovers (the player info's name tails hold heap pointers, which
 move between runs), so a few bytes in those tails are not a replay failure

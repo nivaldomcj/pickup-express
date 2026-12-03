@@ -129,7 +129,7 @@ order), `+0x20` (i64) last heard, ms, `+0x28` batch length, `+0x2c` batch buffer
 | `0x22` | connect | the client (`0x404400`), reliable, sequence 0 | 9 | Host: a new peer if under the limit (`+0x88 < +0x8c`): sequences reset, event `0x15` with the client's dotted address as text, and `0x34` sent. Over the limit: `0x35`. From a known peer: ignored (it is still acknowledged) |
 | `0x31` | server info | the host | 9 + 0x73 | Client: from any sender. `gethostbyaddr` on the sender's address; if it resolves, the host name replaces the address text in the info (payload `+0x13`). Then queued for the game |
 | `0x34` | accepted | the host, reliable (the host's sequence 0) | 9 | Client (from anyone): event `0x17`, connected |
-| `0x35` | refused (peer limit) | the host | 9 | Client: queued for the game as type `0x35`, which ignores it (*inferred*: the join then runs out its 5 s) |
+| `0x35` | refused (peer limit) | the host | 9 | Client: queued for the game as type `0x35`, which ignores it: the join runs out its 5 s and the client is back on the Multiplayer menu with no message (seen in net7) |
 | `0x33` | "Server FULL" (game level) | the host's game, reliable, text "Server FULL" without its NUL | 9 + 11 | See [the game's events](#link-events-in-the-game-0x41e030) |
 | `0x36` | game message | both games | 9 + message size | See [Game messages](#game-messages-over-the-link) |
 
@@ -225,7 +225,7 @@ decompile and get checked in 7.3:
 
 | Type | When | What the game does |
 |---|---|---|
-| `0x15` | host of a network game | logs "NetIn: NETMSG_CONNECT". Under 6 human players: a remote player (0x84, `0x42c5e0`) with the peer id at `+0x38`. To it: message 1 (its id, the mode), message 4 with each player's info, message 15 with the town if chosen, messages 12 and 13 (`+0x116c`, `+0x1178`). Message 4 with the new player's info goes to everyone, then `0x41cbc0`. Otherwise: link message `0x33` "Server FULL" to that peer (*inferred*) |
+| `0x15` | host of a network game | logs "NetIn: NETMSG_CONNECT". Under 6 human players: a remote player (0x84, `0x42c5e0`) with the peer id at `+0x38`. To it: message 1 (its id, the mode), message 4 with each player's info, message 15 with the town if chosen, messages 12 and 13 (`+0x116c`, `+0x1178`). Message 4 with the new player's info goes to everyone, then `0x41cbc0`. Otherwise: link message `0x33` "Server FULL" to that peer (*inferred*; never reached over UDP, where the link refuses a sixth peer first: net7) |
 | `0x16` | host of a network game | logs "NetIn: NETMSG_DISCONNECT". Finds the player by peer id, sends message 6 to everyone, deletes it, then `0x41cbc0` |
 | `0x17` | connecting (state 2, sub-state 4) | the deadline restarts (`+0x10f8` = now) |
 | `0x18` | any | every player deleted, the client link closed (slot 5), back to state 1, sub-state 1 |
@@ -281,7 +281,10 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   whichever peer it was for. Each peer has its own sequence numbers, so with two or more
   clients an ack from one can cancel another's pending packet. If that packet was lost, it is
   never resent, and the in-order delivery for that client waits forever on the gap (until a
-  timeout). Lossless LANs hide this.
+  timeout). Lossless LANs hide this. In practice it needs two clients whose counters are in
+  step, and they are not: each counter starts at its client's join and the clients get
+  different join messages, so in net7 one broadcast went out as seq 13, 143, 73 and 38 to four
+  clients, and none of a lossy client's lost packets was cancelled (below).
 - **The host does not drop duplicates.** A resent reliable message whose first copy was
   already delivered stays in the incoming queue forever and is scanned every frame. It is
   never delivered twice.
@@ -290,8 +293,12 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
 - **The address text in the server info** is uninitialised stack on the host. Joining works
   because the client replaces it with `gethostbyaddr` of the sender. If reverse lookup fails,
   the join uses whatever the host sent.
-- **The peer limit** is 256 until a race. Starting a race sets it to 0, so newcomers get `0x35`;
-  coming back sets it to 5. The game's own cap is 6 human players (`0x15`).
+- **The peer limit** is 5 whenever the lobby is open: hosting enters it through state 1
+  sub-state 3 (`+0x288 = 3`, `src/game/menu.cpp`), whose entry (`0x419c30`) sets both host
+  links' limit to 5, as it does when coming back from a race. Starting a race sets it to 0.
+  256, the constructor's value, never applies to a game. Five peers and the host are the
+  game's cap of 6 human players, so a seventh gets the link's `0x35`, not the game's `0x33`
+  "Server FULL" (net7; corrected 2026-12-03, it read "256 until a race").
 - **The threads are killed with `TerminateThread`** when a link closes, and `WSACleanup` is never
   called.
 - `0x14` from a peer ends that datagram's handling, before any ack.
@@ -459,10 +466,55 @@ buffers created in the race against the recording's 58). It is 4.12's failure
 with the creations recorded. Why the recording started that engine a frame later is not
 known; net5b, the same session again, did not show it.
 
+## Six humans, a seventh, and packet loss (net7; 7.2.6, 2026-12-03)
+
+Seven VMs ([vm-ground-truth.md](vm-ground-truth.md#network)), every one recorded with
+`PXNETLOG=1 PXFRAMES=1`. VM2 hosts a Delivery Express lobby in Country (1:30, its two
+computer drivers); VM1, VM3, VM4, VM5 and VM6 join one after the other and each renames its
+player (vm1, vm3..vm6); VM6 records with `PXNETDROP=10` (pxrec throws away 10% of the
+datagrams it receives: [replay.md](replay.md)). Then VM7 tries to join, VM3 chats, the five
+clients set Pronto, the host starts, VM7 tries again during the race, everyone sits through
+the race, VM1 leaves, VM7 joins, the host leaves with five clients, and all quit. Captures in
+`captures/net7/` (git-ignored).
+
+- **Computer drivers make room for humans.** Each join runs `0x41cbc0`, which deletes drivers
+  from the head of the list while there are more than 6 players (message 6 to every human):
+  the fifth human removed Penny, the sixth Biker, whose slot it took. The wanted number of
+  drivers (`+0x1170`) then becomes the count left (0), so none came back when vm1 left: the
+  lobby showed an empty slot.
+- **Renaming** sends the player's info (message 5) at every keystroke; the host relays each
+  to the others (VM1 sent 14 and received 141).
+- **The seventh human**, with six humans in the lobby: the host acked its `0x22` and refused it
+  with the link's `0x35` (peer limit 5, [Quirks](#quirks)). VM7 showed "Connecting (1)..." and
+  was back on the Multiplayer menu about 5 s later, with no message.
+- **During the race** the server list marks the game in progress (a red cross over the mode's
+  icon, info `+0x10`), and the client's menu does not try to join it: no `0x22` is sent, so the
+  race's peer limit of 0 is never tested by the original.
+- **After the race** the limit is 5 again: once vm1 had left (4 peers), VM7 joined.
+- **The host leaving** with five clients: each got `0x11`, then `0x18` "Server shutdown." in its
+  game, back on the Multiplayer menu.
+- **Loss (VM6, `PXNETDROP=10`):** 171 of the 1,842 datagrams it received were dropped (9.3%),
+  9 of them reliable (the host sent VM6 52 reliable sequences, 8 of them more than once). Every
+  one was resent after 1.0-1.1 s (2.1 s for the one dropped twice) and acknowledged by VM6;
+  the game played on with no gap or timeout. No other client acknowledged the same sequence
+  meanwhile: the host's per-client counters were far apart (VM3's chat went out as seq 13 to
+  VM6, 143 to VM1, 73 to VM4, 38 to VM5), so the ack quirk never had a chance.
+- **Seven VMs at once** are slow: 2-core VMs ran the menus at about 6-12 frames a second while
+  all seven games were up, and key presses sent during a menu transition were lost.
+
+**Replays:** each VM replayed its side alone. VM1, VM2 (the host: 70,745 steps, 898,604 forces),
+VM3, VM5 and VM6 (the lossy client) replay exactly: every step, force and `rand` caller, every
+link read (5,283-6,064 messages each) and typed character; the control blocks written back are
+the known padding byte `+0x130` of a new car ([replay.md](replay.md), item 5). VM4 and VM7
+idled into the attract-mode trailer at times (a demo race on the main menu after a while
+without input), and there their sound statuses lost step with the recording, as in 4.12:
+VM4 swaps 4 `rand` callers in its last 320 steps, VM7 5 in its last 130, where 48 trailer
+steps differ. The sends differ only in leftover bytes (the first ten logged on each side are
+all player info, 0x7c bytes, in the string tails): 20-26 per client and 1,172 of the host's
+71,728.
+
 ## Open points for the captures (7.2)
 
-- That the `0x15` path sends what the decompile shows, in that order, and what a 7th player sees.
-- Whether `0x35` and `0x33` end a join early or only after the deadline.
-- Three or more human players (7.2.6, seven VMs).
 - What made net5's recording start one engine voice a frame late (above).
-- Ack collisions with three or more players under loss (7.7's loss shim can force it).
+- The host's ack quirk, which needs two clients with sequence counters in step: not seen with
+  the original's join order (above); 7.7's loss shim on our side can force it.

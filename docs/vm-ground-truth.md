@@ -67,7 +67,11 @@ The two see each other on VMnet8, but each one's XP firewall blocks ping and Net
 human players and a seventh that is refused. All seven run with 2 GB and 2 cores on the Windows 11 laptop
 (64 GB, i7-11800H; about 22.5 GB in use with all seven idle). `tools/vm/xp.sh` reaches VM*n*
 with `XP_PORT=` 2221 + *n*. The clones came with VM2's pxrec (`C:\PickupRec\DINPUT.dll`,
-63,488 bytes), batch files, firewall exceptions and settings backup.
+63,488 bytes), batch files, firewall exceptions and settings backup. Driving seven games live over
+VNC (net7, 2026-12-03): a game left on its main menu soon starts the attract-mode trailer (a
+demo race; Escape returns to the menu), so each client goes straight to the server list;
+with all seven running the menus draw at about 6-12 frames a second, and keys sent during a
+menu transition are lost, so check the screen before each step.
 
 Both VMs allow the game through XP's firewall on the VMnet8 subnet only (2026-12-03, so the
 "unblock?" dialog never covers a game): `netsh firewall add allowedprogram program=<exe>
