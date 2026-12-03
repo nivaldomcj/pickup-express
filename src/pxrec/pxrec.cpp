@@ -12,6 +12,9 @@
 // PXNETLOG=1             every Winsock call into pxnet.log (any thread, timed) and every
 //                        message between the game and its network links into pxlink.log
 //                        (docs/network-protocol.md, docs/replay.md)
+// PXNETDROP=<percent>    (with PXNETLOG=1) throw away that share of the datagrams this
+//                        machine receives, chosen by a fixed generator, each logged in
+//                        pxnet.log: packet loss for the links' resends (7.2.6)
 // PXFRAMES=1             (the original) a line per frame: steps, rand calls, the
 //                        game's frame delta, package timer and clock (4.12)
 // PXLIVE=1               (with replay) go on live when the recording's input ends
@@ -986,14 +989,31 @@ int WINAPI hook_sendto(u32 s, const u8* buf, int len, int flags, const u8* to, i
     net_log(line, net_datagram(o, buf, len));
     return r;
 }
+// PXNETDROP: received datagrams thrown away (a share in percent; 0: none). The choice is a
+// linear congruential generator with a fixed seed, so it is the same sequence of choices
+// every run (which datagrams they hit follows the timing). Only the links' receive threads
+// call recvfrom; a client has two (its connect opens a second socket), which share the
+// generator and the counters unlocked: a test aid, the summary is approximate.
+u32 g_drop_percent, g_drop_state = 1, g_dropped, g_drop_seen;
+bool drop_next() {
+    g_drop_state = g_drop_state * 1103515245u + 12345u;
+    return (g_drop_state >> 16) % 100 < g_drop_percent;
+}
 int WINAPI hook_recvfrom(u32 s, u8* buf, int len, int flags, u8* from, int* fromlen) {
-    const int r = real_recvfrom(s, buf, len, flags, from, fromlen);
-    NET_LINE("recvfrom");
-    o += wsprintfA(o, " %x", s);
-    o = net_addr(o, r >= 0 ? from : nullptr);
-    o += wsprintfA(o, " = %d", r);
-    net_log(line, net_datagram(o, buf, r));
-    return r;
+    for (;;) {
+        const int keep = fromlen ? *fromlen : 0;
+        const int r = real_recvfrom(s, buf, len, flags, from, fromlen);
+        if (r > 0) ++g_drop_seen;
+        const bool drop = r > 0 && g_drop_percent && drop_next();
+        NET_LINE(drop ? "recvfrom dropped" : "recvfrom");
+        o += wsprintfA(o, " %x", s);
+        o = net_addr(o, r >= 0 ? from : nullptr);
+        o += wsprintfA(o, " = %d", r);
+        net_log(line, net_datagram(o, buf, r));
+        if (!drop) return r;
+        ++g_dropped;
+        if (fromlen) *fromlen = keep;  // recvfrom wrote the sender's length: the next call gets the buffer's again
+    }
 }
 int WINAPI hook_closesocket(u32 s) {
     const int r = real_closesocket(s);
@@ -2055,6 +2075,17 @@ void setup_rec() {
         g_linklog = CreateFileA("pxlink.log", 0x40000000 /* GENERIC_WRITE */, 1, nullptr, 2, 0x80, nullptr);
         g_netlog_on = g_netlog != kInvalid && g_linklog != kInvalid;
     }
+    char drop[8];
+    const u32 dropl = GetEnvironmentVariableA("PXNETDROP", drop, sizeof drop);
+    if (dropl && dropl < sizeof drop && g_netlog_on) {
+        for (u32 k = 0; k < dropl && drop[k] >= '0' && drop[k] <= '9'; ++k) g_drop_percent = g_drop_percent * 10 + u32(drop[k] - '0');
+        if (g_drop_percent > 100) g_drop_percent = 100;
+        char line[80];
+        wsprintfA(line, "PXNETDROP: %u%% of received datagrams dropped\r\n", g_drop_percent);
+        log(line);
+    } else if (dropl) {
+        log("PXNETDROP ignored: it needs PXNETLOG=1\r\n");
+    }
     if (!our_exe()) patch_net(g_netlog_on);  // our exe has no network yet (milestone 7.4)
     char zero[8];
     char fr[16];
@@ -2176,6 +2207,10 @@ void finish() {
     if (g_mode == M_RECORD) {
         wsprintfA(line, "net: %u link reads recorded (%u messages), %u sends\r\n", g_net_recv, g_net_recv_msgs, g_net_send);
         log(line);
+        if (g_drop_percent) {
+            wsprintfA(line, "net: %u of %u received datagrams dropped (PXNETDROP=%u)\r\n", g_dropped, g_drop_seen, g_drop_percent);
+            log(line);
+        }
         wsprintfA(line, "typed: %u characters recorded\r\n", g_chars);
         log(line);
         flush_rec();
