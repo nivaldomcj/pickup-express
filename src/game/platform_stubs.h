@@ -9,8 +9,7 @@
 // | Original | What | Native | Replaced by |
 // |---|---|---|---|
 // | 0x408590..0x40a610 | the sound engine | ported (src/game/sound.h, milestone 5): natively DirectSoundCreate fails ("Sound - Off") until its emulation (5.4) | |
-// | 0x424fc0 | the CD device and the mixer's CD line opened | with +0x21 nothing; else +0x08 and +0x1c cleared and the open fails | milestone 6 |
-// | 0x425150, 0x425270 | play a CD track; resume it | nothing (the MCI CD device +0x08 is never open natively: the original then returns false, or true with +0x21 "no CD audio", and changes nothing) | milestone 6 |
+// | 0x424fc0, 0x425150, 0x425270 | CD music: open, play a track, resume | ported (src/game/cdaudio.h, milestone 6): natively MCI fails until its emulation (6.6) | |
 // | 0x43b1c0, 0x43b1f0 | an AVI object (0x1c) made / closed | ported without AVIFileInit / AVIFileExit (no handles to release) | a video decoder (not scheduled) |
 // | 0x43b240 | open an AVI | the fields reset as the original, then false (AVIFileOpen fails) | a video decoder |
 // | 0x43b340 | an AVI frame into a GtImage | false, +0x0c (ended) = 1, as the original without a stream | a video decoder |

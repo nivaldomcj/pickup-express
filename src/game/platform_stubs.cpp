@@ -172,21 +172,6 @@ void* fn_0x401240(void* h) { return platform_detail::host_ctor(h, platform_detai
 void* fn_0x4040e0(void* c) { return platform_detail::client_ctor(c, platform_detail::kUdpClient, false); }
 void* fn_0x401ca0(void* c) { return platform_detail::client_ctor(c, platform_detail::kIpxClient, true); }
 
-// ---- CD audio (milestone 6) ----
-
-// 0x425150 (track) / 0x425270: play a CD track / resume it (MCI). The CD
-// device (+0x08) is never open natively: nothing.
-// 0x424fc0: the CD device and the mixer's CD line opened (MCI "cdaudio"):
-// with +0x21 (no CD audio) nothing (true); else the device +0x08 (never open
-// natively) and the mixer control +0x1c cleared, and the open fails (false).
-void fn_0x424fc0(Game* g) {
-    if (at<u8>(g, 0x21)) return;
-    at<u32>(g, 0x8) = 0;
-    at<u32>(g, 0x1c) = 0;
-}
-void fn_0x425150(Game*, u32) {}
-void fn_0x425270(Game*) {}
-
 // ---- AVI video (a decoder, not scheduled) ----
 
 // The AVI object (0x1c): +0x00 PAVIFILE, +0x04 PAVISTREAM, +0x08 PGETFRAME,

@@ -67,6 +67,30 @@ arguments); `race7.pxr` replayed on XP with all 493 functions substituted (the m
 handler, the frame render with its per-frame `MCI_STATUS`, states and start-up among them)
 is exact: 16,848 steps, 206,106 forces, 5,632 `rand` values, no AI control block differing.
 
+## The three CD functions ported (6.2, 2026-12-03)
+
+`src/game/cdaudio.h` ports 0x424fc0 (open), 0x425150 (play a track) and 0x425270
+(resume) from the decompilation, every call through the layer above; `cdaudio.cpp` gives
+the native names, `src/pxgame/subst/cdaudio.inc` the substitutes. What they do, exactly:
+
+| Function | Calls, in order | Fields |
+|---|---|---|
+| 0x424fc0 open | (without CD audio, +0x21: nothing, true) a device left open: `MCI_STOP`, then `MCI_CLOSE` of all devices with `MCI_WAIT`; `MCI_OPEN` `MCI_OPEN_TYPE` "cdaudio"; `MCI_SET` time format TMSF (10) (failing: `MCI_CLOSE` of the device, false); `mixerGetLineInfoA(0, COMPONENTTYPE_SRC_COMPACTDISC 0x1005, flags 3)`; `mixerGetLineControlsA(0, the line, CONTROLTYPE_VOLUME 0x50030001, one, flags 2)` | +0x08 the device, +0x0c / +0x10 / +0x18 cleared, +0x1c the volume control; false at the first failing call (the device stays open after a mixer failure) |
+| 0x425150 play (track) | `MCI_STOP`; `MCI_STATUS` number of tracks (3); `MCI_STATUS` length (1) of the track; `MCI_PLAY` `MCI_FROM` the track's start to its end | +0x0c cleared then the track, +0x18 cleared, +0x10 the disc's tracks; false when the device is not open or a call fails |
+| 0x425270 resume | (only when paused, +0x18) `MCI_STATUS` length of the paused track (the low byte of +0x14); `MCI_PLAY` `MCI_NOTIFY` (to the window +0x2c) from the saved position +0x14 to the track's end | +0x18 cleared first; +0x0c the track when the play worked |
+
+TMSF positions are packed `track | min << 8 | sec << 16 | frame << 24`. A track's length
+comes back as MSF (`min | sec << 8 | frame << 16`), so the end of track `t` is
+`(length & 0xffffff) << 8 | t`. The structures are filled only where the flags read them
+(the original leaves the rest of its stack buffers as they are; ours are zero).
+Natively and in our exe `MCI_OPEN` fails until 6.4 / 6.6, so the game behaves as
+before: no device, no music.
+
+Checked: `race7.pxr` replayed on XP (the disc image mounted at `D:`, 7 tracks) with all
+496 functions substituted, these three included: exact (16,848 steps, 206,106 forces,
+5,632 `rand` values, no AI control block differing). That their MCI calls are the
+original's is 6.3's check.
+
 ## Track spans
 
 MCI's track lengths on the XP VM ([vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music),

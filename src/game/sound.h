@@ -83,23 +83,6 @@ namespace sound_detail {
 using input_detail::com;
 using input_detail::release;
 inline u32 word(void* o, unsigned off) { return at<u32>(o, off); }
-// A buffer the original keeps on its stack whose address goes into a 32-bit
-// field (DSBUFFERDESC's lpwfxFormat): on the stack in the 32-bit builds, in the
-// arena natively (where a 32-bit word is an arena offset).
-template <unsigned N>
-struct Scratch {
-#if __SIZEOF_POINTER__ == 4
-    alignas(4) u8 bytes[N] = {};
-    u8* get() { return bytes; }
-#else
-    u8* p = static_cast<u8*>(::operator new(N));
-    Scratch() { for (unsigned i = 0; i < N; ++i) p[i] = 0; }
-    ~Scratch() { ::operator delete(p); }
-    Scratch(const Scratch&) = delete;
-    Scratch& operator=(const Scratch&) = delete;
-    u8* get() { return p; }
-#endif
-};
 
 // 0x408a80 (what, hr): the result checked (the message is unused): hr == 0.
 inline bool ok(int32_t hr) { return hr == 0; }
