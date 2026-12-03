@@ -39,16 +39,6 @@ namespace pux::game {
 
 namespace frame_detail {
 
-// mciSendCommandA, through Pickup.exe's import slot (WINMM 0x43d424).
-// Natively there is no MCI CD audio: an error (nonzero), so the frame
-// never restarts a track.
-#ifdef PUX_SUBST
-inline u32 mci_send(u32 dev, u32 msg, u32 flags, void* parms) {
-    return (**reinterpret_cast<u32(__stdcall**)(u32, u32, u32, void*)>(0x43d424))(dev, msg, flags, parms);
-}
-#else
-inline u32 mci_send(u32, u32, u32, void*) { return 1; }
-#endif
 
 // CcCamera::RenderLine(a, b, colour, colour, project, transform) with both
 // flags set: a world-space line in the debug overlays.
@@ -559,7 +549,7 @@ void frame_render_0x414960(Game* g) {
     u32 parms[4];
     crt::memcpy(parms, &lp, 16);
     parms[2] = 4;
-    if (mci_send(at<u32>(g, 0x8), 0x814, 0x100, parms)) return;
+    if (sys::mci_send_command(at<u32>(g, 0x8), 0x814, 0x100, parms)) return;
     if (parms[1] != 0x20d) return;
     fn_0x425150(g, at<u32>(g, 0xc));
 }

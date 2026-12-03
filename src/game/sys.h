@@ -144,6 +144,12 @@ inline u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags) {  // mixerS
 inline u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags) {  // mixerGetControlDetailsA
     return import_slot<u32(__stdcall*)(u32, MixerDetails*, u32)>(0x43d428)(mixer, d, flags);
 }
+inline u32 mixer_get_line_info(u32 mixer, void* line, u32 flags) {  // mixerGetLineInfoA (MIXERLINEA)
+    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43d430)(mixer, line, flags);
+}
+inline u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags) {  // mixerGetLineControlsA (MIXERLINECONTROLSA)
+    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43d42c)(mixer, controls, flags);
+}
 inline u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params) {  // mciSendCommandA
     return import_slot<u32(__stdcall*)(u32, u32, u32, void*)>(0x43d424)(id, msg, flags, params);
 }
@@ -151,8 +157,8 @@ inline int32_t time() { return import_slot<int32_t(__cdecl*)(void*)>(0x43d39c)(n
 #elif defined(PUX_STANDALONE)
 // The real window, messages and dialog. The dialog template (0x65, 0x66) is a
 // resource of the original's, loaded from PickupOriginal.exe as a data file
-// (src/pickup/win32.h). CD audio is milestone 6: the mixer and MCI are the
-// native build's stand-ins (src/pickup/platform.cpp).
+// (src/pickup/win32.h). The mixer and MCI are the native build's stand-ins
+// (src/pickup/platform.cpp) until CD music (milestone 6).
 inline const char* int_resource(u32 id) { return reinterpret_cast<const char*>(static_cast<decltype(sizeof 0)>(id)); }
 inline int peek_message(Msg* m) { return PeekMessageA(m, nullptr, 0, 0, 1); }  // PM_REMOVE
 inline int get_message(Msg* m) { return GetMessageA(m, nullptr, 0, 0); }
@@ -184,7 +190,9 @@ inline void* get_proc_address(void* lib, const char* name) { return GetProcAddre
 inline void free_library(void* lib) { FreeLibrary(lib); }
 u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);  // keeps the value
 u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);  // the value last set
-u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // 0: nothing done
+u32 mixer_get_line_info(u32 mixer, void* line, u32 flags);       // no CD line: MMSYSERR_NODRIVER
+u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags);
+u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // no CD device: an MCI error
 inline int32_t time() { return int32_t(::time(nullptr)); }  // msvcrt's (32-bit time_t)
 // The instance game_main passes to WinMain: our module, as the C runtime's
 // entry passes it (src/pickup/entry.cpp).
@@ -213,9 +221,11 @@ void* create_window(u32 ex, const char* cls, const char* title, u32 style, int x
 void* load_library(const char* name);  // "shfolder.dll" only: SHGetFolderPathA through folder_path_hook
 void* get_proc_address(void* lib, const char* name);
 void free_library(void* lib);
-u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);
-u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);
-u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // 0: nothing done
+u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);    // keeps the value
+u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);    // the value last set
+u32 mixer_get_line_info(u32 mixer, void* line, u32 flags);       // no CD line: MMSYSERR_NODRIVER
+u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags);
+u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // no CD device: an MCI error
 int32_t time();
 // The native program's side.
 void post_message(void* wnd, u32 msg, u32 wparam, u32 lparam);

@@ -55,8 +55,10 @@ void log(void* game, const char* fmt, ...) {
 
 // ---- startup & window (area: startup) ---------------------------------------
 // Natively: a message queue the program fills (post_message) and the window
-// procedure of register_class reads; no dialog; a mixer that keeps the value
-// last set; MCI that does nothing; the settings folder from folder_path_hook.
+// procedure of register_class reads; no dialog; until CD music (milestone 6)
+// a mixer that keeps the value last set (no CD line to look up) and no MCI CD
+// device (every command fails, so the game's CD device +0x08 is never open);
+// the settings folder from folder_path_hook.
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 #include <cctype>
 #include <ctime>
@@ -162,7 +164,9 @@ u32 mixer_get_details(u32, MixerDetails* d, u32) {
     *d->value = g_mixer_value;
     return 0;
 }
-u32 mci_send_command(u32, u32, u32, void*) { return 0; }
+u32 mixer_get_line_info(u32, void*, u32) { return 6; }      // MMSYSERR_NODRIVER
+u32 mixer_get_line_controls(u32, void*, u32) { return 6; }
+u32 mci_send_command(u32, u32, u32, void*) { return 0x101; }  // MCIERR_INVALID_DEVICE_ID
 int32_t time() { return static_cast<int32_t>(std::time(nullptr)); }
 }  // namespace pux::game::sys
 #endif

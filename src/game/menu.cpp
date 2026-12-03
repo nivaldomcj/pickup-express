@@ -388,12 +388,6 @@ inline void shell_open_ex(const char* file) {  // ShellExecuteExA, SHELLEXECUTEI
     (**reinterpret_cast<int(__stdcall**)(u32*)>(0x43d3d0))(sei);
 }
 inline void uuid_create(void* out) { (**reinterpret_cast<long(__stdcall**)(void*)>(0x43d3c4))(out); }
-inline u32 mci(u32 dev, u32 msg, u32 flags, u32* parms) {
-    return (**reinterpret_cast<u32(__stdcall**)(u32, u32, u32, u32*)>(0x43d424))(dev, msg, flags, parms);
-}
-inline u32 mixer_get(u32* details) { return (**reinterpret_cast<u32(__stdcall**)(u32, u32*, u32)>(0x43d428))(0, details, 0); }
-inline u32 mixer_set(u32* details) { return (**reinterpret_cast<u32(__stdcall**)(u32, u32*, u32)>(0x43d434))(0, details, 0); }
-inline void set_details_ptr(u32* d, u32* value) { d[5] = reinterpret_cast<u32>(value); }
 #else
 #ifdef PUX_STANDALONE
 // The standalone Pickup.exe opens them as the original (shell32.dll); CD,
@@ -412,11 +406,11 @@ inline void shell_open(const char* file) { crt::output_debug_string(file); }
 inline void shell_open_ex(const char* file) { crt::output_debug_string(file); }
 #endif
 inline void uuid_create(void*) { not_ported(0x43d3c4, "UuidCreate"); }
-inline u32 mci(u32, u32, u32, u32*) { return 1; }        // MCIERR_INVALID_DEVICE_ID-like: no CD
-inline u32 mixer_get(u32*) { return 1; }                  // MMSYSERR_ERROR: no mixer
-inline u32 mixer_set(u32*) { return 1; }
-inline void set_details_ptr(u32*, u32*) {}
 #endif
+// MCI and the mixer: sys:: (the exe's imports in the substitution build).
+inline u32 mci(u32 dev, u32 msg, u32 flags, u32* parms) { return sys::mci_send_command(dev, msg, flags, parms); }
+inline u32 mixer_get(sys::MixerDetails* d) { return sys::mixer_get_details(0, d, 0); }
+inline u32 mixer_set(sys::MixerDetails* d) { return sys::mixer_set_details(0, d, 0); }
 
 // Callees of other conventions (not ported yet).
 // 0x401f80 / 0x404400 (link; address, port): the client links' connect.
@@ -535,14 +529,8 @@ inline void cd_pause(Game* g) {
 }
 // MIXERCONTROLDETAILS (0x18) of the CD volume control (+0x1c), one channel,
 // a 4-byte value.
-inline void mixer_details(Game* g, u32* d, u32* value) {
-    for (unsigned i = 0; i < 6; ++i) d[i] = 0;
-    d[0] = 0x18;
-    d[1] = at<u32>(g, 0x1c);
-    d[2] = 1;
-    d[4] = 4;
-    set_details_ptr(d, value);
-}
+// MIXERCONTROLDETAILS of the CD volume control (+0x1c): one channel, 4 bytes.
+inline sys::MixerDetails mixer_details(Game* g, u32* value) { return {0x18, at<u32>(g, 0x1c), 1, 0, 4, value}; }
 
 // A picture centred in the info panel: x = ftol(x + w/2 - width/2), y =
 // ftol(y + h k - height/2) (k 0.4, 0x43d950, or 0.5, 0x43d52c), blitted.
@@ -1619,9 +1607,9 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
             if (!at<u32>(item, mitem::kData) && !menuitem_selected_0x42a2d0(item)) return;
             float v = 0.0f;
             if (!at<u8>(g, 0x21)) {
-                u32 d[6], value = 0;
-                mixer_details(g, d, &value);
-                if (mixer_get(d) == 0) v = clamp_volume<X>(X(i64(value)) * X(1.5259021893143654e-05f));  // 0x43d920
+                u32 value = 0;
+                sys::MixerDetails d = mixer_details(g, &value);
+                if (mixer_get(&d) == 0) v = clamp_volume<X>(X(i64(value)) * X(1.5259021893143654e-05f));  // 0x43d920
             }
             volume_bar<X>(g, item, v);
             return;
@@ -1629,9 +1617,9 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
         if (code != 4 && code != 3) return;
         X v = X(0.0f);
         if (!at<u8>(g, 0x21)) {
-            u32 d[6], value = 0;
-            mixer_details(g, d, &value);
-            if (mixer_get(d) == 0) v = X(i64(value)) * X(1.5259021893143654e-05f);
+            u32 value = 0;
+            sys::MixerDetails d = mixer_details(g, &value);
+            if (mixer_get(&d) == 0) v = X(i64(value)) * X(1.5259021893143654e-05f);
         }
         if (code == 4) {
             v = v + X(0.1f);
@@ -1642,9 +1630,8 @@ void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item) {
         }
         if (at<u8>(g, 0x21)) return;
         u32 value = u32(ftol<X>(v * X(65535.0f)));  // 0x43d8cc
-        u32 d[6];
-        mixer_details(g, d, &value);
-        mixer_set(d);
+        sys::MixerDetails d = mixer_details(g, &value);
+        mixer_set(&d);
         return;
     }
     case 42: {  // the Delivery Express tutorial (settings +0x31) on / off (strings 8 / 9; info 0x73)

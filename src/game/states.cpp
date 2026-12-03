@@ -25,25 +25,16 @@ void unlock(void* settings, const char* fmt, const char* arg) {
 
 void cd_stop(Game* g) {
     if (!at<u8>(g, 0x20) || at<u8>(g, 0x21) || !at<u32>(g, 0x8)) return;
-#ifdef PUX_SUBST
     u32 params[4];  // MCI_GENERIC_PARMS, not filled (the original passes its stack as it is)
-    (**reinterpret_cast<u32(__stdcall**)(u32, u32, u32, void*)>(0x43d424))(at<u32>(g, 0x8), 0x808, 0, params);  // MCI_STOP
-#endif
-    // Natively no CD audio yet (the platform layer, step 11): only the state.
+    sys::mci_send_command(at<u32>(g, 0x8), 0x808, 0, params);  // MCI_STOP
     at<u32>(g, 0xc) = 0;
     at<u8>(g, 0x18) = 0;
 }
 u32 mixer_value(Game* g, u32* value) {
     // MIXERCONTROLDETAILS: cbStruct, dwControlID, cChannels, cMultipleItems, cbDetails, paDetails
-    u32 d[6] = {0x18, at<u32>(g, 0x1c), 1, 0, 4, 0};
     *value = 0;
-    d[5] = leaf_detail::bits(value);
-#ifdef PUX_SUBST
-    return (**reinterpret_cast<u32(__stdcall**)(u32, void*, u32)>(0x43d428))(0, d, 0);  // mixerGetControlDetailsA
-#else
-    (void)d;
-    return 1;  // natively no mixer yet (the platform layer, step 11): as a failing call
-#endif
+    sys::MixerDetails d = {0x18, at<u32>(g, 0x1c), 1, 0, 4, value};
+    return sys::mixer_get_details(0, &d, 0);  // mixerGetControlDetailsA
 }
 
 void host_lobby(Game* g) {

@@ -56,6 +56,8 @@ u32 mixer_get_details(u32, MixerDetails* d, u32) {
     *d->value = g_mixer_value;
     return 0;
 }
-u32 mci_send_command(u32, u32, u32, void*) { return 0; }
+u32 mixer_get_line_info(u32, void*, u32) { return 6; }      // MMSYSERR_NODRIVER: no CD line
+u32 mixer_get_line_controls(u32, void*, u32) { return 6; }
+u32 mci_send_command(u32, u32, u32, void*) { return 0x101; }  // MCIERR_INVALID_DEVICE_ID: no CD device
 
 }  // namespace pux::game::sys
