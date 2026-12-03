@@ -39,6 +39,7 @@ The LAN's router offers no DHCP reservations, so both machines use fixed address
 | laptop | `<laptop-ip>` | manual IPv4 on Ethernet |
 | XP guest (VM1) | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>`; computer name `vm-xp1` |
 | XP guest (VM2) | `<vm2-ip>` | the clone of VM1 (2026-12-03, for network play, milestone 7): same subnet, gateway and DNS; computer name `vm-xp2` |
+| XP guests (VM3-VM7) | `<vm3-ip>`..`<vm7-ip>` | clones of VM2 (2026-12-03, for the seven-player test, 7.2.6): computer names `vm-xp3`..`vm-xp7` |
 
 The VM is never exposed beyond the LAN:
 
@@ -48,6 +49,8 @@ The VM is never exposed beyond the LAN:
 | SSH via VMnet8 NAT port forward → `<vm1-ip>:22` | laptop `2222` | Win11 firewall rule "XP VM - SSH (Mac only)", remote `<mac-ip>`; XP firewall allows 22 only from `<vmnet8-subnet>` and `<mac-ip>` |
 | VM2's VNC | laptop `5902` | per-VM setting in its `.vmx` |
 | VM2's SSH via VMnet8 NAT port forward → `<vm2-ip>:22` | laptop `2223` | Win11 firewall rule "XP VM2 - SSH (Mac only)" (made with `New-NetFirewallRule ... -LocalPort 2223 -RemoteAddress <mac-ip>`; the firewall window cannot copy a rule); the XP firewall rule came with the clone |
+| VM3-VM7's VNC | laptop `5903`-`5907` | per-VM setting in each `.vmx`; each VM needs its own port (on one shared port only the first VM to start listens) |
+| VM3-VM7's SSH via VMnet8 NAT port forwards → `<vm3-ip>`..`<vm7-ip>:22` | laptop `2224`-`2228` | Win11 firewall rules "XP VM3 - SSH (Mac only)" .. "XP VM7 - SSH (Mac only)", remote `<mac-ip>` (2026-12-03, one `New-NetFirewallRule` per port in a `3..7 \| ForEach-Object` loop); until they existed the forwarded ports looked closed from the Mac |
 
 VMware NAT keeps the Mac's source address (Bitvise logs connections from
 `<mac-ip>`), which is why the XP firewall rule lists it.
@@ -60,6 +63,12 @@ The two see each other on VMnet8, but each one's XP firewall blocks ping and Net
 ([network-protocol.md](network-protocol.md#quirks)). `tools/vm/xp.sh` reaches VM2 with
 `XP_PORT=2223`.
 
+**Seven VMs (7.2.5, 2026-12-03):** VM3-VM7 are clones of VM2 for a session with the game's six
+human players and a seventh that is refused. All seven run with 2 GB and 2 cores on the Windows 11 laptop
+(64 GB, i7-11800H; about 22.5 GB in use with all seven idle). `tools/vm/xp.sh` reaches VM*n*
+with `XP_PORT=` 2221 + *n*. The clones came with VM2's pxrec (`C:\PickupRec\DINPUT.dll`,
+63,488 bytes), batch files, firewall exceptions and settings backup.
+
 Both VMs allow the game through XP's firewall on the VMnet8 subnet only (2026-12-03, so the
 "unblock?" dialog never covers a game): `netsh firewall add allowedprogram program=<exe>
 name=<name> mode=ENABLE scope=SUBNET` for `C:\PickupRec\Pickup.exe` (PickupExpressOriginal)
@@ -67,8 +76,9 @@ and `C:\PickupStandalone\Pickup.exe` (PickupExpressOurs); `netsh firewall delete
 allowedprogram <exe>` undoes it. A Mac on the LAN is outside that scope (7.5).
 
 **Name lookup between the VMs** (2026-12-03, after the first capture showed joins failing
-without it): both `hosts` files (`%SystemRoot%\system32\drivers\etc\hosts`, the original
-kept as `hosts.before-7.2.3`) list `<vm1-ip> vm-xp1` and `<vm2-ip> vm-xp2`;
+without it): every VM's `hosts` file (`%SystemRoot%\system32\drivers\etc\hosts`; VM1's and
+VM2's original kept as `hosts.before-7.2.3`, each VM's two-name version as
+`hosts.before-7.2.5`) lists `<vm1-ip> vm-xp1` .. `<vm7-ip> vm-xp7`;
 Windows uses them for reverse lookups too, so `ping -a` and the game's `gethostbyaddr`
 find the names.
 
@@ -83,7 +93,7 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 | Updates | Legacy Update, all high-priority updates (10 rounds). Declined: POSReady 2009 updates, Microsoft Security Essentials, Windows Live Essentials (hidden). |
 | Consequence | No TLS 1.2 (only POSReady's KB4019276 adds it), so IE can't open most HTTPS sites. Files come from the Mac instead (below). |
 | Security | XP firewall on, no antivirus (it would flag debuggers and drop-in DLLs), Automatic Updates off |
-| CPU / RAM | 1 socket × 4 cores, 4 GB |
+| CPU / RAM | 1 socket × 4 cores, 4 GB until 2026-12-03; since then 2 cores and 2 GB on each of the seven VMs |
 | Display | VMware SVGA II, 3D acceleration on (DirectDraw/Direct3D enabled in dxdiag; "AGP texture acceleration: not available" is normal), 1024×768 32-bit, Autofit Guest off |
 | OpenGL | VMware Tools' `vmwogl32.dll` (2016): "Gallium 0.4 on SVGA3D", OpenGL 2.1 Mesa 10.0. `wglSwapIntervalEXT` is accepted but ignored (no vsync). Used by `gtModern.dll` ([gtmodern.md](gtmodern.md)) |
 | Look | Windows Classic theme, black background, font smoothing off (crisper VNC screenshots, ~14–30 KB each) |
@@ -94,7 +104,8 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 ## Access from the Mac
 
 - **VNC:** MCP server `vnc` (`@hrrrsn/mcp-vnc`, entry `dist/index.js`) → `<laptop-ip>:5901`
-  (VM1); `vnc2`, the same with port 5902 (VM2; added 2026-12-03).
+  (VM1); `vnc2`, the same with port 5902 (VM2; added 2026-12-03); `vnc3`..`vnc7`, ports
+  5903-5907 (VM3-VM7; added 2026-12-03, loaded at the next session start).
   Screenshots come back at the guest's resolution (1024×768 desktop, 640×480 in game),
   so clicks map 1:1.
 - **SSH/SFTP:** Bitvise SSH Server in the guest; Mac side uses a private ssh config
