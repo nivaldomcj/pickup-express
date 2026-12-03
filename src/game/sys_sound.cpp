@@ -464,20 +464,27 @@ void mix(float* out, int frames) {
             }
         }
     }
-    for (int i = 0; i < 2 * frames; ++i) out[i] = std::fmax(-1.0f, std::fmin(1.0f, out[i]));
 }
 
 }  // namespace dsound
 }  // namespace
 
 void sound_open(int rate) {
-    std::lock_guard lock(dsound::g_mutex);
-    dsound::g_rate = rate;
+    {
+        std::lock_guard lock(dsound::g_mutex);
+        dsound::g_rate = rate;
+    }
+    cd_output(rate);  // the CD music's output too (sys_cd.cpp)
 }
+// The effects (DirectSound), then the CD music added (sys_cd.cpp), clamped.
 void sound_mix(float* out, int frames) {
-    std::lock_guard lock(dsound::g_mutex);
-    if (dsound::g_rate) dsound::mix(out, frames);
-    else std::memset(out, 0, sizeof(float) * 2 * size_t(frames));
+    {
+        std::lock_guard lock(dsound::g_mutex);
+        if (dsound::g_rate) dsound::mix(out, frames);
+        else std::memset(out, 0, sizeof(float) * 2 * size_t(frames));
+    }
+    cd_mix(out, frames);
+    for (int i = 0; i < 2 * frames; ++i) out[i] = std::fmax(-1.0f, std::fmin(1.0f, out[i]));
 }
 int32_t ds_create(u32* out) {
     std::lock_guard lock(dsound::g_mutex);

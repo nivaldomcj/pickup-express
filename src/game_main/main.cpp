@@ -32,6 +32,10 @@
 //                      through SDL audio): on by default, off with PUX_HIDDEN
 //                      (scripted runs stay silent and keep the silent game's
 //                      timing: docs/sound.md). Off: "Sound - Off".
+//   PUX_MUSIC=<folder>  the CD music's track files (TrackNN.wav, written by
+//                      tools/cdtracks.py from the player's image); default
+//                      <game folder>/Music. Played with the sound (PUX_SOUND);
+//                      without them the game has no CD music, as without a CD drive.
 //   PUX_SOUND_WAV=<path>  the mix also written there (16-bit stereo WAV at
 //                      44,100 Hz); with SDL_AUDIO_DRIVER=dummy a silent check.
 //                      Keep such recordings out of the repository.
@@ -445,6 +449,8 @@ int main(int argc, char** argv) {
     bool sound = !g_hidden;
     if (const char* s = std::getenv("PUX_SOUND")) sound = s[0] == '1';
     if (sound) open_audio();
+    if (const char* m = std::getenv("PUX_MUSIC")) sys::cd_folder(m);
+    else sys::cd_folder((std::string(argv[1]) + "/Music").c_str());
     sys::qpc_hook = qpc;
     sys::qpf_hook = qpf;
     sys::tick_count_hook = ticks;

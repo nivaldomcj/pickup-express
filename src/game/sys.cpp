@@ -55,10 +55,8 @@ void log(void* game, const char* fmt, ...) {
 
 // ---- startup & window (area: startup) ---------------------------------------
 // Natively: a message queue the program fills (post_message) and the window
-// procedure of register_class reads; no dialog; until CD music (milestone 6)
-// a mixer that keeps the value last set (no CD line to look up) and no MCI CD
-// device (every command fails, so the game's CD device +0x08 is never open);
-// the settings folder from folder_path_hook.
+// procedure of register_class reads; no dialog; the settings folder from
+// folder_path_hook. (MCI and the mixer: sys_cd.cpp.)
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 #include <cctype>
 #include <ctime>
@@ -69,7 +67,6 @@ namespace pux::game::sys {
 namespace {
 std::deque<Msg> g_queue;
 WndProc g_proc = nullptr;
-u32 g_mixer_value = 0xffff;
 void* default_create_window(const char*, int, int) { return arena_handle(); }
 bool default_folder_path(int32_t, char* out) {
     std::error_code ec;
@@ -97,6 +94,7 @@ bool (*folder_path_hook)(int32_t, char*) = default_folder_path;
 void* arena_handle() { return ::operator new(16); }
 void post_message(void* wnd, u32 msg, u32 wparam, u32 lparam) { g_queue.push_back(Msg{wnd, msg, wparam, lparam, 0, 0, 0}); }
 int peek_message(Msg* m) {
+    cd_poll_notify();  // MM_MCINOTIFY of a CD play that ended (sys_cd.cpp)
     if (g_queue.empty() && events_hook) events_hook();
     if (!g_queue.empty()) {
         *m = g_queue.front();
@@ -156,17 +154,6 @@ void* get_proc_address(void* lib, const char* name) {
     return lib == &g_shfolder && same(name, "SHGetFolderPathA") ? reinterpret_cast<void*>(&native_folder_path) : nullptr;
 }
 void free_library(void*) {}
-u32 mixer_set_details(u32, MixerDetails* d, u32) {
-    g_mixer_value = *d->value;
-    return 0;
-}
-u32 mixer_get_details(u32, MixerDetails* d, u32) {
-    *d->value = g_mixer_value;
-    return 0;
-}
-u32 mixer_get_line_info(u32, void*, u32) { return 6; }      // MMSYSERR_NODRIVER
-u32 mixer_get_line_controls(u32, void*, u32) { return 6; }
-u32 mci_send_command(u32, u32, u32, void*) { return 0x101; }  // MCIERR_INVALID_DEVICE_ID
 int32_t time() { return static_cast<int32_t>(std::time(nullptr)); }
 }  // namespace pux::game::sys
 #endif

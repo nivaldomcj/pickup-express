@@ -152,6 +152,49 @@ on XP by the original and by our exe (`refrep.bat`, `PXDSLOG=1`):
 The track files (6.5) and their emulation (6.6) become our exe's default in 6.7, with
 real MCI behind an option.
 
+## The native emulation (6.6, 2026-12-03)
+
+Natively, `src/game/sys_cd.cpp` emulates MCI's `cdaudio` device and the mixer's CD line
+over the music folder's `TrackNN.wav` files (6.5), and adds the music to the sound mix
+(`sys::sound_mix`, after the effects; `src/game/sys_sound.cpp`). `pux-game` plays it with
+the sound (`PUX_SOUND`): `PUX_MUSIC=<folder>`, by default `<game folder>/Music`. Without
+an audio output or a track file, `MCI_OPEN` fails as without a CD drive: no music,
+the game as before (so hidden runs are unchanged).
+
+| What | How (as XP's MCI answered on the VM, "Calls logged and replayed") |
+|---|---|
+| `MCI_OPEN` by type "cdaudio" | device 1 |
+| `MCI_SET` time format | TMSF (10) only, the game's |
+| `MCI_STATUS` number of tracks | the highest track file's number (7 with tracks 2–7; track 1 is the data track) |
+| `MCI_STATUS` length of a track | its sectors (588 frames) as MSF; **the last track one sector short**, as XP's driver reports it (6.5); the data track: an error |
+| `MCI_STATUS` position, mode | TMSF of the play position; playing 0x20e, stopped 0x20d |
+| `MCI_PLAY` from / to | within one track (the game's), from a sector to a sector; `MCI_STOP` keeps the position |
+| `MCI_NOTIFY` | `MM_MCINOTIFY` to the window when the play ends (successful), is stopped (aborted) or replaced (superseded), posted from the game's thread |
+| the mixer | the CD line 0x70000 and its volume control 0x12 (XP's ids); the control's value (0–65535) is the music's **linear** gain (XP's curve not measured: 6.8). The value is kept for any control id, so a game whose CD did not open keeps its music volume setting |
+| the samples | the whole track read when a play starts (the last two kept), mixed at 44,100 Hz (linear resampling for another output rate) |
+
+**Checked** (2026-12-03, macOS):
+- `pux-game-cd-check` (`tests/game_cd_check.cpp`): 32 checks on synthetic track files
+  (no game data, no audio device), all passing. It covers the open (and its failure without
+  a folder), TMSF, the number of tracks, the lengths with the short last track, the mix
+  equal to the samples at gain 1 and at 0x8000 / 65535, the position, `MCI_STOP` and the
+  resume from the saved position at its sector, the end of the last track one sector
+  early, the three notifications, and the close.
+- The game natively (`race2.txt`, `PUX_SOUND=1`, `SDL_AUDIO_DRIVER=dummy`,
+  `PUX_SOUND_WAV`), each second of the output matched against the track files:
+  - **track 2** in the menus, **track 3** in the race (the town's, as on XP), track 2 again
+    after the abort
+  - each continuous, advancing exactly one second per second
+  - wherever no effect plays, **every frame of the second equals the track's sample**
+    (seconds 3, 5, 24, 25, 27–29, …)
+- The music volume (`menus1.txt` with three Lefts on Volume da Música): the music comes
+  out at gain 1.00003, then 0.69998: 45,874 / 65,535 (0.69999) times the WAV tap's
+  32,767 / 32,768.
+- The restart at a track's end (5-second track files): track 2 starts at 0.44, 5.44 and
+  10.47 s in the menus and at 26.50, 31.53, 36.53 and 41.56 s after the race, every 5.03 s:
+  the game's per-frame `MCI_STATUS` sees it stopped and plays it again.
+- Not measured: the time to read a whole track (about 50 MB) when a play starts.
+
 ## Track spans
 
 MCI's track lengths on the XP VM ([vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music),

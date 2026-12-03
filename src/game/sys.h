@@ -222,11 +222,17 @@ void* create_window(u32 ex, const char* cls, const char* title, u32 style, int x
 void* load_library(const char* name);  // "shfolder.dll" only: SHGetFolderPathA through folder_path_hook
 void* get_proc_address(void* lib, const char* name);
 void free_library(void* lib);
-u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);    // keeps the value
-u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);    // the value last set
-u32 mixer_get_line_info(u32 mixer, void* line, u32 flags);       // no CD line: MMSYSERR_NODRIVER
+// MCI's "cdaudio" device and the mixer's CD line, emulated over the music
+// folder's track files (sys_cd.cpp; without an output or a folder: no CD device).
+u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags);
+u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);
+u32 mixer_get_line_info(u32 mixer, void* line, u32 flags);
 u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags);
-u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);  // no CD device: an MCI error
+u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);
+void cd_folder(const char* path);  // the program's side: the folder of TrackNN.wav
+void cd_output(int rate);          // (sound_open's) the output's rate
+void cd_mix(float* out, int frames);  // (sound_mix's) the music added, on the audio thread
+void cd_poll_notify();             // (peek_message's) MM_MCINOTIFY posted
 int32_t time();
 // The native program's side.
 void post_message(void* wnd, u32 msg, u32 wparam, u32 lparam);

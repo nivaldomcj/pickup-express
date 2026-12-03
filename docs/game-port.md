@@ -247,7 +247,8 @@ window that is never shown, raised, moved or made fullscreen, in a background ap
 focus) that ignores the real keyboard, mouse and gamepads (use it for every unattended
 run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
 scripted key. `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
-`PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
+`PUX_MUSIC=<folder>` the CD music's track files (default `<game>/Music`;
+[cd-music.md](cd-music.md#the-native-emulation-66-2026-12-03)), `PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
 the native run the main menu shows from about frame 100 (no intro video natively); the
 path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 550 enter)
 → six downs → Iniciar (850) starts the race at about frame 950; the whole path is
