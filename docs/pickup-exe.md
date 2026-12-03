@@ -879,16 +879,18 @@ strings of message 0x14 are stack contents, sent as they are.
 
 ### Multiplayer / network
 
+The protocol and every class's fields and slots: [network-protocol.md](network-protocol.md).
+
 | Address | Size | Purpose |
 |---|---:|---|
 | `0x4010f0` | 203 | outgoing packet constructor (0x38 bytes, QPC send time) |
 | `0x4011c0` | 119 | packet: free (17 callers) |
-| `0x401330` | 454 | IpxHost?: close (TerminateThread, closesocket, free queues) |
-| `0x401500` | 255 | IpxHost? slot 0: per-frame service (resend, timeouts) under the critical section (vtable-only) |
-| `0x401600` | 597 | IpxHost? slot 1: send a message (queue packet 0x38) (vtable-only) |
-| `0x401860` | 553 | IpxHost?: resend unacknowledged packets after a timeout |
-| `0x401a90` | 171 | IpxHost? slot 2: send raw datagram (htons, sendto) (vtable-only) |
-| `0x401b40` | 341 | IpxHost?: drop timed-out peers ("Timeout") |
+| `0x401330` | 454 | IpxHost: close (TerminateThread, closesocket, free queues) |
+| `0x401500` | 255 | IpxHost slot 0: per-frame service (resend, timeouts) under the critical section (vtable-only) |
+| `0x401600` | 597 | IpxHost slot 1: send a message (queue packet 0x38) (vtable-only) |
+| `0x401860` | 553 | IpxHost: resend unacknowledged packets after a timeout |
+| `0x401a90` | 171 | IpxHost slot 2: send raw datagram (htons, sendto) (vtable-only) |
+| `0x401b40` | 341 | IpxHost: drop timed-out peers ("Timeout") |
 | `0x401ca0` | 150 | IpxClient constructor (critical section, QPC base) |
 | `0x401da0` | 136 | IpxClient slot 6: send to the server (htons, sendto) |
 | `0x401e30` | 251 | IpxClient: open socket (WSAStartup, socket(AF_IPX), setsockopt, bind, CreateThread) |
@@ -959,7 +961,7 @@ bases, or allocated with a size we did not trace). Names are ours.
 | vtable | Class | Ctor | Size | Slots | Base (vtable) | What |
 |---|---|---|---:|---:|---|---|
 | `0x43d478` | NetHost | `0x401040` | ? | 6 | - | abstract base of the two host (server) links; slots 0, 1, 4, 5 pure |
-| `0x43d4a0` | IpxHost? | `0x401240` | 0xfc | 6 | NetHost `0x43d478` | IPX host link? (inferred from its neighbours; owns a thread and a critical section) |
+| `0x43d4a0` | IpxHost | `0x401240` | 0xfc | 6 | NetHost `0x43d478` | IPX host link? (inferred from its neighbours; owns a thread and a critical section) |
 | `0x43d4b8` | IpxClient | `0x401ca0` | 0x90 | 7 | NetClient `0x43d4d4` | IPX client link: socket(AF_IPX, SOCK_DGRAM, NSPROTO_IPX) in 0x401e30, receive thread 0x402340 |
 | `0x43d4d4` | NetClient | inlined | ? | 6 | - | abstract base of the two client links (slots 0,1,4,5 pure) |
 | `0x43d4ec` | UdpHost | `0x402e70` | 0xfc | 6 | NetHost `0x43d478` | UDP/IP host link: socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP) in 0x402f50, thread 0x403320 ("Shutdown") |
@@ -1020,7 +1022,7 @@ Player 0x43db18 (0x7c)
 ├─ HumanPlayer 0x43db24 (0x84)
 └─ Driver 0x43d624 ─ DeliveryAI 0x43d6f8 (mode 1), FormulaAI 0x43d76c (mode 2),
                      ThunderRaceAI 0x43d650 (mode 3), DemoAI 0x43d6cc (mode 4)
-NetHost 0x43d478 ─ IpxHost? 0x43d4a0, UdpHost 0x43d4ec
+NetHost 0x43d478 ─ IpxHost 0x43d4a0, UdpHost 0x43d4ec
 NetClient 0x43d4d4 ─ IpxClient 0x43d4b8, UdpClient 0x43d504
 InputDevice 0x43d7a4 ─ WinKeyboard, DIKeyboard, DIMouse, DIJoystick
 SoundDevice 0x43d59c ─ SoundDevice2D 0x43d5d4, SoundDevice3D 0x43d5fc
@@ -1110,7 +1112,7 @@ the record defaults `None`, `Pop` (a vehicle), `Spike` (a character), `Player`.
    intro image; the `GameCamera` (`new 0x9e4`, `SetFov(70)`, clipping); the sound device
    (3D, 2D or off); the input devices (mouse `+0x6c`, keyboard `+0x68` — `WinKeyboard` with
    `stdkeyboard`, else `DIKeyboard` —, joystick `+0x70`); the four network links
-   (`+0x10b0` UdpHost, `+0x10b4` UdpClient, `+0x10b8` IpxHost?, `+0x10bc` IpxClient); portraits; the content scans (vehicles `0x424c70`, sponsors,
+   (`+0x10b0` UdpHost, `+0x10b4` UdpClient, `+0x10b8` IpxHost, `+0x10bc` IpxClient); portraits; the content scans (vehicles `0x424c70`, sponsors,
    packages, towns `0x424aa0`); the menus (`0x425330`, graphics `0x427640`, sounds
    `0x427da0`); `Menu\Help.txt` and the credits; CD audio (`0x424fc0`), its mixer volume
    from the settings, and track 2; the clock (`0x41cdd0`); +0x161e = 1 (init done). It
@@ -1204,7 +1206,7 @@ The 0x1698-byte `Game` (global `0x44db60`), the fields the port uses
 | +0x309 / +0x30c..+0x708 | console shown / its 256 lines, newest first (`0x4147e0`) |
 | +0x30a / +0x70c / +0x108c | chat cursor blink / 32 chat lines of 0x4c / the chat line being typed |
 | +0x10ac | network host (default 1) |
-| +0x10b0 / +0x10b4 / +0x10b8 / +0x10bc | UdpHost / UdpClient / IpxHost? / IpxClient |
+| +0x10b0 / +0x10b4 / +0x10b8 / +0x10bc | UdpHost / UdpClient / IpxHost / IpxClient |
 | +0x10c0..+0x10f4 | the clock ([engine-timing.md](engine-timing.md); +0x10e0 the game time, +0x10f0 frame seconds) |
 | +0x10f8 | poll / connect time |
 | +0x1108 | the message countdown (3 s) |

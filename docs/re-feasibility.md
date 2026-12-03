@@ -56,6 +56,13 @@ says internet play was never supported. Options, increasing in effort:
 3. Modern rollback/lockstep would mean redesigning the sim. Not needed for a
    faithful port.
 
+Decided 2026-12-03 (milestone 7 plan): options 1 and 2. Reference captures come from two
+copies of the original on two XP VMs. The IPX links are ported but unavailable natively, as on
+a PC without IPX. A server is joined by address through an option only (`PUX_CONNECT`), so the
+menus stay the original's. The relay is written and tested locally in milestone 7; public
+hosting belongs to milestone 8. Internet play is for the port; the original stays on the LAN,
+where it can play against the port.
+
 ## Main risks
 
 - **Physics fidelity**: the game uses the engine's rigid-body ODE solver (`CcODE::EulerODE`)

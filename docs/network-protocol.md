@@ -1,0 +1,328 @@
+# Network protocol (LAN multiplayer)
+
+The original's network play, read from the code without running it (milestone 7.1,
+2026-12-03). Code: `Pickup.exe` `0x401000`-`0x405280` (the four link classes), the network
+input `0x41e030`, the server list `0x429750`, and the game messages `0x40f970`-`0x40fcc0`
+(already ported: `src/game/messages.h`). The function table is in
+[pickup-exe.md](pickup-exe.md#multiplayer--network).
+
+**Still unconfirmed:** nothing here has been seen on the wire yet. The reference captures of
+milestone 7.2 (two originals on two XP VMs) are the check. Statements marked *inferred*
+come from reading the code, not from a run.
+
+Decompiles: `analysis/pickup-exe/network/` (git-ignored). They were made by
+`tools/re/ghidra/DecompileVtables.java`, seeded with the six vtables and the four thread entry
+points, because 22 of these functions are reached only through a vtable or `CreateThread`.
+`net.asm` holds the range's assembly, with the import slots named.
+
+## Summary
+
+- **UDP, port 19900** (`0x4dbc`) on the host. A client binds any free port. Both sides set
+  `SO_BROADCAST`.
+- **Discovery by broadcast:** in the server list, the client sends a 9-byte query (type `0x21`)
+  to `255.255.255.255:19900` once a second. Every host answers the sender with its server
+  info (`0x31`, 115 bytes). A server not heard from for 10 s leaves the list. **No
+  address can be typed in**, so the original only finds servers on its own LAN segment.
+- **Star topology:** clients talk only to the host. The host relays one client's messages to the
+  others (`0x40fa70` sends to every player but the sender).
+- **One datagram = a 9-byte header + payload**, little-endian x86 structs. Unreliable messages are
+  batched into one datagram per peer per frame. Reliable messages go out alone, carry a
+  per-direction sequence number, are acknowledged at once, resent every second until
+  acknowledged, and handed to the game in order.
+- **Times:** resend after 1 s, drop a silent peer after 10 s, host pings every 5 s. Joining
+  gives up after 5 s without an answer.
+- **IPX** is in the code but unreachable in the PT-BR build (see [IPX](#ipx)).
+
+## The link classes
+
+The game holds four links: `+0x10b0` UdpHost, `+0x10b4` UdpClient, `+0x10b8` IpxHost,
+`+0x10bc` IpxClient. All four are made at startup (`0x412490`; `src/game/startup.cpp`). Each frame
+the game reads every link's messages (slot 0, through `0x41e030`; `src/game/frame.h`) and
+flushes every link's batch (slot 2; `src/game/render.cpp`).
+
+| Slot | NetHost (base `0x43d478`) | UdpHost `0x43d4ec` | IpxHost `0x43d4a0` | NetClient (base `0x43d4d4`) | UdpClient `0x43d504` | IpxClient `0x43d4b8` |
+|---|---|---|---|---|---|---|
+| 0 receive one message | pure | `0x403970` | `0x401500` | pure | `0x404b00` | `0x402720` |
+| 1 send one message | pure | `0x403a70` | `0x401600` | pure | `0x404d40` | `0x4028c0` |
+| 2 flush the batch | `0x401030` (nothing) | `0x403ee0` | `0x401a90` | `0x401030` | `0x405200` | `0x402d10` |
+| 3 delete | `0x4010d0` | `0x402f00` | `0x4012d0` | `0x401d80` | `0x404170` | `0x401d40` |
+| 4 | pure | `0x401320` set the peer limit | `0x401320` | pure | `0x404340` disconnect (opens the socket first if needed) | `0x401f50` |
+| 5 close | pure | `0x403160` | `0x401330` | pure | `0x4045f0` | `0x402220` |
+| 6 | - | - | - | - | `0x4041b0` query servers (port) | `0x401da0` |
+
+The game also calls three of them directly: `0x402f50` (UdpHost: open on a port), `0x404400`
+(UdpClient: connect to an address and port) and `0x401f80` (IpxClient: connect to an IPX
+address).
+
+### Message handed between the game and a link (0x14 bytes)
+
+`+0x0` type, `+0x4` payload size, `+0x8` payload pointer, `+0xc` (byte) reliable, `+0xd` (unaligned
+word) peer id. Cleared by `0x401000`; `0x401010` also frees the payload. The peer id is the
+host's peer record address; a client always gets 0.
+
+### Queued packet (0x38 bytes, `0x4010f0` host / `0x402da0` client)
+
+`+0x0` type, `+0x4` sequence or size, `+0x8` (byte) reliable, `+0xc` owning host link, `+0x10`
+owning client link, `+0x14` next, `+0x18` previous, `+0x1c` peer id, `+0x20` (byte) on the
+unacknowledged queue (else the incoming queue), `+0x24` payload, `+0x28` payload size, `+0x30`
+(i64) time in ms. Freed by `0x4011c0`.
+
+### UdpHost (0xfc bytes, `0x402e70`)
+
+| Offset | Field |
+|---|---|
+| `+0x04` / `+0x08` | messages / bytes handed to the game |
+| `+0x0c` / `+0x10` | datagrams / bytes sent |
+| `+0x14`..`+0x86` | the server info (0x73 bytes, [below](#server-info-0x73-bytes)); set by `0x401060` |
+| `+0x88` | peers connected |
+| `+0x8c` | peer limit (0x100 at construction; slot 4 sets it) |
+| `+0x90` | peers (list) |
+| `+0x94` | incoming queue (for the game) |
+| `+0x98` | unacknowledged reliable packets |
+| `+0x9c`, `+0xa0` | receive thread (`0x403090` -> `0x403320`), ping thread (`0x4030b0`) |
+| `+0xa4` | socket (-1 when closed) |
+| `+0xa8` | buffer size, 0x400 |
+| `+0xac`, `+0xb0` | receive buffer, send buffer |
+| `+0xb4`, `+0xcc`, `+0xe4` | critical sections: peers, incoming queue, unacknowledged queue |
+
+### Peer (0x30 bytes, made by the receive thread)
+
+`+0x0` host link, `+0x4` next, `+0x8` previous, `+0xc` id (its own address), `+0x10` next sequence
+to send, `+0x14` next sequence expected, `+0x18` IPv4 address (network order), `+0x1c` port (host
+order), `+0x20` (i64) last heard, ms, `+0x28` batch length, `+0x2c` batch buffer (0x400).
+
+### UdpClient (0x88 bytes, `0x4040e0`)
+
+`+0x04`..`+0x10` counters as the host's, `+0x14` incoming queue, `+0x18` unacknowledged queue,
+`+0x1c` (byte) set once a disconnect has been sent (cleared by close), `+0x1d` (byte) connected,
+`+0x20` thread (`0x404320` -> `0x404700`), `+0x24` socket, `+0x28` batch length, `+0x2c` buffer size
+0x400, `+0x30` / `+0x34` / `+0x38` receive, send and batch buffers, `+0x3c` next sequence to send,
+`+0x40` next sequence expected, `+0x48` (i64) server last heard, ms, `+0x50` server address,
+`+0x54` server port, `+0x58` / `+0x70` critical sections (incoming, unacknowledged).
+
+## Datagram format
+
+```
++0  u32  type
++4  u32  reliable: sequence number; unreliable: payload size (0 = the rest of the datagram)
++8  u8   reliable flag
++9  ...  payload
+```
+
+- A reliable message goes alone in its datagram; its payload is the rest of the datagram.
+- Unreliable messages are batched one after another: the reader steps `9 + size` bytes and stops
+  at the end, at a reliable header, or at a size of 0.
+- Datagrams are at most 0x400 bytes (the buffers). A message needs `size + 9 <= 0x400`,
+  otherwise slot 1 refuses it.
+- Every integer is little-endian. The port must write these headers byte by byte (they are not
+  aligned).
+
+### Link types
+
+| Type | Name (ours) | Sent by | Size | Handling |
+|---|---|---|---:|---|
+| `0x11` | disconnect | either side; also the host to every peer when it closes (`0x403160`), and the client when it closes (`0x4045f0`), disconnects (`0x404340`), connects elsewhere (`0x404400`) or times out | 9 | Host: the peer is removed, and the game gets event `0x16` "Shutdown". Client (from its server only): event `0x18` "Server shutdown.", a `0x11` back if it was connected, the unacknowledged queue dropped, disconnected |
+| `0x12` | ack | the receiver of any reliable datagram, at once | 9 | Field 2 = the sequence. Every unacknowledged packet with that sequence is dropped (the host does not check which peer it was for; see [Quirks](#quirks)) |
+| `0x13` | ping | the host to each peer every 5 s (`0x4030b0`) | 9 | Answered with `0x14` to the sender, by both sides |
+| `0x14` | pong | the answer to `0x13` | 9 | Host: only refreshes the peer's last-heard time (any datagram from a peer does) |
+| `0x21` | server query | the client's slot 6, broadcast to `255.255.255.255:19900` | 9 | Host: answers `0x31` to the sender, whatever its state |
+| `0x22` | connect | the client (`0x404400`), reliable, sequence 0 | 9 | Host: a new peer if under the limit (`+0x88 < +0x8c`): sequences reset, event `0x15` with the client's dotted address as text, and `0x34` sent. Over the limit: `0x35`. From a known peer: ignored (it is still acknowledged) |
+| `0x31` | server info | the host | 9 + 0x73 | Client: from any sender. `gethostbyaddr` on the sender's address; if it resolves, the host name replaces the address text in the info (payload `+0x13`). Then queued for the game |
+| `0x34` | accepted | the host, reliable (the host's sequence 0) | 9 | Client (from anyone): event `0x17`, connected |
+| `0x35` | refused (peer limit) | the host | 9 | Client: queued for the game as type `0x35`, which ignores it (*inferred*: the join then runs out its 5 s) |
+| `0x33` | "Server FULL" (game level) | the host's game, reliable, text "Server FULL" without its NUL | 9 + 11 | See [the game's events](#link-events-in-the-game-0x41e030) |
+| `0x36` | game message | both games | 9 + message size | See [Game messages](#game-messages-over-the-link) |
+
+Every other type from a known peer (host) or from the server (client) is queued for the game
+unchanged.
+
+### Events the links make for the game
+
+Built by the links themselves and handed out through slot 0 like messages:
+
+| Type | Made by | Payload |
+|---|---|---|
+| `0x15` | host: a peer connected | the peer's dotted IPv4 address (`inet_ntoa`), size without the NUL |
+| `0x16` | host: a peer left (`0x11`) or timed out | "Shutdown" or "Timeout" |
+| `0x17` | client: accepted (`0x34`) | none |
+| `0x18` | client: the server left (`0x11`) or timed out | "Server shutdown." or "Timeout" |
+
+## Discovery and joining
+
+1. **Server list** (state 1, sub-state 2; `0x41adc0`, `src/game/states.h`): entering it opens
+   the client socket (slot 4). Every second (100,000 game ticks of 10 µs) the game logs
+   "Polling Servers" and calls slot 6 with port 19900: one `0x21` broadcast.
+2. Each host answers `0x31`. The network input (`0x41e030`) takes it only in that sub-state and only
+   with exactly 0x73 payload bytes. It finds the server entry by GUID, or makes a new one
+   (`0x429750`), and copies the fields with the time heard. An entry not refreshed for 10 s
+   (1,000,000 ticks) is deleted.
+3. **Join** (menu action 20, Enter on a server, `src/game/menu.cpp`): `0x404400` with the entry's
+   address text and port 19900. It sends `0x11` to the previous server if connected, then
+   resolves the text with `gethostbyname`, falling back to `inet_addr`. It resets the
+   sequences (send 1 after this message, expect 1), and sends `0x22` reliable with sequence 0.
+   The game goes to state 2, sub-state 4 ("Connecting (%d)...") with a 5 s deadline
+   (`+0x10f8` = now, given up at now + 500,000 ticks).
+4. The host's thread makes the peer and answers `0x34`. The client's game gets `0x17`, which
+   restarts the deadline. The host's game gets `0x15` and adds the player (next section).
+5. The host's game sends message 1 ("joining", with the client's player id and the game mode).
+   The client makes its local player and goes to the lobby.
+
+### Server info (0x73 bytes)
+
+Filled by the host's game (`0x420b50` when hosting, the lobby frame `src/game/states.cpp`), copied into
+the links by `0x401060`, sent as the `0x31` payload:
+
+| Offset | Size | Field | Server entry (`0x429750`, 0x48 bytes) |
+|---|---:|---|---|
+| `+0x00` | 16 | game GUID (`UuidCreate`, game `+0x1258`) | `+0x20`..`+0x2c`, the key |
+| `+0x10` | 1 | 1 = race in progress (the lobby writes 0) | `+0x30` locked (the menu shows a lock and won't join) |
+| `+0x11` | 1 | game mode (`+0x2a0`) | `+0x34` (signed) |
+| `+0x12` | 1 | human players | `+0x44` (signed) |
+| `+0x13` | 32 | address text: **not written by the host** (its stack bytes); the client puts the reverse-DNS name there | `+0x38` (strdup), what the join resolves |
+| `+0x33` | 32 | "%s's Game" with the host's player name | `+0x3c` |
+| `+0x53` | 32 | the town's name | `+0x40` |
+
+Also stored: entry `+0x10` (i64) the game time last heard, and `+0x18` the link it came from (TCP/IP or IPX
+in the menu).
+
+## Reliability
+
+- **Sending** (slot 1): a message to an unknown peer, or one bigger than the buffer, is refused.
+  - **Unreliable:** appended to the peer's batch (client: its single batch). The batch is
+    flushed first if the message would not fit, and once per frame by slot 2.
+  - **Reliable:** sent at once, alone, with the next sequence for that peer, and a copy goes
+    on the unacknowledged queue with the time.
+- **Acknowledging:** the receive thread answers every datagram whose reliable flag is set with
+  `0x12` and the same sequence, before anything else (even from unknown senders, and even for a
+  `0x22` that it then ignores).
+- **Resending** (`0x403cc0` host, `0x405040` client; called from slots 0 and 1): every unacknowledged
+  packet older than 1,000 ms is sent again with its original sequence, and its time restarts.
+  There is no retry limit; the peer's 10 s timeout ends it. Packets whose peer is gone are
+  dropped.
+- **In order** (slot 0): the game gets reliable messages per peer strictly by sequence. One that
+  arrives early waits in the queue until the gap is filled. Unreliable messages are handed out
+  as they come. The client also drops reliable duplicates (sequence below the expected one);
+  the host does not (see [Quirks](#quirks)).
+- **Times** are QPC × 1000 / frequency on the x87, truncated by `_ftol` to an i64 of ms
+  (constants `1000.0` at `0x43d490` and `-1000.0` at `0x43d498`).
+
+## Liveness
+
+| What | Where | Value |
+|---|---|---|
+| Host pings every peer (`0x13`) | `0x4030b0` | every 5,000 ms (`Sleep(5000)`) |
+| Host drops a silent peer, event `0x16` "Timeout" | `0x403f80` (slots 0 and 1) | more than 10,000 ms since any datagram from it |
+| Client gives up on a silent server: event `0x18` "Timeout", `0x11` sent | `0x404b00`, `0x404d40` | more than 10,000 ms since any datagram from the server |
+| Resend unacknowledged | `0x403cc0`, `0x405040` | more than 1,000 ms |
+| Server list refresh / expiry | `0x41adc0` | 1 s / 10 s (game ticks) |
+| Join deadline | state 2 sub-state 4 | 5 s; restarted by `0x17`, +5 s by each `0x33` |
+
+## Link events in the game (0x41e030)
+
+The network input reads each link's messages every frame. It switches on the type
+(jump table `0x41e634`, byte index `0x41e654`). The `0x15` and `0x16` paths come from the
+decompile and get checked in 7.3:
+
+| Type | When | What the game does |
+|---|---|---|
+| `0x15` | host of a network game | logs "NetIn: NETMSG_CONNECT". Under 6 human players: a remote player (0x84, `0x42c5e0`) with the peer id at `+0x38`. To it: message 1 (its id, the mode), message 4 with each player's info, message 15 with the town if chosen, messages 12 and 13 (`+0x116c`, `+0x1178`). Message 4 with the new player's info goes to everyone, then `0x41cbc0`. Otherwise: link message `0x33` "Server FULL" to that peer (*inferred*) |
+| `0x16` | host of a network game | logs "NetIn: NETMSG_DISCONNECT". Finds the player by peer id, sends message 6 to everyone, deletes it, then `0x41cbc0` |
+| `0x17` | connecting (state 2, sub-state 4) | the deadline restarts (`+0x10f8` = now) |
+| `0x18` | any | every player deleted, the client link closed (slot 5), back to state 1, sub-state 1 |
+| `0x31` | server list (state 1, sub-state 2), 0x73 bytes | logs "NetIn: NETMSG_SERVERINFO", updates the server list |
+| `0x33` | connecting, or a network client | the deadline + 500,000 ticks (5 s). So "Server FULL" lengthens the wait rather than ending it (*inferred* from the code) |
+| `0x36` | any | the message's sender (`+0x4`) is replaced by the player whose peer id sent it (host), then delivered (`0x40f990`) |
+
+## Game messages over the link
+
+A game message (`src/game/messages.h`) is `+0x0` object id, `+0x4` sender's player id, `+0x8` type,
+`+0xc` size, then its data. It travels as link type `0x36` with the whole message as payload.
+
+- **Client:** sends to the host only (`0x40fbb0`; also while connecting).
+- **Host:** sends to one player (`0x40fb20`) or to all but the sender (`0x40fa70`). It never
+  delivers its own broadcasts locally.
+- The flag passed to these functions is the reliable bit. Every message is reliable except
+  these, which are unreliable:
+  - the car state 0x12 (0x60 bytes, sent each rendered frame by every car driven on this
+    machine, `0x434570`);
+  - the host's relay of it (`0x4382c0`);
+  - message 0xa's relay;
+  - the timed broadcast in `states.h` (message 0xa, the player's float `+0x20`).
+
+  Call sites: `grep msg_broadcast_0x40fa70 src/game`.
+
+The message types are listed in [pickup-exe.md](pickup-exe.md#game-messages) and in the handler
+`0x41d470` (`src/game/player.h`). A car state is applied only if its time (`+0x10`/`+0x14`) is newer
+than the last one applied.
+
+*Inferred* bandwidth in a race: 0x69 bytes per car per frame to each peer. With 6 cars at
+60 fps that is about 38 KB/s from the host to each client.
+
+## IPX
+
+The IPX classes speak the same protocol over `socket(AF_IPX, SOCK_DGRAM, NSPROTO_IPX)`
+(6, 2, 1000; `0x401e30`). Addresses are 14-byte `sockaddr_ipx`, and an address is written as text
+"NNNNNNNN:NNNNNNNNNNNN" (8 hex digits of network, 12 of node; `0x401f80` parses exactly 21
+characters with `strtol`).
+
+In the PT-BR build IPX cannot be used:
+- **The IpxHost has no open function.** The game opens only the UDP host (`0x402f50`,
+  `src/game/menu.cpp` `host_open`), so the IPX host's socket stays -1 and its sends fail.
+- **The game never asks the IpxClient to look for servers.** Slot 6 is called only on
+  `+0x10b4`, so no IPX server entry can appear, and its connect is never reached.
+
+The port keeps the code (decided 2026-12-03) and natively fails to open an IPX socket.
+
+## Quirks
+
+Faithful behaviour the port has to keep, all *inferred* from the code:
+
+- **Host acks are not per peer.** `0x12` drops every unacknowledged packet with that sequence,
+  whichever peer it was for. Each peer has its own sequence numbers, so with two or more
+  clients an ack from one can cancel another's pending packet. If that packet was lost, it is
+  never resent, and the in-order delivery for that client waits forever on the gap (until a
+  timeout). Lossless LANs hide this.
+- **The host does not drop duplicates.** A resent reliable message whose first copy was
+  already delivered stays in the incoming queue forever and is scanned every frame. It is
+  never delivered twice.
+- **A reliable message of type 0** is counted but never delivered, and stays queued (the game
+  sends none).
+- **The address text in the server info** is uninitialised stack on the host. Joining works
+  because the client replaces it with `gethostbyaddr` of the sender. If reverse lookup fails,
+  the join uses whatever the host sent.
+- **The peer limit** is 256 until a race. Starting a race sets it to 0, so newcomers get `0x35`;
+  coming back sets it to 5. The game's own cap is 6 human players (`0x15`).
+- **The threads are killed with `TerminateThread`** when a link closes, and `WSACleanup` is never
+  called.
+- `0x14` from a peer ends that datagram's handling, before any ack.
+
+## What this means for the port (milestones 7.2-7.8)
+
+- **Two originals on one machine:** possible in principle, since only the host binds 19900.
+  We use two VMs instead (decided 2026-12-03).
+- **pxrec (7.2):** the threads call Winsock while the game thread reads the queues, so the
+  replays record **what slot 0 hands the game each frame** (type, size, payload, flag, peer),
+  not socket timing. Socket calls are logged for the captures only.
+- **Wire compatibility (7.3-7.5):** the header, the batching rule, the sequence and ack rules,
+  the 0x73-byte info, and the times above. Natively, the 10 µs game ticks drive the game side,
+  and milliseconds drive the links.
+- **Joining by address (7.6):** the join path takes an address text and port 19900, so
+  `PUX_CONNECT` only has to add a server entry with that text. The GUID key and the entry
+  fields need values; *to decide in 7.6*.
+- **Native client and reverse DNS (7.5):** on a Mac, `gethostbyaddr` of a LAN address often
+  fails, and the original host sends garbage in its place. A faithful native client could not
+  join an original host. Proposed fallback: the sender's dotted address. *To decide in 7.5.*
+- **Internet (7.7):** a reliable message waits at least 1 s after a loss, and the in-order
+  delivery holds everything behind it. A 10 s silence ends the game. Car states are
+  unreliable and every frame, so they cope with delay. Ping and RTT are not measured anywhere.
+- **Relay (7.8):** the host tells peers apart by address and port. A relay has to give each
+  remote client its own source port toward the host (one socket per client), or the host will
+  merge them into one peer.
+
+## Open points for the captures (7.2)
+
+- That the `0x15` path sends what the decompile shows, in that order, and what a 7th player sees.
+- Whether `0x35` and `0x33` end a join early or only after the deadline.
+- How often a client sends anything besides car states (lobby chat, ready), which matters for
+  the 10 s timeout in the lobby (the host's 5 s ping keeps it alive).
+- Ack collisions with three or more players under loss (7.7's loss shim can force it).
