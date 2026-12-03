@@ -872,9 +872,11 @@ Also 36 small functions (accessors, destructors, helpers; see `inventory.json`):
 
 Message types seen in the port (`src/game/messages.h`, `player.h`, `package.h`, `vehicle.h`):
 3 horn, 4 / 5 player info, 6 player removed, 7 (re)spawn a car, 8 a player's +0x48,
-0xb ready (to the host while syncing), 0xe start (from the host), 0x10 race over, 0x11 car
-created, 0x12 car state, 0x13 car deleted (the bomb went off), 0x14 new package, 0x15
-picked up, 0x16 delivered, 0x1c money, 0x1d the bomb given to a car. The bytes after the
+0xb ready (to the host while syncing), 0xd laps, 0xe start (from the host), 0x10 race over,
+0x11 car created, 0x12 car state, 0x13 car deleted (the bomb went off), 0x14 new package,
+0x15 picked up (a package; in Formula Express a boost prop), 0x16 delivered, 0x1c money,
+0x1d the bomb given to a car (its id, the time left). Seen on the wire:
+[network-protocol.md](network-protocol.md#thunder-race-and-formula-express-net5-net5b-net6-724-2026-12-03). The bytes after the
 strings of message 0x14 are stack contents, sent as they are.
 
 ### Multiplayer / network

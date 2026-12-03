@@ -402,6 +402,14 @@ the wrong buffers. Its two replays agree with each other exactly, so the differe
 between that recording and its replays. That a buffer's creation went otherwise while
 recording is the likely reason (inferred: `t412` has no `DSCREATE` records to show it).
 
+It happened once more with the creations recorded (2026-12-03): the host's side of a network
+Thunder Race (`net5host.pxr`, milestone 7.2.4) replays with 850 AI control blocks written
+back, the same way three times, while the same session recorded again (`net5b`) replays
+exactly. `PXDSLOG=1` shows the replay duplicating two engine voices before the race's first
+sound update where the recording had one; from there the list's order differs and the fed
+statuses go to other buffers ([network-protocol.md](network-protocol.md#thunder-race-and-formula-express-net5-net5b-net6-724-2026-12-03)).
+What delayed that engine voice in the recording is not known.
+
 Older recordings have no `DSSTATUS` records: their replays go live for it (the log says
 "recording ended for record type 19") and behave as before. Our exe makes no
 DirectSound calls (it is silent until Milestone 5): its car calls `rand` in every frame,

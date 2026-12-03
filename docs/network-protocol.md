@@ -176,7 +176,7 @@ the links by `0x401060`, sent as the `0x31` payload:
 |---|---:|---|---|
 | `+0x00` | 16 | game GUID (`UuidCreate`, game `+0x1258`) | `+0x20`..`+0x2c`, the key |
 | `+0x10` | 1 | 1 = race in progress (the lobby writes 0) | `+0x30` locked (the menu shows a lock and won't join) |
-| `+0x11` | 1 | game mode (`+0x2a0`) | `+0x34` (signed) |
+| `+0x11` | 1 | game mode (`+0x2a0`: 1 Delivery Express, 2 Formula Express, 3 Thunder Race; seen in net4-net6) | `+0x34` (signed) |
 | `+0x12` | 1 | human players | `+0x44` (signed) |
 | `+0x13` | 32 | address text: **not written by the host** (its stack bytes); the client puts the reverse-DNS name there | `+0x38` (strdup), what the join resolves |
 | `+0x33` | 32 | "%s's Game" with the host's player name | `+0x3c` |
@@ -393,7 +393,8 @@ Voltar. Captures in `captures/net2/`, `captures/net4/` (git-ignored).
     shutdown." and goes back to the Multiplayer menu.
 - **Messages carry stack leftovers:** the unwritten bytes of messages 4, 5 (string tails,
   `+0x12`/`+0x13`), 6 (all but the id), 0x11 (the vehicle type's tail) and 0x14 (after its
-  strings) are whatever the stack held, so they differ between runs.
+  strings) are whatever the stack held, so they differ between runs. So is message 0x15's
+  `+0x14` (Formula Express, below).
 
 **Replays (7.2.3's check):** each side of net4 replayed alone, the other VM idle, with every
 physics step and force identical (client: 72,619 steps, 917,435 forces; host: 72,616 and
@@ -404,11 +405,64 @@ at its frame. The sends matched except in leftover bytes (client 12 of 8,512, ho
 there needed two pxrec fixes (2026-12-03, [replay.md](replay.md)): typed characters
 (`WM_CHAR`) are recorded, and the links' own clock reads are left out of the recording.
 
+## Thunder Race and Formula Express (net5, net5b, net6; 7.2.4, 2026-12-03)
+
+The same two VMs, both modes unlocked by typing `GUGUGAMES` on the host's main menu inside
+the recording ("Todas as modalidades de Games foram desbloqueadas!"; the cheat comes as
+`WM_CHAR`, so pxrec records it). VM2 hosts with its two computer drivers, VM1 joins and sets
+Pronto, VM2 starts; neither human drives. Captures in `captures/net5/`, `captures/net5b/`,
+`captures/net6/` (git-ignored); net5b and net6 recorded with `PXFRAMES=1`.
+
+- **Server info:** the mode byte (`+0x11`) is the game's mode: 1 Delivery Express (net4),
+  2 Formula Express (net6), 3 Thunder Race (net5). The client's list shows the mode's icon.
+- **Thunder Race** (Country, 1 minute):
+  - Message `0x1d` (0x18 bytes, from the host, reliable): the bomb given to a car: `+0x10` the
+    car's id, `+0x14` the bomb's time left in 10 µs ticks (6,000,000 = 60 s for a new bomb;
+    3,520,339 when a holder passed it on by touching another car).
+  - Message `0x13` (0x14 bytes): the holder's car deleted, its bomb gone off.
+  - net5: the bomb went to VM1's car, which blew up; then to a computer driver, which
+    passed it to VM2's car; when that blew up no human had a car, and the race ended
+    (message `0x10`) about 3 s later with both computer drivers still running. That is the
+    network rule of `0x406960` (`src/game/gamemodes.h`): the end timer runs once no human
+    has a car. net5b: five bomb handovers, three cars gone, "Biker Venceu!".
+  - Each side's eliminated player watches the bomb holder; the client keeps receiving car
+    states.
+- **Formula Express** (a city town, laps set to 1):
+  - Message `0xd` carries the lap count (`+0x10`): sent at the join and again each time the
+    host changes it in the lobby (1, 2, 1 in net6; the client's lobby showed each value at once).
+  - Message `0x15` (0x18 bytes): a boost prop (the message's object id) taken by the car at
+    `+0x10`. Both sides send it: the client also reports props taken by computer drivers' cars
+    it simulates, so the host gets them twice. `+0x14` is not written (stack leftover; the
+    port builds the message in a 0x18-byte stack array, `src/game/vehicle.h`).
+  - Message 8 (0x18 bytes): a player's `+0x48`, here each computer driver's finish time in
+    ticks (5,252,017 = 52.52 s, 5,540,065 = 55.40 s, as on screen).
+  - The race ends only when every human finishes, so the host aborted it from its pause menu
+    (Escape, Abortar o game, Sim): message `0x10` to the client, the host straight back to its
+    lobby. **The client's results screen showed junk times for the two humans who never
+    finished** ("-15:-51:-…" for the host, "15:51:10" for itself); the computer drivers' were
+    right. *Inferred:* an unfinished player's `+0x48` is never set, so the screen formats what
+    is there.
+- **Traffic** (net6): the host sent the client 1,440 game datagrams and got 1,904; 46 pings.
+
+**Replays:** net5b and net6 replay exactly on both sides (every step, force and `rand` caller;
+the only control blocks written back are the first ones' padding byte `+0x130`,
+[replay.md](replay.md), item 5). net5's client replays exactly too. **net5's host does not**,
+in the same way in three replays: 850 AI control blocks written back from step 10,787, 14
+`rand` callers swapped (a crash sound's pitch `0x436823` against the Thunder Race AI's
+wander `0x40b789`), and about 4,550 of 9,803 buffer statuses unlike the real playback
+(about 100 in the others). With `PXDSLOG=1` the cause shows at the race start: the replay
+duplicated two engine voices before the first sound update where the recording had one, so
+the buffer list was ordered differently from then on, recorded statuses went to other
+buffers, and an engine loop given a recorded "stopped" was freed and started again (117
+buffers created in the race against the recording's 58). It is 4.12's failure
+([replay.md](replay.md#why-the-package-choice-did-not-replay-412-2026-12-02), `t412`), here
+with the creations recorded. Why the recording started that engine a frame later is not
+known; net5b, the same session again, did not show it.
+
 ## Open points for the captures (7.2)
 
 - That the `0x15` path sends what the decompile shows, in that order, and what a 7th player sees.
 - Whether `0x35` and `0x33` end a join early or only after the deadline.
-- Thunder Race and Hotgoods games (locked by the VMs' settings: unlocked by championship
-  levels or cheat words).
-- Three or more human players (two VMs).
+- Three or more human players (7.2.6, seven VMs).
+- What made net5's recording start one engine voice a frame late (above).
 - Ack collisions with three or more players under loss (7.7's loss shim can force it).
