@@ -337,3 +337,92 @@ u32 dik_from_hid(u32 usage);  // 0: no DirectInput key
 
 }  // namespace pux::game::sys
 // ---- end of input (area: platform) ------------------------------------------
+
+// ---- network (area: platform; milestone 7) ----------------------------------
+// What the network links (src/game/net*.h) take from the system: Winsock 1.1
+// (WSOCK32, which the original imports by ordinal), the threads that receive
+// and ping, and the critical sections that guard the links' queues. In the
+// substitution build through Pickup.exe's import slots, so pxrec's PXNETLOG
+// hooks (0x43d440..0x43d46c) log our calls as the original's; in our
+// standalone exe and natively from sys_net.cpp: Winsock fails there for now
+// (WSAStartup returns WSASYSNOTREADY, the original's behaviour on a PC without
+// TCP/IP), until milestone 7.4 (our exe on real Winsock) and 7.5 (native BSD
+// sockets).
+// Sockets, thread handles and hostent / sockaddr fields are the 32-bit words
+// and layouts of the original: a socket is a u32 (INVALID_SOCKET 0xffffffff),
+// a sockaddr is raw bytes (sockaddr_in 0x10, sockaddr_ipx 0x0e), a hostent is
+// +0 name, +4 aliases, +8 address type (u16), +0xa length (u16), +0xc the
+// address list (a pointer to pointers). A critical section is the 0x18 bytes
+// of a CRITICAL_SECTION inside the game object.
+namespace pux::game::sys {
+
+using ThreadProc = u32(PUX_STDCALL*)(void* param);
+constexpr u32 kInvalidSocket = 0xffffffffu;
+constexpr int32_t kSocketError = -1;
+
+#ifdef PUX_SUBST
+inline int32_t wsa_startup(u32 version, void* data) {  // #115 (WSADATA: 0x190 bytes)
+    return import_slot<int32_t(__stdcall*)(u32, void*)>(0x43d450)(version, data);
+}
+inline u32 net_socket(int32_t af, int32_t type, int32_t proto) {  // #23
+    return import_slot<u32(__stdcall*)(int32_t, int32_t, int32_t)>(0x43d44c)(af, type, proto);
+}
+inline int32_t net_bind(u32 s, const void* addr, int32_t len) {  // #2
+    return import_slot<int32_t(__stdcall*)(u32, const void*, int32_t)>(0x43d440)(s, addr, len);
+}
+inline int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len) {  // #21
+    return import_slot<int32_t(__stdcall*)(u32, int32_t, int32_t, const void*, int32_t)>(0x43d444)(s, level, name, v, len);
+}
+inline int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {  // #20
+    using Fn = int32_t(__stdcall*)(u32, const void*, int32_t, int32_t, const void*, int32_t);
+    return import_slot<Fn>(0x43d454)(s, buf, len, flags, to, tolen);
+}
+inline int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen) {  // #17
+    using Fn = int32_t(__stdcall*)(u32, void*, int32_t, int32_t, void*, int32_t*);
+    return import_slot<Fn>(0x43d45c)(s, buf, len, flags, from, fromlen);
+}
+inline int32_t net_closesocket(u32 s) { return import_slot<int32_t(__stdcall*)(u32)>(0x43d458)(s); }  // #3
+inline u8* net_gethostbyname(const char* name) { return import_slot<u8*(__stdcall*)(const char*)>(0x43d468)(name); }  // #52
+inline u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type) {  // #51
+    return import_slot<u8*(__stdcall*)(const void*, int32_t, int32_t)>(0x43d46c)(addr, len, type);
+}
+inline u32 net_inet_addr(const char* s) { return import_slot<u32(__stdcall*)(const char*)>(0x43d464)(s); }  // #10
+inline char* net_inet_ntoa(u32 in) { return import_slot<char*(__stdcall*)(u32)>(0x43d460)(in); }  // #11
+inline u16 net_htons(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43d448)(v); }  // #9
+inline u16 net_ntohs(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43d43c)(v); }  // #15
+// CreateThread(0, 0, proc, param, 0, tid): the handle's word.
+inline u32 create_thread(ThreadProc proc, void* param, u32* tid) {
+    using Fn = u32(__stdcall*)(void*, u32, ThreadProc, void*, u32, u32*);
+    return import_slot<Fn>(0x43d2b8)(nullptr, 0, proc, param, 0, tid);
+}
+inline int32_t terminate_thread(u32 h, u32 code) { return import_slot<int32_t(__stdcall*)(u32, u32)>(0x43d2cc)(h, code); }
+inline int32_t close_handle(u32 h) { return import_slot<int32_t(__stdcall*)(u32)>(0x43d2d0)(h); }
+inline void cs_init(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b0)(cs); }
+inline void cs_delete(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b4)(cs); }
+inline void cs_enter(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2c8)(cs); }
+inline void cs_leave(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2e4)(cs); }
+#else
+int32_t wsa_startup(u32 version, void* data);  // WSASYSNOTREADY (10091) for now
+u32 net_socket(int32_t af, int32_t type, int32_t proto);
+int32_t net_bind(u32 s, const void* addr, int32_t len);
+int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len);
+int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen);
+int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen);
+int32_t net_closesocket(u32 s);
+u8* net_gethostbyname(const char* name);
+u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type);
+u32 net_inet_addr(const char* s);
+char* net_inet_ntoa(u32 in);
+inline u16 net_htons(u16 v) { return u16(v << 8 | v >> 8); }
+inline u16 net_ntohs(u16 v) { return u16(v << 8 | v >> 8); }
+u32 create_thread(ThreadProc proc, void* param, u32* tid);  // 0 for now: no thread is ever started
+int32_t terminate_thread(u32 h, u32 code);
+int32_t close_handle(u32 h);
+void cs_init(void* cs);
+void cs_delete(void* cs);
+void cs_enter(void* cs);
+void cs_leave(void* cs);
+#endif
+
+}  // namespace pux::game::sys
+// ---- end of network (area: platform) ----------------------------------------

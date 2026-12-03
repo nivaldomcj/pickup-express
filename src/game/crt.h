@@ -82,6 +82,7 @@ int __cdecl strncmp(const char*, const char*, unsigned);
 int __cdecl _strnicmp(const char*, const char*, unsigned);
 char* __cdecl _strlwr(char*);
 int __cdecl fscanf(FILE* f, const char* fmt, ...);
+long __cdecl strtol(const char*, char**, int);
 }
 #endif
 
@@ -113,6 +114,7 @@ using ::strncmp;
 using ::strncpy;
 using ::strrchr;
 using ::strstr;
+using ::strtol;
 inline int strnicmp(const char* a, const char* b, unsigned n) { return ::_strnicmp(a, b, n); }
 inline char* strlwr(char* s) { return ::_strlwr(s); }
 // feof, which the original inlines: msvcrt's FILE _flag (+0xc) & _IOEOF (0x10).
@@ -143,6 +145,7 @@ int fclose(File* f);
 char* fgets(char* s, int n, File* f);
 int fscanf(File* f, const char* fmt, ...);
 char* strstr(const char* s, const char* sub);
+int32_t strtol(const char* s, char** end, int base);  // msvcrt's: a 32-bit long, saturated
 char* strchr(const char* s, int c);
 char* strrchr(const char* s, int c);
 char* strncpy(char* d, const char* s, unsigned n);

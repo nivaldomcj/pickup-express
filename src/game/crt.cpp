@@ -116,6 +116,10 @@ int fscanf(File* f, const char* fmt, ...) {
 }
 bool feof(File* f) { return std::feof(reinterpret_cast<std::FILE*>(f)) != 0; }
 char* strstr(const char* s, const char* sub) { return const_cast<char*>(std::strstr(s, sub)); }
+int32_t strtol(const char* s, char** end, int base) {
+    const long long v = std::strtoll(s, end, base);  // then msvcrt's 32-bit range (LONG_MIN / LONG_MAX)
+    return v > 0x7fffffffLL ? 0x7fffffff : v < -0x80000000LL ? int32_t(-0x7fffffff - 1) : int32_t(v);
+}
 char* strchr(const char* s, int c) { return const_cast<char*>(std::strchr(s, c)); }
 char* strrchr(const char* s, int c) { return const_cast<char*>(std::strrchr(s, c)); }
 char* strncpy(char* d, const char* s, unsigned n) { return std::strncpy(d, s, n); }
