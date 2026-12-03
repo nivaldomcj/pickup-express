@@ -37,7 +37,8 @@ The LAN's router offers no DHCP reservations, so both machines use fixed address
 |---|---|---|
 | Mac | `<mac-ip>` | macOS "Using DHCP with manual address" (Wi-Fi, private address "Fixed") |
 | laptop | `<laptop-ip>` | manual IPv4 on Ethernet |
-| XP guest | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>` |
+| XP guest (VM1) | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>`; its default computer name |
+| XP guest (VM2) | `<vm2-ip>` | the clone of VM1 (2026-12-03, for network play, milestone 7): same subnet, gateway and DNS; computer name `vm-xp2` |
 
 The VM is never exposed beyond the LAN:
 
@@ -45,9 +46,19 @@ The VM is never exposed beyond the LAN:
 |---|---|---|
 | VNC (VMware built-in, per-VM setting in the `.vmx`) | laptop `5901` | Win11 firewall rule "XP VM - VNC (Mac only)", remote `<mac-ip>` |
 | SSH via VMnet8 NAT port forward → `<vm1-ip>:22` | laptop `2222` | Win11 firewall rule "XP VM - SSH (Mac only)", remote `<mac-ip>`; XP firewall allows 22 only from `<vmnet8-subnet>` and `<mac-ip>` |
+| VM2's VNC | laptop `5902` | per-VM setting in its `.vmx` |
+| VM2's SSH via VMnet8 NAT port forward → `<vm2-ip>:22` | laptop `2223` | Win11 firewall rule "XP VM2 - SSH (Mac only)" (made with `New-NetFirewallRule ... -LocalPort 2223 -RemoteAddress <mac-ip>`; the firewall window cannot copy a rule); the XP firewall rule came with the clone |
 
 VMware NAT keeps the Mac's source address (Bitvise logs connections from
 `<mac-ip>`), which is why the XP firewall rule lists it.
+
+**Two VMs (milestone 7):** VM1 uses the Windows XP silver theme and VM2 the blue one, so a
+screenshot shows which is which (the guest table's "Look" row was VM1's before the clone).
+The two see each other on VMnet8, but each one's XP firewall blocks ping and NetBIOS
+(UDP 137), so `ping -a` (reverse name lookup) finds no name either way (checked
+2026-12-03). The original game's join uses that lookup
+([network-protocol.md](network-protocol.md#quirks)). `tools/vm/xp.sh` reaches VM2 with
+`XP_PORT=2223`.
 
 Optional hardening not applied: disable the "VMware Authd Service (private)"
 inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
@@ -70,7 +81,8 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 
 ## Access from the Mac
 
-- **VNC:** MCP server `vnc` (`@hrrrsn/mcp-vnc`, entry `dist/index.js`) → `<laptop-ip>:5901`.
+- **VNC:** MCP server `vnc` (`@hrrrsn/mcp-vnc`, entry `dist/index.js`) → `<laptop-ip>:5901`
+  (VM1); `vnc2`, the same with port 5902 (VM2; added 2026-12-03).
   Screenshots come back at the guest's resolution (1024×768 desktop, 640×480 in game),
   so clicks map 1:1.
 - **SSH/SFTP:** Bitvise SSH Server in the guest; Mac side uses a private ssh config
