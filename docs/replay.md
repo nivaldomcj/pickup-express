@@ -74,6 +74,10 @@ Lines from several threads are whole (one append each). `pxlink.log`: every mess
 hands the game (`recv`) or takes from it (`send`), by poll: link, type, size, flag, peer,
 result and the bytes; a recording's and its replay's can be diffed, and so can the
 original's and ours (7.3).
+A replay's compared sends report how many bytes differ and where the first is: some
+messages carry stack leftovers (the player info's name tails hold heap pointers, which
+move between runs), so a few bytes in those tails are not a replay failure
+([network-protocol.md](network-protocol.md#first-capture-discovery-and-a-join-that-fails-net1-2026-12-03)).
 `PXFRAMES=1` (the original, either mode) logs a line per frame at the clock tick (the QPC
 call returning to `0x41cec4`): the physics steps and `rand` calls so far, and the game's
 frame delta `+0x10e8`, package timer `+0x1140` and race clock `+0x1110` (as the previous

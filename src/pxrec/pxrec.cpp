@@ -854,10 +854,22 @@ u32 __fastcall hook_link_send(void* self, void* edx, u8* msg) {
     if (g_mode == M_RECORD) {
         record(R_NETSEND, u8(L), r & 0xff, g_netrec, n);
     } else if (const Header* h = next(R_NETSEND)) {
-        if ((h->dev != L || h->size != n || __builtin_memcmp(payload(h), g_netrec, n)) && ++g_net_send_differ <= 10) {
-            char line[160];
-            wsprintfA(line, "net: send %u (poll %u) differs: link %d type %x size %u, recorded link %d, %u bytes\r\n", g_net_send, g_polls, L,
-                      *reinterpret_cast<const u32*>(msg), *reinterpret_cast<const u32*>(msg + 4), (int)h->dev, h->size);
+        // The bytes that differ, counted from the message's start (its 13-byte header off):
+        // messages carry stack leftovers (the player info's string tails, docs/network-protocol.md),
+        // so a difference there is not the game's.
+        u32 first = 0xffffffffu, count = 0;
+        if (h->size == n)
+            for (u32 k = sizeof(NetMsg); k < n; ++k)
+                if (payload(h)[k] != g_netrec[k]) count += 1, first = first == 0xffffffffu ? k - sizeof(NetMsg) : first;
+        const bool header_same = h->dev == L && h->size == n && !__builtin_memcmp(payload(h), g_netrec, sizeof(NetMsg));
+        if ((!header_same || count) && ++g_net_send_differ <= 10) {
+            char line[200];
+            if (header_same)
+                wsprintfA(line, "net: send %u (poll %u, link %d, type %x size %u): %u bytes differ, the first at +%x\r\n", g_net_send, g_polls,
+                          L, *reinterpret_cast<const u32*>(msg), *reinterpret_cast<const u32*>(msg + 4), count, first);
+            else
+                wsprintfA(line, "net: send %u (poll %u) differs: link %d type %x size %u, recorded link %d, %u bytes\r\n", g_net_send, g_polls, L,
+                          *reinterpret_cast<const u32*>(msg), *reinterpret_cast<const u32*>(msg + 4), (int)h->dev, h->size);
             log(line);
         }
     }

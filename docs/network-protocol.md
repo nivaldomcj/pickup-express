@@ -319,10 +319,46 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   remote client its own source port toward the host (one socket per client), or the host will
   merge them into one peer.
 
+## First capture: discovery, and a join that fails (net1, 2026-12-03)
+
+The two XP VMs (VM2 `vm-xp2` hosting with `tools/xp/scripts/net1-host.txt`, VM1 `vm-xp1`
+joining by hand), both recorded by pxrec with `PXNETLOG=1`, name lookup blocked by XP's
+firewall (as [vm-ground-truth.md](vm-ground-truth.md#network) describes). Captures in
+`captures/net1/` (git-ignored). What the code said, seen on the wire:
+
+- **Discovery:** the client broadcast `0x21` (9 bytes) to `255.255.255.255:19900` from its
+  free port (1039) about once a second; the host answered each one at once with `0x31`
+  (124 bytes: the header and the 0x73-byte info: GUID, in progress 0, mode 1, 1 human, the
+  address text, "Nivald's Game", "Country"). The server list showed it ("Jogadores: 1,
+  Cidade: Country, Protocolo: TCP/IP").
+- **The address text is the host's stack:** the info's `+0x13` carried `89 a0 48 a0` and
+  zeros, shown as the junk "Host" in the menu.
+- **`gethostbyaddr` blocks the client's receive thread about 4.5 s** each time it fails
+  (NetBIOS timing out), so the game got only 2 of the about 12 answers in that time. The
+  list still worked, since an entry lives 10 s.
+- **The join failed before sending anything:** `0x404400` opened a second socket (the first
+  one of the server list stayed open), `gethostbyname` of the junk text returned null and
+  `inet_addr` `INADDR_NONE`, so it closed the new socket and returned; the game still showed
+  "Connecting (5)..." and went back to the Multiplayer menu when the 5 s ran out. The host
+  never saw a `0x22`. With name lookup blocked, two originals cannot play: on a LAN of
+  2002 (no firewall, NetBIOS answering) the lookup gave the host's name.
+- **The host's game sends player infos with no one to receive them:** at the frame the
+  lobby opened, message 5 (0x7c bytes) for each of its 3 players went to both host links
+  (IPX first, then UDP; `result 0`: no peers). Their name fields' tails are stack leftovers
+  (heap pointers), which differ between a run and its replay.
+- **Closing:** the host's `closesocket` of both its sockets when leaving; no `0x11`, since it
+  had no peers.
+
+Replays (pxrec's 7.2.2 check): each side replayed alone, the other VM idle. The client's
+20,470 link reads were fed back (2 messages) and its `pxlink.log` came out identical; the
+host's 30,052 reads were fed back and its 6 sends matched the recording except in those
+leftover bytes (6 per message, the first at `+0x24`, the name's tail).
+
 ## Open points for the captures (7.2)
 
 - That the `0x15` path sends what the decompile shows, in that order, and what a 7th player sees.
 - Whether `0x35` and `0x33` end a join early or only after the deadline.
+- A join that works (name lookup working: 7.2.3's next sessions).
 - How often a client sends anything besides car states (lobby chat, ready), which matters for
   the 10 s timeout in the lobby (the host's 5 s ping keeps it alive).
 - Ack collisions with three or more players under loss (7.7's loss shim can force it).
