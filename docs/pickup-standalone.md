@@ -24,10 +24,11 @@ no MSVC runtime.
 | Objects, vtables | the original's | ours (the native arrays) | ours |
 | Functions not ported | the original's (`orig<>(addr)`) | none (`not_ported` aborts) | none |
 | Win32, DirectInput | the exe's import slots | direct imports | emulated (`sys.cpp`) |
-| DirectSound (since 5.3, 2026-12-02) | the exe's `DirectSoundCreate` (ordinal 1) | dsound.dll's, by name | none yet ("Sound - Off"; 5.4) |
+| DirectSound (since 5.3, 2026-12-02) | the exe's `DirectSoundCreate` (ordinal 1) | dsound.dll's, by name | emulated (`sys_sound.cpp`, 5.4) |
+| MCI and the mixer, the CD music (since 6.4, 2026-12-03) | the exe's WINMM imports | winmm.dll's, by name (the disc in the first CD drive, Windows' CD volume, as the original) | no CD device until 6.6 |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
-| Sound, CD music, AVI, network | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
+| AVI, network | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
 | `exe::` data | the live image | `PickupOriginal.exe` | the folder's `Pickup.exe` |
 
 In the sources, `PUX_STANDALONE` takes the native branches (`#ifndef PUX_SUBST`)
@@ -39,7 +40,7 @@ everywhere except the platform layer:
 | `src/game/crt.h` | msvcrt's functions, as declared for the substitution build; `FindFirstFileA`/`OutputDebugStringA` direct |
 | `src/game/crt_subst.cpp` | the functions the original inlined (`memcpy`, `memset`, `strlen`, `strcpy`, `strcat`, `strcmp`), ours as in the substitution build |
 | `src/game/sys.cpp`, `crt.cpp`, `exe.cpp` | the native emulation left out |
-| `src/game/menu.cpp` | the loading screen's message pump is real; `ShellExecuteA`/`ExA` for the links and the manual (CD, mixer and network stay the native stand-ins) |
+| `src/game/menu.cpp` | the loading screen's message pump is real; `ShellExecuteA`/`ExA` for the links and the manual (the network stays the native stand-in) |
 | `src/game/input.h` | the force-feedback `DIEFFECT` gets its pointers, as the original's (real DirectInput) |
 | `src/pickup/std/` | `<new>`, `<cstdio>`, `<cstdlib>`, `<cstring>`, `<cctype>` declared over msvcrt, for the native branches' few standard calls (the build is freestanding) |
 | `src/pickup/entry.cpp` | the C runtime entry |
@@ -85,8 +86,9 @@ From `build-pickup/Pickup.map` (2026-11-30), 233 functions:
 | `ntdll.dll` | 2 | `_alldiv`, `_allrem` (XP's msvcrt lacks the 64-bit helpers) |
 | `dinput.dll` | 1 | `DirectInputCreateA` |
 
-Not imported, unlike the original: `dsound.dll`, `winmm.dll` (MCI, mixer), `wsock32.dll`,
-`rpcrt4.dll`, `avifil32.dll` (silent, single-player, no intro video in milestone 4).
+Imported since milestones 5 and 6: `dsound.dll` (`DirectSoundCreate`), `winmm.dll`
+(`mciSendCommandA` and the four mixer calls), by name. Not imported, unlike the original:
+`wsock32.dll`, `rpcrt4.dll`, `avifil32.dll` (single-player, no intro video).
 `SHGetFolderPathA` is loaded at run time from `shfolder.dll`, as the original does.
 
 Subsystem and OS version 4.0 as the original's header; image base `0x400000` (the same
@@ -149,7 +151,7 @@ Runs of our `Pickup.exe` on the XP VM, launched from the Run box (`c:\tools\pxre
 | Championship to its trophy (`champ2.txt`: pxrec's `win` in each race, then Enter), in `C:\PickupAll` | gtDirect3D full screen | both Iniciante races won; Resultados (Nivald 300, Johnny 150, Penny 100), "Você é o campeão!", "Quer registrar seus pontos?" Sim opens `www.gugugames.com` (`ShellExecuteA`), "Seguir para o próximo nível?" Sim: the next level's first race (Country) loads |
 | `race6.pxr` replayed in `C:\PickupAll` (our exe and our `Cc.dll`: nothing of the original's code) | gtDirect3D full screen | 19,032 steps, 235,811 forces, 5,889 `rand`: none differ |
 
-Not covered: network play (milestone 7), sound and CD music (milestones 5, 6).
+Not covered: network play (milestone 7). Sound and CD music: [sound.md](sound.md), [cd-music.md](cd-music.md).
 
 ### Replays of the original's recordings
 

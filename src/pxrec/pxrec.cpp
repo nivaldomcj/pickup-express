@@ -594,7 +594,7 @@ void patch_dsound() {
 
 // ---- CD music: MCI and the mixer (6.3) ----------------------------------------------------
 // The game's mciSendCommandA and mixer calls (WINMM; the original's import slots
-// 0x43d424..0x43d434). Recorded: every call's result (MCI: value the result, payload
+// 0x43d424..0x43d434, our exe's imports by name). Recorded: every call's result (MCI: value the result, payload
 // MCI_STATUS's dwReturn; MIXER: dev the call, value the result, payload the control's
 // value for mixerGetControlDetailsA). Replayed: the real call is made (the music plays),
 // then the result and the value read are the recorded ones, so the game's choices (a
@@ -1634,8 +1634,15 @@ void setup_rec() {
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
     // The original imports DirectSoundCreate by ordinal (its slot 0x43d2a4); our exe by
     // name (5.3): the same hooks, so its sound status replays and logs as the original's.
-    if (!our_exe()) patch_dsound(), patch_winmm();  // (our exe's MCI: 6.4)
+    if (!our_exe()) patch_dsound(), patch_winmm();
     else real_ds_create = reinterpret_cast<DsCreate>(patch_import("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(&hook_ds_create)));
+    if (our_exe()) {  // our exe's WINMM by name (6.4): the same hooks as the original's slots
+        real_mci = reinterpret_cast<MciSend>(patch_import("winmm.dll", "mciSendCommandA", reinterpret_cast<void*>(&hook_mci)));
+        real_mixer_get = reinterpret_cast<MixerCall>(patch_import("winmm.dll", "mixerGetControlDetailsA", reinterpret_cast<void*>(&hook_mixer_get)));
+        real_mixer_controls = reinterpret_cast<MixerCall>(patch_import("winmm.dll", "mixerGetLineControlsA", reinterpret_cast<void*>(&hook_mixer_controls)));
+        real_mixer_line = reinterpret_cast<MixerCall>(patch_import("winmm.dll", "mixerGetLineInfoA", reinterpret_cast<void*>(&hook_mixer_line)));
+        real_mixer_set = reinterpret_cast<MixerCall>(patch_import("winmm.dll", "mixerSetControlDetails", reinterpret_cast<void*>(&hook_mixer_set)));
+    }
     char dbg[4];
     if (GetEnvironmentVariableA("PXDBG", dbg, sizeof dbg) == 1 && dbg[0] == '1')
         g_dbg = true, real_ods = reinterpret_cast<decltype(real_ods)>(patch_import("kernel32.dll", "OutputDebugStringA", reinterpret_cast<void*>(&hook_ods)));

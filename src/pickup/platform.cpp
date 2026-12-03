@@ -1,7 +1,6 @@
 // The sys:: functions of the standalone Pickup.exe (PUX_STANDALONE) that are
 // not a single Win32 call (those are inline in src/game/sys.h): the game's
-// log (the console's lines) and, until CD music (milestone 6), the CD mixer and MCI as the
-// native build has them (src/game/sys.cpp).
+// log (the console's lines).
 #include "game/game.h"
 #include "game/sys.h"
 
@@ -45,19 +44,5 @@ void log(void* game, const char* fmt, ...) {
     if (f) fputs(line, f), fflush(f);
 }
 
-namespace {
-u32 g_mixer_value = 0xffff;
-}
-u32 mixer_set_details(u32, MixerDetails* d, u32) {
-    g_mixer_value = *d->value;
-    return 0;
-}
-u32 mixer_get_details(u32, MixerDetails* d, u32) {
-    *d->value = g_mixer_value;
-    return 0;
-}
-u32 mixer_get_line_info(u32, void*, u32) { return 6; }      // MMSYSERR_NODRIVER: no CD line
-u32 mixer_get_line_controls(u32, void*, u32) { return 6; }
-u32 mci_send_command(u32, u32, u32, void*) { return 0x101; }  // MCIERR_INVALID_DEVICE_ID: no CD device
 
 }  // namespace pux::game::sys

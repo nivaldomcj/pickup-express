@@ -66,6 +66,13 @@ PUX_WINAPI int ShellExecuteExA(void* info);
 PUX_WINAPI long DirectInputCreateA(void* instance, unsigned long version, void** out, void* outer);
 PUX_WINAPI long DirectSoundCreate(const void* guid, void** out, void* outer);  // dsound.dll
 
+// winmm.dll: MCI and the mixer (the CD music)
+PUX_WINAPI unsigned long mciSendCommandA(unsigned long id, unsigned msg, unsigned long flags, void* params);
+PUX_WINAPI unsigned mixerGetControlDetailsA(void* mixer, void* details, unsigned long flags);
+PUX_WINAPI unsigned mixerGetLineControlsA(void* mixer, void* controls, unsigned long flags);
+PUX_WINAPI unsigned mixerGetLineInfoA(void* mixer, void* line, unsigned long flags);
+PUX_WINAPI unsigned mixerSetControlDetails(void* mixer, void* details, unsigned long flags);
+
 #undef PUX_WINAPI
 
 // msvcrt.dll

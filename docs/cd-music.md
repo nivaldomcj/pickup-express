@@ -134,6 +134,24 @@ So the ported CD functions make the original's MCI and mixer calls, with the sam
 arguments, in the same order. The one reply that differed shows why the replies are
 recorded: where the real disc is when the player pauses depends on real time.
 
+## Our standalone exe on real MCI (6.4, 2026-12-03)
+
+Our `Pickup.exe` imports winmm.dll's `mciSendCommandA` and the four mixer calls by name
+(`src/pickup/defs/winmm.def`), and `sys::` calls them: the CD music as the original
+plays it, from the disc in the first CD drive, with Windows' CD volume. `pxrec` hooks
+those imports by name, so the recorded results reach our exe too. `music1.pxr` replayed
+on XP by the original and by our exe (`refrep.bat`, `PXDSLOG=1`):
+
+| | Original | Our exe |
+|---|---|---|
+| steps, forces, AI control blocks | 15,744 / 195,499, none differ | the same, none differ (no write-back) |
+| `rand` values | 5,770, none differ | 5,770, none differ |
+| MCI / mixer results replayed | 5,767 / 704 | 5,767 / 704 |
+| `pxds.log` | 38,592 lines | **identical** |
+
+The track files (6.5) and their emulation (6.6) become our exe's default in 6.7, with
+real MCI behind an option.
+
 ## Track spans
 
 MCI's track lengths on the XP VM ([vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music),

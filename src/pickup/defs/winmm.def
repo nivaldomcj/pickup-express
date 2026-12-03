@@ -1,0 +1,8 @@
+; winmm.dll: MCI and the mixer, the CD music (milestone 6), as the original imports them
+LIBRARY winmm.dll
+EXPORTS
+  mciSendCommandA@16
+  mixerGetControlDetailsA@12
+  mixerGetLineControlsA@12
+  mixerGetLineInfoA@12
+  mixerSetControlDetails@12
