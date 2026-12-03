@@ -16,3 +16,5 @@ EXPORTS
   FlushFileBuffers@4
   GetEnvironmentVariableA@12
   IsBadReadPtr@8
+  QueryPerformanceCounter@4
+  QueryPerformanceFrequency@4

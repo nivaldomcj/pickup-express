@@ -22,6 +22,7 @@ With `PXREC` set it then patches, in memory only:
 | msvcrt `rand` | import table | the values (recorded, compared, and fed back), with each call's return address since 2026-12-02 (compared in the original's replays) |
 | `IDirectSoundBuffer::GetStatus` (the original only, since 2026-12-02) | `DirectSoundCreate`'s IAT slot `0x43d2a4` (imported by ordinal), then `IDirectSound` slots 3 and 5 (`CreateSoundBuffer`, `DuplicateSoundBuffer`), then each buffer vtable's slot 9 | a sound buffer lives as long as its real playback, and a car calls `rand` only while its crash sound's buffer is gone: record 19 `DSSTATUS` (value the status, payload the HRESULT), fed back ([4.12](#why-the-package-choice-did-not-replay-412-2026-12-02)) |
 | `mciSendCommandA` and the mixer (the original only, since 2026-12-03) | `Pickup.exe`'s WINMM import slots `0x43d424`–`0x43d434` | the CD music: the per-frame `MCI_STATUS` mode decides when a track restarts, the pause keeps the real disc position, the volume item reads the mixer: record 21 `MCI` (value the result, payload `MCI_STATUS`'s `dwReturn`) and 22 `MIXER` (dev the call, value the result, payload the control's value read), fed back after the real call (the music still plays) ([cd-music.md](cd-music.md#calls-logged-and-replayed-63-2026-12-03)) |
+| the network links' slot 0 and slot 1 (the original only, since 2026-12-03): vftables `0x43d4ec` UdpHost, `0x43d504` UdpClient, `0x43d4a0` IpxHost, `0x43d4b8` IpxClient | vftable | the game sees the network only through the message a link hands it each call of slot 0 ([network-protocol.md](network-protocol.md#the-link-classes)): record 23 `NETRECV` (dev the link 0-3 in that order, value the result, payload the type, size, reliable flag and peer id (13 bytes) then the message's bytes). **Fed back instead of calling the real slot**, so one side of a network game replays without the other machine; the payload is made with the exe's `operator new` (`0x43c9b6`) after `0x401010` frees the previous one, as the real slot does. Slot 1 (the game sending) is real in both modes; record 24 `NETSEND` (the same payload) is compared in a replay |
 | the vehicle update (vftable `0x43dbb0` slot 2, `0x435250`) | vftable | each car's control block `+0x104..+0x133` (throttle, brake, steering…) before its update; **written back in a replay** (below) |
 | the AI think methods (vftables `0x43d650`, `0x43d6cc`, `0x43d6f8`, `0x43d76c`, slot 4) | vftable, naked thunks | the caller's stack dword the method reads by mistake (below); written back in a replay |
 
@@ -63,6 +64,16 @@ arguments (floats as hex, pointers by their contents) and its result. Two replay
 recording, the original alone and with our sound engine substituted, must log the same
 lines ([sound.md](sound.md#4-the-port-52-2026-12-02)); `refrep.bat` keeps it as
 `<name>-ds-orig[-game].log`.
+`PXNETLOG=1` (the original, either mode; since 2026-12-03) writes two logs.
+`pxnet.log`: every Winsock call of `Pickup.exe` (its WSOCK32 import slots `0x43d440`-`0x43d46c`,
+by ordinal) from any thread, one line each with the seconds since the first call, the
+thread (`main(<poll>)` or `t<id>`: the links' receive and ping threads), the call, the
+addresses (`a.b.c.d:port`), the result and, for `sendto` / `recvfrom`, the datagram's
+message headers (`[type size]`, `[type seq n r]` for a reliable one) and its bytes in hex.
+Lines from several threads are whole (one append each). `pxlink.log`: every message a link
+hands the game (`recv`) or takes from it (`send`), by poll: link, type, size, flag, peer,
+result and the bytes; a recording's and its replay's can be diffed, and so can the
+original's and ours (7.3).
 `PXFRAMES=1` (the original, either mode) logs a line per frame at the clock tick (the QPC
 call returning to `0x41cec4`): the physics steps and `rand` calls so far, and the game's
 frame delta `+0x10e8`, package timer `+0x1140` and race clock `+0x1110` (as the previous

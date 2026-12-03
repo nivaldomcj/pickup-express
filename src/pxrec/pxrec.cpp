@@ -9,6 +9,9 @@
 // PXREC unset            pass everything through (and log nothing)
 // PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
 // PXDSLOG=1              every DirectSound, MCI and mixer call into pxds.log (docs/sound.md, cd-music.md)
+// PXNETLOG=1             every Winsock call into pxnet.log (any thread, timed) and every
+//                        message between the game and its network links into pxlink.log
+//                        (docs/network-protocol.md, docs/replay.md)
 // PXFRAMES=1             (the original) a line per frame: steps, rand calls, the
 //                        game's frame delta, package timer and clock (4.12)
 // PXLIVE=1               (with replay) go on live when the recording's input ends
@@ -34,7 +37,8 @@
 //   GetDeviceState result (devices numbered in creation order), and after every
 //   CcODE::EulerODE (Cc.dll), the body's state array; in the original also every
 //   IDirectSoundBuffer::GetStatus and buffer creation (a sound's lifetime decides
-//   rand calls: 4.12). Clock, seed and input
+//   rand calls: 4.12), every MCI and mixer result (6.3), and every message the
+//   network links hand the game (7.2: replayed without the network). Clock, seed and input
 //   are patched in Pickup.exe's import table and the devices' vtables; nothing
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
@@ -64,6 +68,8 @@ __declspec(dllimport) u32 WINAPI GetSystemDirectoryA(char*, u32);
 __declspec(dllimport) BOOL WINAPI VirtualProtect(void*, u32, u32, u32*);
 __declspec(dllimport) void* WINAPI VirtualAlloc(void*, u32, u32, u32);
 __declspec(dllimport) u32 WINAPI GetCurrentThreadId();
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(i64*);
+__declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(i64*);
 __declspec(dllimport) u32 WINAPI GetLastError();
 __declspec(dllimport) HANDLE WINAPI CreateFileA(const char*, u32, u32, void*, u32, u32, HANDLE);
 __declspec(dllimport) BOOL WINAPI WriteFile(HANDLE, const void*, u32, u32*, void*);
@@ -147,7 +153,7 @@ void log(const char* text) {
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
 enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
-                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE, R_MCI, R_MIXER };
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE, R_MCI, R_MIXER, R_NETRECV, R_NETSEND };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -726,6 +732,314 @@ void patch_winmm() {
     real_mixer_controls = reinterpret_cast<MixerCall>(swap_slot(0x43d42c, reinterpret_cast<void*>(&hook_mixer_controls)));
     real_mixer_line = reinterpret_cast<MixerCall>(swap_slot(0x43d430, reinterpret_cast<void*>(&hook_mixer_line)));
     real_mixer_set = reinterpret_cast<MixerCall>(swap_slot(0x43d434, reinterpret_cast<void*>(&hook_mixer_set)));
+}
+
+// ---- the network (7.2) --------------------------------------------------------------------
+// The original's four network links (docs/network-protocol.md): UdpHost (game +0x10b0,
+// vtable 0x43d4ec), UdpClient (+0x10b4, 0x43d504), IpxHost (+0x10b8, 0x43d4a0) and
+// IpxClient (+0x10bc, 0x43d4b8), numbered 0-3 here. Their threads talk to the sockets; the
+// game sees the network only through slot 0, the message a link hands it (the 0x14-byte
+// message: +0 type, +4 size, +8 payload, +0xc reliable, +0xd peer id). Recorded: every
+// slot 0 call of the main thread (R_NETRECV: dev the link, value the result, payload the
+// type, size, flag, peer and the bytes). Replayed: the real slot 0 is not called, the
+// recorded message is handed over instead (its payload made with the exe's operator new;
+// the previous one freed by 0x401010 first, as the real slot does), so a recorded side
+// replays without the other machine. Slot 1 (the game sending) runs for real in both
+// modes; its messages are recorded (R_NETSEND) and a replay compares them.
+// PXNETLOG=1: pxnet.log, every Winsock call of Pickup.exe (any thread; ms since the first
+// call, the thread, the call, the addresses, datagrams decoded), and pxlink.log, every
+// slot 0 and slot 1 message of the main thread by poll (the frame), for diffing two runs.
+struct NetMsg {  // the record's payload header
+    u32 type, size;
+    u8 flag;
+    u32 peer;
+} __attribute__((packed));
+using LinkCall = u32(__fastcall*)(void*, void*, u8*);
+LinkCall g_real_recv[4], g_real_send[4];
+u32 g_net_recv, g_net_recv_msgs, g_net_recv_other, g_net_send, g_net_send_differ;
+bool g_netlog_on;
+HANDLE g_netlog = kInvalid, g_linklog = kInvalid;
+char g_linkbuf[1 << 16];
+u32 g_linkused;
+void link_flush() {
+    if (g_linklog == kInvalid || !g_linkused) return;
+    u32 w;
+    WriteFile(g_linklog, g_linkbuf, g_linkused, &w, nullptr);
+    g_linkused = 0;
+}
+void link_put(const char* text, u32 n) {
+    if (g_linkused + n > sizeof g_linkbuf) link_flush();
+    if (n > sizeof g_linkbuf) return;
+    __builtin_memcpy(g_linkbuf + g_linkused, text, n);
+    g_linkused += n;
+}
+// Hex of n bytes into out (2n characters, no NUL).
+char* hex(char* out, const u8* p, u32 n) {
+    static const char d[] = "0123456789abcdef";
+    for (u32 i = 0; i < n; ++i) *out++ = d[p[i] >> 4], *out++ = d[p[i] & 15];
+    return out;
+}
+char g_linkline[0x1000];
+void link_line(const char* what, int link, const u8* msg, u32 extra) {
+    const u8* data = *reinterpret_cast<u8* const*>(msg + 8);
+    const u32 size = *reinterpret_cast<const u32*>(msg + 4);
+    u32 peer;
+    __builtin_memcpy(&peer, msg + 0xd, 4);
+    char* o = g_linkline + wsprintfA(g_linkline, "%u L%d %s %x %x %u %x = %x:", g_polls, link, what, *reinterpret_cast<const u32*>(msg),
+                                     size, msg[0xc], peer, extra);
+    if (data && size <= 0x400) *o++ = ' ', o = hex(o, data, size);
+    *o++ = '\r', *o++ = '\n';
+    link_put(g_linkline, u32(o - g_linkline));
+}
+// The message as a record payload: NetMsg then the bytes (n: its size).
+u8 g_netrec[sizeof(NetMsg) + 0x400];
+u32 net_payload(const u8* msg) {
+    NetMsg m;
+    m.type = *reinterpret_cast<const u32*>(msg);
+    m.size = *reinterpret_cast<const u32*>(msg + 4);
+    m.flag = msg[0xc];
+    __builtin_memcpy(&m.peer, msg + 0xd, 4);
+    const u8* data = *reinterpret_cast<u8* const*>(msg + 8);
+    const u32 n = data && m.size <= 0x400 ? m.size : 0;
+    __builtin_memcpy(g_netrec, &m, sizeof m);
+    if (n) __builtin_memcpy(g_netrec + sizeof m, data, n);
+    return sizeof m + n;
+}
+template <int L>
+u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
+    if (!main_thread() || g_mode == M_OFF) return g_real_recv[L](self, edx, msg);
+    u32 r;
+    if (g_mode == M_REPLAY) {
+        const Header* h = next(R_NETRECV);
+        if (!h) return g_real_recv[L](self, edx, msg);  // past the recording: live
+        ++g_net_recv;
+        if (h->dev != L && ++g_net_recv_other <= 10) {
+            char line[120];
+            wsprintfA(line, "net: poll %u, link %d read where the recording read link %d\r\n", g_polls, L, (int)h->dev);
+            log(line);
+        }
+        r = h->value;
+        if (r & 0xff) {
+            ++g_net_recv_msgs;
+            NetMsg m;
+            __builtin_memcpy(&m, payload(h), sizeof m);
+            reinterpret_cast<void(__fastcall*)(u8*)>(0x401010)(msg);  // the previous payload freed, fields cleared
+            u8* data = nullptr;
+            const u32 n = h->size - sizeof m;
+            if (n) {
+                data = static_cast<u8*>(reinterpret_cast<void*(__cdecl*)(u32)>(0x43c9b6)(n));  // the exe's operator new
+                __builtin_memcpy(data, payload(h) + sizeof m, n);
+            }
+            *reinterpret_cast<u32*>(msg) = m.type;
+            *reinterpret_cast<u32*>(msg + 4) = m.size;
+            *reinterpret_cast<u8**>(msg + 8) = data;
+            msg[0xc] = m.flag;
+            __builtin_memcpy(msg + 0xd, &m.peer, 4);
+        }
+    } else {
+        r = g_real_recv[L](self, edx, msg);
+        ++g_net_recv;
+        if (r & 0xff) ++g_net_recv_msgs;
+        record(R_NETRECV, u8(L), r & 0xff, g_netrec, (r & 0xff) ? net_payload(msg) : 0);
+    }
+    if (g_netlog_on && (r & 0xff)) link_line("recv", L, msg, r & 0xff);
+    return r;
+}
+template <int L>
+u32 __fastcall hook_link_send(void* self, void* edx, u8* msg) {
+    const u32 r = g_real_send[L](self, edx, msg);
+    if (!main_thread() || g_mode == M_OFF) return r;
+    ++g_net_send;
+    const u32 n = net_payload(msg);
+    if (g_mode == M_RECORD) {
+        record(R_NETSEND, u8(L), r & 0xff, g_netrec, n);
+    } else if (const Header* h = next(R_NETSEND)) {
+        if ((h->dev != L || h->size != n || __builtin_memcmp(payload(h), g_netrec, n)) && ++g_net_send_differ <= 10) {
+            char line[160];
+            wsprintfA(line, "net: send %u (poll %u) differs: link %d type %x size %u, recorded link %d, %u bytes\r\n", g_net_send, g_polls, L,
+                      *reinterpret_cast<const u32*>(msg), *reinterpret_cast<const u32*>(msg + 4), (int)h->dev, h->size);
+            log(line);
+        }
+    }
+    if (g_netlog_on) link_line("send", L, msg, r & 0xff);
+    return r;
+}
+
+// PXNETLOG's Winsock hooks (the original's import slots 0x43d440..0x43d46c, by ordinal).
+i64 g_net_t0, g_net_freq;
+void net_log(char* line, char* o) {  // one WriteFile per line: appends from several threads stay whole
+    *o++ = '\r', *o++ = '\n';
+    u32 w;
+    WriteFile(g_netlog, line, u32(o - line), &w, nullptr);
+}
+char* net_head(char* line, const char* call) {
+    i64 now;
+    QueryPerformanceCounter(&now);
+    if (!g_net_t0) g_net_t0 = now;
+    const double t = double(now - g_net_t0) / double(g_net_freq ? g_net_freq : 1);  // seconds (no 64-bit division helper here)
+    const int secs = int(t), us = int((t - double(secs)) * 1e6);
+    const u32 tid = GetCurrentThreadId();
+    if (tid == g_main_thread) return line + wsprintfA(line, "%d.%06d main(%u) %s", secs, us, g_polls, call);
+    return line + wsprintfA(line, "%d.%06d t%u %s", secs, us, tid, call);
+}
+char* net_addr(char* o, const u8* a) {  // a sockaddr: IPv4 a.b.c.d:port, IPX net:node.socket
+    if (!a) return o + wsprintfA(o, " -");
+    const u32 family = a[0] | a[1] << 8;
+    if (family == 2) return o + wsprintfA(o, " %u.%u.%u.%u:%u", a[4], a[5], a[6], a[7], a[2] << 8 | a[3]);
+    if (family == 6) {
+        *o++ = ' ', o = hex(o, a + 2, 4), *o++ = ':', o = hex(o, a + 6, 6), *o++ = '.';
+        return hex(o, a + 12, 2);
+    }
+    return o + wsprintfA(o, " family%u", family);
+}
+// A datagram: its messages' headers (type, sequence or size, flag), then all its bytes.
+char* net_datagram(char* o, const u8* p, int len) {
+    if (!p || len <= 0) return o;
+    for (int at = 0, k = 0; at + 9 <= len && k < 40; ++k) {  // (a line holds 40 headers)
+        u32 type, field;
+        __builtin_memcpy(&type, p + at, 4);
+        __builtin_memcpy(&field, p + at + 4, 4);
+        const u8 flag = p[at + 8];
+        o += wsprintfA(o, flag ? " [%x seq %u r]" : " [%x %u]", type, field);
+        if (flag || !field) break;
+        at += 9 + int(field);
+    }
+    *o++ = ' ';
+    return hex(o, p, u32(len > 0x400 ? 0x400 : len));
+}
+char g_netline_main[0xf00];
+// Lines of the other threads are built on their stacks: 0xf00 holds 40 headers and a 1 KB
+// datagram's hex, and stays under a page (no stack probe: there is no CRT).
+int(WINAPI* real_wsastartup)(u32, void*);
+u32(WINAPI* real_socket)(int, int, int);
+int(WINAPI* real_bind)(u32, const u8*, int);
+int(WINAPI* real_setsockopt)(u32, int, int, const u8*, int);
+int(WINAPI* real_sendto)(u32, const u8*, int, int, const u8*, int);
+int(WINAPI* real_recvfrom)(u32, u8*, int, int, u8*, int*);
+int(WINAPI* real_closesocket)(u32);
+const u8*(WINAPI* real_gethostbyname)(const char*);
+const u8*(WINAPI* real_gethostbyaddr)(const u8*, int, int);
+u32(WINAPI* real_inet_addr)(const char*);
+const char*(WINAPI* real_inet_ntoa)(u32);
+#define NET_LINE(call)                                                         \
+    char local[0xf00];                                                         \
+    char* line = main_thread() ? g_netline_main : local;                       \
+    char* o = net_head(line, call)
+int WINAPI hook_wsastartup(u32 v, void* d) {
+    const int r = real_wsastartup(v, d);
+    NET_LINE("WSAStartup");
+    net_log(line, o + wsprintfA(o, " %x = %d", v, r));
+    return r;
+}
+u32 WINAPI hook_socket(int af, int type, int proto) {
+    const u32 r = real_socket(af, type, proto);
+    NET_LINE("socket");
+    net_log(line, o + wsprintfA(o, " %d %d %d = %x", af, type, proto, r));
+    return r;
+}
+int WINAPI hook_bind(u32 s, const u8* a, int len) {
+    const int r = real_bind(s, a, len);
+    NET_LINE("bind");
+    o += wsprintfA(o, " %x", s);
+    o = net_addr(o, a);
+    net_log(line, o + wsprintfA(o, " = %d", r));
+    return r;
+}
+int WINAPI hook_setsockopt(u32 s, int level, int name, const u8* v, int len) {
+    const int r = real_setsockopt(s, level, name, v, len);
+    NET_LINE("setsockopt");
+    o += wsprintfA(o, " %x %x %x ", s, level, name);
+    if (v && len > 0 && len <= 16) o = hex(o, v, u32(len));
+    net_log(line, o + wsprintfA(o, " = %d", r));
+    return r;
+}
+int WINAPI hook_sendto(u32 s, const u8* buf, int len, int flags, const u8* to, int tolen) {
+    const int r = real_sendto(s, buf, len, flags, to, tolen);
+    NET_LINE("sendto");
+    o += wsprintfA(o, " %x", s);
+    o = net_addr(o, to);
+    o += wsprintfA(o, " %d = %d", len, r);
+    net_log(line, net_datagram(o, buf, len));
+    return r;
+}
+int WINAPI hook_recvfrom(u32 s, u8* buf, int len, int flags, u8* from, int* fromlen) {
+    const int r = real_recvfrom(s, buf, len, flags, from, fromlen);
+    NET_LINE("recvfrom");
+    o += wsprintfA(o, " %x", s);
+    o = net_addr(o, r >= 0 ? from : nullptr);
+    o += wsprintfA(o, " = %d", r);
+    net_log(line, net_datagram(o, buf, r));
+    return r;
+}
+int WINAPI hook_closesocket(u32 s) {
+    const int r = real_closesocket(s);
+    NET_LINE("closesocket");
+    net_log(line, o + wsprintfA(o, " %x = %d", s, r));
+    return r;
+}
+// hostent: +0 the name, +0xc the address list.
+char* net_hostent(char* o, const u8* h) {
+    if (!h) return o + wsprintfA(o, " = null");
+    const char* name = *reinterpret_cast<const char* const*>(h);
+    const u8* const* list = *reinterpret_cast<const u8* const* const*>(h + 0xc);
+    o += wsprintfA(o, " = %s", name ? name : "?");
+    if (list && list[0]) o += wsprintfA(o, " %u.%u.%u.%u", list[0][0], list[0][1], list[0][2], list[0][3]);
+    return o;
+}
+const u8* WINAPI hook_gethostbyname(const char* n) {
+    const u8* r = real_gethostbyname(n);
+    NET_LINE("gethostbyname");
+    o += wsprintfA(o, " \"%s\"", n ? n : "");
+    net_log(line, net_hostent(o, r));
+    return r;
+}
+const u8* WINAPI hook_gethostbyaddr(const u8* a, int len, int type) {
+    const u8* r = real_gethostbyaddr(a, len, type);
+    NET_LINE("gethostbyaddr");
+    if (a && len == 4) o += wsprintfA(o, " %u.%u.%u.%u", a[0], a[1], a[2], a[3]);
+    net_log(line, net_hostent(o, r));
+    return r;
+}
+u32 WINAPI hook_inet_addr(const char* n) {
+    const u32 r = real_inet_addr(n);
+    NET_LINE("inet_addr");
+    net_log(line, o + wsprintfA(o, " \"%s\" = %x", n ? n : "", r));
+    return r;
+}
+const char* WINAPI hook_inet_ntoa(u32 a) {
+    const char* r = real_inet_ntoa(a);
+    NET_LINE("inet_ntoa");
+    net_log(line, o + wsprintfA(o, " %x = %s", a, r ? r : "null"));
+    return r;
+}
+#undef NET_LINE
+void patch_net(bool winsock) {
+    static void** const vt[4] = {reinterpret_cast<void**>(0x43d4ec), reinterpret_cast<void**>(0x43d504), reinterpret_cast<void**>(0x43d4a0),
+                                 reinterpret_cast<void**>(0x43d4b8)};
+    static void* const recv[4] = {reinterpret_cast<void*>(&hook_link_recv<0>), reinterpret_cast<void*>(&hook_link_recv<1>),
+                                  reinterpret_cast<void*>(&hook_link_recv<2>), reinterpret_cast<void*>(&hook_link_recv<3>)};
+    static void* const send[4] = {reinterpret_cast<void*>(&hook_link_send<0>), reinterpret_cast<void*>(&hook_link_send<1>),
+                                  reinterpret_cast<void*>(&hook_link_send<2>), reinterpret_cast<void*>(&hook_link_send<3>)};
+    for (int k = 0; k < 4; ++k) {
+        void* o = nullptr;
+        patch_slot(vt[k], 0, recv[k], &o);
+        g_real_recv[k] = reinterpret_cast<LinkCall>(o);
+        patch_slot(vt[k], 1, send[k], &o);
+        g_real_send[k] = reinterpret_cast<LinkCall>(o);
+    }
+    if (!winsock) return;
+    QueryPerformanceFrequency(&g_net_freq);
+    real_bind = reinterpret_cast<decltype(real_bind)>(swap_slot(0x43d440, reinterpret_cast<void*>(&hook_bind)));
+    real_setsockopt = reinterpret_cast<decltype(real_setsockopt)>(swap_slot(0x43d444, reinterpret_cast<void*>(&hook_setsockopt)));
+    real_socket = reinterpret_cast<decltype(real_socket)>(swap_slot(0x43d44c, reinterpret_cast<void*>(&hook_socket)));
+    real_wsastartup = reinterpret_cast<decltype(real_wsastartup)>(swap_slot(0x43d450, reinterpret_cast<void*>(&hook_wsastartup)));
+    real_sendto = reinterpret_cast<decltype(real_sendto)>(swap_slot(0x43d454, reinterpret_cast<void*>(&hook_sendto)));
+    real_closesocket = reinterpret_cast<decltype(real_closesocket)>(swap_slot(0x43d458, reinterpret_cast<void*>(&hook_closesocket)));
+    real_recvfrom = reinterpret_cast<decltype(real_recvfrom)>(swap_slot(0x43d45c, reinterpret_cast<void*>(&hook_recvfrom)));
+    real_inet_ntoa = reinterpret_cast<decltype(real_inet_ntoa)>(swap_slot(0x43d460, reinterpret_cast<void*>(&hook_inet_ntoa)));
+    real_inet_addr = reinterpret_cast<decltype(real_inet_addr)>(swap_slot(0x43d464, reinterpret_cast<void*>(&hook_inet_addr)));
+    real_gethostbyname = reinterpret_cast<decltype(real_gethostbyname)>(swap_slot(0x43d468, reinterpret_cast<void*>(&hook_gethostbyname)));
+    real_gethostbyaddr = reinterpret_cast<decltype(real_gethostbyaddr)>(swap_slot(0x43d46c, reinterpret_cast<void*>(&hook_gethostbyaddr)));
 }
 
 // ---- the game's debug log (PXDBG=1) ------------------------------------------------------
@@ -1655,6 +1969,13 @@ void setup_rec() {
         g_dslog = CreateFileA("pxds.log", 0x40000000 /* GENERIC_WRITE */, 1, nullptr, 2 /* CREATE_ALWAYS */, 0x80, nullptr);
         g_dslog_on = g_dslog != kInvalid;
     }
+    char netlog[4];
+    if (GetEnvironmentVariableA("PXNETLOG", netlog, sizeof netlog) == 1 && netlog[0] == '1') {
+        g_netlog = CreateFileA("pxnet.log", 0x4 /* FILE_APPEND_DATA */, 3, nullptr, 2 /* CREATE_ALWAYS */, 0x80, nullptr);
+        g_linklog = CreateFileA("pxlink.log", 0x40000000 /* GENERIC_WRITE */, 1, nullptr, 2, 0x80, nullptr);
+        g_netlog_on = g_netlog != kInvalid && g_linklog != kInvalid;
+    }
+    if (!our_exe()) patch_net(g_netlog_on);  // our exe has no network yet (milestone 7.4)
     char zero[8];
     char fr[16];
     const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);
@@ -1769,8 +2090,12 @@ void setup() {
 void finish() {
     ds_flush();
     if (g_dslog != kInvalid) CloseHandle(g_dslog), g_dslog = kInvalid;
+    link_flush();
+    if (g_linklog != kInvalid) CloseHandle(g_linklog), g_linklog = kInvalid;
     char line[160];
     if (g_mode == M_RECORD) {
+        wsprintfA(line, "net: %u link reads recorded (%u messages), %u sends\r\n", g_net_recv, g_net_recv_msgs, g_net_send);
+        log(line);
         flush_rec();
         CloseHandle(g_rec);
         log("recording closed\r\n");
@@ -1789,6 +2114,9 @@ void finish() {
         log(line);
         wsprintfA(line, "cd music: %u MCI and %u mixer results replayed, %u and %u differed from the real calls\r\n", g_mci_calls,
                   g_mixer_calls, g_mci_changed, g_mixer_changed);
+        log(line);
+        wsprintfA(line, "net: %u link reads replayed (%u messages, %u on another link); %u sends compared, %u differ\r\n", g_net_recv,
+                  g_net_recv_msgs, g_net_recv_other, g_net_send, g_net_send_differ);
         log(line);
     }
     if (g_log != kInvalid) CloseHandle(g_log);
