@@ -1,0 +1,10 @@
+LIBRARY kernel32.dll
+EXPORTS
+  GetStdHandle@4
+  WriteFile@20
+  CreateFileA@28
+  CloseHandle@4
+  Sleep@4
+  ExitProcess@4
+  GetCommandLineA@0
+  GetTickCount@0

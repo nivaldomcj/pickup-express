@@ -1,0 +1,15 @@
+LIBRARY winmm.dll
+EXPORTS
+  mixerGetDevCapsA@12
+  mixerGetLineInfoA@12
+  mixerGetLineControlsA@12
+  mixerGetControlDetailsA@12
+  mixerSetControlDetails@12
+  mciSendCommandA@16
+  waveInOpen@24
+  waveInPrepareHeader@12
+  waveInAddBuffer@12
+  waveInStart@4
+  waveInReset@4
+  waveInUnprepareHeader@12
+  waveInClose@4

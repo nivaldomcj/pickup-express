@@ -191,7 +191,17 @@ Track list as MCI reports it (`mcicd.exe`):
 | 6 | audio | 04:29:26 |
 | 7 | audio | 05:22:61 |
 
-(mm:ss:frames, 75 frames/s. Track 2 = 5:06, matching our rip in `audio/`.)
+(mm:ss:frames, 75 frames/s. Track 2 = 5:06, matching our rip in `audio/`. XP's MCI
+reports the last track one frame shorter than the image's lead-out gives:
+[cd-music.md](cd-music.md#the-track-files-toolscdtrackspy-65-2026-12-03).)
+
+The mixer (`cdcurve list`, 2026-12-03): "Creative Sound Blaster PCI", playback line
+"CD Audio" 0x70000 with "CD Volume" 0x12 (what the game finds), a "Wave In" selector with
+CD Audio, Line In, Mic (selected), Video, Aux, Phone and **Stereo Mix**. Stereo Mix does
+**not** capture the card's output in VMware (a recording of the CD music correlates about 0
+with the track): the VM cannot record what it plays. The CD Volume is a system-wide
+setting the game changes (its music volume) and reads back at quit; it was 58,980 (0.9)
+after the 6.3–6.7 replays.
 
 ## Snapshots
 

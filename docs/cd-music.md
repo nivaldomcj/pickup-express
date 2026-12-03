@@ -237,6 +237,28 @@ the game as before (so hidden runs are unchanged).
   the game's per-frame `MCI_STATUS` sees it stopped and plays it again.
 - Not measured: the time to read a whole track (about 50 MB) when a play starts.
 
+## The CD volume curve (6.8, 2026-12-03): not measurable in the VM
+
+The game's music volume is the CD line's mixer control (0–65,535). How XP turns that
+value into loudness for digital CD audio is not documented, and the emulation (6.6, 6.7)
+takes it as **linear amplitude** (value / 65,535). Other mappings are possible: a value
+linear in decibels, as ReactOS's reimplementation of the mixer does (from memory, not
+checked), would make 0.9 several dB quieter than linear's −0.9 dB.
+
+`tools/xp/cdcurve` was written to measure it: per CD volume value it plays the same
+stretch of track 2 through MCI and records the card's output. On the VM:
+- `cdcurve list` shows the mixer (vm-ground-truth.md, "CD audio"): the CD line and its
+  volume control are the game's (0x70000, 0x12), and the recording selector offers
+  "Stereo Mix".
+- With Stereo Mix selected, from the SSH session and from the desktop alike, the
+  recordings at full and at zero CD volume have about the same level and correlate about
+  0 with the track: VMware's emulated card does not loop its output back to the recording
+  side. The selector was set back to Mic, the CD volume to its value before.
+
+Decided 2026-12-03: the curve stays linear, as inferred. `cdcurve measure` would measure it
+as is on an XP machine whose card records its own output, or with the VM's audio recorded
+on the host.
+
 ## Track spans
 
 MCI's track lengths on the XP VM ([vm-ground-truth.md](vm-ground-truth.md#cd-audio-game-music),

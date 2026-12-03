@@ -12,12 +12,13 @@
 #     pickup   src/pickup/build.sh  -> C:\PickupStandalone\Pickup.exe
 #     cc       src/cc/build.sh      -> C:\PickupAll\Cc.dll (our exe with our Cc.dll)
 #     check    build pxgame and pickup, upload nothing (link check)
+#     cdcurve  tools/xp/cdcurve/build.sh -> C:\tools\cdcurve.exe (the CD volume curve, 6.8)
 #
 # Needs Docker running. The sources are copied into the container (the repo is
 # mounted read-only); the disc is mounted read-only; the VM credentials come
 # from .vm/ as for tools/vm/xp.sh.
 set -eu
-[ $# -ge 2 ] || { echo "usage: $0 <disc> pxgame|pxrec|pickup|cc|check ..." >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: $0 <disc> pxgame|pxrec|pickup|cc|check|cdcurve ..." >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DISC=$(cd "$1" && pwd); shift
 docker build -q -t pux-winbuild "$ROOT/tools/docker" >/dev/null
@@ -36,6 +37,7 @@ for what in "$@"; do
     pickup) src/pickup/build.sh /disc | tail -1; cp build-pickup/Pickup.map /xfer/; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
     cc)     src/cc/build.sh /disc | tail -1; put build-cc/Cc.dll "C:\\PickupAll" ;;
     check)  OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; src/pickup/build.sh /disc | tail -1 ;;
+    cdcurve) tools/xp/cdcurve/build.sh | tail -1; put build-xp/cdcurve.exe "C:\\tools" ;;
     *) echo "unknown: $what" >&2; exit 2 ;;
   esac
 done
