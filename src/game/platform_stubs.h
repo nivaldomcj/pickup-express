@@ -2,9 +2,10 @@
 // step 11; docs/stack-research.md "Decisions for milestone 4": silent and
 // single-player). Their callers name them as listed in
 // src/game/pending/platform.def; the substitution build calls the original's
-// (never substituted), the native build platform_stubs.cpp's, which give the
-// original's observable behaviour on a machine with no sound device, no CD
-// audio, no AVI decoder and no network:
+// (or our ported ones, when substituted), the native build platform_stubs.cpp's,
+// which give the original's observable behaviour on a machine with no AVI
+// decoder and no network. Sound (milestone 5) and the CD music (milestone 6)
+// are ported instead (the rows pointing to their files):
 //
 // | Original | What | Native | Replaced by |
 // |---|---|---|---|

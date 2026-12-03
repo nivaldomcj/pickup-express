@@ -8,7 +8,7 @@ registers and stack arguments checked in its disassembly), not observed running 
 stated. The game side is already ported (`src/game`), calling the engine through
 `src/game/pending/platform.def`'s sound section; natively the engine is stubbed
 (`src/game/platform_stubs.cpp`: "Sound - Off"). The CD music is
-[audio.md](audio.md) / milestone 6. Observed: an API Monitor trace of a race on the XP VM
+[cd-music.md](cd-music.md) (milestone 6; natively added to the same mix). Observed: an API Monitor trace of a race on the XP VM
 ([api-trace-race.md](api-trace-race.md)) shows the 3D path at work (2,454
 `IDirectSound3DBuffer::SetPosition`/`SetVelocity`, 1,334 listener `SetOrientation`, 17
 `DuplicateSoundBuffer`, 2,646 `SetFrequency`, 3,220 `GetStatus`), and `pxrec` recorded
@@ -852,5 +852,5 @@ The sound engine (sections 4 and 5) turns it into every voice's
 | native, the menu | `menus1.txt` with three more Lefts instead of the Right, `PUX_SOUND_WAV` | the same menu sound peaks at 9623, 8527, 7444, 6387, 5349 for 1.0 … 0.6: DirectSound's 10^(1000 ln v / 2000) to the sample |
 | native, saved and read back | the next run from that settings folder | its first sounds already at 0.6 (5349) |
 
-The music volume (case 41) is the CD mixer line: milestone 6.
+The music volume (case 41) is the CD mixer line: [cd-music.md](cd-music.md) (milestone 6).
 

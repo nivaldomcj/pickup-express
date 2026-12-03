@@ -37,7 +37,7 @@ All built with **MSVC 6.0** (linker 6.0), C++, 32-bit x86, no packer.
 |---|---|---|
 | DINPUT (`DirectInputCreateA`) | Keyboard/joystick | miniquad / gilrs |
 | DSOUND | Sound effects | any audio crate |
-| WINMM `mciSendCommandA` + mixer | **CD-audio music** + volume | play the ripped tracks (OGG/FLAC) |
+| WINMM `mciSendCommandA` + mixer | **CD-audio music** + volume | play WAV track files written from the player's image (decided 2026-12-03; [cd-music.md](cd-music.md)) |
 | AVIFIL32 | AVI video playback (intros) | decode once at extract time, or skip |
 | WSOCK32 (socket, bind, sendto, recvfrom, setsockopt, gethostbyname…) | **LAN multiplayer** over UDP | see below |
 | SHELL32 `ShellExecuteA` | "Patrocinadores" opens sponsor URLs | open URL / no-op |
@@ -83,7 +83,8 @@ says internet play was never supported. Options, increasing in effort:
 5. **Sound**: SFX (the DirectSound layer replaced). *Milestone 4 is silent and
    single-player (decided 2026-11-30); sound, CD music and network are milestones of
    their own.*
-6. **CD music**: the CD-audio tracks from the player's disc.
+6. **CD music**: the CD-audio tracks from the player's disc (done 2026-12-03:
+   [cd-music.md](cd-music.md)).
 7. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
 8. **Variants and release**: SV PUE1 / PUE2 data, web build, the install script (below).
 

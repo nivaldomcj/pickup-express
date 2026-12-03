@@ -313,8 +313,9 @@ repeat it. The original has no such shortcut: its Ctrl keys only toggle debug di
   the 300; `champ1.txt` relies on that to win a race now and then.
 - Typing a password in a race also presses its keys: the P of `copa` / `showpoints`
   pauses or unpauses, the C changes the camera (0x41fa70), as on Windows.
-- The music volume bar is empty: natively there is no CD device (milestone 6), so the
-  game takes its no-CD path.
+- The music volume bar: natively the CD device and its volume control are emulated over
+  the track files since milestone 6 ([cd-music.md](cd-music.md)); without them (or with
+  `PUX_HIDDEN`) the game takes its no-CD path, the bar keeping the saved value.
 - The trophy and the Formula Express end (results with the AI drivers' estimated times,
   "Novo recorde") were reached with a temporary test change (a human counted as finished
   after 15 s; the player's money +1000 at a race's end), removed afterwards: a scripted

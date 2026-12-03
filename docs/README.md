@@ -21,7 +21,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [engine-cc.md](engine-cc.md) | **Engine overview** (`Cc.dll`): layers, a session from startup to exit, shared conventions, where each part is documented; 115 classes by subsystem; the `Gt*` side: `GtDevice` base (blits, clip window, clipping, plugin loading), `GT_FMT`, images and `.gti`/TGA/`.pic` files, textures, fonts |
 | [cc-replacement.md](cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented; maths classes reimplemented bit-exact; differential test `ccdiff`; the game's x87 precision per renderer (24-bit under Direct3D, and under gtModern since it matches); x87 vs SSE; now all 1,125 exports ours |
 | [engine-scene.md](engine-scene.md) | `Cc.dll` scene engine: camera and render path (portals, projection, culling, sorting), world/rooms/BSP/scene graph, meshes and materials (vertex colour, alpha), lights, projectors, lens flares; class layouts; what the port needs |
-| [cd-music.md](cd-music.md) | How the game opens, plays and loops CD tracks; which track plays where |
+| [cd-music.md](cd-music.md) | The CD music: how the game opens, plays and loops CD tracks and which plays where; the port (MCI/mixer layer, the three functions, pxrec's MCI records), the track files, the emulation natively and in our Windows exe, the volume curve |
 | [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
 | [formats/ccf.md](formats/ccf.md) | `.ccf` scenes: `CcFf` chunks, rooms/BSP, materials, mesh/null/light blueprints and instances, portals, LOD, transforms, load flags; parser/OBJ exporter `tools/ccf.py` |
 | [formats/ccm.md](formats/ccm.md) | `.ccm` surface materials (friction, absorption): exporter input, baked into `.ccf` chunk `0x2153` |
@@ -72,6 +72,8 @@ docs/sources/             the XP tools' download manifest
 - `tools/bin2iso.py <raw.bin> <out.iso>` — converts a raw 2352-byte/sector data track
   (Mode 1 or Mode 2 XA) to a 2048-byte ISO.
 - `tools/rip.py <cue> <outdir>` — rips every AUDIO track from a cue/bin to WAV via ffmpeg.
+- `tools/cdtracks.py <cue|ccd> <outdir>` — the port's CD music: `TrackNN.wav` per audio
+  track of a cue sheet or CloneCD image, spanned as MCI plays them (no ffmpeg).
 - `tools/cmp.py <ref.wav> <other.wav>...` — finds the sample offset between two rips
   and checks if the aligned audio is identical.
 - `tools/ccf.py verify|summary|dump|obj` — parses `.ccf` scenes strictly; exports OBJ +
@@ -104,4 +106,5 @@ docs/sources/             the XP tools' download manifest
   shortcuts for the installed tools.
 - `tools/xp/build.sh <outdir>` — builds `mcicd.exe` (MCI CD-audio check), `clipsave.exe`,
   `printkey.exe` (delayed Print Screen, for the game's own screenshots) and the timer
-  helpers for XP; see `tools/xp/README.md`.
+  helpers for XP; see `tools/xp/README.md`. `tools/xp/cdcurve` (the CD volume curve) is
+  built by `tools/docker/winbuild.sh <disc> cdcurve`.

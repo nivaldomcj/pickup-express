@@ -143,6 +143,11 @@ tools/docker/winbuild.sh extracted/Pickup-Express_Win_PT-BR_CD/disc pickup cc
 | `pickup` | `src/pickup/build.sh <disc>` | `C:\PickupStandalone\Pickup.exe` ([pickup-standalone.md](pickup-standalone.md)); its `Pickup.map` stays in `captures/winbuild/` |
 | `cc` | `src/cc/build.sh <disc>` | `C:\PickupAll\Cc.dll` (our exe with our `Cc.dll`) |
 | `check` | `pxgame` and `pickup` | nothing: a link check, the quickest test that a change still builds for Windows |
+| `cdcurve` | `tools/xp/cdcurve/build.sh` | `C:\tools\cdcurve.exe` (the CD volume curve tool, [cd-music.md](cd-music.md#the-cd-volume-curve-68-2026-12-03-not-measurable-in-the-vm)) |
+
+A program for XP linked by `lld-link` needs `/subsystem:<kind>,4.0 /osversion:4.0`: by
+default the header asks for Windows 6.0, and XP refuses it ("not a valid Win32
+application"). Started over SSH, that error dialog waits unseen and the command hangs.
 
 Several targets go in one run. The disc is the player's own (read-only): the scripts read
 its `Pickup.exe` (import slots for `pxgame.dll`) or its `Cc.dll` (the export list).

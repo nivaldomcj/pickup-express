@@ -95,8 +95,8 @@ loads `d3dim700.dll` (Direct3D 7 immediate mode), presumably used once a race st
 Around the MCI open the game calls `mixerGetLineInfoA` / `mixerGetLineControlsA` /
 `mixerSetControlDetails`, and later `mixerGetControlDetailsA` (117×): the
 "Volume da Música" setting is implemented by changing the **system mixer's CD
-Audio volume**, not inside the game. (Inference from the call pattern; to confirm
-in code.)
+Audio volume**, not inside the game. (Inferred here from the call pattern; confirmed in
+code and with every call logged: [cd-music.md](cd-music.md).)
 
 The struct contents (track numbers, status item) are not in the text export; the
 `.apmx86` file has them (Parameters pane).
