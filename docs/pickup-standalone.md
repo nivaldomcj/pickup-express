@@ -25,7 +25,7 @@ no MSVC runtime.
 | Functions not ported | the original's (`orig<>(addr)`) | none (`not_ported` aborts) | none |
 | Win32, DirectInput | the exe's import slots | direct imports | emulated (`sys.cpp`) |
 | DirectSound (since 5.3, 2026-12-02) | the exe's `DirectSoundCreate` (ordinal 1) | dsound.dll's, by name | emulated (`sys_sound.cpp`, 5.4) |
-| MCI and the mixer, the CD music (since 6.4, 2026-12-03) | the exe's WINMM imports | winmm.dll's, by name (the disc in the first CD drive, Windows' CD volume, as the original) | no CD device until 6.6 |
+| MCI and the mixer, the CD music (6.4, 6.7: 2026-12-03) | the exe's WINMM imports | the emulation over the track files (`Music\TrackNN.wav`) through a `waveOut` stream when there are track files, else winmm.dll's (the disc in the first CD drive, Windows' CD volume, as the original); `PUX_CD=files\|real` forces one (`src/pickup/cd.cpp`) | the emulation over the track files (6.6) |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
 | AVI, network | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
@@ -87,7 +87,8 @@ From `build-pickup/Pickup.map` (2026-11-30), 233 functions:
 | `dinput.dll` | 1 | `DirectInputCreateA` |
 
 Imported since milestones 5 and 6: `dsound.dll` (`DirectSoundCreate`), `winmm.dll`
-(`mciSendCommandA` and the four mixer calls), by name. Not imported, unlike the original:
+(`mciSendCommandA` and the four mixer calls; `waveOutOpen`, `waveOutPrepareHeader`,
+`waveOutWrite` for the emulated CD music), by name. Not imported, unlike the original:
 `wsock32.dll`, `rpcrt4.dll`, `avifil32.dll` (single-player, no intro video).
 `SHGetFolderPathA` is loaded at run time from `shfolder.dll`, as the original does.
 

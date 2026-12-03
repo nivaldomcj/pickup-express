@@ -38,6 +38,7 @@ PUX_WINAPI __attribute__((noreturn)) void ExitProcess(unsigned code);
 
 // user32.dll
 PUX_WINAPI int PeekMessageA(void* msg, void* wnd, unsigned first, unsigned last, unsigned remove);
+PUX_WINAPI int PostMessageA(void* wnd, unsigned msg, unsigned wparam, long lparam);
 PUX_WINAPI int GetMessageA(void* msg, void* wnd, unsigned first, unsigned last);
 PUX_WINAPI int TranslateMessage(const void* msg);
 PUX_WINAPI long DispatchMessageA(const void* msg);
@@ -72,6 +73,15 @@ PUX_WINAPI unsigned mixerGetControlDetailsA(void* mixer, void* details, unsigned
 PUX_WINAPI unsigned mixerGetLineControlsA(void* mixer, void* controls, unsigned long flags);
 PUX_WINAPI unsigned mixerGetLineInfoA(void* mixer, void* line, unsigned long flags);
 PUX_WINAPI unsigned mixerSetControlDetails(void* mixer, void* details, unsigned long flags);
+PUX_WINAPI unsigned waveOutOpen(void** wave, unsigned device, const void* format, unsigned long callback, unsigned long instance,
+                                unsigned long flags);
+PUX_WINAPI unsigned waveOutPrepareHeader(void* wave, void* header, unsigned size);
+PUX_WINAPI unsigned waveOutWrite(void* wave, void* header, unsigned size);
+// kernel32.dll: the CD music's output thread (src/pickup/cd.cpp)
+PUX_WINAPI void* CreateThread(void* security, unsigned long stack, unsigned long(__attribute__((stdcall)) * start)(void*),
+                              void* param, unsigned long flags, unsigned long* id);
+PUX_WINAPI void* CreateEventA(void* security, int manual, int initial, const char* name);
+PUX_WINAPI unsigned long WaitForSingleObject(void* handle, unsigned long ms);
 
 #undef PUX_WINAPI
 

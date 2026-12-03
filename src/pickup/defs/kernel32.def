@@ -25,3 +25,9 @@ EXPORTS
   ExitProcess@4
   AddVectoredExceptionHandler@8
   VirtualQuery@12
+  CreateThread@24
+  CreateEventA@16
+  WaitForSingleObject@8
+  InitializeCriticalSection@4
+  EnterCriticalSection@4
+  LeaveCriticalSection@4

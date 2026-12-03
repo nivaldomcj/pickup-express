@@ -6,3 +6,6 @@ EXPORTS
   mixerGetLineControlsA@12
   mixerGetLineInfoA@12
   mixerSetControlDetails@12
+  waveOutOpen@24
+  waveOutPrepareHeader@12
+  waveOutWrite@12

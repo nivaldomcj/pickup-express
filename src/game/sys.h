@@ -157,8 +157,9 @@ inline int32_t time() { return import_slot<int32_t(__cdecl*)(void*)>(0x43d39c)(n
 #elif defined(PUX_STANDALONE)
 // The real window, messages and dialog. The dialog template (0x65, 0x66) is a
 // resource of the original's, loaded from PickupOriginal.exe as a data file
-// (src/pickup/win32.h). MCI and the mixer are winmm.dll's, as the original's
-// (the CD music: the first CD drive, Windows' CD volume; milestone 6.4).
+// (src/pickup/win32.h). MCI and the mixer (the CD music): src/pickup/cd.cpp,
+// the emulation over the track files or winmm.dll's (the first CD drive,
+// Windows' CD volume) as the original's (milestone 6.7).
 inline const char* int_resource(u32 id) { return reinterpret_cast<const char*>(static_cast<decltype(sizeof 0)>(id)); }
 inline int peek_message(Msg* m) { return PeekMessageA(m, nullptr, 0, 0, 1); }  // PM_REMOVE
 inline int get_message(Msg* m) { return GetMessageA(m, nullptr, 0, 0); }
@@ -188,12 +189,11 @@ inline void* create_window(u32 ex, const char* cls, const char* title, u32 style
 inline void* load_library(const char* name) { return LoadLibraryA(name); }
 inline void* get_proc_address(void* lib, const char* name) { return GetProcAddress(lib, name); }
 inline void free_library(void* lib) { FreeLibrary(lib); }
-inline void* mixer_handle(u32 m) { return reinterpret_cast<void*>(static_cast<decltype(sizeof 0)>(m)); }
-inline u32 mixer_set_details(u32 m, MixerDetails* d, u32 flags) { return mixerSetControlDetails(mixer_handle(m), d, flags); }
-inline u32 mixer_get_details(u32 m, MixerDetails* d, u32 flags) { return mixerGetControlDetailsA(mixer_handle(m), d, flags); }
-inline u32 mixer_get_line_info(u32 m, void* line, u32 flags) { return mixerGetLineInfoA(mixer_handle(m), line, flags); }
-inline u32 mixer_get_line_controls(u32 m, void* c, u32 flags) { return mixerGetLineControlsA(mixer_handle(m), c, flags); }
-inline u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params) { return u32(mciSendCommandA(id, msg, flags, params)); }
+u32 mixer_set_details(u32 m, MixerDetails* d, u32 flags);
+u32 mixer_get_details(u32 m, MixerDetails* d, u32 flags);
+u32 mixer_get_line_info(u32 m, void* line, u32 flags);
+u32 mixer_get_line_controls(u32 m, void* c, u32 flags);
+u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);
 inline int32_t time() { return int32_t(::time(nullptr)); }  // msvcrt's (32-bit time_t)
 // The instance game_main passes to WinMain: our module, as the C runtime's
 // entry passes it (src/pickup/entry.cpp).

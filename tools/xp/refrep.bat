@@ -10,6 +10,8 @@ rem overwrites its logs. REPGAME=<PXGAME value> (e.g. all) replays the original 
 rem ported functions substituted (docs/game-port.md), its log <name>-orig-game.log.
 rem PXDSLOG=1: the DirectSound calls too, kept as <name>-ds-orig[-game].log and
 rem <name>-ds-ours.log (docs/sound.md).
+rem Our exe plays the CD music through real MCI here (PUX_CD=real), as the original,
+rem so its MCI and mixer calls compare (docs/cd-music.md).
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 set PXGAME=%REPGAME%
 set TAG=
@@ -31,7 +33,9 @@ if "%ORIGONLY%"=="1" goto skipours
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
 cd /d C:\PickupStandalone
 if exist pxds.log del pxds.log
+set PUX_CD=real
 start "" /wait Pickup.exe -driver gtDirect3D
+set PUX_CD=
 copy /y pxrec.log C:\PickupRec\%1-ours.log >nul
 if exist pxds.log copy /y pxds.log C:\PickupRec\%1-ds-ours.log >nul
 :skipours

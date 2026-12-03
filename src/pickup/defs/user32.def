@@ -20,3 +20,4 @@ EXPORTS
   CreateWindowExA@48
   SetActiveWindow@4
   MessageBoxA@16
+  PostMessageA@16

@@ -152,7 +152,49 @@ on XP by the original and by our exe (`refrep.bat`, `PXDSLOG=1`):
 The track files (6.5) and their emulation (6.6) become our exe's default in 6.7, with
 real MCI behind an option.
 
-## The native emulation (6.6, 2026-12-03)
+## The emulation (6.6 natively, 6.7 in our Windows exe)
+
+Since 6.7 the emulation is one core, `src/game/cd_emulation.cpp`, built for both the
+native game and our Windows exe. The Windows build is freestanding (no C++ library), so
+the core uses raw arrays, fixed paths, and a lock of each platform's own: `std::mutex`
+natively, a `CRITICAL_SECTION` on Windows. Natively `src/game/sys_cd.cpp` binds it to
+`sys::` and SDL's mix (below).
+
+### Our Windows exe (6.7, 2026-12-03)
+
+`src/pickup/cd.cpp` chooses at the first MCI or mixer call:
+
+| | When | Output |
+|---|---|---|
+| the track files | the default when `PUX_MUSIC` (default `Music`, beside the game) holds track files; `PUX_CD=files` | the emulation, mixed into a `waveOut` stream of its own (4 buffers of 2,048 frames, a thread refilled on the buffer-done event, `MM_MCINOTIFY` posted from it); the game's DirectSound untouched, as the original's MCI left it |
+| real MCI | the default without track files; `PUX_CD=real` | winmm.dll's MCI and mixer, as the original (6.4) |
+
+`PUX_MUSIC_WAV=<path>` writes what goes to `waveOut` (16-bit, rounded as the native tap).
+`refrep.bat` runs our exe with `PUX_CD=real`, so its replays still compare real MCI calls
+with the original's (`pxrec` sees winmm's imports, not the emulation).
+
+Checked on XP, `music1.pxr` replayed by our exe with `PUX_CD=files` and tracks 2 and 3
+in `C:\PickupStandalone\Music` (the PT-BR files of 6.5):
+- The replay is exact: 15,744 steps, 195,499 forces, 5,770 `rand` values, no AI
+  write-back. No MCI or mixer results were replayed: our exe called no winmm MCI.
+- The `waveOut` tap (166 s) traced block by block (2,048 frames) against the track files
+  at each of the game's four volume values: **every block is the tracks' samples**,
+  within one unit of rounding (434,970 samples one unit off: x87 against the float64
+  model). The only events are the game's:
+
+| Tap | Event | The original's calls (6.3) |
+|---|---|---|
+| 0.28 s | track 2 (its first 2,048 frames are digital silence) | start-up `PLAY` 2 |
+| 27.21, 28.61, 29.95 s | gains 0.9, 0.8, 0.9 (0.89998 = `e664`, measured per second) | `SetControlDetails` `e665`, `cccb`, `e664` |
+| 53.78 s | back 524 frames to the paused position's sector boundary | the pause's `STATUS` position, `STOP`, `PLAY` from it |
+| 63.58 s | track 3 | the race's `PLAY` 3 |
+| 126.32 s | track 2 | `PLAY` 2 after the abort |
+
+And with `PUX_CD=real` (`refrep.bat`), the dispatch in `cd.cpp` keeps our exe on real MCI:
+`music1.pxr` replayed by the original and by our exe again gives the same 38,592
+`pxds.log` lines (`diff`: none) and exact replays, as in 6.4.
+
+### The native game (6.6, 2026-12-03)
 
 Natively, `src/game/sys_cd.cpp` emulates MCI's `cdaudio` device and the mixer's CD line
 over the music folder's `TrackNN.wav` files (6.5), and adds the music to the sound mix
