@@ -1,0 +1,34 @@
+# pxrec input script (docs/replay.md), net1-host: the host side of the first two-VM
+# session (milestone 7.2, docs/network-protocol.md). Run on VM2 first, with
+# PXNETLOG=1: main menu -> Multiplayer -> Iniciar servidor -> Delivery Express, the
+# lobby open (hosting on UDP 19900) for about 150 s while VM1 looks for the server and
+# joins, then Voltar, Sim, and the way out (Finalizar Game, Sim, Sair).
+# Frames are keyboard polls, about 36 per second on the XP VM with gtDirect3D.
+700  tap d0   # Multiplayer
+760  tap 1c
+880  tap d0   # Iniciar servidor
+940  tap 1c
+1060 tap 1c   # Delivery Express: the lobby, hosting
+# the lobby: Nome, Personagem, Carro, Cenario, Duracao do Game, No. Jogadores, Chat,
+# Iniciar (greyed out: skipped), Voltar
+6460 tap d0
+6490 tap d0
+6520 tap d0
+6550 tap d0
+6580 tap d0
+6610 tap d0
+6640 tap d0   # Voltar
+6700 tap 1c
+6800 tap 1c   # Voce esta certo? Sim: the main menu
+# the way out
+7000 tap d0
+7030 tap d0
+7060 tap d0
+7090 tap d0
+7120 tap d0
+7150 tap d0
+7180 tap d0   # Finalizar Game
+7240 tap 1c
+7340 tap 1c   # Sim
+7500 tap d0   # Sair
+7560 tap 1c

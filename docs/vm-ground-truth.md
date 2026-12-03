@@ -37,7 +37,7 @@ The LAN's router offers no DHCP reservations, so both machines use fixed address
 |---|---|---|
 | Mac | `<mac-ip>` | macOS "Using DHCP with manual address" (Wi-Fi, private address "Fixed") |
 | laptop | `<laptop-ip>` | manual IPv4 on Ethernet |
-| XP guest (VM1) | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>`; its default computer name |
+| XP guest (VM1) | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>`; computer name `vm-xp1` |
 | XP guest (VM2) | `<vm2-ip>` | the clone of VM1 (2026-12-03, for network play, milestone 7): same subnet, gateway and DNS; computer name `vm-xp2` |
 
 The VM is never exposed beyond the LAN:
@@ -59,6 +59,12 @@ The two see each other on VMnet8, but each one's XP firewall blocks ping and Net
 2026-12-03). The original game's join uses that lookup
 ([network-protocol.md](network-protocol.md#quirks)). `tools/vm/xp.sh` reaches VM2 with
 `XP_PORT=2223`.
+
+Both VMs allow the game through XP's firewall on the VMnet8 subnet only (2026-12-03, so the
+"unblock?" dialog never covers a game): `netsh firewall add allowedprogram program=<exe>
+name=<name> mode=ENABLE scope=SUBNET` for `C:\PickupRec\Pickup.exe` (PickupExpressOriginal)
+and `C:\PickupStandalone\Pickup.exe` (PickupExpressOurs); `netsh firewall delete
+allowedprogram <exe>` undoes it. A Mac on the LAN is outside that scope (7.5).
 
 Optional hardening not applied: disable the "VMware Authd Service (private)"
 inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
