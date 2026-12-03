@@ -66,6 +66,12 @@ name=<name> mode=ENABLE scope=SUBNET` for `C:\PickupRec\Pickup.exe` (PickupExpre
 and `C:\PickupStandalone\Pickup.exe` (PickupExpressOurs); `netsh firewall delete
 allowedprogram <exe>` undoes it. A Mac on the LAN is outside that scope (7.5).
 
+**Name lookup between the VMs** (2026-12-03, after the first capture showed joins failing
+without it): both `hosts` files (`%SystemRoot%\system32\drivers\etc\hosts`, the original
+kept as `hosts.before-7.2.3`) list `<vm1-ip> vm-xp1` and `<vm2-ip> vm-xp2`;
+Windows uses them for reverse lookups too, so `ping -a` and the game's `gethostbyaddr`
+find the names.
+
 Optional hardening not applied: disable the "VMware Authd Service (private)"
 inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 

@@ -354,11 +354,61 @@ Replays (pxrec's 7.2.2 check): each side replayed alone, the other VM idle. The 
 host's 30,052 reads were fed back and its 6 sends matched the recording except in those
 leftover bytes (6 per message, the first at `+0x24`, the name's tail).
 
+## A full session (net2, net4; 2026-12-03)
+
+Name lookup working (the two VMs' `hosts` files list each other: [vm-ground-truth.md](vm-ground-truth.md#network)),
+both games recorded with `PXNETLOG=1` and driven live over VNC (every key recorded): VM2
+hosts a Delivery Express lobby in Country (3 minutes, its two computer drivers), VM1 joins,
+both chat, VM1 sets Pronto, VM2 starts, the race runs to its end (the computer drivers pick
+up and deliver), both see the same results, VM1 leaves (Voltar, Sim) and joins again, VM2
+leaves with VM1 connected, and both quit. net2 is the same with an Escape where net4 has
+Voltar. Captures in `captures/net2/`, `captures/net4/` (git-ignored).
+
+- **The join:** the server list showed "Host: vm-xp2". VM1 resolved that name, sent `0x22`
+  (reliable, sequence 0) and got `0x34` within 2 ms; VM2's game got `0x15` and sent the new
+  player, in this order: message 1 (its id, the mode), message 4 for each of the 4 players,
+  0xf (the town), 0xc and 0xd (time limit, laps) - as `0x41e030`'s decompile reads. VM1
+  then sent message 5 (its info) for each player, so the lobby showed 4 players with VM1
+  as the second "Nivald".
+- **Chat:** message 2 (0x54 bytes) from the client to the host; the host relays it to every
+  player but the sender and shows it itself. The text comes from `WM_CHAR`, not DirectInput.
+- **Ready and start:** VM1's Pronto is message 0xb to the host; the host's Iniciar becomes
+  selectable once every human is ready; the start is message 9 (race setup) then 0xe (go).
+- **The race:** every frame each side sends its own car's state (message 0x12, 0x60 bytes,
+  unreliable); the host also sends its computer drivers' cars, so its datagrams carry 3 car
+  states (315 bytes) about every 44 ms, the client's one about every 47 ms; the largest
+  datagram was 630 bytes. Packages are message 0x14 (new), 0x15 (picked up), 0x16
+  (delivered) from the host, reliable; message 3 is the horn; 0x10 ends the race.
+  Results matched on both screens.
+- **No loss on the LAN:** in net2 VM2 sent 4,350 game datagrams and VM1 received 4,350; the
+  other way 4,018 and 4,018. Acks matched the reliable messages one for one (VM2 acked VM1's
+  12, VM1 acked VM2's 99). Pings (`0x13`/`0x14`) every 5 s.
+- **Sequences restart** at every join: both sides number their reliable messages from 1 again
+  (0 is the join and its answer).
+- **Leaving:**
+  - **A client's Escape in the lobby leaves at once**, with no "Você está certo?" (net2). It
+    sends `0x11`, the host's game gets `0x16` and sends message 6 (player removed) to the others.
+  - **Voltar, Sim** does the same, after the question (net4).
+  - **The host leaving** sends `0x11` to its peer. The client's game gets `0x18` "Server
+    shutdown." and goes back to the Multiplayer menu.
+- **Messages carry stack leftovers:** the unwritten bytes of messages 4, 5 (string tails,
+  `+0x12`/`+0x13`), 6 (all but the id), 0x11 (the vehicle type's tail) and 0x14 (after its
+  strings) are whatever the stack held, so they differ between runs.
+
+**Replays (7.2.3's check):** each side of net4 replayed alone, the other VM idle, with every
+physics step and force identical (client: 72,619 steps, 917,435 forces; host: 72,616 and
+917,581, its AI stack values too), `rand` and the clocks identical, every typed character fed
+at its frame. The sends matched except in leftover bytes (client 12 of 8,512, host 360 of
+128,032, all in the unwritten bytes above); `pxlink.log` differs also in the send results
+(a replayed link is not connected, so its sends return 0; the game ignores them). Getting
+there needed two pxrec fixes (2026-12-03, [replay.md](replay.md)): typed characters
+(`WM_CHAR`) are recorded, and the links' own clock reads are left out of the recording.
+
 ## Open points for the captures (7.2)
 
 - That the `0x15` path sends what the decompile shows, in that order, and what a 7th player sees.
 - Whether `0x35` and `0x33` end a join early or only after the deadline.
-- A join that works (name lookup working: 7.2.3's next sessions).
-- How often a client sends anything besides car states (lobby chat, ready), which matters for
-  the 10 s timeout in the lobby (the host's 5 s ping keeps it alive).
+- Thunder Race and Hotgoods games (locked by the VMs' settings: unlocked by championship
+  levels or cheat words).
+- Three or more human players (two VMs).
 - Ack collisions with three or more players under loss (7.7's loss shim can force it).

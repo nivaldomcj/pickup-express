@@ -38,7 +38,8 @@
 //   CcODE::EulerODE (Cc.dll), the body's state array; in the original also every
 //   IDirectSoundBuffer::GetStatus and buffer creation (a sound's lifetime decides
 //   rand calls: 4.12), every MCI and mixer result (6.3), and every message the
-//   network links hand the game (7.2: replayed without the network). Clock, seed and input
+//   network links hand the game (7.2: replayed without the network), and every WM_CHAR
+//   (typed text: names, chat, cheat words; 7.2.3). Clock, seed and input
 //   are patched in Pickup.exe's import table and the devices' vtables; nothing
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
@@ -153,7 +154,7 @@ void log(const char* text) {
 // A record: type (u8), device or 0 (u8), payload size in bytes (u16), a value
 // (u32), then the payload.
 enum Type : u8 { R_QPC = 1, R_QPF, R_TICK, R_TIME, R_SRAND, R_DIDATA, R_DISTATE, R_ODE, R_DEVICE, R_FORCE, R_VEHIN, R_RAND, R_AIEXTRA,
-                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE, R_MCI, R_MIXER, R_NETRECV, R_NETSEND };
+                 R_VEHPRE, R_VEHPOST, R_MEM, R_ROOMS, R_WIN, R_DSSTATUS, R_DSCREATE, R_MCI, R_MIXER, R_NETRECV, R_NETSEND, R_WMCHAR };
 struct Header {
     u8 type, dev;
     u16 size;
@@ -756,6 +757,17 @@ struct NetMsg {  // the record's payload header
 } __attribute__((packed));
 using LinkCall = u32(__fastcall*)(void*, void*, u8*);
 LinkCall g_real_recv[4], g_real_send[4];
+// Inside a link's slot 0 or 1 (main thread): the links read the clock for their resends and
+// timeouts there, and a replay skips slot 0 (and a replayed client is not connected, so slot 1
+// returns before its clock read), so those reads get the real clock in both modes, unrecorded:
+// they time only the network, whose effect on the game is recorded.
+u32 g_in_link;
+u32 link_call(LinkCall f, void* self, void* edx, u8* msg) {
+    ++g_in_link;
+    const u32 r = f(self, edx, msg);
+    --g_in_link;
+    return r;
+}
 u32 g_net_recv, g_net_recv_msgs, g_net_recv_other, g_net_send, g_net_send_differ;
 bool g_netlog_on;
 HANDLE g_netlog = kInvalid, g_linklog = kInvalid;
@@ -811,7 +823,7 @@ u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
     u32 r;
     if (g_mode == M_REPLAY) {
         const Header* h = next(R_NETRECV);
-        if (!h) return g_real_recv[L](self, edx, msg);  // past the recording: live
+        if (!h) return link_call(g_real_recv[L], self, edx, msg);  // past the recording: live
         ++g_net_recv;
         if (h->dev != L && ++g_net_recv_other <= 10) {
             char line[120];
@@ -837,7 +849,7 @@ u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
             __builtin_memcpy(msg + 0xd, &m.peer, 4);
         }
     } else {
-        r = g_real_recv[L](self, edx, msg);
+        r = link_call(g_real_recv[L], self, edx, msg);
         ++g_net_recv;
         if (r & 0xff) ++g_net_recv_msgs;
         record(R_NETRECV, u8(L), r & 0xff, g_netrec, (r & 0xff) ? net_payload(msg) : 0);
@@ -847,8 +859,8 @@ u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
 }
 template <int L>
 u32 __fastcall hook_link_send(void* self, void* edx, u8* msg) {
-    const u32 r = g_real_send[L](self, edx, msg);
-    if (!main_thread() || g_mode == M_OFF) return r;
+    if (!main_thread() || g_mode == M_OFF) return g_real_send[L](self, edx, msg);
+    const u32 r = link_call(g_real_send[L], self, edx, msg);
     ++g_net_send;
     const u32 n = net_payload(msg);
     if (g_mode == M_RECORD) {
@@ -1054,6 +1066,59 @@ void patch_net(bool winsock) {
     real_gethostbyaddr = reinterpret_cast<decltype(real_gethostbyaddr)>(swap_slot(0x43d46c, reinterpret_cast<void*>(&hook_gethostbyaddr)));
 }
 
+// ---- typed characters (7.2.3) --------------------------------------------------------------
+// The game's text entry (the player's name, the chat, the cheat words) reads WM_CHAR in its
+// window procedure (src/game/startup.cpp), not DirectInput, so the input records missed it
+// (a chat line did not replay). Hooked: PeekMessageA (the original's import slot 0x43d414,
+// our exe's by name), the main thread's message pump. Recorded: every WM_CHAR it removes
+// (R_WMCHAR: value the character, payload the poll it came in). Replayed: the live WM_CHARs
+// are dropped, and when the queue is empty a recorded character whose poll has come is
+// handed over instead, for the game's window (the main thread's first top-level window).
+using PeekMsg = BOOL(WINAPI*)(u32*, void*, u32, u32, u32);
+PeekMsg real_peek;
+u32 g_chars, g_chars_late;
+void* g_game_wnd;
+BOOL WINAPI first_window(void* w, long) {
+    g_game_wnd = w;
+    return 0;  // the first is enough
+}
+// The next R_WMCHAR record without taking it (null at the end; "recording ended" is logged once).
+const Header* look_char() {
+    const u32 at = g_cursor[R_WMCHAR];
+    const Header* h = next(R_WMCHAR);
+    g_cursor[R_WMCHAR] = at;
+    return h;
+}
+BOOL WINAPI hook_peek(u32* m, void* wnd, u32 lo, u32 hi, u32 flags) {
+    if (!main_thread() || g_mode == M_OFF || !m || !(flags & 1)) return real_peek(m, wnd, lo, hi, flags);  // PM_REMOVE only
+    for (;;) {
+        const BOOL r = real_peek(m, wnd, lo, hi, flags);
+        if (r && m[1] == 0x102) {  // WM_CHAR
+            if (g_mode == M_RECORD) {
+                record(R_WMCHAR, 0, m[2], &g_polls, 4);
+                ++g_chars;
+                return r;
+            }
+            continue;  // replay: what is typed at the machine now is not the recording's
+        }
+        if (r || g_mode != M_REPLAY) return r;
+        const Header* h = look_char();
+        u32 poll = 0;
+        if (h) __builtin_memcpy(&poll, payload(h), 4);
+        if (!h || poll > g_polls) return r;
+        next(R_WMCHAR);
+        if (poll < g_polls) ++g_chars_late;
+        if (!g_game_wnd) EnumThreadWindows(g_main_thread, &first_window, 0);
+        for (int k = 0; k < 7; ++k) m[k] = 0;
+        m[0] = reinterpret_cast<u32>(g_game_wnd);
+        m[1] = 0x102;
+        m[2] = h->value;
+        m[3] = 1;  // the repeat count
+        ++g_chars;
+        return 1;
+    }
+}
+
 // ---- the game's debug log (PXDBG=1) ------------------------------------------------------
 // The exe's OutputDebugStringA (the game's log 0x4147e0, its keyboard log, ours
 // alike), copied into pxrec.log with "dbg: ": the game's own account of a run, to
@@ -1138,7 +1203,7 @@ void log_frame() {
 }
 BOOL hook_qpc_impl(i64* v, u32 caller) {
     const BOOL r = real_qpc(v);
-    if (!main_thread()) return r;
+    if (!main_thread() || g_in_link) return r;
     if (g_mode == M_RECORD) {
         u32 rec[3];
         __builtin_memcpy(rec, v, 8);
@@ -1158,7 +1223,7 @@ BOOL WINAPI hook_qpc(i64* v) {
 }
 BOOL hook_qpf_impl(i64* v) {
     const BOOL r = real_qpf(v);
-    if (!main_thread()) return r;
+    if (!main_thread() || g_in_link) return r;
     if (g_mode == M_RECORD) record(R_QPF, 0, (u32)r, v, 8);
     else if (const Header* h = next(R_QPF)) __builtin_memcpy(v, payload(h), 8);
     return r;
@@ -1170,7 +1235,7 @@ BOOL WINAPI hook_qpf(i64* v) {
 }
 u32 hook_tick_impl(u32 caller) {
     u32 r = real_tick();
-    if (!main_thread()) return r;
+    if (!main_thread() || g_in_link) return r;
     if (g_mode == M_RECORD) {
         record(R_TICK, 0, r, &caller, 4);
     } else if (const Header* h = next(R_TICK)) {
@@ -1962,6 +2027,9 @@ void setup_rec() {
     // name (5.3): the same hooks, so its sound status replays and logs as the original's.
     if (!our_exe()) patch_dsound(), patch_winmm();
     else real_ds_create = reinterpret_cast<DsCreate>(patch_import("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(&hook_ds_create)));
+    // Typed characters (7.2.3): the original's PeekMessageA slot, our exe's by name.
+    if (!our_exe()) real_peek = reinterpret_cast<PeekMsg>(swap_slot(0x43d414, reinterpret_cast<void*>(&hook_peek)));
+    else real_peek = reinterpret_cast<PeekMsg>(patch_import("user32.dll", "PeekMessageA", reinterpret_cast<void*>(&hook_peek)));
     if (our_exe()) {  // our exe's WINMM by name (6.4): the same hooks as the original's slots
         real_mci = reinterpret_cast<MciSend>(patch_import("winmm.dll", "mciSendCommandA", reinterpret_cast<void*>(&hook_mci)));
         real_mixer_get = reinterpret_cast<MixerCall>(patch_import("winmm.dll", "mixerGetControlDetailsA", reinterpret_cast<void*>(&hook_mixer_get)));
@@ -2108,6 +2176,8 @@ void finish() {
     if (g_mode == M_RECORD) {
         wsprintfA(line, "net: %u link reads recorded (%u messages), %u sends\r\n", g_net_recv, g_net_recv_msgs, g_net_send);
         log(line);
+        wsprintfA(line, "typed: %u characters recorded\r\n", g_chars);
+        log(line);
         flush_rec();
         CloseHandle(g_rec);
         log("recording closed\r\n");
@@ -2129,6 +2199,8 @@ void finish() {
         log(line);
         wsprintfA(line, "net: %u link reads replayed (%u messages, %u on another link); %u sends compared, %u differ\r\n", g_net_recv,
                   g_net_recv_msgs, g_net_recv_other, g_net_send, g_net_send_differ);
+        log(line);
+        wsprintfA(line, "typed: %u characters replayed, %u of them a poll late\r\n", g_chars, g_chars_late);
         log(line);
     }
     if (g_log != kInvalid) CloseHandle(g_log);
