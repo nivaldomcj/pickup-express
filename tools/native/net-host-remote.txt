@@ -1,0 +1,23 @@
+# pux-game input script (PUX_SCRIPT; 7.6): net-host.txt with a long lobby wait, for a client on
+# another computer driven by hand (over VNC): Multiplayer -> Iniciar servidor -> Delivery
+# Express, 01:30; about two minutes for the client to join and set Pronto; Iniciar; a horn;
+# Enter through Bonus and Resultados; about half a minute for the client to leave; quit.
+# The client joins by address (PUX_CONNECT, docs/network-protocol.md "Join by address").
+150   tap d0
+200   tap 1c    # Multiplayer
+300   tap d0
+350   tap 1c    # Iniciar servidor
+450   tap 1c    # Delivery Express: the lobby
+500   tap d0
+530   tap d0
+560   tap d0
+590   tap d0    # Duração do Game
+620   tap cb    # 01:30
+9000  tap d0
+9040  tap d0
+9080  tap d0    # Iniciar (selectable once the client is ready; else this lands on Voltar)
+9150  tap 1c    # the race starts
+9900  tap 39    # horn
+18400 tap 1c    # Bonus -> Resultados
+18500 tap 1c    # Resultados -> the lobby
+21500 quit

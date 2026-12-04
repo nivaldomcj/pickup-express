@@ -210,4 +210,30 @@ inline void* const* ipxclient() { return kIpxClient; }
 #endif
 }  // namespace vt
 
+// Join by address (milestone 7.6; docs/network-protocol.md, "Join by
+// address"): our addition, natively and in our exe, not in the substitution
+// build. PUX_CONNECT=host[:port] (the port 19900 by default) puts that server
+// in the server list as if a broadcast had found it, which the original
+// cannot do across a router: the server query (0x4041b0) also goes to that
+// address, its answer (0x31) gets the host as typed for its address text,
+// and the join (0x404400) with that text goes to that port. The menus are
+// unchanged. Unset, the links behave as the original's.
+namespace net_connect {
+#ifdef PUX_SUBST
+inline void query(void*) {}
+inline bool info(const u8*, char*) { return false; }
+inline u32 port(const char*, u32 port) { return port; }
+#else
+// After the broadcast, a 0x21 to the address (the client's socket, open:
+// WSAStartup done). The host is resolved here on the main thread, as the
+// join resolves (gethostbyname, then inet_addr), until it succeeds.
+void query(void* client);
+// The receive thread, for a 0x31 from `from` (a sockaddr_in): true, with the
+// host's text written over `text` (0x20 bytes), if it came from the address.
+bool info(const u8* from, char* text);
+// The join's port: the address's for its text, else `port`.
+u32 port(const char* addr, u32 port);
+#endif
+}  // namespace net_connect
+
 }  // namespace pux::game

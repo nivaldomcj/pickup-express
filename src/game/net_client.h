@@ -174,7 +174,9 @@ inline bool PUX_THISCALL udpclient_query_0x4041b0(void* c, u32 port) {
     if (at<u32>(c, net::kCliSocket) == sys::kInvalidSocket) return false;
     alignas(4) u8 h[net::kHeader];
     header(h, net::kQuery, 0, 0);
-    return send_to(c, h, net::kHeader, 0xffffffffu, u16(port)) == 9;
+    const bool sent = send_to(c, h, net::kHeader, 0xffffffffu, u16(port)) == 9;
+    net_connect::query(c);  // PUX_CONNECT (7.6): ours, not the original's
+    return sent;
 }
 
 inline void PUX_THISCALL udpclient_receive_thread_0x404700(void* c);
@@ -314,7 +316,7 @@ inline bool PUX_THISCALL udpclient_connect_0x404400(void* c, const char* addr, u
         }
         at<u32>(c, net::kCliServer) = sys::net_inet_addr(addr);
     }
-    at<u32>(c, 0x54) = port;
+    at<u32>(c, 0x54) = net_connect::port(addr, port);  // PUX_CONNECT's port (7.6, ours); else `port`
     at<u32>(c, net::kCliSendSeq) = 0;
     at<u32>(c, net::kCliRecvSeq) = 1;
     at<i64>(c, net::kCliHeard) = net::now_ms();
@@ -433,7 +435,9 @@ inline void PUX_THISCALL udpclient_receive_thread_0x404700(void* c) {
                     break;
                 default: {
                     if (type == net::kServerInfo) {
-                        if (u8* h = sys::net_gethostbyaddr(from + 4, 4, 2)) {
+                        // PUX_CONNECT's server (7.6, ours): the host as typed.
+                        if (net_connect::info(from, reinterpret_cast<char*>(cur + net::kHeader + 0x13))) {
+                        } else if (u8* h = sys::net_gethostbyaddr(from + 4, 4, 2)) {
                             const char* name = ptr<const char>(h, 0);  // hostent +0: the name
                             char* d = reinterpret_cast<char*>(cur + net::kHeader + 0x13);
                             while ((*d++ = *name++)) {
