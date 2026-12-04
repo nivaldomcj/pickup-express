@@ -103,6 +103,9 @@ clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](gtmodern.md#build).
   installed 2026-11-25). No Windows SDK: declarations by hand, import libraries from
   `.def` files. Details: [gtmodern.md](gtmodern.md#build). The programs that run inside
   the game are built in Docker instead: next section.
+- **The native programs for Linux and Windows x64** (`pux-game` and the rest) are built and
+  run in Docker too, in images of their own (`tools/docker/linux`, `windows`, `wine`):
+  [native-builds.md](native-builds.md).
 - **Wine**: Homebrew cask `wine-stable` 11.0 (WoW64 mode; 32-bit code runs through
   Rosetta 2). Project prefix `.wine/` (git-ignored) with a game copy in
   `C:\PickupExpress`. Set `WINEDEBUG=-all MVK_CONFIG_LOG_LEVEL=0` (MoltenVK prints its

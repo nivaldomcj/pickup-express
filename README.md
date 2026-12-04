@@ -68,6 +68,11 @@ cmake -S . -B build -G Ninja && cmake --build build
 ./build/pux-game extracted/Pickup-Express_Win_PT-BR_CD/disc
 ```
 
+That is macOS. Linux (arm64, x86_64), Windows x64 and a universal macOS binary build too:
+the Linux and Windows builds in Docker (`tools/docker/linux.sh build`,
+`tools/docker/windows.sh build`), with SDL3 from your system or, with
+`-DPUX_BUNDLED_SDL=ON`, built from its source and linked in (`docs/native-builds.md`).
+
 The game reads everything from your disc tree; nothing is bundled. Your settings and
 records go to your user folder. For the CD music, write the audio tracks as files next to
 the game (or point `PUX_MUSIC` at another folder):

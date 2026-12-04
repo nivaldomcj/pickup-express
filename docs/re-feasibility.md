@@ -100,6 +100,9 @@ though one lost ping in a lobby can time a player out, as in the original.
 7. **Multiplayer**: LAN protocol compatible with the original, then internet relay (done
    2026-12-04: [network-protocol.md](network-protocol.md), [relay.md](relay.md)).
 8. **Variants and release**: SV PUE1 / PUE2 data, web build, the install script (below).
+   Native builds for macOS (arm64, x86_64), Linux (arm64, x86_64) and Windows x64 done
+   2026-12-04, each playing a whole race and a network session against the Mac
+   ([native-builds.md](native-builds.md)).
 
 ## Final goal (2026-11-29; the last milestone's deliverable)
 
