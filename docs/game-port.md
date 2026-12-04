@@ -256,7 +256,8 @@ broadcast cannot reach ([network-protocol.md](network-protocol.md#join-by-addres
 our exe too). `PUX_NET_DELAY=<ms>|<min>-<max>`, `PUX_NET_LOSS=<percent>`, `PUX_NET_SEED`
 and `PUX_NET_REORDER=1` simulate the Internet on the native game's datagrams, both ways
 ([network-protocol.md](network-protocol.md#the-simulated-internet-77-2026-12-04)).
-`PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
+`PUX_RELAY=<relay>[:port]` with `PUX_RELAY_CODE=<code>` plays over the Internet through
+`pux-relay` ([relay.md](relay.md); our exe too). `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
 `PUX_MUSIC=<folder>` the CD music's track files (default `<game>/Music`;
 [cd-music.md](cd-music.md#the-native-game-66-2026-12-03)), `PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
 the native run the main menu shows from about frame 100 (no intro video natively); the

@@ -156,7 +156,7 @@ Runs of our `Pickup.exe` on the XP VM, launched from the Run box (`c:\tools\pxre
 | Championship to its trophy (`champ2.txt`: pxrec's `win` in each race, then Enter), in `C:\PickupAll` | gtDirect3D full screen | both Iniciante races won; Resultados (Nivald 300, Johnny 150, Penny 100), "Você é o campeão!", "Quer registrar seus pontos?" Sim opens `www.gugugames.com` (`ShellExecuteA`), "Seguir para o próximo nível?" Sim: the next level's first race (Country) loads |
 | `race6.pxr` replayed in `C:\PickupAll` (our exe and our `Cc.dll`: nothing of the original's code) | gtDirect3D full screen | 19,032 steps, 235,811 forces, 5,889 `rand`: none differ |
 
-Network play: [network-protocol.md](network-protocol.md#our-exe-against-the-original-net10-net11-74-2026-12-04); `PUX_CONNECT=host[:port]` joins a server the broadcast cannot reach ([Join by address](network-protocol.md#join-by-address-76-2026-12-04)). Sound and CD music: [sound.md](sound.md), [cd-music.md](cd-music.md).
+Network play: [network-protocol.md](network-protocol.md#our-exe-against-the-original-net10-net11-74-2026-12-04); `PUX_CONNECT=host[:port]` joins a server the broadcast cannot reach ([Join by address](network-protocol.md#join-by-address-76-2026-12-04)); `PUX_RELAY` and `PUX_RELAY_CODE` play through `pux-relay` ([relay.md](relay.md)). Sound and CD music: [sound.md](sound.md), [cd-music.md](cd-music.md).
 
 ### Replays of the original's recordings
 

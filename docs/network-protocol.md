@@ -23,7 +23,8 @@ points, because 22 of these functions are reached only through a vtable or `Crea
   to `255.255.255.255:19900` once a second. Every host answers the sender with its server
   info (`0x31`, 115 bytes). A server not heard from for 10 s leaves the list. **No
   address can be typed in**, so the original only finds servers on its own LAN segment. The
-  port adds `PUX_CONNECT=host[:port]` ([Join by address](#join-by-address-76-2026-12-04)).
+  port adds `PUX_CONNECT=host[:port]` ([Join by address](#join-by-address-76-2026-12-04)) and,
+  over the Internet, `pux-relay` with a code ([relay.md](relay.md)).
 - **Star topology:** clients talk only to the host. The host relays one client's messages to the
   others (`0x40fa70` sends to every player but the sender).
 - **One datagram = a 9-byte header + payload**, little-endian x86 structs. Unreliable messages are
@@ -369,7 +370,9 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   is unchanged; what it found is in [The simulated Internet](#the-simulated-internet-77-2026-12-04).
 - **Relay (7.8):** the host tells peers apart by address and port. A relay has to give each
   remote client its own source port toward the host (one socket per client), or the host will
-  merge them into one peer.
+  merge them into one peer. **Done in 7.8** ([relay.md](relay.md)): `pux-relay` numbers each
+  client flow, and the port's socket layer shows client *n* to the host at its own virtual
+  address (`10.88.x.y`); the client sees the host at `10.89.0.1:19900`.
 
 ## First capture: discovery, and a join that fails (net1, 2026-12-03)
 
