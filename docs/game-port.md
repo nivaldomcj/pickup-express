@@ -92,6 +92,9 @@ steps, 235,811 of 235,811 forces, all 5,866 `rand` values**, through the menus, 
 and the way out (`captures/pxgame/race6-subst-all.log`, local). Since 2026-12-02 the
 sound engine is ported too (51 more, **493**: [sound.md](sound.md#4-the-port-52-2026-12-02)),
 and `race7.pxr` replays with all of them and the same DirectSound calls as the original.
+Since 2026-12-03 the network links are too (62 more, **555**, over a sockets-and-threads part of
+`src/game/sys.h`: [network-protocol.md](network-protocol.md#the-port-against-the-original-net8-net9-73-2026-12-03)),
+and the network sessions replay with all of them.
 
 The AI's control blocks still differ from the recording now and then (the replay writes
 the recorded ones back), as they do with the original code; but later and elsewhere: the

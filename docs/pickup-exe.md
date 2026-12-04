@@ -881,49 +881,50 @@ strings of message 0x14 are stack contents, sent as they are.
 
 ### Multiplayer / network
 
-The protocol and every class's fields and slots: [network-protocol.md](network-protocol.md).
+The protocol and every class's fields and slots: [network-protocol.md](network-protocol.md). All ported
+(milestone 7.3, `src/game/net*.h`); the purposes below were corrected from the port's reading.
 
 | Address | Size | Purpose |
 |---|---:|---|
 | `0x4010f0` | 203 | outgoing packet constructor (0x38 bytes, QPC send time) |
 | `0x4011c0` | 119 | packet: free (17 callers) |
 | `0x401330` | 454 | IpxHost: close (TerminateThread, closesocket, free queues) |
-| `0x401500` | 255 | IpxHost slot 0: per-frame service (resend, timeouts) under the critical section (vtable-only) |
-| `0x401600` | 597 | IpxHost slot 1: send a message (queue packet 0x38) (vtable-only) |
+| `0x401500` | 255 | IpxHost slot 0: hand the game one message (resend, timeouts first) (vtable-only) |
+| `0x401600` | 597 | IpxHost slot 1: take one message from the game (batched, or a reliable packet 0x38 queued) (vtable-only) |
 | `0x401860` | 553 | IpxHost: resend unacknowledged packets after a timeout |
-| `0x401a90` | 171 | IpxHost slot 2: send raw datagram (htons, sendto) (vtable-only) |
+| `0x401a90` | 171 | IpxHost slot 2: flush each peer's batch (sendto) (vtable-only) |
 | `0x401b40` | 341 | IpxHost: drop timed-out peers ("Timeout") |
 | `0x401ca0` | 150 | IpxClient constructor (critical section, QPC base) |
-| `0x401da0` | 136 | IpxClient slot 6: send to the server (htons, sendto) |
+| `0x401da0` | 136 | IpxClient slot 6: the server query (0x21 to every node, MSG_DONTROUTE) |
 | `0x401e30` | 251 | IpxClient: open socket (WSAStartup, socket(AF_IPX), setsockopt, bind, CreateThread) |
 | `0x401f80` | 492 | IpxClient: connect to a server given by address text (strtol) |
-| `0x402170` | 167 | client: drop a packet from the queue |
+| `0x402170` | 167 | IpxClient: disconnect (0x11 to the server, the unacknowledged queue dropped) |
 | `0x402220` | 286 | IpxClient: close (TerminateThread, closesocket) |
 | `0x402340` | 922 | IpxClient receive thread: recvfrom loop, acks, server address "%02x..:..", "Server shutdown." |
-| `0x402720` | 411 | IpxClient slot 0: per-frame service (timeouts, "Timeout") (vtable-only) |
-| `0x4028c0` | 632 | IpxClient slot 1: send a message (vtable-only) |
-| `0x402b40` | 460 | client: resend unacknowledged packets |
-| `0x402d10` | 137 | IpxClient slot 2: send raw datagram (vtable-only) |
+| `0x402720` | 411 | IpxClient slot 0: hand the game one message (resend, "Timeout") (vtable-only) |
+| `0x4028c0` | 632 | IpxClient slot 1: take one message from the game (vtable-only) |
+| `0x402b40` | 460 | IpxClient: resend unacknowledged packets |
+| `0x402d10` | 137 | IpxClient slot 2: flush the batch (vtable-only) |
 | `0x402da0` | 197 | client packet constructor (0x38 bytes, QPC time) |
 | `0x402f50` | 306 | UdpHost: open socket (WSAStartup, UDP socket, bind, CreateThread) |
-| `0x4030b0` | 166 | network thread helper: send under the critical section, Sleep (thread proc?) (not in Ghidra) |
+| `0x4030b0` | 166 | UdpHost ping thread: 0x13 to every peer, Sleep(5000), forever |
 | `0x403160` | 435 | UdpHost: close |
 | `0x403320` | 1562 | UdpHost receive thread: recvfrom loop, new peers, acks, "Shutdown" |
-| `0x403970` | 255 | UdpHost slot 0: per-frame service (vtable-only) |
-| `0x403a70` | 578 | UdpHost slot 1: send a message (vtable-only) |
+| `0x403970` | 255 | UdpHost slot 0: hand the game one message (resend, timeouts first) (vtable-only) |
+| `0x403a70` | 578 | UdpHost slot 1: take one message from the game (vtable-only) |
 | `0x403cc0` | 534 | UdpHost: resend unacknowledged packets |
-| `0x403ee0` | 148 | UdpHost slot 2: send raw datagram (vtable-only) |
+| `0x403ee0` | 148 | UdpHost slot 2: flush each peer's batch (vtable-only) |
 | `0x403f80` | 341 | UdpHost: drop timed-out peers ("Timeout") |
-| `0x4041b0` | 128 | UdpClient slot 6: send to the server (htons, sendto) (vtable-only) |
+| `0x4041b0` | 128 | UdpClient slot 6: the server query (0x21 broadcast to the port) (vtable-only) |
 | `0x404230` | 239 | UdpClient: open socket (WSAStartup, UDP socket, bind, CreateThread) |
-| `0x404340` | 192 | UdpClient slot 4: connect (vtable-only) |
+| `0x404340` | 192 | UdpClient slot 4: disconnect (opens the socket first if needed) (vtable-only) |
 | `0x404400` | 492 | UdpClient: connect to host name or address (gethostbyname, inet_addr) |
 | `0x4045f0` | 267 | UdpClient: close |
 | `0x404700` | 956 | UdpClient receive thread: recvfrom loop, acks, "Server shutdown." |
-| `0x404b00` | 562 | UdpClient slot 0: per-frame service ("Timeout") (vtable-only) |
-| `0x404d40` | 753 | UdpClient slot 1: send a message (vtable-only) |
+| `0x404b00` | 562 | UdpClient slot 0: hand the game one message (resend, "Timeout") (vtable-only) |
+| `0x404d40` | 753 | UdpClient slot 1: take one message from the game (vtable-only) |
 | `0x405040` | 441 | UdpClient: resend unacknowledged packets |
-| `0x405200` | 118 | UdpClient slot 2: send raw datagram (vtable-only) |
+| `0x405200` | 118 | UdpClient slot 2: flush the batch (vtable-only) |
 | `0x41e030` | 1537 | network input: read the link's messages (NETMSG_SERVERINFO, CONNECT, DISCONNECT, "Server FULL"), create remote players |
 | `0x429750` | 158 | server list: add a found server, as a server-list entry and a text-less item (0x44) in the Server menu +0x9c with action 0x14 and the entry as data (`src/game/menu.h`) |
 

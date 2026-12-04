@@ -122,8 +122,8 @@ order), `+0x20` (i64) last heard, ms, `+0x28` batch length, `+0x2c` batch buffer
 | Type | Name (ours) | Sent by | Size | Handling |
 |---|---|---|---:|---|
 | `0x11` | disconnect | either side; also the host to every peer when it closes (`0x403160`), and the client when it closes (`0x4045f0`), disconnects (`0x404340`), connects elsewhere (`0x404400`) or times out | 9 | Host: the peer is removed, and the game gets event `0x16` "Shutdown". Client (from its server only): event `0x18` "Server shutdown.", a `0x11` back if it was connected, the unacknowledged queue dropped, disconnected |
-| `0x12` | ack | the receiver of any reliable datagram, at once | 9 | Field 2 = the sequence. Every unacknowledged packet with that sequence is dropped (the host does not check which peer it was for; see [Quirks](#quirks)) |
-| `0x13` | ping | the host to each peer every 5 s (`0x4030b0`) | 9 | Answered with `0x14` to the sender, by both sides |
+| `0x12` | ack | the receiver of any reliable datagram, at once | 9 | Field 2 = the sequence. Every unacknowledged packet with that sequence is dropped (the host does not check which peer it was for, nor that the sender is a peer; the client takes acks from the server only; see [Quirks](#quirks)). Then the ack's sequence word in the receive buffer is zeroed, which ends that datagram's handling |
+| `0x13` | ping | the host to each peer every 5 s (`0x4030b0`) | 9 | Answered with `0x14` to the sender, by both sides, whoever sent it |
 | `0x14` | pong | the answer to `0x13` | 9 | Host: only refreshes the peer's last-heard time (any datagram from a peer does) |
 | `0x21` | server query | the client's slot 6, broadcast to `255.255.255.255:19900` | 9 | Host: answers `0x31` to the sender, whatever its state |
 | `0x22` | connect | the client (`0x404400`), reliable, sequence 0 | 9 | Host: a new peer if under the limit (`+0x88 < +0x8c`): sequences reset, event `0x15` with the client's dotted address as text, and `0x34` sent. Over the limit: `0x35`. From a known peer: ignored (it is still acknowledged) |
@@ -225,13 +225,13 @@ decompile and get checked in 7.3:
 
 | Type | When | What the game does |
 |---|---|---|
-| `0x15` | host of a network game | logs "NetIn: NETMSG_CONNECT". Under 6 human players: a remote player (0x84, `0x42c5e0`) with the peer id at `+0x38`. To it: message 1 (its id, the mode), message 4 with each player's info, message 15 with the town if chosen, messages 12 and 13 (`+0x116c`, `+0x1178`). Message 4 with the new player's info goes to everyone, then `0x41cbc0`. Otherwise: link message `0x33` "Server FULL" to that peer (*inferred*; never reached over UDP, where the link refuses a sixth peer first: net7) |
+| `0x15` | host of a network game | logs "NetIn: NETMSG_CONNECT". Under 6 human players: a remote player (0x84, `0x42c5e0`) with the peer id at `+0x38`. Then (read from the assembly in 7.3): message 1 (its id, the mode) to it, message 4 with its info to every human (itself included), message 4 with each other player's info to it (the whole list `+0x1230`: computer drivers and the host's own player too), message 15 with the town if chosen, messages 12 and 13 (`+0x116c`, `+0x1178`), then `0x41cbc0`. The 6 counts players whose `+0x18` is clear (not computer drivers); a peer id a human already has is ignored. Otherwise: link message `0x33` "Server FULL" to that peer (*inferred*; never reached over UDP, where the link refuses a sixth peer first: net7) |
 | `0x16` | host of a network game | logs "NetIn: NETMSG_DISCONNECT". Finds the player by peer id, sends message 6 to everyone, deletes it, then `0x41cbc0` |
 | `0x17` | connecting (state 2, sub-state 4) | the deadline restarts (`+0x10f8` = now) |
 | `0x18` | any | every player deleted, the client link closed (slot 5), back to state 1, sub-state 1 |
-| `0x31` | server list (state 1, sub-state 2), 0x73 bytes | logs "NetIn: NETMSG_SERVERINFO", updates the server list |
+| `0x31` | server list (state 1, sub-state 2), 0x73 bytes exactly | logs "NetIn: NETMSG_SERVERINFO", updates the server list: the entry with that GUID, or a new one (`0x429750`); an entry of another link is left as it is |
 | `0x33` | connecting, or a network client | the deadline + 500,000 ticks (5 s). So "Server FULL" lengthens the wait rather than ending it (*inferred* from the code) |
-| `0x36` | any | the message's sender (`+0x4`) is replaced by the player whose peer id sent it (host), then delivered (`0x40f990`) |
+| `0x36` | any | the message's sender (`+0x4`) is replaced by the first human (`+0x1234`) whose peer id (`+0x38`) is the message's, then delivered (`0x40f990`). There is no host check: on a client every message has peer 0, so the sender becomes the first human with peer 0 (*inferred* effect; read from the assembly in 7.3) |
 
 ## Game messages over the link
 
@@ -271,7 +271,14 @@ In the PT-BR build IPX cannot be used:
 - **The game never asks the IpxClient to look for servers.** Slot 6 is called only on
   `+0x10b4`, so no IPX server entry can appear, and its connect is never reached.
 
-The port keeps the code (decided 2026-12-03) and natively fails to open an IPX socket.
+Slot 6 (`0x401da0`) is the IPX server query: `0x21` to every node of the local network, sent
+with `MSG_DONTROUTE` (flag 4). The IPX host's peer differs from the UDP one: address (10 bytes)
+`+0x18`, socket number `+0x24`, last heard `+0x28`, batch length `+0x30`, batch `+0x34` (the PT-BR
+IpxHost never makes one). The IPX client's open asks WSAStartup for version 2.0, the UDP links
+for 1.1.
+
+The port keeps the code (decided 2026-12-03, ported in 7.3: `src/game/net_ipx.h`) and natively
+fails to open an IPX socket.
 
 ## Quirks
 
@@ -288,8 +295,8 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
 - **The host does not drop duplicates.** A resent reliable message whose first copy was
   already delivered stays in the incoming queue forever and is scanned every frame. It is
   never delivered twice.
-- **A reliable message of type 0** is counted but never delivered, and stays queued (the game
-  sends none).
+- **A reliable message of type 0** is counted but never delivered, and stays queued on the host
+  (the game sends none). The client skips it and drops it as a duplicate on the next pass.
 - **The address text in the server info** is uninitialised stack on the host. Joining works
   because the client replaces it with `gethostbyaddr` of the sender. If reverse lookup fails,
   the join uses whatever the host sent.
@@ -301,7 +308,11 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   "Server FULL" (net7; corrected 2026-12-03, it read "256 until a race").
 - **The threads are killed with `TerminateThread`** when a link closes, and `WSACleanup` is never
   called.
-- `0x14` from a peer ends that datagram's handling, before any ack.
+- **`0x14` (pong) as a datagram's first message** ends that datagram's handling on the host, before
+  any ack, whoever sent it; later in a batch it is queued for the game if a peer sent it. The
+  client has no case for it: a pong from the server is queued for the game.
+- **Two clocks**: the links time packets with QPC x 1000.0 / QPF (`0x43d490`), but their resend
+  and timeout tests compute -(QPC x -1000.0 / QPF) (`0x43d498`) and subtract (7.3).
 
 ## What this means for the port (milestones 7.2-7.8)
 
@@ -513,8 +524,88 @@ steps differ. The sends differ only in leftover bytes (the first ten logged on e
 all player info, 0x7c bytes, in the string tails): 20-26 per client and 1,172 of the host's
 71,728.
 
+## The port against the original (net8, net9; 7.3, 2026-12-03)
+
+Milestone 7.3 ports the links (`src/game/net.h`, `net_host.h`, `net_client.h`, `net_ipx.h`: 61
+functions, the IPX classes included) and the game's link events (`0x41e030`,
+`src/game/net_input.h`) over the network part of the platform layer (`src/game/sys.h`: sockets,
+threads, critical sections). In the substitution build (`pxgame.dll`, [game-port.md](game-port.md))
+those calls go through the original's import slots, so pxrec logs our sockets exactly as it logs
+the original's. `PXGAME=all` now substitutes 555 functions. The classes keep the original's
+vtables there, so pxrec's slot 0 and slot 1 hooks see our links too. Natively and in our exe,
+WSAStartup fails for now (WSASYSNOTREADY, as on a machine without TCP/IP): 7.4 and 7.5.
+
+Two live sessions on VM1 and VM2, each with our links in one original (`refrec.bat` with
+`RECGAME=all`) against an unsubstituted original on the other VM, both recorded with
+`PXNETLOG=1`. Captures in `captures/net8/` and `captures/net9/` (git-ignored).
+
+- **net8, our host (VM2) and the original client (VM1):** the client found the server (11
+  queries, 11 answers), joined, chatted, raced a Delivery Express and left from the lobby.
+  The datagrams are the original host's, kind for kind: 9 acks and a `0x34` for the join, the
+  peer's address with `inet_ntoa`, a ping every 5 s (37, each answered), and races sent as the
+  original batches them (315-byte datagrams of three car states, 33-byte singles). The
+  client's `0x11` closed its peer; nothing was sent back.
+- **net9, our client (VM1) and the original host (VM2):** found the server (11 queries; each
+  answer looked up with `gethostbyaddr`), joined with `gethostbyname` and one `0x22`, raced,
+  and the host left: our receive thread answered its `0x11` with `0x11` and the game closed
+  the socket and showed "Server shutdown.", as the original client did in net4.
+- **Socket calls** in both sessions follow net4's pattern call for call (WSAStartup 1.1, the
+  broadcast option, the bind, the order of the join's datagrams, the closing pair).
+
+**Replays:** each side replayed alone, with the build it recorded with: our code
+(`REPGAME=all`) for net8's host and net9's client, the original for the other two. The
+substituted replays are exact (steps, forces, controls, `rand`, link reads, typed characters):
+net8's host compared 36,604 steps and 52,135 link reads (2,219 messages), net9's client 40,447
+steps and 64,133 link reads (6,181 messages). The sends differ only in leftover bytes, as in
+earlier replays: 274 of the host's 36,996 and 8 of the client's 4,470; the first ten logged are
+player info (0x7c bytes) in the string tails, which the game code writes (the comparison is of
+what the game hands slot 1, before the link).
+
+The original sides, replayed plain: net8's client is exact (36,584 steps, 39,730 link reads,
+every `rand` and clock caller). **net9's host is not**, the same way in two replays: from step
+4,386 the crash sound's `rand` calls (`0x436823`) swap places with the package block's
+(`0x4066c6`, `0x4066e8`, `0x405d6b`; 98 callers), and 1,569 control blocks and 303 steps
+differ. Every `rand` value and every link read still matches. With `PXDSLOG=1` it is net5's failure again,
+at the same point: at the race's first sound update the recording read 4 buffer statuses
+before the frame's first creation and the replay 3 (three engine loops started that frame,
+a fourth voice duplicated from one of them). So the recorded statuses went to the wrong
+buffers from the race's start: 3,827 of 9,833 unlike the real playback, 140 buffers created
+against the recording's 98. This was the original with no ported code, so it is the
+replay's open point below, not the port's.
+
+**Left for 7.5 (natively):** hosting stops at `UuidCreate` (the server GUID, a platform stub
+that says "not ported"), and `msg_detail::packet` (`src/game/messages.h`) stores the game
+message's address as a 32-bit word, so natively the message has to live in the arena: the
+link events build theirs in Scratch, the other senders are *to check*.
+
+### What the port's reading corrected
+
+Read from the assembly while porting, and folded into the sections above:
+
+- The host acks a reliable datagram, answers a ping and a server query whoever sends it; only
+  the rest needs a peer. A `0x14` ends a datagram's handling only as its first message.
+- The client queues a pong (`0x14`) from the server for the game, and skips a reliable message
+  of type 0 instead of keeping it.
+- Slot 1 resends and times peers out before it sends, as slot 0 does before it reads (slot 0
+  times out first, slot 1 resends first); the resend and timeout tests use a second, negated
+  form of the clock ([Quirks](#quirks)).
+- A connecting peer's info goes to every human first, then the list to it (`0x15` above).
+- `0x36` replaces the sender on clients too (above).
+- `0x31` is taken only at exactly 0x73 bytes; an entry another link found is left alone.
+- IPX: slot 6 is a broadcast query, the host's peer is laid out differently, and the client
+  asks for Winsock 2.0 ([IPX](#ipx)).
+- The hosts' constructors leave four counters (`+0x4`..`+0x10`) as the heap held them. The
+  UdpClient's connect runs slot 4 first, which opens a socket and a receive thread although
+  the server list opened one already (two sockets per join in net4, net8 and net9), and when
+  `gethostbyname` fails it calls `inet_addr` twice. Ported as they are.
+
 ## Open points for the captures (7.2)
 
-- What made net5's recording start one engine voice a frame late (above).
+- Why the number of sound buffers at a race's first sound update differs between a host's
+  recording and its replay: net5's host (the replay had one more) and net9's host (one
+  fewer), both replayed by the original; every other side of net4-net9 replays exactly
+  (net7's VM4 and VM7 apart, inside the attract trailer). A
+  replay that fed statuses by buffer rather than by list position would not care (*to
+  decide*).
 - The host's ack quirk, which needs two clients with sequence counters in step: not seen with
   the original's join order (above); 7.7's loss shim on our side can force it.

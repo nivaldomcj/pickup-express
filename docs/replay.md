@@ -417,6 +417,13 @@ exactly. `PXDSLOG=1` shows the replay duplicating two engine voices before the r
 sound update where the recording had one; from there the list's order differs and the fed
 statuses go to other buffers ([network-protocol.md](network-protocol.md#thunder-race-and-formula-express-net5-net5b-net6-724-2026-12-03)).
 What delayed that engine voice in the recording is not known.
+And again in 7.3 (2026-12-04): the host's side of a Delivery Express session (`net9host.pxr`,
+the original against our client) replays with 98 `rand` callers swapped (crash sound against
+the package block) and 1,569 control blocks written back, the same way twice. There the
+replay had one buffer fewer than the recording at the race's first sound update
+([network-protocol.md](network-protocol.md#the-port-against-the-original-net8-net9-73-2026-12-03)).
+Statuses fed by list position are fragile when the list differs at all; feeding them per buffer
+(by creation order) is a possible fix, *not yet decided*.
 
 Older recordings have no `DSSTATUS` records: their replays go live for it (the log says
 "recording ended for record type 19") and behave as before. Our exe makes no
