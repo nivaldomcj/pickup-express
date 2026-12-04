@@ -27,11 +27,14 @@ bool fn_0x401f80(void* link, const char* addr, u32 port) { return ipxclient_conn
 
 // PUX_CONNECT=host[:port] (net.h, net_connect). Read once, on the first
 // query; the address, once resolved, is only read after (the receive thread
-// sees a 0x31 from it only after a query went there).
+// sees a 0x31 from it only after a query went there). A client joining
+// through the relay (PUX_RELAY with PUX_RELAY_CODE, 7.8) gets the relay's
+// virtual host instead, and no query of its own.
 namespace net_connect {
 namespace {
 struct Target {
     bool read = false, on = false, resolved = false;
+    bool relay = false;    // joining by a relay code (7.8): the server list's broadcast goes there already
     char host[256] = {};
     char text[0x20] = {};  // the server info's address text: the host, or the address if longer
     u32 addr = 0;          // network order
@@ -41,6 +44,12 @@ Target target;
 
 void read_env() {
     target.read = true;
+    // Through pux-relay with a code (sys_relay.cpp): the host is at the relay's
+    // virtual address, and that text joins it.
+    if (sys::relay::client_target(&target.addr, target.text, sizeof target.text)) {
+        target.on = target.resolved = target.relay = true;
+        return;
+    }
     const char* v = std::getenv("PUX_CONNECT");
     if (!v || !*v) return;
     unsigned n = 0;
@@ -92,7 +101,7 @@ bool resolve() {
 
 void query(void* client) {
     if (!target.read) read_env();
-    if (!target.on || (!target.resolved && !resolve())) return;
+    if (!target.on || target.relay || (!target.resolved && !resolve())) return;
     alignas(4) u8 h[net::kHeader];
     net_client_detail::header(h, net::kQuery, 0, 0);
     net_client_detail::send_to(client, h, net::kHeader, target.addr, u16(target.port));

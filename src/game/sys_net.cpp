@@ -412,6 +412,7 @@ int32_t net_bind(u32 s, const void* addr, int32_t len) {
     char a[64];
     addr_text(a, sizeof a, static_cast<const u8*>(addr));
     log_line("bind", " %x%s = %d", s, a, r);
+    if (r == 0) relay::bound(s, addr, len);
     return r;
 }
 
@@ -428,20 +429,34 @@ int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_
     return r;
 }
 
+namespace {
+// A datagram onto the wire: through the simulated Internet when it is on
+// (dropped: *dropped), else sendto.
+int32_t send_wire(u32 s, const void* buf, int32_t len, int native, const sockaddr_in& sa, bool* dropped) {
+    if (sim().on) {
+        *dropped = sim_drop();
+        if (!*dropped) sim_send(int(s), buf, len, native, sa);
+        return len;
+    }
+    const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<const sockaddr*>(&sa), sizeof sa);
+    return n >= 0 ? int32_t(n) : kSocketError;
+}
+}  // namespace
+
+// On a relayed socket the datagram goes to the relay in its frame
+// (relay::wrap); the log shows the game's datagram and where the game sent it.
 int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {
     sockaddr_in sa;
     int32_t r = kSocketError;
     bool dropped = false;
-    if (to_native(to, tolen, sa) && buf && len >= 0) {
+    static thread_local std::vector<u8> frame(relay::kFrameMax);
+    int32_t flen = 0;
+    u8 server[16];
+    const bool relayed = buf && relay::wrap(s, buf, len, to, frame.data(), &flen, server);
+    if (relayed ? to_native(server, 16, sa) : (to_native(to, tolen, sa) && buf && len >= 0)) {
         const int native = (flags & 4) ? MSG_DONTROUTE : 0;  // Winsock's MSG_DONTROUTE
-        if (sim().on) {  // the simulated Internet: dropped or held, sent
-            dropped = sim_drop();
-            if (!dropped) sim_send(int(s), buf, len, native, sa);
-            r = len;
-        } else {
-            const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
-            r = n >= 0 ? int32_t(n) : kSocketError;
-        }
+        r = relayed ? send_wire(s, frame.data(), flen, native, sa, &dropped) : send_wire(s, buf, len, native, sa, &dropped);
+        if (relayed && r == flen) r = len;
     }
     if (log_on()) {
         char a[64];
@@ -451,6 +466,24 @@ int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const voi
         log_line(dropped ? "sendto dropped" : "sendto", " %x%s %d = %d%s", s, a, len, r, d);
     }
     return r;
+}
+
+// The relay client's own frames (sys.h): no relay, no log line.
+int32_t net_raw_sendto(u32 s, const void* buf, int32_t len, const u8* to) {
+    sockaddr_in sa;
+    bool dropped = false;
+    if (!to_native(to, 16, sa)) return kSocketError;
+    return send_wire(s, buf, len, 0, sa, &dropped);
+}
+
+u32 net_clock_ms() {
+    return u32(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+void net_note(const char* text) {
+    size_t n = std::strlen(text);
+    while (n && text[n - 1] == '\n') --n;
+    log_line("note", " %.*s", int(n), text);
 }
 
 namespace {
@@ -465,15 +498,16 @@ void log_received(const char* call, u32 s, const u8* wa, const void* buf, int32_
     log_line(call, " %x%s = %d%s", s, a, r, d);
 }
 
-// recvfrom with the simulated Internet on, in a link thread: what arrives is
-// read at once, dropped or held (this socket's queue, in time order); the first
-// held datagram whose time has come is handed over. Polls of at most 20 ms, so
-// a killed thread still leaves.
-int32_t sim_recvfrom(u32 s, void* buf, int32_t len, void* from, int32_t* fromlen) {
+// With the simulated Internet on, in a link thread: what arrives is read at
+// once, dropped or held (this socket's queue, in time order); the first held
+// datagram whose time has come is handed over. Polls of at most 20 ms, so a
+// killed thread still leaves and the relay's keepalives go out.
+int32_t sim_receive(u32 s, void* buf, int32_t len, u8* wa, bool* got) {
     static thread_local std::vector<u8> in(0x10000);
     const int fd = int(s);
     for (;;) {
         if (killed()) exit_killed();
+        relay::tick(s);
         int wait = 20;
         Held h{};
         bool ready = false;
@@ -493,14 +527,11 @@ int32_t sim_recvfrom(u32 s, void* buf, int32_t len, void* from, int32_t* fromlen
             }
         }
         if (ready) {
-            u8 wa[16];
             to_winsock(h.addr, wa);
-            if (from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
+            *got = true;
             const int32_t n = int32_t(h.data.size());
-            const int32_t r = n <= len ? n : kSocketError;  // larger than the buffer: WSAEMSGSIZE
             std::memcpy(buf, h.data.data(), size_t(n <= len ? n : len));
-            log_received("recvfrom", s, wa, buf, r);
-            return r;
+            return n <= len ? n : kSocketError;  // larger than the buffer: WSAEMSGSIZE
         }
         pollfd p = {fd, POLLIN, 0};
         const int k = ::poll(&p, 1, wait);
@@ -508,17 +539,14 @@ int32_t sim_recvfrom(u32 s, void* buf, int32_t len, void* from, int32_t* fromlen
         if (k == 0 || (k < 0 && errno == EINTR)) continue;
         sockaddr_in sa = {};
         socklen_t sl = sizeof sa;
-        // Without waiting, as below (net_recvfrom).
+        // Without waiting, as below (receive).
         const ssize_t n = ::recvfrom(fd, in.data(), in.size(), MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&sa), &sl);
         if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
-        if (n < 0) {
-            log_received("recvfrom", s, nullptr, nullptr, kSocketError);
-            return kSocketError;
-        }
+        if (n < 0) return kSocketError;
         if (sim_drop()) {
-            u8 wa[16];
-            to_winsock(sa, wa);
-            log_received("recvfrom dropped", s, wa, in.data(), int32_t(n));
+            u8 da[16];
+            to_winsock(sa, da);
+            log_received("recvfrom dropped", s, da, in.data(), int32_t(n));
             continue;
         }
         Held held{sim_due(), fd, 0, sa, std::vector<u8>(in.begin(), in.begin() + n)};
@@ -529,12 +557,13 @@ int32_t sim_recvfrom(u32 s, void* buf, int32_t len, void* from, int32_t* fromlen
     }
 }
 
-}  // namespace
-
-// A link thread waits in 20 ms polls and leaves when killed. A datagram larger
-// than the buffer fails, as Winsock's WSAEMSGSIZE (the game sends none).
-int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t* fromlen) {
-    if (t_self && sim().on) return sim_recvfrom(s, buf, len, from, fromlen);
+// One datagram off the socket (or the simulator), its sender into wa (when it
+// returns one): a link thread waits in 20 ms polls and leaves when killed. A
+// datagram larger than the buffer fails, as Winsock's WSAEMSGSIZE (the game
+// sends none).
+int32_t receive(u32 s, void* buf, int32_t len, u8* wa, bool* got) {
+    *got = false;
+    if (t_self && sim().on) return sim_receive(s, buf, len, wa, got);
     sockaddr_in sa = {};
     iovec iov = {buf, size_t(len)};
     msghdr m = {};
@@ -542,6 +571,7 @@ int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t
     for (;;) {
         if (t_self) {
             if (killed()) exit_killed();
+            relay::tick(s);
             pollfd p = {int(s), POLLIN, 0};
             const int k = ::poll(&p, 1, 20);
             if (killed()) exit_killed();
@@ -558,17 +588,44 @@ int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t
         n = ::recvmsg(int(s), &m, t_self ? MSG_DONTWAIT : 0);
         if (!(t_self && n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))) break;
     }
-    const int32_t r = n >= 0 && !(m.msg_flags & MSG_TRUNC) ? int32_t(n) : kSocketError;
+    if (n >= 0) to_winsock(sa, wa), *got = true;
+    return n >= 0 && !(m.msg_flags & MSG_TRUNC) ? int32_t(n) : kSocketError;
+}
+
+}  // namespace
+
+// What the game gets, and the log line of it. On a relayed socket the relay's
+// frames are read into a buffer of their own and unwrapped (relay::unwrap):
+// the log shows the game's datagram and its virtual sender.
+int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t* fromlen) {
     u8 wa[16];
-    if (n >= 0) {
-        to_winsock(sa, wa);
-        if (from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
+    bool got;
+    int32_t r;
+    if (!relay::relayed(s)) {
+        r = receive(s, buf, len, wa, &got);
+    } else {
+        static thread_local std::vector<u8> frame(relay::kFrameMax);
+        for (;;) {
+            const int32_t n = receive(s, frame.data(), relay::kFrameMax, wa, &got);
+            if (n < 0) {
+                r = n;
+                break;
+            }
+            u8 v[16];
+            r = relay::unwrap(s, frame.data(), n, wa, buf, len, v);
+            if (r == relay::kConsumed) continue;
+            if (r < 0) r = kSocketError;  // larger than the game's buffer
+            std::memcpy(wa, v, 16);
+            break;
+        }
     }
-    log_received("recvfrom", s, n >= 0 ? wa : nullptr, buf, r);
+    if (got && from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
+    log_received("recvfrom", s, got ? wa : nullptr, buf, r);
     return r;
 }
 
 int32_t net_closesocket(u32 s) {
+    relay::closed(s);
     const int32_t r = (sim().on ? sim_close(int(s)) : ::close(int(s))) == 0 ? 0 : kSocketError;
     log_line("closesocket", " %x = %d", s, r);
     return r;

@@ -9,6 +9,7 @@ EXPORTS
   setsockopt@20
   sendto@24
   recvfrom@24
+  select@20
   closesocket@4
   gethostbyname@4
   gethostbyaddr@12

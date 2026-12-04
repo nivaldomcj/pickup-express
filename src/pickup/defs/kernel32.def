@@ -5,6 +5,7 @@ EXPORTS
   QueryPerformanceFrequency@4
   Sleep@4
   GetTickCount@0
+  GetSystemTimeAsFileTime@4
   GetVersionExA@4
   GetDriveTypeA@4
   SetEnvironmentVariableA@8

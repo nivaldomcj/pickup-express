@@ -17,6 +17,7 @@ PUX_WINAPI int QueryPerformanceCounter(long long* v);
 PUX_WINAPI int QueryPerformanceFrequency(long long* v);
 PUX_WINAPI void Sleep(unsigned long ms);
 PUX_WINAPI unsigned long GetTickCount();
+PUX_WINAPI void GetSystemTimeAsFileTime(void* filetime);  // the relay client's clock (7.8): pxrec does not hook it
 PUX_WINAPI int GetVersionExA(void* info);
 PUX_WINAPI unsigned GetDriveTypeA(const char* root);
 PUX_WINAPI int SetEnvironmentVariableA(const char* name, const char* value);
@@ -98,6 +99,7 @@ PUX_WINAPI int setsockopt(unsigned s, int level, int name, const void* value, in
 PUX_WINAPI int sendto(unsigned s, const void* buf, int len, int flags, const void* to, int tolen);
 PUX_WINAPI int recvfrom(unsigned s, void* buf, int len, int flags, void* from, int* fromlen);
 PUX_WINAPI int closesocket(unsigned s);
+PUX_WINAPI int select(int nfds, void* readfds, void* writefds, void* exceptfds, const void* timeout);  // the relay client's wait (7.8)
 PUX_WINAPI void* gethostbyname(const char* name);
 PUX_WINAPI void* gethostbyaddr(const void* addr, int len, int type);
 PUX_WINAPI unsigned long inet_addr(const char* text);

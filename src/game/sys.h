@@ -403,17 +403,14 @@ inline void cs_leave(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2e4)(
 #elif defined(PUX_STANDALONE)
 inline int32_t wsa_startup(u32 version, void* data) { return WSAStartup(u16(version), data); }
 inline u32 net_socket(int32_t af, int32_t type, int32_t proto) { return socket(af, type, proto); }
-inline int32_t net_bind(u32 s, const void* addr, int32_t len) { return bind(s, addr, len); }
 inline int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len) {
     return setsockopt(s, level, name, v, len);
 }
-inline int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {
-    return sendto(s, buf, len, flags, to, tolen);
-}
-inline int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen) {
-    return recvfrom(s, buf, len, flags, from, reinterpret_cast<int*>(fromlen));
-}
-inline int32_t net_closesocket(u32 s) { return closesocket(s); }
+// Through the relay client when PUX_RELAY is set (sys_winsock.cpp, 7.8).
+int32_t net_bind(u32 s, const void* addr, int32_t len);
+int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen);
+int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen);
+int32_t net_closesocket(u32 s);
 inline u8* net_gethostbyname(const char* name) { return static_cast<u8*>(gethostbyname(name)); }
 inline u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type) { return static_cast<u8*>(gethostbyaddr(addr, len, type)); }
 inline u32 net_inet_addr(const char* s) { return u32(inet_addr(s)); }
@@ -455,6 +452,44 @@ void cs_leave(void* cs);
 // when killed (false: not a link thread); UuidCreate (rpcrt4 elsewhere).
 bool net_thread_sleep(u32 ms);
 void uuid_create(void* out);
+#endif
+
+#if !defined(PUX_SUBST)
+// The relay client (sys_relay.cpp, milestone 7.8): with PUX_RELAY=server[:port]
+// the host's socket (bound to 19900) registers with pux-relay and the clients'
+// sockets (with PUX_RELAY_CODE) send what is for port 19900 there; the links
+// see the others at virtual addresses (kRelayClientNet + id, kRelayHostAddr).
+// Called by the socket functions of the native game and of our exe.
+namespace relay {
+constexpr u32 kHostAddr = 0x0100590au;   // 10.89.0.1 (network order): the host, as a client sees it
+constexpr u32 kClientNet = 0x0000580au;  // 10.88.x.y: client x * 256 + y, as the host sees it
+constexpr u32 kClientPort = 19901;
+constexpr int32_t kFrameMax = 0x2000;
+constexpr int32_t kConsumed = -2;  // unwrap: a relay frame for the layer itself, or not from the relay
+constexpr int32_t kPlain = -3;     // unwrap: not a relayed socket
+void bound(u32 s, const void* addr, int32_t len);
+bool relayed(u32 s);
+// sendto on a relayed socket: the frame for the relay (into frame, kFrameMax) and
+// the relay's address; false: send as it is.
+bool wrap(u32 s, const void* buf, int32_t len, const void* to, u8* frame, int32_t* frame_len, u8* server);
+// A datagram received: the payload (into out, at most cap) and its virtual
+// sender (16 Winsock bytes), or kConsumed / kPlain; -1 when larger than cap.
+int32_t unwrap(u32 s, const u8* in, int32_t n, const u8* from, void* out, int32_t cap, u8* vfrom);
+void tick(u32 s);  // the receive loops: keepalives
+void closed(u32 s);
+// A client joining by code: the host's virtual address and its text (net_connect).
+bool client_target(u32* addr, char* text, u32 cap);
+}  // namespace relay
+// What the relay client sends with (no relay, no log): the native game's goes
+// through the simulated Internet (sys_net.cpp), our exe's to Winsock.
+int32_t net_raw_sendto(u32 s, const void* buf, int32_t len, const u8* to);
+// A line for the network log (natively pux-net.log; OutputDebugString in our exe).
+void net_note(const char* text);
+// Milliseconds for the relay client's keepalives: not the game's clock, which
+// recordings take call by call (a relayed recording then replays without the
+// relay): natively steady_clock, in our exe GetSystemTimeAsFileTime, which
+// pxrec does not hook.
+u32 net_clock_ms();
 #endif
 
 }  // namespace pux::game::sys
