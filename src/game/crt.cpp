@@ -151,7 +151,8 @@ void* find_first(const char* pattern, FindData* d) {
     std::vector<std::pair<std::string, bool>> found;
     std::error_code ec;
     for (const auto& e : std::filesystem::directory_iterator(base, ec)) {
-        const std::string name = e.path().filename().string();
+        const std::u8string u = e.path().filename().u8string();  // UTF-8 on every platform
+        const std::string name(u.begin(), u.end());
         if (match(pat, name.c_str())) found.emplace_back(name, e.is_directory(ec));
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return stricmp(a.first.c_str(), b.first.c_str()) < 0; });

@@ -61,7 +61,8 @@ std::optional<fs::path> find_in_dir(const fs::path& dir, const std::string& name
     if (!fs::is_directory(dir, ec)) return std::nullopt;
     const std::string want = name_key_latin1(name_latin1);
     for (const auto& e : fs::directory_iterator(dir, ec)) {
-        if (name_key_utf8(e.path().filename().string()) == want) return e.path();
+        const std::u8string n = e.path().filename().u8string();  // UTF-8 on every platform
+        if (name_key_utf8(std::string(n.begin(), n.end())) == want) return e.path();
     }
     return std::nullopt;
 }

@@ -16,6 +16,8 @@
 // helpers and layout checks add it.
 #pragma once
 
+#include <type_traits>
+
 #include "ccabi.h"
 
 namespace pux::cc {
@@ -61,7 +63,7 @@ public:
     operator T*() const { return decode<T>(off_); }
     T* operator->() const { return *this; }
     template <class U = T>
-        requires(!__is_void(U))
+        requires(!std::is_void_v<U>)
     U& operator*() const {
         return *static_cast<U*>(*this);
     }
@@ -178,7 +180,7 @@ constexpr unsigned vshift(unsigned off) {
         return 0;
     } else {
         using B = __remove_cv(O);
-        static_assert(!(__is_void(B) || __is_same(B, char) || __is_same(B, unsigned char)),
+        static_assert(!(std::is_void_v<B> || std::is_same_v<B, char> || std::is_same_v<B, unsigned char>),
                       "a raw offset into an untyped object: give the object's class");
         unsigned s = (__is_polymorphic(B) && off >= 4) ? kVptrExtra : 0;
         if (SecondVptr<B>::at && off >= SecondVptr<B>::at + 4) s += kVptrExtra;
