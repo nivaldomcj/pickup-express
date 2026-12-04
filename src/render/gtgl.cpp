@@ -384,8 +384,11 @@ bool GlDevice::CreateContext() {
 void GlDevice::PlaceWindow(bool fullscreen) {
     if (g_hidden) {
         // A hidden window (set_hidden): never fullscreen (macOS would open a
-        // Space for it), never moved; only sized to the mode, 1:1.
+        // Space for it), never moved; only sized to the mode, 1:1. Synced: X11
+        // applies a size later, and until then the frame was drawn at the old
+        // one (Linux under Xvfb, 8.2.3: the menus at 512 x 384).
         SDL_SetWindowSize(window_, mode_w, mode_h);
+        SDL_SyncWindow(window_);
         Log("window: %dx%d (hidden)\n", mode_w, mode_h);
         return;
     }
