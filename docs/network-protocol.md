@@ -22,7 +22,8 @@ points, because 22 of these functions are reached only through a vtable or `Crea
 - **Discovery by broadcast:** in the server list, the client sends a 9-byte query (type `0x21`)
   to `255.255.255.255:19900` once a second. Every host answers the sender with its server
   info (`0x31`, 115 bytes). A server not heard from for 10 s leaves the list. **No
-  address can be typed in**, so the original only finds servers on its own LAN segment.
+  address can be typed in**, so the original only finds servers on its own LAN segment. The
+  port adds `PUX_CONNECT=host[:port]` ([Join by address](#join-by-address-76-2026-12-04)).
 - **Star topology:** clients talk only to the host. The host relays one client's messages to the
   others (`0x40fa70` sends to every player but the sender).
 - **One datagram = a 9-byte header + payload**, little-endian x86 structs. Unreliable messages are
@@ -325,8 +326,10 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   the 0x73-byte info, and the times above. Natively, the 10 µs game ticks drive the game side,
   and milliseconds drive the links.
 - **Joining by address (7.6):** the join path takes an address text and port 19900, so
-  `PUX_CONNECT` only has to add a server entry with that text. The GUID key and the entry
-  fields need values; *to decide in 7.6*.
+  `PUX_CONNECT` only has to add a server entry with that text. **Decided in 7.6:** the entry
+  is not made up. The query also goes to the address, and the host's own answer makes the
+  entry (its GUID and fields), as a broadcast answer would
+  ([Join by address](#join-by-address-76-2026-12-04)).
 - **Native client and reverse DNS (7.5):** on a Mac, `gethostbyaddr` of a LAN address often
   fails, and the original host sends garbage in its place. A faithful native client could not
   join an original host. **Decided in 7.5:** the native lookup answers the sender's dotted
@@ -700,9 +703,57 @@ folder, the client 5 s after the host; scripts `tools/native/net-host.txt` and
   natively, 2,075 in net10. Faithful to the code; a matter for 7.7 (the Internet), where the
   rate could be capped.
 
-Not yet: a native game against an original on the XP VMs. The VMs sit behind VMware's NAT on
-another machine, so broadcast discovery cannot reach them; joining by address (7.6,
-`PUX_CONNECT`) is the way across.
+Not in 7.5: a native game against the XP VMs. The VMs sit behind VMware's NAT on another
+machine, so broadcast discovery cannot reach them; joining by address (7.6, below) is the way
+across.
+
+## Join by address (7.6, 2026-12-04)
+
+`PUX_CONNECT=host[:port]` (the port 19900 by default) puts a server in the server list as if a
+broadcast had found it, in the native game and in our exe (not in the substitution build).
+The menus are unchanged. Unset, the links behave as the original's. Code: `net_connect` in
+`src/game/net.h` and `net.cpp`, called from three places in `src/game/net_client.h`:
+
+| Where | The original | With `PUX_CONNECT` |
+|---|---|---|
+| Server query, slot 6 (`0x4041b0`), once a second in the server list | `0x21` to `255.255.255.255:19900` | then another `0x21` to the address. The host is resolved there, on the main thread, as the join resolves (`gethostbyname`, else `inet_addr`), and again each second until it resolves |
+| A `0x31` in the receive thread (`0x404700`) | the sender's reverse-DNS name over the info's address text (payload `+0x13`), if it resolves | from the address and port: the host as typed instead (the dotted address if it is longer than 31 characters), with no reverse lookup |
+| The join (`0x404400`) | the entry's address text, port 19900 | the same, but to the given port when the text is the typed host |
+
+The host's own answer makes the entry, with its GUID and fields, as a broadcast answer would. A
+server found both ways is one entry (the GUID is its key), so its address text is whichever
+answer came last: each second the address's answer comes after the broadcast's, and both join
+the same host. The port matters when a router forwards another port to the host's 19900. The
+host's side is unchanged: it answers a `0x21` from anyone, and a client behind a NAT is the
+address and port the NAT gives it. The original cannot type an address, so it can only be the
+host in such a game. A recording made with `PUX_CONNECT` replays without it: the extra query
+is a socket call of the link's own, which pxrec does not compare (it compares slot 1).
+
+**Checked:**
+- **One Mac, through a port forward:** two hidden native games, the client with
+  `PUX_CONNECT=127.0.0.1:19901` and a small UDP relay on 19901 to 19900 (scratch, not kept).
+  The list showed one server, "Host: 127.0.0.1". The join, the lobby and the host leaving all
+  went through the relay (the `0x22`, `0x34`, game messages and `0x11` crossed 19901).
+- **net12, our exe on VM1 joining a native host on the Mac** (`PUX_CONNECT=<mac-ip>`,
+  recorded with `refrec.bat`, `RECDIR=C:\PickupStandalone`, driven over VNC; the Mac's host
+  ran `tools/native/net-host-remote.txt`, which waits about two minutes in the lobby). The VM is
+  behind VMware's NAT on the Windows 11 laptop, and the Mac saw it as `<laptop-ip>:49665`, the Windows 11 laptop's
+  address. Captures in `captures/net12/` (git-ignored).
+  - **First session, the host leaving:** found ("Host: <mac-ip>"), joined, Pronto, chat.
+    The host's Iniciar presses came before the client was ready, so they landed on Voltar (a
+    hidden native game runs faster than the script's frames assumed), and the host left. Our
+    client answered `0x11` and went back to the Multiplayer menu, as in net9 and net11.
+  - **Second session, a race:** the client waited in the server list and joined a fresh host
+    within a second of it appearing. Then chat, Pronto, a Delivery Express race with a horn
+    from each side, the same bonus on both screens (Nivald 300, Player 150, Dakha 100, Johnny
+    0), back to the lobby, the client leaving (Voltar, Sim: `0x11`). **Every datagram
+    arrived both ways:** 7,032 from the Mac (6,972 game, 49 pings, 10 acks, the `0x34`), and
+    3,599 from the VM (3,500 game, 49 pongs, 48 acks, the `0x22`, the `0x11`).
+  - **The replay** (`refrep.bat`, `OURSONLY=1`, without `PUX_CONNECT`) is exact: 36,616 steps,
+    483,175 forces, 36,616 controls and 13,325 `rand` values with no difference, all
+    165,391 link reads, the 23 typed characters. 6 of its 7,008 sends differ, each in 13
+    bytes from game message `+0x1e`: the tail of a player info's name, which the game never
+    writes (as in 7.4).
 
 ## Open points for the captures (7.2)
 

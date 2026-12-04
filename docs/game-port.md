@@ -251,7 +251,9 @@ window that is never shown, raised, moved or made fullscreen, in a background ap
 focus) that ignores the real keyboard, mouse and gamepads (use it for every unattended
 run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
 scripted key. `PUX_NETLOG=1` logs every network call into `pux-net.log` (pxrec's `pxnet.log`
-format, 7.5). `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
+format, 7.5). `PUX_CONNECT=host[:port]` adds that server to the server list, for a game the
+broadcast cannot reach ([network-protocol.md](network-protocol.md#join-by-address-76-2026-12-04);
+our exe too). `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
 `PUX_MUSIC=<folder>` the CD music's track files (default `<game>/Music`;
 [cd-music.md](cd-music.md#the-native-game-66-2026-12-03)), `PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
 the native run the main menu shows from about frame 100 (no intro video natively); the
