@@ -18,6 +18,7 @@
 // a link thread's Sleep in 20 ms steps) and the killer waits for the thread to
 // leave. Both points lie outside the links' critical sections, so a killed
 // thread never holds one (the original's TerminateThread could leave one held).
+// A link's new thread ends the one it replaces (create_thread, decided in 7.7).
 //
 // gethostbyaddr: when the address has no name (often, on a LAN without reverse
 // DNS), the native lookup answers its dotted form instead of failing, so a
@@ -26,6 +27,9 @@
 //
 // PUX_NETLOG=1: every call into pux-net.log (the current folder), in pxrec's
 // pxnet.log format (src/pxrec), so the same tools read the native captures.
+//
+// PUX_NET_DELAY / PUX_NET_LOSS: a simulated Internet on this game's datagrams,
+// both ways (milestone 7.7; below, "the simulated Internet").
 #include "game/sys.h"
 
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
@@ -39,17 +43,22 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <random>
 #include <thread>
+#include <vector>
 
 #include "game/core.h"
 
@@ -113,6 +122,176 @@ void datagram_text(char* out, size_t n, const u8* p, int32_t len) {
     if (o + 2 < n) out[o++] = ' ';
     for (int32_t i = 0; i < len && i < 0x400 && o + 3 < n; ++i) o += size_t(std::snprintf(out + o, n - o, "%02x", p[i]));
     out[o] = 0;
+}
+
+// ---- the simulated Internet (milestone 7.7) ----
+//
+// PUX_NET_DELAY=<ms> or <min>-<max>: every datagram this game sends, and every
+// one it receives, is held that long (a range: each one its own time, uniform,
+// but never before the one ahead of it on the same socket, so each direction
+// keeps its order, as Internet paths mostly do). On one game, both directions
+// of its links get it (a round trip of twice the delay); on both games, they
+// add. PUX_NET_REORDER=1: with a range, datagrams may overtake each other.
+// PUX_NET_LOSS=<percent>: that share of the datagrams sent, and of those
+// received, is thrown away, logged as "sendto dropped" and "recvfrom dropped"
+// (as pxrec's PXNETDROP). The choices come from pxrec's linear congruential
+// generator, with its fixed seed 1 or PUX_NET_SEED=<number>. A test aid: the links' code is unchanged, and
+// with neither variable set nothing here runs.
+//
+// Sends go into one queue in time order, which a thread of its own sends; the
+// game's sendto returns the length at once (what a real send of a datagram
+// does). Receives: the link thread reading a socket reads what arrives, drops
+// or queues it (one queue per socket), and hands over the first whose time has
+// come; the log shows it then, as the game gets it. When a socket is closed,
+// what it had received but not handed over goes; what it had sent still goes
+// out on time (sim_close).
+
+using Clock = std::chrono::steady_clock;
+
+struct Sim {
+    bool on = false;
+    bool reorder = false;
+    u32 lo = 0, hi = 0;  // the delay, ms
+    u32 loss = 0;        // hundredths of a percent
+};
+std::once_flag g_sim_once;
+Sim g_sim;
+std::mutex g_sim_lock;  // the generator
+u32 g_sim_state = 1;
+
+u32 sim_next() {
+    std::lock_guard<std::mutex> l(g_sim_lock);
+    g_sim_state = g_sim_state * 1103515245u + 12345u;
+    return g_sim_state >> 16;
+}
+// "<ms>" or "<min>-<max>", each at most 60,000.
+bool parse_delay(const char* v, u32& lo, u32& hi) {
+    char* end = nullptr;
+    const unsigned long a = std::strtoul(v, &end, 10);
+    if (end == v) return false;
+    unsigned long b = a;
+    if (*end == '-') {
+        const char* w = end + 1;
+        b = std::strtoul(w, &end, 10);
+        if (end == w) return false;
+    }
+    if (*end || a > 60000 || b > 60000 || b < a) return false;
+    lo = u32(a), hi = u32(b);
+    return true;
+}
+const Sim& sim() {
+    std::call_once(g_sim_once, [] {
+        const char* d = std::getenv("PUX_NET_DELAY");
+        const char* p = std::getenv("PUX_NET_LOSS");
+        if (d && *d && !parse_delay(d, g_sim.lo, g_sim.hi)) {
+            std::fprintf(stderr, "PUX_NET_DELAY: not <ms> or <min>-<max> (at most 60000), ignored\n");
+            g_sim.lo = g_sim.hi = 0;
+        }
+        if (p && *p) {
+            char* end = nullptr;
+            const double v = std::strtod(p, &end);
+            if (*end || !(v >= 0.0 && v <= 100.0)) std::fprintf(stderr, "PUX_NET_LOSS: not a percent from 0 to 100, ignored\n");
+            else g_sim.loss = u32(v * 100.0 + 0.5);
+        }
+        if (const char* n = std::getenv("PUX_NET_SEED"); n && *n) g_sim_state = u32(std::strtoul(n, nullptr, 10));
+        if (const char* r = std::getenv("PUX_NET_REORDER"); r && r[0] == '1') g_sim.reorder = true;
+        g_sim.on = g_sim.hi > 0 || g_sim.loss > 0;
+        if (g_sim.on)
+            log_line("netsim", " delay %u-%u ms%s, loss %u.%02u%%, seed %u", g_sim.lo, g_sim.hi, g_sim.reorder ? " (reordering)" : "",
+                     g_sim.loss / 100, g_sim.loss % 100, g_sim_state);
+    });
+    return g_sim;
+}
+bool sim_drop() { return g_sim.loss && sim_next() % 10000 < g_sim.loss; }
+Clock::time_point sim_due() {
+    const u32 ms = g_sim.lo + (g_sim.hi > g_sim.lo ? sim_next() % (g_sim.hi - g_sim.lo + 1) : 0);
+    return Clock::now() + std::chrono::milliseconds(ms);
+}
+
+struct Held {
+    Clock::time_point due;
+    int fd;
+    int flags;  // native sendto flags
+    sockaddr_in addr;  // the destination, or the sender
+    std::vector<u8> data;
+};
+// Into a queue in time order, after those due at the same time.
+void hold(std::deque<Held>& q, Held&& h) {
+    auto at = q.end();
+    while (at != q.begin() && std::prev(at)->due > h.due) --at;
+    q.insert(at, std::move(h));
+}
+
+std::mutex g_out_lock;  // the send queue; also held while it sends, and by closesocket
+std::condition_variable g_out_cv;
+std::deque<Held> g_out;
+bool g_out_thread;
+std::map<int, unsigned> g_closed;  // a closed socket's copy (dup) -> its datagrams still to send
+std::map<int, Clock::time_point> g_last_out;  // per socket: the time of its last datagram held
+
+void sender() {
+    std::unique_lock<std::mutex> l(g_out_lock);
+    for (;;) {
+        if (g_out.empty()) {
+            g_out_cv.wait(l);
+            continue;
+        }
+        if (Clock::now() < g_out.front().due) {
+            g_out_cv.wait_until(l, g_out.front().due);
+            continue;
+        }
+        const Held& h = g_out.front();
+        ::sendto(h.fd, h.data.data(), h.data.size(), h.flags, reinterpret_cast<const sockaddr*>(&h.addr), sizeof h.addr);
+        const int fd = h.fd;
+        g_out.pop_front();
+        if (auto it = g_closed.find(fd); it != g_closed.end() && --it->second == 0) {
+            ::close(fd);
+            g_closed.erase(it);
+        }
+    }
+}
+void sim_send(int fd, const void* buf, int32_t len, int flags, const sockaddr_in& to) {
+    Held h{sim_due(), fd, flags, to, std::vector<u8>(static_cast<const u8*>(buf), static_cast<const u8*>(buf) + len)};
+    std::lock_guard<std::mutex> l(g_out_lock);
+    if (!g_sim.reorder) {
+        Clock::time_point& last = g_last_out[fd];
+        if (h.due < last) h.due = last;
+        last = h.due;
+    }
+    if (!g_out_thread) {
+        g_out_thread = true;
+        std::thread(sender).detach();
+    }
+    hold(g_out, std::move(h));
+    g_out_cv.notify_one();
+}
+
+std::mutex g_in_lock;
+std::map<int, std::deque<Held>> g_in;  // per socket
+
+// A socket closed: what it still had to hand over goes with it; what it still
+// had to send goes out on time, as from a real network, through a copy of the
+// socket (dup) that the sender closes after the last one. Under the send
+// queue's lock, so the sender never sends on a number reused.
+int sim_close(int fd) {
+    int r;
+    {
+        std::lock_guard<std::mutex> l(g_out_lock);
+        unsigned left = 0;
+        for (const Held& h : g_out) left += h.fd == fd;
+        const int copy = left ? ::dup(fd) : -1;
+        for (auto it = g_out.begin(); it != g_out.end();) {
+            if (it->fd != fd) ++it;
+            else if (copy >= 0) (it++)->fd = copy;
+            else it = g_out.erase(it);
+        }
+        if (copy >= 0) g_closed[copy] = left;
+        g_last_out.erase(fd);
+        r = ::close(fd);
+    }
+    std::lock_guard<std::mutex> l(g_in_lock);
+    g_in.erase(fd);
+    return r;
 }
 
 // ---- Winsock's bytes and the native ones ----
@@ -252,60 +431,145 @@ int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_
 int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {
     sockaddr_in sa;
     int32_t r = kSocketError;
-    if (to_native(to, tolen, sa)) {
+    bool dropped = false;
+    if (to_native(to, tolen, sa) && buf && len >= 0) {
         const int native = (flags & 4) ? MSG_DONTROUTE : 0;  // Winsock's MSG_DONTROUTE
-        const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
-        r = n >= 0 ? int32_t(n) : kSocketError;
+        if (sim().on) {  // the simulated Internet: dropped or held, sent
+            dropped = sim_drop();
+            if (!dropped) sim_send(int(s), buf, len, native, sa);
+            r = len;
+        } else {
+            const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
+            r = n >= 0 ? int32_t(n) : kSocketError;
+        }
     }
     if (log_on()) {
         char a[64];
         addr_text(a, sizeof a, static_cast<const u8*>(to));
         static thread_local char d[0xb00];
         datagram_text(d, sizeof d, static_cast<const u8*>(buf), len);
-        log_line("sendto", " %x%s %d = %d%s", s, a, len, r, d);
+        log_line(dropped ? "sendto dropped" : "sendto", " %x%s %d = %d%s", s, a, len, r, d);
     }
     return r;
 }
 
+namespace {
+
+// The log line of a datagram received (r: its length, or kSocketError).
+void log_received(const char* call, u32 s, const u8* wa, const void* buf, int32_t r) {
+    if (!log_on()) return;
+    char a[64];
+    addr_text(a, sizeof a, wa);
+    static thread_local char d[0xb00];
+    datagram_text(d, sizeof d, static_cast<const u8*>(buf), r);
+    log_line(call, " %x%s = %d%s", s, a, r, d);
+}
+
+// recvfrom with the simulated Internet on, in a link thread: what arrives is
+// read at once, dropped or held (this socket's queue, in time order); the first
+// held datagram whose time has come is handed over. Polls of at most 20 ms, so
+// a killed thread still leaves.
+int32_t sim_recvfrom(u32 s, void* buf, int32_t len, void* from, int32_t* fromlen) {
+    static thread_local std::vector<u8> in(0x10000);
+    const int fd = int(s);
+    for (;;) {
+        if (killed()) exit_killed();
+        int wait = 20;
+        Held h{};
+        bool ready = false;
+        {
+            std::lock_guard<std::mutex> l(g_in_lock);
+            auto& q = g_in[fd];
+            if (!q.empty()) {
+                const auto now = Clock::now();
+                if (q.front().due <= now) {
+                    h = std::move(q.front());
+                    q.pop_front();
+                    ready = true;
+                } else {
+                    const auto ms = std::chrono::ceil<std::chrono::milliseconds>(q.front().due - now).count();
+                    wait = ms < 1 ? 1 : ms < 20 ? int(ms) : 20;
+                }
+            }
+        }
+        if (ready) {
+            u8 wa[16];
+            to_winsock(h.addr, wa);
+            if (from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
+            const int32_t n = int32_t(h.data.size());
+            const int32_t r = n <= len ? n : kSocketError;  // larger than the buffer: WSAEMSGSIZE
+            std::memcpy(buf, h.data.data(), size_t(n <= len ? n : len));
+            log_received("recvfrom", s, wa, buf, r);
+            return r;
+        }
+        pollfd p = {fd, POLLIN, 0};
+        const int k = ::poll(&p, 1, wait);
+        if (killed()) exit_killed();
+        if (k == 0 || (k < 0 && errno == EINTR)) continue;
+        sockaddr_in sa = {};
+        socklen_t sl = sizeof sa;
+        // Without waiting, as below (net_recvfrom).
+        const ssize_t n = ::recvfrom(fd, in.data(), in.size(), MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&sa), &sl);
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
+        if (n < 0) {
+            log_received("recvfrom", s, nullptr, nullptr, kSocketError);
+            return kSocketError;
+        }
+        if (sim_drop()) {
+            u8 wa[16];
+            to_winsock(sa, wa);
+            log_received("recvfrom dropped", s, wa, in.data(), int32_t(n));
+            continue;
+        }
+        Held held{sim_due(), fd, 0, sa, std::vector<u8>(in.begin(), in.begin() + n)};
+        std::lock_guard<std::mutex> l(g_in_lock);
+        std::deque<Held>& q = g_in[fd];
+        if (!g_sim.reorder && !q.empty() && held.due < q.back().due) held.due = q.back().due;  // in order
+        hold(q, std::move(held));
+    }
+}
+
+}  // namespace
+
 // A link thread waits in 20 ms polls and leaves when killed. A datagram larger
 // than the buffer fails, as Winsock's WSAEMSGSIZE (the game sends none).
 int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t* fromlen) {
-    if (t_self) {
-        for (;;) {
-            if (killed()) exit_killed();
-            pollfd p = {int(s), POLLIN, 0};
-            const int n = ::poll(&p, 1, 20);
-            if (killed()) exit_killed();
-            if (n > 0) break;
-            if (n < 0 && errno != EINTR) break;  // recvmsg below reports it
-        }
-    }
+    if (t_self && sim().on) return sim_recvfrom(s, buf, len, from, fromlen);
     sockaddr_in sa = {};
     iovec iov = {buf, size_t(len)};
     msghdr m = {};
-    m.msg_name = &sa;
-    m.msg_namelen = sizeof sa;
-    m.msg_iov = &iov;
-    m.msg_iovlen = 1;
-    const ssize_t n = ::recvmsg(int(s), &m, 0);
+    ssize_t n;
+    for (;;) {
+        if (t_self) {
+            if (killed()) exit_killed();
+            pollfd p = {int(s), POLLIN, 0};
+            const int k = ::poll(&p, 1, 20);
+            if (killed()) exit_killed();
+            if (k == 0 || (k < 0 && errno == EINTR)) continue;
+        }
+        m = {};
+        m.msg_name = &sa;
+        m.msg_namelen = sizeof sa;
+        m.msg_iov = &iov;
+        m.msg_iovlen = 1;
+        // A link thread reads without waiting, after its poll: should another
+        // thread share the socket (as the original's lost one could,
+        // create_thread), it may take the datagram first.
+        n = ::recvmsg(int(s), &m, t_self ? MSG_DONTWAIT : 0);
+        if (!(t_self && n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))) break;
+    }
     const int32_t r = n >= 0 && !(m.msg_flags & MSG_TRUNC) ? int32_t(n) : kSocketError;
     u8 wa[16];
     if (n >= 0) {
         to_winsock(sa, wa);
         if (from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
     }
-    if (log_on()) {
-        char a[64];
-        addr_text(a, sizeof a, n >= 0 ? wa : nullptr);
-        static thread_local char d[0xb00];
-        datagram_text(d, sizeof d, static_cast<const u8*>(buf), r);
-        log_line("recvfrom", " %x%s = %d%s", s, a, r, d);
-    }
+    log_received("recvfrom", s, n >= 0 ? wa : nullptr, buf, r);
     return r;
 }
 
 int32_t net_closesocket(u32 s) {
-    const int32_t r = ::close(int(s)) == 0 ? 0 : kSocketError;
+    const int32_t r = (sim().on ? sim_close(int(s)) : ::close(int(s))) == 0 ? 0 : kSocketError;
     log_line("closesocket", " %x = %d", s, r);
     return r;
 }
@@ -368,7 +632,38 @@ char* net_inet_ntoa(u32 in) {
     return text;
 }
 
+// A link's lost thread (decided in 7.7): when the server list's join opens a
+// second socket and receive thread for the same link (0x404230 from 0x404400),
+// the link keeps only the new handle, and the first thread lives on, blocked on
+// the first socket. On XP it stays there (net9, net11: a handful of reads on
+// the old socket, the rest on the new one by the new thread). But a datagram
+// still reaching the old socket, such as a server list answer in flight, sends
+// it round its loop onto the new socket (it reads the link's socket field each
+// time). Two threads then receive into the link's one receive buffer, and two
+// datagrams arriving together mix: natively, under 50-250 ms of jitter, the
+// join's accept (9 bytes) overwrote the head of reliable message 1, which was
+// acked but never handed over, and the in-order queue held every later one
+// (net14 j50-250l3, 2026-12-04). On the Internet the original would do the
+// same whenever an answer is in flight at the join. Natively the older thread
+// ends here, as soon as the link starts a new one for the same procedure and
+// object: what XP shows on a LAN. Its slot is freed: no one holds its handle.
+static void end_lost_threads(ThreadProc proc, void* param) {
+    for (unsigned i = 0; i < kThreads; ++i) {
+        Thread& o = g_threads[i];
+        if (i + 1 == t_self || !o.used || o.closed || o.joined || o.proc != proc || o.param != param) continue;
+        o.killed = true;
+        pthread_join(o.t, nullptr);
+        {
+            std::lock_guard<std::mutex> l(g_threads_lock);
+            o.joined = o.closed = true;
+            o.used = false;
+        }
+        log_line("thread", " t%u ended: a new thread for its link", i + 1);
+    }
+}
+
 u32 create_thread(ThreadProc proc, void* param, u32* tid) {
+    end_lost_threads(proc, param);
     unsigned self = 0;
     {
         std::lock_guard<std::mutex> l(g_threads_lock);
@@ -439,13 +734,17 @@ void cs_delete(void* cs) {
 void cs_enter(void* cs) { cs_mutex(cs)->lock(); }
 void cs_leave(void* cs) { cs_mutex(cs)->unlock(); }
 
-// sys::sleep in a link thread (the ping thread's 5 s): 20 ms steps, leaving when killed.
+// sys::sleep in a link thread (the ping thread's 5 s): steps of at most 20 ms,
+// leaving when killed; the last step ends on the time, as Win32's Sleep (XP's
+// pings are 4,998-5,001 ms apart, net7). Whole 20 ms steps overshot by up to
+// 20 ms, and one lost ping then left more than the links' 10,000 ms of
+// silence (7.7).
 bool net_thread_sleep(u32 ms) {
     if (!t_self) return false;
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-    while (std::chrono::steady_clock::now() < end) {
+    for (auto now = std::chrono::steady_clock::now(); now < end; now = std::chrono::steady_clock::now()) {
         if (killed()) exit_killed();
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(end - now, std::chrono::milliseconds(20)));
     }
     if (killed()) exit_killed();
     return true;
