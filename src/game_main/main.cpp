@@ -440,8 +440,11 @@ int main(int argc, char** argv) {
         dir = std::string(base ? base : "./") + "game";
     }
     if (!exe::load((dir + "/Pickup.exe").c_str())) {
-        const std::string text = dir + "/Pickup.exe: missing, or not the PT-BR Pickup.exe (its data sections are read from it).\n\n"
-                                       "usage: pux-game [<game folder>] [Pickup.exe options]; without a folder, \"game\" beside the program";
+        // PUX_HINT: what a launcher tells the player instead (the AppImage: how to make the folder).
+        const char* hint = std::getenv("PUX_HINT");
+        const std::string text = dir + "/Pickup.exe: missing, or not the PT-BR Pickup.exe (its data sections are read from it).\n\n" +
+                                 (hint && *hint ? std::string(hint)
+                                                : "usage: pux-game [<game folder>] [Pickup.exe options]; without a folder, \"game\" beside the program");
         std::fprintf(stderr, "%s\n", text.c_str());
         // Also in a box: started from a file manager, nobody sees stderr.
         if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);

@@ -42,7 +42,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [vehicle.md](vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
 | [drive.md](drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
-| [install.md](install.md) | The one-command install (8.5): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest, what was checked |
+| [install.md](install.md) | The one-command install (8.5): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest, the Linux AppImage for a tester (8.6), what was checked |
 | [native-builds.md](native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.2): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 

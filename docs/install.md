@@ -64,6 +64,42 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
 records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the
 game has no console window; started from a console it writes its log there.
 
+## A test package for Linux: the AppImage (8.6)
+
+For a tester on Linux, decided 2026-12-04: a ready-made AppImage of our programs instead
+of the build (the public install still builds from source). `tools/appimage/build.sh`
+makes `dist/PickUp_Express-x86_64.AppImage` (git-ignored) in Docker:
+
+- built on **Ubuntu 22.04** with clang 19 (apt.llvm.org), SDL3 and the C++ runtime linked
+  in: the programs need only `libc`, `libm` and the loader, glibc 2.35 at most, so it runs
+  on distributions from 2022 on. SDL loads X11 or Wayland, OpenGL and the sound system at
+  run time. 3.3 MB.
+- **no game file in it:** `pux-game`, `pux-install`, `pux-relay`, the launcher
+  (`tools/appimage/AppRun`) and an icon drawn by `tools/appimage/icon.py`.
+- appimagetool 1.9.1 and the type-2 runtime 20251108, pinned by SHA-256. Docker's Rosetta
+  will not run an AppImage as it is (the `AI` magic at byte 8 of its ELF header): the tool
+  is unpacked with those bytes zeroed. The same holds for testing the AppImage in a
+  container; on a real Linux it runs as it is.
+
+The tester's steps:
+
+```sh
+chmod +x PickUp_Express-x86_64.AppImage
+./PickUp_Express-x86_64.AppImage --install <your copy: the .cue (with its .bin), an .iso, or the CD's folder>
+./PickUp_Express-x86_64.AppImage                 # play
+./PickUp_Express-x86_64.AppImage --relay         # pux-relay, for play over the Internet
+```
+
+The game folder goes to `~/.local/share/pickup-express/game` (`PUX_GAME_DIR` to change it).
+Started before it exists, the AppImage says how to make it, in the terminal and in the
+game's message box (`PUX_HINT`). Settings and records go where the game always puts them
+on Linux (`~/.local/share/pux/PickupExpress`).
+
+Checked (2026-12-04) in Docker, x86_64 under Rosetta, the AppImage in extract mode (no
+FUSE in a container): **Fedora 45** with the PT-BR `.cue` (the game folder and the six
+tracks) and **Ubuntu 24.04** with `track1.iso` (no music, said so); on both, the message
+before the install and a 1:30 Delivery Express to its results.
+
 ## The images, read in C++
 
 `pux-install` is the C++ counterpart of `tools/cdtracks.py` and `tools/bin2iso.py`, with
