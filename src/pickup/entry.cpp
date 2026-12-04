@@ -16,6 +16,7 @@
 //   - WinMain's result to msvcrt's exit (which flushes the C streams).
 #include "game/exe.h"
 #include "game/game.h"
+#include "game/net.h"
 #include "game/startup.h"
 #include "game/sys.h"
 
@@ -160,12 +161,33 @@ extern "C" __attribute__((noreturn)) void __cdecl WinMainCRTStartup() {
 }
 
 // For pxrec (src/pxrec, docs/replay.md): what it hooks in the original at fixed
-// addresses (the car vtable 0x43dbb0), where it is in this exe. pxrec finds it by
-// name in the exe's export table; without it, pxrec takes the exe for the original.
+// addresses, where it is in this exe: the car vtable (0x43dbb0) and, since
+// version 2 (milestone 7.4), the four network links' vtables (the original's
+// 0x43d4ec UdpHost, 0x43d504 UdpClient, 0x43d4a0 IpxHost, 0x43d4b8 IpxClient;
+// pxrec hooks their slots 0 and 1) and what a replay needs to hand the game a
+// recorded link message: the message's free (0x401010) and the allocator its
+// payload is freed with (the original's operator new 0x43c9b6). pxrec finds it
+// by name in the exe's export table; without it, pxrec takes the exe for the
+// original.
 namespace pux::game::vt {
 extern void* const kVehicle[21];
+extern void* const kUdpHost[6];
+extern void* const kUdpClient[7];
+extern void* const kIpxHost[6];
+extern void* const kIpxClient[7];
 }
+namespace {
+void __cdecl pxrec_msg_free(void* m) { pux::game::net_msg_free_0x401010(m); }
+void* __cdecl pxrec_alloc(unsigned n) { return ::operator new(n); }
+}  // namespace
 extern "C" __declspec(dllexport) const struct {
     unsigned version;
-    void* const* vehicle;  // slot 2: the update (0x435250)
-} pux_pxrec = {1, pux::game::vt::kVehicle};
+    void* const* vehicle;   // slot 2: the update (0x435250)
+    void* const* links[4];  // UdpHost, UdpClient, IpxHost, IpxClient
+    void(__cdecl* msg_free)(void*);
+    void*(__cdecl* alloc)(unsigned);
+} pux_pxrec = {2,
+               pux::game::vt::kVehicle,
+               {pux::game::vt::kUdpHost, pux::game::vt::kUdpClient, pux::game::vt::kIpxHost, pux::game::vt::kIpxClient},
+               &pxrec_msg_free,
+               &pxrec_alloc};

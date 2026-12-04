@@ -1,0 +1,18 @@
+; wsock32.dll: Winsock 1.1, the network links (src/game/sys.h). The original imports these
+; by ordinal; by name here, which wsock32.dll exports too, so pxrec finds them in our
+; import table (docs/replay.md)
+LIBRARY wsock32.dll
+EXPORTS
+  WSAStartup@8
+  socket@12
+  bind@12
+  setsockopt@20
+  sendto@24
+  recvfrom@24
+  closesocket@4
+  gethostbyname@4
+  gethostbyaddr@12
+  inet_addr@4
+  inet_ntoa@4
+  htons@4
+  ntohs@4

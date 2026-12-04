@@ -344,10 +344,10 @@ u32 dik_from_hid(u32 usage);  // 0: no DirectInput key
 // and ping, and the critical sections that guard the links' queues. In the
 // substitution build through Pickup.exe's import slots, so pxrec's PXNETLOG
 // hooks (0x43d440..0x43d46c) log our calls as the original's; in our
-// standalone exe and natively from sys_net.cpp: Winsock fails there for now
-// (WSAStartup returns WSASYSNOTREADY, the original's behaviour on a PC without
-// TCP/IP), until milestone 7.4 (our exe on real Winsock) and 7.5 (native BSD
-// sockets).
+// standalone exe the same calls, imported by name (src/pickup/win32.h; pxrec
+// hooks them there, milestone 7.4); natively from sys_net.cpp, where Winsock
+// fails for now (WSAStartup returns WSASYSNOTREADY, the original's behaviour on
+// a PC without TCP/IP) until milestone 7.5 (BSD sockets).
 // Sockets, thread handles and hostent / sockaddr fields are the 32-bit words
 // and layouts of the original: a socket is a u32 (INVALID_SOCKET 0xffffffff),
 // a sockaddr is raw bytes (sockaddr_in 0x10, sockaddr_ipx 0x0e), a hostent is
@@ -401,6 +401,36 @@ inline void cs_init(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b0)(c
 inline void cs_delete(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b4)(cs); }
 inline void cs_enter(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2c8)(cs); }
 inline void cs_leave(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2e4)(cs); }
+#elif defined(PUX_STANDALONE)
+inline int32_t wsa_startup(u32 version, void* data) { return WSAStartup(u16(version), data); }
+inline u32 net_socket(int32_t af, int32_t type, int32_t proto) { return socket(af, type, proto); }
+inline int32_t net_bind(u32 s, const void* addr, int32_t len) { return bind(s, addr, len); }
+inline int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len) {
+    return setsockopt(s, level, name, v, len);
+}
+inline int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {
+    return sendto(s, buf, len, flags, to, tolen);
+}
+inline int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen) {
+    return recvfrom(s, buf, len, flags, from, reinterpret_cast<int*>(fromlen));
+}
+inline int32_t net_closesocket(u32 s) { return closesocket(s); }
+inline u8* net_gethostbyname(const char* name) { return static_cast<u8*>(gethostbyname(name)); }
+inline u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type) { return static_cast<u8*>(gethostbyaddr(addr, len, type)); }
+inline u32 net_inet_addr(const char* s) { return u32(inet_addr(s)); }
+inline char* net_inet_ntoa(u32 in) { return inet_ntoa(in); }
+inline u16 net_htons(u16 v) { return htons(v); }
+inline u16 net_ntohs(u16 v) { return ntohs(v); }
+inline u32 create_thread(ThreadProc proc, void* param, u32* tid) {
+    using Start = unsigned long(__attribute__((stdcall))*)(void*);
+    return reinterpret_cast<u32>(CreateThread(nullptr, 0, reinterpret_cast<Start>(proc), param, 0, reinterpret_cast<unsigned long*>(tid)));
+}
+inline int32_t terminate_thread(u32 h, u32 code) { return TerminateThread(reinterpret_cast<void*>(h), code); }
+inline int32_t close_handle(u32 h) { return CloseHandle(reinterpret_cast<void*>(h)); }
+inline void cs_init(void* cs) { InitializeCriticalSection(cs); }
+inline void cs_delete(void* cs) { DeleteCriticalSection(cs); }
+inline void cs_enter(void* cs) { EnterCriticalSection(cs); }
+inline void cs_leave(void* cs) { LeaveCriticalSection(cs); }
 #else
 int32_t wsa_startup(u32 version, void* data);  // WSASYSNOTREADY (10091) for now
 u32 net_socket(int32_t af, int32_t type, int32_t proto);

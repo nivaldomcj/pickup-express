@@ -83,6 +83,30 @@ PUX_WINAPI void* CreateThread(void* security, unsigned long stack, unsigned long
 PUX_WINAPI void* CreateEventA(void* security, int manual, int initial, const char* name);
 PUX_WINAPI unsigned long WaitForSingleObject(void* handle, unsigned long ms);
 
+// kernel32.dll: the network links' threads and critical sections (src/game/net*.h)
+PUX_WINAPI int TerminateThread(void* thread, unsigned long code);
+PUX_WINAPI int CloseHandle(void* handle);
+PUX_WINAPI void InitializeCriticalSection(void* cs);
+PUX_WINAPI void DeleteCriticalSection(void* cs);
+PUX_WINAPI void EnterCriticalSection(void* cs);
+PUX_WINAPI void LeaveCriticalSection(void* cs);
+// wsock32.dll: Winsock 1.1, by name (src/pickup/defs/wsock32.def)
+PUX_WINAPI int WSAStartup(unsigned short version, void* data);
+PUX_WINAPI unsigned socket(int af, int type, int protocol);
+PUX_WINAPI int bind(unsigned s, const void* addr, int len);
+PUX_WINAPI int setsockopt(unsigned s, int level, int name, const void* value, int len);
+PUX_WINAPI int sendto(unsigned s, const void* buf, int len, int flags, const void* to, int tolen);
+PUX_WINAPI int recvfrom(unsigned s, void* buf, int len, int flags, void* from, int* fromlen);
+PUX_WINAPI int closesocket(unsigned s);
+PUX_WINAPI void* gethostbyname(const char* name);
+PUX_WINAPI void* gethostbyaddr(const void* addr, int len, int type);
+PUX_WINAPI unsigned long inet_addr(const char* text);
+PUX_WINAPI char* inet_ntoa(unsigned in);  // struct in_addr, by value
+PUX_WINAPI unsigned short htons(unsigned short v);
+PUX_WINAPI unsigned short ntohs(unsigned short v);
+// rpcrt4.dll: the server GUID a host makes
+PUX_WINAPI long UuidCreate(void* uuid);
+
 #undef PUX_WINAPI
 
 // msvcrt.dll

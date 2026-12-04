@@ -1,0 +1,4 @@
+; rpcrt4.dll: the server GUID a host makes (src/game/menu.cpp uuid_create)
+LIBRARY rpcrt4.dll
+EXPORTS
+  UuidCreate@4

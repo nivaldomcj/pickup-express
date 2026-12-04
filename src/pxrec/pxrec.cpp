@@ -48,8 +48,10 @@
 //   pxrec.log; when the recording runs out, the game goes on live.
 //
 // Our own Pickup.exe (src/pickup) works too: it exports pux_pxrec, where its car
-// vtable is, which pxrec hooks instead of the original's 0x43dbb0; the AI stack
-// thunks and PXGAME are for the original only.
+// vtable is, which pxrec hooks instead of the original's 0x43dbb0, and (version 2,
+// 7.4) its network links' vtables; its imports are hooked by name (Winsock, which
+// the original imports by ordinal, included). The AI stack thunks and PXGAME are for
+// the original only.
 //
 // No CRT library: kernel32, user32 and msvcrt.dll's memcpy/memcmp/memset, no
 // static constructors.
@@ -738,6 +740,22 @@ void patch_winmm() {
     real_mixer_set = reinterpret_cast<MixerCall>(swap_slot(0x43d434, reinterpret_cast<void*>(&hook_mixer_set)));
 }
 
+// Our own Pickup.exe (src/pickup) exports pux_pxrec: where it keeps what pxrec hooks in
+// the original at fixed addresses.
+struct PuxExe {  // src/pickup/entry.cpp
+    u32 version;
+    void* const* vehicle;
+    // Version 2 (7.4): the links' vtables (UdpHost, UdpClient, IpxHost, IpxClient), the
+    // message free (the original's 0x401010) and the allocator of its payload (0x43c9b6).
+    void* const* links[4];
+    void(__cdecl* msg_free)(void*);
+    void*(__cdecl* alloc)(u32);
+};
+const PuxExe* our_exe() {
+    const PuxExe* p = reinterpret_cast<const PuxExe*>(GetProcAddress(GetModuleHandleA(nullptr), "pux_pxrec"));
+    return p && (p->version == 1 || p->version == 2) ? p : nullptr;
+}
+
 // ---- the network (7.2) --------------------------------------------------------------------
 // The original's four network links (docs/network-protocol.md): UdpHost (game +0x10b0,
 // vtable 0x43d4ec), UdpClient (+0x10b4, 0x43d504), IpxHost (+0x10b8, 0x43d4a0) and
@@ -838,11 +856,15 @@ u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
             ++g_net_recv_msgs;
             NetMsg m;
             __builtin_memcpy(&m, payload(h), sizeof m);
-            reinterpret_cast<void(__fastcall*)(u8*)>(0x401010)(msg);  // the previous payload freed, fields cleared
+            // The previous payload freed, fields cleared (0x401010); the new one from the exe's
+            // operator new (0x43c9b6). Our exe's own (pux_pxrec version 2).
+            const PuxExe* ours = our_exe();
+            if (ours) ours->msg_free(msg);
+            else reinterpret_cast<void(__fastcall*)(u8*)>(0x401010)(msg);
             u8* data = nullptr;
             const u32 n = h->size - sizeof m;
             if (n) {
-                data = static_cast<u8*>(reinterpret_cast<void*(__cdecl*)(u32)>(0x43c9b6)(n));  // the exe's operator new
+                data = static_cast<u8*>(ours ? ours->alloc(n) : reinterpret_cast<void*(__cdecl*)(u32)>(0x43c9b6)(n));
                 __builtin_memcpy(data, payload(h) + sizeof m, n);
             }
             *reinterpret_cast<u32*>(msg) = m.type;
@@ -1057,9 +1079,19 @@ const char* WINAPI hook_inet_ntoa(u32 a) {
     return r;
 }
 #undef NET_LINE
+// Winsock: the original's import slots (by ordinal), or our exe's imports by name (7.4).
+template <class F>
+void net_hook(F& real, u32 slot, const char* name, void* hook) {
+    real = reinterpret_cast<F>(our_exe() ? patch_import("wsock32.dll", name, hook) : swap_slot(slot, hook));
+}
+// Our exe (version 2): its own link vtables; without them (version 1) nothing is patched.
 void patch_net(bool winsock) {
-    static void** const vt[4] = {reinterpret_cast<void**>(0x43d4ec), reinterpret_cast<void**>(0x43d504), reinterpret_cast<void**>(0x43d4a0),
-                                 reinterpret_cast<void**>(0x43d4b8)};
+    static void** vt[4] = {reinterpret_cast<void**>(0x43d4ec), reinterpret_cast<void**>(0x43d504), reinterpret_cast<void**>(0x43d4a0),
+                           reinterpret_cast<void**>(0x43d4b8)};
+    if (const PuxExe* ours = our_exe()) {
+        if (ours->version < 2) return;
+        for (int k = 0; k < 4; ++k) vt[k] = const_cast<void**>(ours->links[k]);
+    }
     static void* const recv[4] = {reinterpret_cast<void*>(&hook_link_recv<0>), reinterpret_cast<void*>(&hook_link_recv<1>),
                                   reinterpret_cast<void*>(&hook_link_recv<2>), reinterpret_cast<void*>(&hook_link_recv<3>)};
     static void* const send[4] = {reinterpret_cast<void*>(&hook_link_send<0>), reinterpret_cast<void*>(&hook_link_send<1>),
@@ -1073,17 +1105,17 @@ void patch_net(bool winsock) {
     }
     if (!winsock) return;
     QueryPerformanceFrequency(&g_net_freq);
-    real_bind = reinterpret_cast<decltype(real_bind)>(swap_slot(0x43d440, reinterpret_cast<void*>(&hook_bind)));
-    real_setsockopt = reinterpret_cast<decltype(real_setsockopt)>(swap_slot(0x43d444, reinterpret_cast<void*>(&hook_setsockopt)));
-    real_socket = reinterpret_cast<decltype(real_socket)>(swap_slot(0x43d44c, reinterpret_cast<void*>(&hook_socket)));
-    real_wsastartup = reinterpret_cast<decltype(real_wsastartup)>(swap_slot(0x43d450, reinterpret_cast<void*>(&hook_wsastartup)));
-    real_sendto = reinterpret_cast<decltype(real_sendto)>(swap_slot(0x43d454, reinterpret_cast<void*>(&hook_sendto)));
-    real_closesocket = reinterpret_cast<decltype(real_closesocket)>(swap_slot(0x43d458, reinterpret_cast<void*>(&hook_closesocket)));
-    real_recvfrom = reinterpret_cast<decltype(real_recvfrom)>(swap_slot(0x43d45c, reinterpret_cast<void*>(&hook_recvfrom)));
-    real_inet_ntoa = reinterpret_cast<decltype(real_inet_ntoa)>(swap_slot(0x43d460, reinterpret_cast<void*>(&hook_inet_ntoa)));
-    real_inet_addr = reinterpret_cast<decltype(real_inet_addr)>(swap_slot(0x43d464, reinterpret_cast<void*>(&hook_inet_addr)));
-    real_gethostbyname = reinterpret_cast<decltype(real_gethostbyname)>(swap_slot(0x43d468, reinterpret_cast<void*>(&hook_gethostbyname)));
-    real_gethostbyaddr = reinterpret_cast<decltype(real_gethostbyaddr)>(swap_slot(0x43d46c, reinterpret_cast<void*>(&hook_gethostbyaddr)));
+    net_hook(real_bind, 0x43d440, "bind", reinterpret_cast<void*>(&hook_bind));
+    net_hook(real_setsockopt, 0x43d444, "setsockopt", reinterpret_cast<void*>(&hook_setsockopt));
+    net_hook(real_socket, 0x43d44c, "socket", reinterpret_cast<void*>(&hook_socket));
+    net_hook(real_wsastartup, 0x43d450, "WSAStartup", reinterpret_cast<void*>(&hook_wsastartup));
+    net_hook(real_sendto, 0x43d454, "sendto", reinterpret_cast<void*>(&hook_sendto));
+    net_hook(real_closesocket, 0x43d458, "closesocket", reinterpret_cast<void*>(&hook_closesocket));
+    net_hook(real_recvfrom, 0x43d45c, "recvfrom", reinterpret_cast<void*>(&hook_recvfrom));
+    net_hook(real_inet_ntoa, 0x43d460, "inet_ntoa", reinterpret_cast<void*>(&hook_inet_ntoa));
+    net_hook(real_inet_addr, 0x43d464, "inet_addr", reinterpret_cast<void*>(&hook_inet_addr));
+    net_hook(real_gethostbyname, 0x43d468, "gethostbyname", reinterpret_cast<void*>(&hook_gethostbyname));
+    net_hook(real_gethostbyaddr, 0x43d46c, "gethostbyaddr", reinterpret_cast<void*>(&hook_gethostbyaddr));
 }
 
 // ---- typed characters (7.2.3) --------------------------------------------------------------
@@ -1981,14 +2013,6 @@ bool load_real_dinput() {
 }
 
 // src/pickup/entry.cpp's export: our own Pickup.exe instead of the original.
-struct PuxExe {
-    u32 version;
-    void* const* vehicle;
-};
-const PuxExe* our_exe() {
-    const PuxExe* p = reinterpret_cast<const PuxExe*>(GetProcAddress(GetModuleHandleA(nullptr), "pux_pxrec"));
-    return p && p->version == 1 ? p : nullptr;
-}
 
 void open_files(const char* spec) {
     const bool rec = __builtin_memcmp(spec, "record:", 7) == 0;
@@ -2086,7 +2110,7 @@ void setup_rec() {
     } else if (dropl) {
         log("PXNETDROP ignored: it needs PXNETLOG=1\r\n");
     }
-    if (!our_exe()) patch_net(g_netlog_on);  // our exe has no network yet (milestone 7.4)
+    patch_net(g_netlog_on);  // our exe's links too since 7.4 (pux_pxrec version 2)
     char zero[8];
     char fr[16];
     const u32 frl = GetEnvironmentVariableA("PXRESTART", fr, sizeof fr);
@@ -2127,7 +2151,8 @@ void setup_rec() {
         static const u32 vtables[4] = {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c};
         for (int k = 0; k < 4; ++k) patch_slot(reinterpret_cast<void**>(vtables[k]), 4, thunks[k], &g_real_think[k]);
     } else {
-        log("our own Pickup.exe (pux_pxrec): its car vtable; no AI stack thunks\r\n");
+        log(ours->version >= 2 ? "our own Pickup.exe (pux_pxrec 2): its car and link vtables; no AI stack thunks\r\n"
+                                : "our own Pickup.exe (pux_pxrec): its car vtable; no AI stack thunks\r\n");
     }
     void* vu = nullptr;
     patch_slot(ours ? const_cast<void**>(ours->vehicle) : reinterpret_cast<void**>(0x43dbb0), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);

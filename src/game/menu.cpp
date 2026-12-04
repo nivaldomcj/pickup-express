@@ -390,8 +390,8 @@ inline void shell_open_ex(const char* file) {  // ShellExecuteExA, SHELLEXECUTEI
 inline void uuid_create(void* out) { (**reinterpret_cast<long(__stdcall**)(void*)>(0x43d3c4))(out); }
 #else
 #ifdef PUX_STANDALONE
-// The standalone Pickup.exe opens them as the original (shell32.dll); CD,
-// mixer and network are the native stand-ins below.
+// The standalone Pickup.exe opens them as the original (shell32.dll) and makes
+// a host's GUID with rpcrt4.dll; CD, mixer and network go through sys::.
 inline void shell_open(const char* file) { ShellExecuteA(nullptr, exe::str(0x442fcc), file, nullptr, nullptr, 5); }
 inline void shell_open_ex(const char* file) {
     u32 sei[15] = {};
@@ -401,11 +401,12 @@ inline void shell_open_ex(const char* file) {
     sei[7] = 5;
     ShellExecuteExA(sei);
 }
+inline void uuid_create(void* out) { UuidCreate(out); }  // rpcrt4.dll, as the original
 #else
 inline void shell_open(const char* file) { crt::output_debug_string(file); }
 inline void shell_open_ex(const char* file) { crt::output_debug_string(file); }
+inline void uuid_create(void*) { not_ported(0x43d3c4, "UuidCreate"); }  // milestone 7.5
 #endif
-inline void uuid_create(void*) { not_ported(0x43d3c4, "UuidCreate"); }
 #endif
 // MCI and the mixer: sys:: (the exe's imports in the substitution build).
 inline u32 mci(u32 dev, u32 msg, u32 flags, u32* parms) { return sys::mci_send_command(dev, msg, flags, parms); }

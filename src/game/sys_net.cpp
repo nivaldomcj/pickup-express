@@ -1,12 +1,12 @@
-// The network section of the platform layer (src/game/sys.h) for our
-// standalone exe and the native game: for now a machine without TCP/IP, the
-// original's behaviour there. WSAStartup fails (WSASYSNOTREADY), so no link
-// ever opens a socket or starts a thread, and the critical sections the links'
-// constructors make guard nothing. Milestone 7.4 gives our exe the real
-// Winsock and 7.5 the native game BSD sockets and threads.
+// The network section of the platform layer (src/game/sys.h) for the native
+// game: for now a machine without TCP/IP, the original's behaviour there.
+// WSAStartup fails (WSASYSNOTREADY), so no link ever opens a socket or starts
+// a thread, and the critical sections the links' constructors make guard
+// nothing. Milestone 7.5 gives it BSD sockets and threads. Our standalone exe
+// calls the real Winsock (sys.h, milestone 7.4).
 #include "game/sys.h"
 
-#ifndef PUX_SUBST
+#if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 namespace pux::game::sys {
 
 int32_t wsa_startup(u32, void*) { return 10091; }  // WSASYSNOTREADY
