@@ -63,6 +63,11 @@ menus stay the original's. The relay is written and tested locally in milestone 
 hosting belongs to milestone 8. Internet play is for the port; the original stays on the LAN,
 where it can play against the port.
 
+Done as planned (2026-12-04): the port plays the original on a LAN in every build, and over
+the Internet through `pux-relay` with a code (checked between the Mac and a VM with no port
+forward). The original's timings were kept: races hold at 200 ms each way and 10% loss,
+though one lost ping in a lobby can time a player out, as in the original.
+
 ## Main risks
 
 - **Physics fidelity**: the game uses the engine's rigid-body ODE solver (`CcODE::EulerODE`)
@@ -92,7 +97,8 @@ where it can play against the port.
    their own.*
 6. **CD music**: the CD-audio tracks from the player's disc (done 2026-12-03:
    [cd-music.md](cd-music.md)).
-7. **Multiplayer**: LAN protocol compatible with the original, then internet relay.
+7. **Multiplayer**: LAN protocol compatible with the original, then internet relay (done
+   2026-12-04: [network-protocol.md](network-protocol.md), [relay.md](relay.md)).
 8. **Variants and release**: SV PUE1 / PUE2 data, web build, the install script (below).
 
 ## Final goal (2026-11-29; the last milestone's deliverable)

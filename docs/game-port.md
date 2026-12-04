@@ -96,6 +96,10 @@ Since 2026-12-03 the network links are too (62 more, **555**, over a sockets-and
 `src/game/sys.h`: [network-protocol.md](network-protocol.md#the-port-against-the-original-net8-net9-73-2026-12-03)),
 and the network sessions replay with all of them. Natively the same links run over BSD sockets and pthreads
 (`src/game/sys_net.cpp`, 7.5): [network-protocol.md](network-protocol.md#the-native-game-75-2026-12-04).
+For the Internet, the port adds options under the same links: joining by address
+(`PUX_CONNECT`, 7.6), a simulated Internet for tests (7.7) and `pux-relay` for players behind
+NAT (7.8, [relay.md](relay.md)); the protocol on the wire stays the original's, so the port
+and the original still play together on a LAN.
 
 The AI's control blocks still differ from the recording now and then (the replay writes
 the recorded ones back), as they do with the original code; but later and elsewhere: the
@@ -242,25 +246,32 @@ the main menu, the Gugu Games end screen.
 | `src/game/content.h` `sound_load_0x408c90` | natively the inline wrapper called itself (infinite recursion) | wrapper only in the substitution build; `platform_stubs.cpp` defines the native one (null) |
 | `src/game/vehicle.h` constructor | read the raw record word `+0xf0` (and the chase camera `+0x1190`, `+0x123c`) before the native Car synced them: an intermittent crash in `0x409710` on garbage | set the word after `car_fields`, `car_sync_to_raw` before the chase camera |
 
-**Debugging aids** (`src/game_main/main.cpp`, environment): `PUX_SCRIPT=<file>` timed key
-events (`<frame> tap|down|up <DIK hex>`, `<frame> quit`; frames are presented frames,
-a tap is down then up two frames later), `PUX_SHOT=<frame>:<path.ppm>[,...]` the
-presented frame read back (`GtDevice::ReadScreen`) as a PPM, `PUX_HIDDEN=1` a hidden
-window that is never shown, raised, moved or made fullscreen, in a background app
-(`SDL_HINT_MAC_BACKGROUND_APP`: no Dock icon, never activated, so the desktop keeps its
-focus) that ignores the real keyboard, mouse and gamepads (use it for every unattended
-run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
-scripted key. `PUX_NETLOG=1` logs every network call into `pux-net.log` (pxrec's `pxnet.log`
-format, 7.5). `PUX_CONNECT=host[:port]` adds that server to the server list, for a game the
-broadcast cannot reach ([network-protocol.md](network-protocol.md#join-by-address-76-2026-12-04);
-our exe too). `PUX_NET_DELAY=<ms>|<min>-<max>`, `PUX_NET_LOSS=<percent>`, `PUX_NET_SEED`
-and `PUX_NET_REORDER=1` simulate the Internet on the native game's datagrams, both ways
-([network-protocol.md](network-protocol.md#the-simulated-internet-77-2026-12-04)).
-`PUX_RELAY=<relay>[:port]` with `PUX_RELAY_CODE=<code>` plays over the Internet through
-`pux-relay` ([relay.md](relay.md); our exe too). `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
-`PUX_MUSIC=<folder>` the CD music's track files (default `<game>/Music`;
-[cd-music.md](cd-music.md#the-native-game-66-2026-12-03)), `PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
-the native run the main menu shows from about frame 100 (no intro video natively); the
+**Options** (environment variables; `build/pux-game <game folder> [Pickup.exe options]`).
+The menus are the original's, so what the original could not do is an option, not a new
+screen.
+
+| Variable | Effect | More |
+|---|---|---|
+| `PUX_SETTINGS_DIR=<folder>` | the settings file's folder (default: the user's, SDL's preference path `pux/PickupExpress`) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
+| `PUX_SOUND=0\|1` | the game's sound (on by default, off with `PUX_HIDDEN`) | [sound.md](sound.md#5-the-native-backend-54-2026-12-02) |
+| `PUX_SOUND_WAV=<path>` | the sound mix also written as a WAV | [sound.md](sound.md#5-the-native-backend-54-2026-12-02) |
+| `PUX_MUSIC=<folder>` | the CD music's track files (default `<game folder>/Music`) | [cd-music.md](cd-music.md#the-native-game-66-2026-12-03) |
+| `PUX_LOG=1` | the game's debug log and debug strings on stderr | |
+| `PUX_CONNECT=<host>[:port]` | the server list also asks that address, for a game the broadcast cannot reach (our exe too) | [network-protocol.md](network-protocol.md#join-by-address-76-2026-12-04) |
+| `PUX_RELAY=<relay>[:port]`, `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay`: a host registers (the code it asks for), a client joins by the code (our exe too) | [relay.md](relay.md) |
+| `PUX_NETLOG=1` | every network call into `pux-net.log` (pxrec's `pxnet.log` format) | [network-protocol.md](network-protocol.md#the-native-game-75-2026-12-04) |
+| `PUX_NET_DELAY=<ms>\|<min>-<max>`, `PUX_NET_LOSS=<percent>`, `PUX_NET_SEED=<n>`, `PUX_NET_REORDER=1` | a simulated Internet on the game's datagrams, both ways | [network-protocol.md](network-protocol.md#the-simulated-internet-77-2026-12-04) |
+| `PUX_SCRIPT=<file>` | timed key events: `<frame> tap\|down\|up <DIK hex>`, `<frame> type <text>`, `<frame> quit` (frames are presented frames; a tap is down, then up two frames later) | `tools/native/*.txt` |
+| `PUX_SCRIPT_LOG=1` | each scripted key logged | |
+| `PUX_SHOT=<frame>:<path.ppm>[,...]` | the presented frame read back (`GtDevice::ReadScreen`) as a PPM | |
+| `PUX_HIDDEN=1` | a window that is never shown, raised, moved or made fullscreen, in a background app (`SDL_HINT_MAC_BACKGROUND_APP`: no Dock icon, never activated, so the desktop keeps its focus) that ignores the real keyboard, mouse and gamepads. Use it for every unattended run: a fullscreen window opens a macOS Space | |
+
+Our exe also takes `PUX_CD=files|real` and `PUX_MUSIC_WAV=<path>` for its CD music
+([cd-music.md](cd-music.md)), and `PUX_LOG=1` writes its debug log to `pickup.log`
+([pickup-standalone.md](pickup-standalone.md)).
+
+`src/render/gtgl` got `set_present_hook` and `set_hidden` for the shots and the hidden
+window. In the native run the main menu shows from about frame 100 (no intro video natively); the
 path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 550 enter)
 → six downs → Iniciar (850) starts the race at about frame 950; the whole path is
 `tools/native/race2.txt`.

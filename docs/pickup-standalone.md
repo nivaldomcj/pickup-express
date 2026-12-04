@@ -28,7 +28,7 @@ no MSVC runtime.
 | MCI and the mixer, the CD music (6.4, 6.7: 2026-12-03) | the exe's WINMM imports | the emulation over the track files (`Music\TrackNN.wav`) through a `waveOut` stream when there are track files, else winmm.dll's (the disc in the first CD drive, Windows' CD volume, as the original); `PUX_CD=files\|real` forces one (`src/pickup/cd.cpp`) | the emulation over the track files (6.6) |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
-| Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` | BSD sockets, pthreads, recursive mutexes, a random UUID (`sys_net.cpp`, 7.5) |
+| Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` (`sys_winsock.cpp`); the relay client with `PUX_RELAY` (`sys_relay.cpp`, 7.8) | BSD sockets, pthreads, recursive mutexes, a random UUID (`sys_net.cpp`, 7.5); the simulated Internet (7.7) and the relay client |
 | AVI | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
 | `exe::` data | the live image | `PickupOriginal.exe` | the folder's `Pickup.exe` |
 
@@ -92,8 +92,10 @@ Imported since milestones 5 and 6: `dsound.dll` (`DirectSoundCreate`), `winmm.dl
 `waveOutWrite` for the emulated CD music), by name. Since 7.4 (2026-12-04): `wsock32.dll`
 (the 13 Winsock 1.1 calls the links make, by name where the original imports them by
 ordinal, so pxrec finds them), `rpcrt4.dll` (`UuidCreate`), and kernel32's
-`TerminateThread`, `CloseHandle` and the critical sections. Not imported, unlike the
-original: `avifil32.dll` (no intro video).
+`TerminateThread`, `CloseHandle` and the critical sections. Since 7.8: `select` (the relay
+client's wait) and `GetSystemTimeAsFileTime` (its clock, which pxrec does not record), both
+used only with `PUX_RELAY` ([relay.md](relay.md)). Not imported, unlike the original:
+`avifil32.dll` (no intro video).
 `SHGetFolderPathA` is loaded at run time from `shfolder.dll`, as the original does.
 
 Subsystem and OS version 4.0 as the original's header; image base `0x400000` (the same

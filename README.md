@@ -6,8 +6,13 @@ driving game by Unique Development Studios (Sweden), known in Brazil as
 runs natively on macOS, Linux and Windows, with LAN and internet multiplayer,
 built by reverse engineering the original binaries.
 
-**Status:** research and setup. Nothing is playable yet. See `docs/` for what's
-known so far.
+**Status (2026-12-04):** the whole game is ported and runs natively on macOS (arm64)
+from your own disc: the menus, the three modes and the championship, the AI, sound, the
+CD music, and multiplayer. Multiplayer speaks the original's LAN protocol, so the port
+and the original game play together on a LAN. Over the Internet the port plays
+through a small relay. The port is checked against the original by recording the original
+on Windows XP and replaying its inputs through our code. Linux and Windows builds, other
+disc versions and a one-script install come next (milestone 8: `docs/re-feasibility.md`).
 
 ## ⚠️ No copyrighted game files here
 
@@ -55,17 +60,35 @@ drop-in replacements that run inside the original game, until everything is
 ours and builds natively. See `docs/stack-research.md` and
 `docs/re-feasibility.md`.
 
-## Town viewer (first code)
-
-Loads the towns straight from your extracted disc (nothing is bundled):
+## Build and play
 
 ```sh
 brew install cmake ninja sdl3
 cmake -S . -B build -G Ninja && cmake --build build
-./build/pux-viewer extracted/Pickup-Express_Win_PT-BR_CD/disc country
+./build/pux-game extracted/Pickup-Express_Win_PT-BR_CD/disc
 ```
 
-Controls and details: `docs/viewer.md`.
+The game reads everything from your disc tree; nothing is bundled. Your settings and
+records go to your user folder. For the CD music, write the audio tracks as files next to
+the game (or point `PUX_MUSIC` at another folder):
+
+```sh
+python3 -I tools/cdtracks.py extracted/Pickup-Express_Win_PT-BR_CD/PICKUP_EXPRESS.CUE \
+                             extracted/Pickup-Express_Win_PT-BR_CD/disc/Music
+```
+
+**Multiplayer.** On a LAN, Multiplayer works as in the original, with the original too.
+The menus are the original's; what it could not do is an environment variable:
+
+| Variable | What |
+|---|---|
+| `PUX_CONNECT=<host>[:port]` | find a server by address, beyond the broadcast's reach |
+| `PUX_RELAY=<relay>[:port]` and `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay` (`./build/pux-relay` on a machine both players can reach, UDP 19950): the host gets a code, the others join with it, and no port forward is needed (`docs/relay.md`) |
+
+All options: `docs/game-port.md`.
+
+The town viewer loads a town with a free camera:
+`./build/pux-viewer extracted/Pickup-Express_Win_PT-BR_CD/disc country` (`docs/viewer.md`).
 
 ## Documentation
 
@@ -80,6 +103,10 @@ Controls and details: `docs/viewer.md`.
 | `docs/game-install-and-first-run.md` | What the installer and the first launch do |
 | `docs/dev-environment.md` | Mac-side tooling and how the VM is driven |
 | `docs/viewer.md` | The town viewer: build, controls, how it renders |
+| `docs/game-port.md` | How the game logic is ported and checked; the native game's options |
+| `docs/replay.md` | Recording the original and replaying it through our code |
+| `docs/sound.md`, `docs/cd-music.md` | Sound and the CD music |
+| `docs/network-protocol.md`, `docs/relay.md` | Multiplayer: the original's protocol, and the relay for the Internet |
 | `docs/formats/` | File formats (`.gti`, `.ccf`, `.tcfg`, settings file) |
 
 ## Legal note

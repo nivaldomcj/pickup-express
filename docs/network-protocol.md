@@ -1,4 +1,4 @@
-# Network protocol (LAN multiplayer)
+# Network protocol (LAN multiplayer, and the port over the Internet)
 
 The original's network play, read from the code without running it (milestone 7.1,
 2026-12-03). Code: `Pickup.exe` `0x401000`-`0x405280` (the four link classes), the network
@@ -6,9 +6,23 @@ input `0x41e030`, the server list `0x429750`, and the game messages `0x40f970`-`
 (already ported: `src/game/messages.h`). The function table is in
 [pickup-exe.md](pickup-exe.md#multiplayer--network).
 
-**Still unconfirmed:** nothing here has been seen on the wire yet. The reference captures of
-milestone 7.2 (two originals on two XP VMs) are the check. Statements marked *inferred*
-come from reading the code, not from a run.
+The reading was then checked on the wire, step by step through milestone 7 (2026-12-03 to
+2026-12-04): the captures below confirm it, and the corrections they made are marked where
+they apply. Statements still marked *inferred* come from reading the code, not from a run.
+
+| Step | What | Where |
+|---|---|---|
+| 7.1 | the protocol read from the code | the sections up to [Quirks](#quirks) |
+| 7.2 | two to seven originals on the XP VMs, recorded by pxrec, every side replayed (net1-net7) | [First capture](#first-capture-discovery-and-a-join-that-fails-net1-2026-12-03) to [Six humans](#six-humans-a-seventh-and-packet-loss-net7-726-2026-12-03) |
+| 7.3 | the links ported, substituted into the original against an unsubstituted one (net8, net9) | [The port against the original](#the-port-against-the-original-net8-net9-73-2026-12-03) |
+| 7.4 | our exe on real Winsock against the original, both ways (net10, net11) | [Our exe against the original](#our-exe-against-the-original-net10-net11-74-2026-12-04) |
+| 7.5 | the native game over BSD sockets, two on one Mac | [The native game](#the-native-game-75-2026-12-04) |
+| 7.6 | `PUX_CONNECT`, the Mac and the VMs across NAT (net12, net13) | [Join by address](#join-by-address-76-2026-12-04) |
+| 7.7 | a simulated Internet (net14, net15) | [The simulated Internet](#the-simulated-internet-77-2026-12-04) |
+| 7.8 | `pux-relay`, the Mac and a VM with no port forward (net16) | [relay.md](relay.md) |
+
+On a LAN the port and the original play together, the port on any of its builds; over the
+Internet the port plays through `pux-relay`, with the original's protocol inside.
 
 Decompiles: `analysis/pickup-exe/network/` (git-ignored). They were made by
 `tools/re/ghidra/DecompileVtables.java`, seeded with the six vtables and the four thread entry
