@@ -345,9 +345,8 @@ u32 dik_from_hid(u32 usage);  // 0: no DirectInput key
 // substitution build through Pickup.exe's import slots, so pxrec's PXNETLOG
 // hooks (0x43d440..0x43d46c) log our calls as the original's; in our
 // standalone exe the same calls, imported by name (src/pickup/win32.h; pxrec
-// hooks them there, milestone 7.4); natively from sys_net.cpp, where Winsock
-// fails for now (WSAStartup returns WSASYSNOTREADY, the original's behaviour on
-// a PC without TCP/IP) until milestone 7.5 (BSD sockets).
+// hooks them there, milestone 7.4); natively from sys_net.cpp, over BSD
+// sockets and pthreads (milestone 7.5).
 // Sockets, thread handles and hostent / sockaddr fields are the 32-bit words
 // and layouts of the original: a socket is a u32 (INVALID_SOCKET 0xffffffff),
 // a sockaddr is raw bytes (sockaddr_in 0x10, sockaddr_ipx 0x0e), a hostent is
@@ -432,7 +431,7 @@ inline void cs_delete(void* cs) { DeleteCriticalSection(cs); }
 inline void cs_enter(void* cs) { EnterCriticalSection(cs); }
 inline void cs_leave(void* cs) { LeaveCriticalSection(cs); }
 #else
-int32_t wsa_startup(u32 version, void* data);  // WSASYSNOTREADY (10091) for now
+int32_t wsa_startup(u32 version, void* data);  // BSD sockets (sys_net.cpp, 7.5)
 u32 net_socket(int32_t af, int32_t type, int32_t proto);
 int32_t net_bind(u32 s, const void* addr, int32_t len);
 int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len);
@@ -445,13 +444,17 @@ u32 net_inet_addr(const char* s);
 char* net_inet_ntoa(u32 in);
 inline u16 net_htons(u16 v) { return u16(v << 8 | v >> 8); }
 inline u16 net_ntohs(u16 v) { return u16(v << 8 | v >> 8); }
-u32 create_thread(ThreadProc proc, void* param, u32* tid);  // 0 for now: no thread is ever started
+u32 create_thread(ThreadProc proc, void* param, u32* tid);  // pthreads; the handle is a slot number
 int32_t terminate_thread(u32 h, u32 code);
 int32_t close_handle(u32 h);
 void cs_init(void* cs);
 void cs_delete(void* cs);
 void cs_enter(void* cs);
 void cs_leave(void* cs);
+// Native only (sys_net.cpp): sys::sleep in a link thread, which leaves there
+// when killed (false: not a link thread); UuidCreate (rpcrt4 elsewhere).
+bool net_thread_sleep(u32 ms);
+void uuid_create(void* out);
 #endif
 
 }  // namespace pux::game::sys

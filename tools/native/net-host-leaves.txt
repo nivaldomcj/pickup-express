@@ -1,0 +1,20 @@
+# pux-game input script (PUX_SCRIPT; 7.5): a host that leaves with a client in its lobby
+# (with net-client-stays.txt: tools/native/net-session.sh <game> <out> net-host-leaves
+# net-client-stays). Multiplayer -> Iniciar servidor -> Delivery Express; Voltar (eight
+# Downs: Iniciar is skipped while the client is not ready, and Down does not wrap) -> Sim.
+150  tap d0
+200  tap 1c    # Multiplayer
+300  tap d0
+350  tap 1c    # Iniciar servidor
+450  tap 1c    # Delivery Express: the lobby
+2000 tap d0
+2030 tap d0
+2060 tap d0
+2090 tap d0
+2120 tap d0
+2150 tap d0
+2180 tap d0
+2210 tap d0    # Voltar
+2300 tap 1c
+2380 tap 1c    # Sim: the host leaves
+3500 quit

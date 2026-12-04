@@ -405,7 +405,7 @@ inline void uuid_create(void* out) { UuidCreate(out); }  // rpcrt4.dll, as the o
 #else
 inline void shell_open(const char* file) { crt::output_debug_string(file); }
 inline void shell_open_ex(const char* file) { crt::output_debug_string(file); }
-inline void uuid_create(void*) { not_ported(0x43d3c4, "UuidCreate"); }  // milestone 7.5
+inline void uuid_create(void* out) { sys::uuid_create(out); }  // a random UUID (sys_net.cpp, 7.5)
 #endif
 #endif
 // MCI and the mixer: sys:: (the exe's imports in the substitution build).

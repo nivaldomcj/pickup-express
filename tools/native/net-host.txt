@@ -1,0 +1,25 @@
+# pux-game input script (PUX_SCRIPT; docs/game-port.md, docs/network-protocol.md, 7.5): the
+# host of a two-game session on one machine, run with net-client.txt started about 5 s
+# later (tools/native/net-session.sh). Multiplayer -> Iniciar servidor -> Delivery
+# Express; Duração do Game one to the left (01:30); wait for the client to join and set
+# Pronto; Iniciar; a horn in the race; Enter through Bonus and Resultados; the client
+# leaves; quit. Frames are presented frames (the main menu shows from about frame 100);
+# the waits leave room for the two games running at different rates.
+150   tap d0
+200   tap 1c    # Multiplayer
+300   tap d0
+350   tap 1c    # Iniciar servidor
+450   tap 1c    # Delivery Express: the lobby
+500   tap d0
+530   tap d0
+560   tap d0
+590   tap d0    # Duração do Game
+620   tap cb    # 01:30
+2600  tap d0
+2640  tap d0
+2680  tap d0    # Iniciar (selectable once the client is ready; else this lands on Voltar)
+2750  tap 1c    # the race starts
+3500  tap 39    # horn
+12000 tap 1c    # Bonus -> Resultados
+12100 tap 1c    # Resultados -> the lobby
+14000 quit

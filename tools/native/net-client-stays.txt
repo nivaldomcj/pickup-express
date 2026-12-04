@@ -1,0 +1,7 @@
+# pux-game input script (PUX_SCRIPT; 7.5): a client that joins and stays until its host
+# leaves (net-host-leaves.txt): Multiplayer -> Conectar servidor -> the first server.
+150  tap d0
+200  tap 1c    # Multiplayer
+300  tap 1c    # Conectar servidor
+600  tap 1c    # the first server: the lobby
+3500 quit

@@ -1,32 +1,468 @@
 // The network section of the platform layer (src/game/sys.h) for the native
-// game: for now a machine without TCP/IP, the original's behaviour there.
-// WSAStartup fails (WSASYSNOTREADY), so no link ever opens a socket or starts
-// a thread, and the critical sections the links' constructors make guard
-// nothing. Milestone 7.5 gives it BSD sockets and threads. Our standalone exe
-// calls the real Winsock (sys.h, milestone 7.4).
+// game (milestone 7.5): Winsock 1.1 over BSD sockets, the links' threads over
+// pthreads, critical sections over recursive mutexes, UuidCreate over the
+// system's random source. Our standalone exe calls the real Winsock (sys.h,
+// 7.4); the substitution build the original's import slots.
+//
+// What the ported links (src/game/net*.h) hand over is the original's: a
+// socket is a 32-bit word (INVALID_SOCKET 0xffffffff), a sockaddr is Winsock's
+// bytes (sockaddr_in: family u16 little-endian, port and address in network
+// order; IPX is not available here, its socket fails), options and flags are
+// Winsock's numbers, a hostent is Winsock's 32-bit layout (in the arena, so
+// the game reads its pointers as it reads its own), a critical section is the
+// 0x18 bytes of a CRITICAL_SECTION inside the game object.
+//
+// TerminateThread: a link closing kills its threads before it frees what they
+// use. Natively a thread cannot be killed at any point, so the kill is a flag
+// that the thread's two blocking points check (recvfrom waits in 20 ms polls,
+// a link thread's Sleep in 20 ms steps) and the killer waits for the thread to
+// leave. Both points lie outside the links' critical sections, so a killed
+// thread never holds one (the original's TerminateThread could leave one held).
+//
+// gethostbyaddr: when the address has no name (often, on a LAN without reverse
+// DNS), the native lookup answers its dotted form instead of failing, so a
+// client can still join (decided in 7.5; the original would join with the
+// host's uninitialised address text: docs/network-protocol.md).
+//
+// PUX_NETLOG=1: every call into pux-net.log (the current folder), in pxrec's
+// pxnet.log format (src/pxrec), so the same tools read the native captures.
 #include "game/sys.h"
 
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
+
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <random>
+#include <thread>
+
+#include "game/core.h"
+
 namespace pux::game::sys {
 
-int32_t wsa_startup(u32, void*) { return 10091; }  // WSASYSNOTREADY
-u32 net_socket(int32_t, int32_t, int32_t) { return kInvalidSocket; }
-int32_t net_bind(u32, const void*, int32_t) { return kSocketError; }
-int32_t net_setsockopt(u32, int32_t, int32_t, const void*, int32_t) { return kSocketError; }
-int32_t net_sendto(u32, const void*, int32_t, int32_t, const void*, int32_t) { return kSocketError; }
-int32_t net_recvfrom(u32, void*, int32_t, int32_t, void*, int32_t*) { return kSocketError; }
-int32_t net_closesocket(u32) { return kSocketError; }
-u8* net_gethostbyname(const char*) { return nullptr; }
-u8* net_gethostbyaddr(const void*, int32_t, int32_t) { return nullptr; }
-u32 net_inet_addr(const char*) { return 0xffffffffu; }  // INADDR_NONE
-char* net_inet_ntoa(u32) { return nullptr; }
-u32 create_thread(ThreadProc, void*, u32*) { return 0; }
-int32_t terminate_thread(u32, u32) { return 0; }
-int32_t close_handle(u32) { return 0; }
-void cs_init(void*) {}
-void cs_delete(void*) {}
-void cs_enter(void*) {}
-void cs_leave(void*) {}
+namespace {
+
+// ---- the call log (PUX_NETLOG=1) ----
+
+std::mutex g_log_lock;
+std::FILE* g_log;
+bool g_log_checked;
+std::chrono::steady_clock::time_point g_log_t0;
+thread_local unsigned t_self;  // the link thread's handle (0: not a link thread, e.g. the game's)
+
+bool log_on() {
+    std::lock_guard<std::mutex> l(g_log_lock);
+    if (!g_log_checked) {
+        g_log_checked = true;
+        const char* v = std::getenv("PUX_NETLOG");
+        if (v && v[0] == '1') g_log = std::fopen("pux-net.log", "w");
+        g_log_t0 = std::chrono::steady_clock::now();
+    }
+    return g_log != nullptr;
+}
+// One line: the time since the first call, the thread (main, t<handle>), the call and its text.
+void log_line(const char* call, const char* fmt, ...) {
+    if (!log_on()) return;
+    char text[0x1000];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - g_log_t0).count();
+    std::lock_guard<std::mutex> l(g_log_lock);
+    const long long s = static_cast<long long>(us / 1000000), f = static_cast<long long>(us % 1000000);
+    if (t_self) std::fprintf(g_log, "%lld.%06lld t%u %s%s\n", s, f, t_self, call, text);
+    else std::fprintf(g_log, "%lld.%06lld main %s%s\n", s, f, call, text);
+    std::fflush(g_log);
+}
+// " a.b.c.d:port" of Winsock sockaddr bytes.
+void addr_text(char* out, size_t n, const u8* a) {
+    if (!a) std::snprintf(out, n, " -");
+    else if ((a[0] | a[1] << 8) == 2) std::snprintf(out, n, " %u.%u.%u.%u:%u", a[4], a[5], a[6], a[7], unsigned(a[2] << 8 | a[3]));
+    else std::snprintf(out, n, " family%u", unsigned(a[0] | a[1] << 8));
+}
+// A datagram as pxrec writes it: its messages' headers (type, sequence or size, flag), then its bytes.
+void datagram_text(char* out, size_t n, const u8* p, int32_t len) {
+    size_t o = 0;
+    out[0] = 0;
+    if (!p || len <= 0) return;
+    for (int32_t at = 0, k = 0; at + 9 <= len && k < 40 && o + 40 < n; ++k) {
+        u32 type, field;
+        std::memcpy(&type, p + at, 4);
+        std::memcpy(&field, p + at + 4, 4);
+        const u8 flag = p[at + 8];
+        o += size_t(std::snprintf(out + o, n - o, flag ? " [%x seq %u r]" : " [%x %u]", type, field));
+        if (flag || !field) break;
+        at += 9 + int32_t(field);
+    }
+    if (o + 2 < n) out[o++] = ' ';
+    for (int32_t i = 0; i < len && i < 0x400 && o + 3 < n; ++i) o += size_t(std::snprintf(out + o, n - o, "%02x", p[i]));
+    out[o] = 0;
+}
+
+// ---- Winsock's bytes and the native ones ----
+
+bool to_native(const void* wa, int32_t len, sockaddr_in& sa) {
+    const u8* a = static_cast<const u8*>(wa);
+    if (!a || len < 16 || (a[0] | a[1] << 8) != 2) return false;
+    std::memset(&sa, 0, sizeof sa);
+#if defined(__APPLE__)
+    sa.sin_len = sizeof sa;
+#endif
+    sa.sin_family = AF_INET;
+    std::memcpy(&sa.sin_port, a + 2, 2);
+    std::memcpy(&sa.sin_addr, a + 4, 4);
+    return true;
+}
+void to_winsock(const sockaddr_in& sa, u8* a) {
+    std::memset(a, 0, 16);
+    a[0] = 2;
+    std::memcpy(a + 2, &sa.sin_port, 2);
+    std::memcpy(a + 4, &sa.sin_addr, 4);
+}
+
+// The hostent the lookups answer, Winsock's layout in the arena, one per thread
+// (Winsock's is per thread too): +0 the name, +4 the aliases (an empty list),
+// +8 AF_INET, +0xa 4, +0xc the address list (one address, then 0).
+u8* hostent_of(u32 addr, const char* name) {
+    thread_local u8* h = nullptr;
+    if (!h) h = static_cast<u8*>(::operator new(0x140));  // the arena (natively the global operator new)
+    std::memset(h, 0, 0x140);
+    char* text = reinterpret_cast<char*>(h + 0x20);
+    std::snprintf(text, 0x120, "%s", name);
+    set_ptr(h, 0x0, text);
+    set_ptr(h, 0x4, h + 0x18);  // aliases: the word at +0x18, 0
+    at<u16>(h, 0x8) = 2;
+    at<u16>(h, 0xa) = 4;
+    set_ptr(h, 0xc, h + 0x10);  // the list: +0x10 the first, +0x14 0
+    set_ptr(h, 0x10, h + 0x1c);
+    std::memcpy(h + 0x1c, &addr, 4);
+    return h;
+}
+void hostent_text(char* out, size_t n, const u8* h) {
+    if (!h) {
+        std::snprintf(out, n, " = null");
+        return;
+    }
+    const u8* a = h + 0x1c;
+    std::snprintf(out, n, " = %s %u.%u.%u.%u", reinterpret_cast<const char*>(h + 0x20), a[0], a[1], a[2], a[3]);
+}
+
+// ---- the link threads ----
+
+struct Thread {
+    pthread_t t;
+    ThreadProc proc;
+    void* param;
+    bool used, joined, closed, done;
+    std::atomic<bool> killed;
+};
+constexpr unsigned kThreads = 64;
+Thread g_threads[kThreads];
+std::mutex g_threads_lock;
+
+// The calling link thread ends (killed, or its procedure returned): its slot is
+// free once its handle is closed too.
+void leave(unsigned self) {
+    std::lock_guard<std::mutex> l(g_threads_lock);
+    Thread& th = g_threads[self - 1];
+    th.done = true;
+    if (th.closed && !th.joined) th.used = false;  // detached: nobody joins it
+}
+[[noreturn]] void exit_killed() {
+    leave(t_self);
+    pthread_exit(nullptr);
+}
+bool killed() { return t_self && g_threads[t_self - 1].killed.load(); }
+
+void* trampoline(void* arg) {
+    const unsigned self = static_cast<unsigned>(reinterpret_cast<uintptr_t>(arg));
+    t_self = self;
+    Thread& th = g_threads[self - 1];
+    th.proc(th.param);
+    leave(self);
+    return nullptr;
+}
+
+std::recursive_mutex* cs_mutex(void* cs) {
+    std::recursive_mutex* m;
+    std::memcpy(&m, cs, sizeof(std::recursive_mutex*));
+    return m;
+}
+
+}  // namespace
+
+int32_t wsa_startup(u32 version, void* data) {
+    if (data) {
+        std::memset(data, 0, 0x190);
+        at<u16>(data, 0) = u16(version);  // wVersion
+        at<u16>(data, 2) = 0x0202;        // wHighVersion
+        std::snprintf(static_cast<char*>(data) + 4, 257, "pux BSD sockets");
+    }
+    log_line("WSAStartup", " %x = 0", version);
+    return 0;
+}
+
+u32 net_socket(int32_t af, int32_t type, int32_t proto) {
+    int fd = -1;
+    if (af == 2 && type == 2 && (proto == 17 || proto == 0)) fd = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd >= 0) ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+    const u32 r = fd >= 0 ? u32(fd) : kInvalidSocket;
+    log_line("socket", " %d %d %d = %x", af, type, proto, r);
+    return r;
+}
+
+int32_t net_bind(u32 s, const void* addr, int32_t len) {
+    sockaddr_in sa;
+    const int32_t r = to_native(addr, len, sa) && ::bind(int(s), reinterpret_cast<sockaddr*>(&sa), sizeof sa) == 0 ? 0 : kSocketError;
+    char a[64];
+    addr_text(a, sizeof a, static_cast<const u8*>(addr));
+    log_line("bind", " %x%s = %d", s, a, r);
+    return r;
+}
+
+int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len) {
+    int32_t r = kSocketError;
+    if (level == 0xffff && name == 0x20 && v && len >= 4) {  // SOL_SOCKET, SO_BROADCAST
+        int on;
+        std::memcpy(&on, v, 4);
+        r = ::setsockopt(int(s), SOL_SOCKET, SO_BROADCAST, &on, sizeof on) == 0 ? 0 : kSocketError;
+    }
+    char hex[40] = {};
+    for (int32_t i = 0; v && i < len && i < 16; ++i) std::snprintf(hex + 2 * i, 3, "%02x", static_cast<const u8*>(v)[i]);
+    log_line("setsockopt", " %x %x %x %s = %d", s, level, name, hex, r);
+    return r;
+}
+
+int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {
+    sockaddr_in sa;
+    int32_t r = kSocketError;
+    if (to_native(to, tolen, sa)) {
+        const int native = (flags & 4) ? MSG_DONTROUTE : 0;  // Winsock's MSG_DONTROUTE
+        const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
+        r = n >= 0 ? int32_t(n) : kSocketError;
+    }
+    if (log_on()) {
+        char a[64];
+        addr_text(a, sizeof a, static_cast<const u8*>(to));
+        static thread_local char d[0xb00];
+        datagram_text(d, sizeof d, static_cast<const u8*>(buf), len);
+        log_line("sendto", " %x%s %d = %d%s", s, a, len, r, d);
+    }
+    return r;
+}
+
+// A link thread waits in 20 ms polls and leaves when killed. A datagram larger
+// than the buffer fails, as Winsock's WSAEMSGSIZE (the game sends none).
+int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t* fromlen) {
+    if (t_self) {
+        for (;;) {
+            if (killed()) exit_killed();
+            pollfd p = {int(s), POLLIN, 0};
+            const int n = ::poll(&p, 1, 20);
+            if (killed()) exit_killed();
+            if (n > 0) break;
+            if (n < 0 && errno != EINTR) break;  // recvmsg below reports it
+        }
+    }
+    sockaddr_in sa = {};
+    iovec iov = {buf, size_t(len)};
+    msghdr m = {};
+    m.msg_name = &sa;
+    m.msg_namelen = sizeof sa;
+    m.msg_iov = &iov;
+    m.msg_iovlen = 1;
+    const ssize_t n = ::recvmsg(int(s), &m, 0);
+    const int32_t r = n >= 0 && !(m.msg_flags & MSG_TRUNC) ? int32_t(n) : kSocketError;
+    u8 wa[16];
+    if (n >= 0) {
+        to_winsock(sa, wa);
+        if (from && fromlen && *fromlen >= 16) std::memcpy(from, wa, 16), *fromlen = 16;
+    }
+    if (log_on()) {
+        char a[64];
+        addr_text(a, sizeof a, n >= 0 ? wa : nullptr);
+        static thread_local char d[0xb00];
+        datagram_text(d, sizeof d, static_cast<const u8*>(buf), r);
+        log_line("recvfrom", " %x%s = %d%s", s, a, r, d);
+    }
+    return r;
+}
+
+int32_t net_closesocket(u32 s) {
+    const int32_t r = ::close(int(s)) == 0 ? 0 : kSocketError;
+    log_line("closesocket", " %x = %d", s, r);
+    return r;
+}
+
+u8* net_gethostbyname(const char* name) {
+    u8* h = nullptr;
+    addrinfo hints = {};
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_flags = AI_CANONNAME;
+    addrinfo* res = nullptr;
+    if (name && ::getaddrinfo(name, nullptr, &hints, &res) == 0 && res) {
+        const auto* sa = reinterpret_cast<const sockaddr_in*>(res->ai_addr);
+        u32 addr;
+        std::memcpy(&addr, &sa->sin_addr, 4);
+        h = hostent_of(addr, res->ai_canonname ? res->ai_canonname : name);
+        ::freeaddrinfo(res);
+    }
+    char t[300];
+    hostent_text(t, sizeof t, h);
+    log_line("gethostbyname", " \"%s\"%s", name ? name : "", t);
+    return h;
+}
+
+u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type) {
+    u8* h = nullptr;
+    const u8* b = static_cast<const u8*>(addr);
+    if (b && len == 4 && type == 2) {
+        sockaddr_in sa = {};
+#if defined(__APPLE__)
+        sa.sin_len = sizeof sa;
+#endif
+        sa.sin_family = AF_INET;
+        std::memcpy(&sa.sin_addr, b, 4);
+        char name[NI_MAXHOST];
+        // NI_NAMEREQD: a name or an error; on an error, the dotted form (above).
+        if (::getnameinfo(reinterpret_cast<sockaddr*>(&sa), sizeof sa, name, sizeof name, nullptr, 0, NI_NAMEREQD) != 0)
+            std::snprintf(name, sizeof name, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+        u32 a;
+        std::memcpy(&a, b, 4);
+        h = hostent_of(a, name);
+    }
+    char t[300];
+    hostent_text(t, sizeof t, h);
+    if (b && len == 4) log_line("gethostbyaddr", " %u.%u.%u.%u%s", b[0], b[1], b[2], b[3], t);
+    return h;
+}
+
+u32 net_inet_addr(const char* s) {
+    const u32 r = s ? u32(::inet_addr(s)) : 0xffffffffu;
+    log_line("inet_addr", " \"%s\" = %x", s ? s : "", r);
+    return r;
+}
+
+char* net_inet_ntoa(u32 in) {
+    thread_local char text[16];
+    const u8* b = reinterpret_cast<const u8*>(&in);
+    std::snprintf(text, sizeof text, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    log_line("inet_ntoa", " %x = %s", in, text);
+    return text;
+}
+
+u32 create_thread(ThreadProc proc, void* param, u32* tid) {
+    unsigned self = 0;
+    {
+        std::lock_guard<std::mutex> l(g_threads_lock);
+        for (unsigned i = 0; i < kThreads && !self; ++i)
+            if (!g_threads[i].used) {
+                Thread& th = g_threads[i];
+                th.used = true;
+                th.joined = th.closed = th.done = false;
+                th.killed = false;
+                th.proc = proc;
+                th.param = param;
+                self = i + 1;
+            }
+    }
+    if (!self) return 0;
+    if (pthread_create(&g_threads[self - 1].t, nullptr, &trampoline, reinterpret_cast<void*>(uintptr_t(self))) != 0) {
+        std::lock_guard<std::mutex> l(g_threads_lock);
+        g_threads[self - 1].used = false;
+        return 0;
+    }
+    if (tid) *tid = self;
+    return self;
+}
+
+int32_t terminate_thread(u32 h, u32) {
+    if (!h || h > kThreads) return 0;
+    Thread& th = g_threads[h - 1];
+    if (!th.used || th.closed) return 0;
+    if (h == t_self) exit_killed();
+    th.killed = true;
+    if (!th.joined) {
+        pthread_join(th.t, nullptr);
+        th.joined = true;
+    }
+    return 1;
+}
+
+int32_t close_handle(u32 h) {
+    if (!h || h > kThreads) return 0;
+    Thread& th = g_threads[h - 1];
+    bool detach = false;
+    {
+        std::lock_guard<std::mutex> l(g_threads_lock);
+        if (!th.used || th.closed) return 0;
+        th.closed = true;
+        if (th.joined) th.used = false;  // joined: gone
+        else detach = true;
+    }
+    if (detach) {
+        pthread_detach(th.t);
+        std::lock_guard<std::mutex> l(g_threads_lock);
+        if (th.done) th.used = false;  // it ended before the handle closed
+    }
+    return 1;
+}
+
+// A critical section: a recursive mutex (Win32's are recursive), its address
+// kept in the CRITICAL_SECTION's first bytes.
+void cs_init(void* cs) {
+    auto* m = new std::recursive_mutex;  // only its address is kept: a native pointer, not a 32-bit word
+    std::memset(cs, 0, 0x18);
+    std::memcpy(cs, &m, sizeof(std::recursive_mutex*));
+}
+void cs_delete(void* cs) {
+    delete cs_mutex(cs);
+    std::memset(cs, 0, 0x18);
+}
+void cs_enter(void* cs) { cs_mutex(cs)->lock(); }
+void cs_leave(void* cs) { cs_mutex(cs)->unlock(); }
+
+// sys::sleep in a link thread (the ping thread's 5 s): 20 ms steps, leaving when killed.
+bool net_thread_sleep(u32 ms) {
+    if (!t_self) return false;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+    while (std::chrono::steady_clock::now() < end) {
+        if (killed()) exit_killed();
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    if (killed()) exit_killed();
+    return true;
+}
+
+// UuidCreate: a random (version 4) UUID.
+void uuid_create(void* out) {
+    std::random_device rd;
+    u8* b = static_cast<u8*>(out);
+    for (unsigned i = 0; i < 16; i += 4) {
+        const u32 v = rd();
+        std::memcpy(b + i, &v, 4);
+    }
+    b[7] = u8((b[7] & 0x0f) | 0x40);  // Data3's high nibble (Data3 is little-endian at +6): version 4
+    b[8] = u8((b[8] & 0x3f) | 0x80);  // the variant
+}
 
 }  // namespace pux::game::sys
+
 #endif

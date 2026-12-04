@@ -23,13 +23,23 @@ namespace msg_detail {
 inline bool net_game(Game* g) { return at<u32>(g, 0x2a4) == 2; }
 inline bool host(Game* g) { return at<u8>(g, 0x10ac) != 0; }
 // The packet (0x401000 zeroes +0x0, +0x4, +0x8 and the word at +0xd, not the
-// byte +0xc) around a message.
+// byte +0xc) around a message. Natively the message (mostly a stack buffer,
+// outside the arena) is copied into one in the image, whose address fits the
+// 32-bit word: the links' slot 1 copies it at once, and only the game thread
+// sends.
 inline void packet(u8* pkt, void* msg, u32 flag) {
     fn_0x401000(pkt);
     at<u32>(pkt, 0x4) = at<u32>(msg, 0xc);
     at<u8>(pkt, 0xc) = u8(flag);
     at<u32>(pkt, 0x0) = 0x36;
+#if __SIZEOF_POINTER__ == 4
     set_ptr(pkt, 0x8, msg);
+#else
+    alignas(4) static u8 copy[0x400];
+    const u32 n = at<u32>(msg, 0xc);
+    __builtin_memcpy(copy, msg, n < sizeof copy ? n : sizeof copy);
+    set_ptr(pkt, 0x8, copy);
+#endif
 }
 inline void set_peer(u8* pkt, u32 addr) {  // the unaligned word at +0xd
     for (unsigned i = 0; i < 4; ++i) pkt[0xd + i] = u8(addr >> (8 * i));

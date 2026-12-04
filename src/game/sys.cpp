@@ -35,7 +35,10 @@ void (*qpf_hook)(i64*) = steady_qpf;
 bool quit_posted = false;
 int quit_code = 0;
 void post_quit(int code) { quit_posted = true, quit_code = code; }
-void sleep(u32 ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+void sleep(u32 ms) {
+    if (net_thread_sleep(ms)) return;  // a link thread: it may be killed meanwhile (sys_net.cpp)
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
 
 // 0x4147e0: the line formatted into 0x100 bytes as the original's vsprintf
 // buffer, then the console's (game_log_line_0x4147e0, startup.h); with
