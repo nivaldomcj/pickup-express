@@ -39,6 +39,7 @@ EXPORTS
   fflush
   fputc
   strstr
+  strtol
   strchr
   strrchr
   strncpy

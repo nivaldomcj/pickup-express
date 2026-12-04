@@ -4,8 +4,10 @@ rem C:\PickupRec\<name>.pxr with the original (C:\PickupRec, gtDirect3D), one af
 rem other (start /wait), each from the same settings file (C:\PickupRec\ref.cfg: the
 rem game rewrites its settings on exit, reversing its lists); pxrec.log kept as
 rem <name>-rec.log. Start it from the desktop (the Run box), not over SSH (docs/replay.md).
+rem RECGAME=<PXGAME value> (e.g. all) records with our ported functions substituted in the
+rem original (docs/game-port.md), as refrep.bat's REPGAME replays.
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
-set PXGAME=
+set PXGAME=%RECGAME%
 set PXDBG=
 set PXLIVE=
 cd /d C:\PickupRec

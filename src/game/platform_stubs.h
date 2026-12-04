@@ -14,10 +14,7 @@
 // | 0x43b1c0, 0x43b1f0 | an AVI object (0x1c) made / closed | ported without AVIFileInit / AVIFileExit (no handles to release) | a video decoder (not scheduled) |
 // | 0x43b240 | open an AVI | the fields reset as the original, then false (AVIFileOpen fails) | a video decoder |
 // | 0x43b340 | an AVI frame into a GtImage | false, +0x0c (ended) = 1, as the original without a stream | a video decoder |
-// | 0x41e030 | the network links' messages read | nothing (no link ever has a message) | milestone 7 |
-// | 0x401000, 0x401030 | a message buffer cleared / its no-op destructor | ported | milestone 7 |
-// | 0x401060 | the server info copied into a link | ported | milestone 7 |
-// | 0x402f50 | the UDP host's socket opened (port) | nothing: WSAStartup fails (the original's false, no field changed) | milestone 7 |
+// | 0x401000..0x405280, 0x41e030 | the network links and the game's network input | ported (src/game/net*.h, milestone 7.3): natively WSAStartup fails (sys_net.cpp), as on a PC without TCP/IP, until 7.5 | |
 #pragma once
 
 #include "game/core.h"

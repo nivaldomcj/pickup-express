@@ -412,15 +412,13 @@ inline u32 mci(u32 dev, u32 msg, u32 flags, u32* parms) { return sys::mci_send_c
 inline u32 mixer_get(sys::MixerDetails* d) { return sys::mixer_get_details(0, d, 0); }
 inline u32 mixer_set(sys::MixerDetails* d) { return sys::mixer_set_details(0, d, 0); }
 
-// Callees of other conventions (not ported yet).
-// 0x401f80 / 0x404400 (link; address, port): the client links' connect.
+// 0x401f80 / 0x404400 (link; address, port): the client links' connect
+// (src/game/net_ipx.h, net_client.h; the result, AL, is not used here).
 inline void link_connect(void* link, u32 fn, const char* addr, u32 port) {
-#ifdef PUX_SUBST
-    orig<void(PUX_THISCALL*)(void*, const char*, u32)>(fn)(link, addr, port);
-#else
-    (void)link, (void)addr, (void)port;
-    not_ported(fn, fn == 0x401f80 ? "fn_0x401f80" : "fn_0x404400");
-#endif
+    if (fn == 0x401f80)
+        fn_0x401f80(link, addr, port);
+    else
+        fn_0x404400(link, addr, port);
 }
 
 inline char* lang(Game* g, u32 id) { return lang_get_0x411b50(ptr<void>(g, game::kLang), id); }

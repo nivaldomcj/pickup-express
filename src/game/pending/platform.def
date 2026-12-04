@@ -16,8 +16,10 @@
 // and turns theirs into comments.
 // ---- input (ported: src/game/input.h) ----
 PENDING_PLATFORM(game_update_0x41e680, 0x41e680, void, (Game* g, u32 obj), (g, obj))
-// ---- network (milestone 7) ----
-// the links: UdpHost, UdpClient, IpxHost?, IpxClient (natively no socket)
+// ---- network (ported, milestone 7.3: src/game/net*.h; natively net.cpp) ----
+// the links: UdpHost, UdpClient, IpxHost, IpxClient (constructors), the game's
+// network input, the message helpers, the UDP host's open and the clients'
+// connect (each returns AL)
 PENDING_PLATFORM(fn_0x402e70, 0x402e70, void*, (void* o), (o))
 PENDING_PLATFORM(fn_0x4040e0, 0x4040e0, void*, (void* o), (o))
 PENDING_PLATFORM(fn_0x401240, 0x401240, void*, (void* o), (o))
@@ -26,7 +28,9 @@ PENDING_PLATFORM(net_poll, 0x41e030, void, (Game* g, u32 link), (g, link))
 PENDING_PLATFORM(fn_0x401000, 0x401000, void, (void* pkt), (pkt))
 PENDING_PLATFORM(fn_0x401030, 0x401030, void, (void* pkt), (pkt))
 PENDING_PLATFORM(fn_0x401060, 0x401060, void, (void* link, void* info), (link, info))
-PENDING_PLATFORM(fn_0x402f50, 0x402f50, void, (void* link, u32 port), (link, port))
+PENDING_PLATFORM_BOOL(fn_0x402f50, 0x402f50, (void* link, u32 port), (link, port))
+PENDING_PLATFORM_BOOL(fn_0x404400, 0x404400, (void* link, const char* addr, u32 port), (link, addr, port))
+PENDING_PLATFORM_BOOL(fn_0x401f80, 0x401f80, (void* link, const char* addr, u32 port), (link, addr, port))
 // ---- sound (milestone 5) ----
 // the devices (natively: no DirectSound, Init fails: "Sound - Off")
 PENDING_PLATFORM(fn_0x40a220, 0x40a220, void*, (void* o, Game* g), (o, g))
