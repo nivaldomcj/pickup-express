@@ -28,7 +28,7 @@ no MSVC runtime.
 | MCI and the mixer, the CD music (6.4, 6.7: 2026-12-03) | the exe's WINMM imports | the emulation over the track files (`Music\TrackNN.wav`) through a `waveOut` stream when there are track files, else winmm.dll's (the disc in the first CD drive, Windows' CD volume, as the original); `PUX_CD=files\|real` forces one (`src/pickup/cd.cpp`) | the emulation over the track files (6.6) |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
-| Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` | fails as on a PC without TCP/IP (`sys_net.cpp`) until 7.5 |
+| Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` | BSD sockets, pthreads, recursive mutexes, a random UUID (`sys_net.cpp`, 7.5) |
 | AVI | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
 | `exe::` data | the live image | `PickupOriginal.exe` | the folder's `Pickup.exe` |
 

@@ -329,7 +329,9 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
   fields need values; *to decide in 7.6*.
 - **Native client and reverse DNS (7.5):** on a Mac, `gethostbyaddr` of a LAN address often
   fails, and the original host sends garbage in its place. A faithful native client could not
-  join an original host. Proposed fallback: the sender's dotted address. *To decide in 7.5.*
+  join an original host. **Decided in 7.5:** the native lookup answers the sender's dotted
+  address when there is no name (the platform layer, `src/game/sys_net.cpp`; the game code is
+  the original's). It was needed on the first run: the Mac's own LAN address had no name.
 - **Internet (7.7):** a reliable message waits at least 1 s after a loss, and the in-order
   delivery holds everything behind it. A 10 s silence ends the game. Car states are
   unreliable and every frame, so they cope with delay. Ping and RTT are not measured anywhere.
@@ -649,6 +651,58 @@ original) 36,566 and 55,283; net11's client (ours) 36,592 and 47,360, its host (
 original) 37,025 and 65,621. The sends differ only in unwritten bytes, which our exe leaves
 too (its stack buffers are not cleared): 250 of our host's 65,220 and 4 of our client's
 5,640, every frame with the recorded messages.
+
+## The native game (7.5, 2026-12-04)
+
+The native `pux-game` gets the network over BSD sockets and pthreads (`src/game/sys_net.cpp`):
+
+- **Winsock's bytes kept.** The ported links still hand the platform layer Winsock's data: a
+  socket as a 32-bit word, a `sockaddr` as Winsock's 16 bytes (on macOS the native one starts
+  with a length byte), Winsock's option and flag numbers (`SO_BROADCAST` 0xffff/0x20,
+  `MSG_DONTROUTE` 4). The layer translates both ways. IPX's socket fails, as on a PC without
+  IPX. A datagram longer than the buffer fails, as Winsock's `WSAEMSGSIZE` (the game sends none).
+- **hostent** in Winsock's 32-bit layout in the arena, one per thread (the client resolves in
+  its receive thread), so the game reads its pointers as its own.
+- **Threads:** pthreads. **TerminateThread** cannot stop a native thread anywhere, so it sets a
+  flag that the thread's two blocking points check (`recvfrom` waits in 20 ms polls, a link
+  thread's `Sleep` in 20 ms steps), and the closer waits for the thread to leave before it
+  frees what the thread uses. Both points are outside the links' critical sections, so a
+  killed thread never holds one (the original's could).
+- **Critical sections:** recursive mutexes (Win32's are recursive), the address kept in the
+  section's bytes. **UuidCreate:** a random version-4 UUID (natively hosting stopped there).
+- **Messages:** natively a game message lives on the stack, outside the arena, so its address
+  cannot go into the packet's 32-bit word (`msg_detail::packet`, `src/game/messages.h`); it is
+  copied into a buffer in the image first (the link copies it at once, and only the game
+  thread sends).
+- **`PUX_NETLOG=1`** writes `pux-net.log` in pxrec's `pxnet.log` format (threads are `main`
+  and `t<n>`).
+
+**Two games on one Mac** (`tools/native/net-session.sh`: hidden, each with its own settings
+folder, the client 5 s after the host; scripts `tools/native/net-host.txt` and
+`net-client.txt`; logs in `captures/native-net/`, git-ignored):
+
+- **Discovery** works on one machine: the client's broadcast to `255.255.255.255:19900` is
+  looped back to the host's socket (5 queries, 5 answers). The reverse lookup of the Mac's
+  LAN address found no name, so the client joined with the dotted address (above).
+- **A session:** join (10 acks and `0x34`), chat, Pronto, a Delivery Express race to its end
+  with a horn from each side, the same bonus and results on both screens, both back in the
+  lobby, the client leaving (`0x11`; the host's lobby drops it), both quit. Every datagram
+  arrived (7,077 game datagrams from the host, 7,013 from the client). The datagram kinds are
+  the originals' (315-byte batches of three car states, 33-byte singles, 133 and 129 bytes),
+  and so are the reliable messages, one for one with net10's. Pings every 5.00 s.
+- **The host leaving** with the client in its lobby (`net-host-leaves.txt`,
+  `net-client-stays.txt`): the host closed its client link, sent `0x11` and closed; the
+  client's receive thread answered `0x11`, the client closed its link (killing that thread)
+  and went back to the Multiplayer menu: net9's and net11's sequence.
+- **More datagrams per second than on the VMs:** car states go out every frame, and a hidden
+  native game renders about 70-75 frames a second (350 frames in 4.8 s in the first run),
+  where the VMs sent a batch about every 44 ms (net4, above). A 1:30 race sent 6,752 batches
+  natively, 2,075 in net10. Faithful to the code; a matter for 7.7 (the Internet), where the
+  rate could be capped.
+
+Not yet: a native game against an original on the XP VMs. The VMs sit behind VMware's NAT on
+another machine, so broadcast discovery cannot reach them; joining by address (7.6,
+`PUX_CONNECT`) is the way across.
 
 ## Open points for the captures (7.2)
 

@@ -94,7 +94,8 @@ sound engine is ported too (51 more, **493**: [sound.md](sound.md#4-the-port-52-
 and `race7.pxr` replays with all of them and the same DirectSound calls as the original.
 Since 2026-12-03 the network links are too (62 more, **555**, over a sockets-and-threads part of
 `src/game/sys.h`: [network-protocol.md](network-protocol.md#the-port-against-the-original-net8-net9-73-2026-12-03)),
-and the network sessions replay with all of them.
+and the network sessions replay with all of them. Natively the same links run over BSD sockets and pthreads
+(`src/game/sys_net.cpp`, 7.5): [network-protocol.md](network-protocol.md#the-native-game-75-2026-12-04).
 
 The AI's control blocks still differ from the recording now and then (the replay writes
 the recorded ones back), as they do with the original code; but later and elsewhere: the
@@ -249,7 +250,8 @@ window that is never shown, raised, moved or made fullscreen, in a background ap
 (`SDL_HINT_MAC_BACKGROUND_APP`: no Dock icon, never activated, so the desktop keeps its
 focus) that ignores the real keyboard, mouse and gamepads (use it for every unattended
 run: a fullscreen window opens a macOS Space). `PUX_SCRIPT_LOG=1` logs each
-scripted key. `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
+scripted key. `PUX_NETLOG=1` logs every network call into `pux-net.log` (pxrec's `pxnet.log`
+format, 7.5). `PUX_SOUND=0|1` the game's sound (on by default, off with `PUX_HIDDEN`),
 `PUX_MUSIC=<folder>` the CD music's track files (default `<game>/Music`;
 [cd-music.md](cd-music.md#the-native-game-66-2026-12-03)), `PUX_SOUND_WAV=<path>` the mix also written as a WAV ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)). `src/render/gtgl` got `set_present_hook` and `set_hidden` for these. In
 the native run the main menu shows from about frame 100 (no intro video natively); the
