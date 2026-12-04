@@ -35,6 +35,19 @@ void* alloc(decltype(sizeof 0) n);
 void free(void* p);
 }  // namespace arena
 
+// A 32-bit word to a pointer: 0 is null. The barrier keeps a null null when
+// the caller calls a method on it, as the original does on some objects that
+// test this for 0 (GtDevice::Release from the game's shutdown): without it the
+// compiler may take the call as proof that the word is not 0 and drop the
+// test, and the method gets the arena's base for this (8.2.5: the Windows
+// build crashed so at its first start-up).
+template <class T>
+inline T* decode(unsigned off) {
+    T* p = off ? reinterpret_cast<T*>(arena::g_base + off) : nullptr;
+    __asm__("" : "+r"(p));
+    return p;
+}
+
 template <class T>
 class Ptr32 {
 public:
@@ -45,7 +58,7 @@ public:
         off_ = encode(p);
         return *this;
     }
-    operator T*() const { return off_ ? reinterpret_cast<T*>(arena::g_base + off_) : nullptr; }
+    operator T*() const { return decode<T>(off_); }
     T* operator->() const { return *this; }
     template <class U = T>
         requires(!__is_void(U))
@@ -117,7 +130,7 @@ inline unsigned ptr_bits(const Ptr32<T>& p) {
 }
 template <class T>
 inline T* ptr_from_bits(unsigned b) {
-    return b ? reinterpret_cast<T*>(arena::g_base + b) : nullptr;
+    return decode<T>(b);
 }
 #endif
 
