@@ -890,10 +890,37 @@ take about 1 Mbit/s up from the host: no cap is needed.
   waiting after its poll, so a thread that loses a datagram to another polls again rather
   than blocking.
 
-Not in 7.7 yet: the original on a VM against a simulated Internet (the Mac's `pux-game`
-joining VM1 by address, as net13, with the simulator on the Mac). The Mac's LAN address
-changed from `<mac-ip>` to another address, and the Windows 11 laptop's forwards and VM1's firewall
-admit only the old one ([vm-ground-truth.md](vm-ground-truth.md#network)).
+### The original against it (net15)
+
+The original hosting on VM1 (recorded by pxrec, `PXNETLOG=1`, driven over VNC), the Mac's
+`pux-game` joining by `PUX_CONNECT=<laptop-ip>` with `PUX_NET_DELAY=100 PUX_NET_LOSS=5
+PUX_NET_SEED=11` (`tools/native/net-client-remote.txt`): 100 ms each way and 5% loss each way,
+all made on the Mac, so the original's own code faced it. Captures in `captures/net15/`
+(git-ignored). Run after the Mac got its manual address back
+([vm-ground-truth.md](vm-ground-truth.md#network)).
+
+- **The session:** join (accept 219 ms after the request), chat, Pronto, a 1:30 Delivery
+  Express race with a horn from the host, Bonus and Resultados, the client leaving (the
+  original's lobby dropped it on its `0x11`), both quit. The same results on both screens:
+  Sarah 740, Diana 340, Player 300, Nivald 150.
+- **Datagrams:** the Mac sent 7,031, of which it threw away 379; of the original's 3,418 to
+  the Mac it threw away 181. The original sent 61 reliable sequences and resent 10 of them,
+  each once (first send to ack: median 209 ms, at most 1,246 ms).
+- **A lost ping on the original:** in the lobby one ping or its pong was lost, and the
+  original went 10,002.8 ms without hearing from the client (`pxnetstats`), more than the
+  10,000 ms limit. Its timeout test runs once a frame and none fell in those 2.8 ms: no
+  "Timeout" event in its link log. The coin toss of [What it found](#what-it-found), on the
+  original.
+- **The original's replay** (`refrep.bat`, `ORIGONLY=1`): every step (36,604), force
+  (458,012), `rand` value (11,237), AI stack value (6,304) and link read (60,924; 6,548
+  messages) matches. It also hit the sound-buffer open point ([below](#open-points-for-the-captures-72);
+  net5's and net9's hosts): the replay's sound statuses lost step with the recording (6,535
+  of 15,997 unlike the real playback; buffer creations and statuses ran out before the end,
+  `recording ended for record type 20` and `19`), and as in net9 a crash sound's `rand` calls
+  (`0x436823`) traded places with the package block's (`0x406670`): 153 of 11,237 callers.
+  The 2,881 control blocks and 89,750 of 116,342 sends that differ follow from it
+  (*inferred*; net13, with no simulator, had 1 and 258). Not the network: every link read
+  matched.
 
 ## Open points for the captures (7.2)
 
