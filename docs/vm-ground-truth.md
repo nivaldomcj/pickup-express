@@ -35,7 +35,7 @@ The LAN's router offers no DHCP reservations, so both machines use fixed address
 
 | Machine | Address | How |
 |---|---|---|
-| Mac | `<mac-ip>` | macOS "Using DHCP with manual address" (Wi-Fi, private address "Fixed") |
+| Mac | `<mac-ip>` | macOS "Using DHCP with manual address" (Wi-Fi, private address "Fixed"). On 2026-12-04 (7.7) Wi-Fi was found on plain DHCP with another address: the Windows 11 laptop's SSH forwards (`2222`-`2228`) timed out from the Mac while VNC `5901` still answered. The rules below admit only `<mac-ip>` (the likely cause, *inferred*) |
 | laptop | `<laptop-ip>` | manual IPv4 on Ethernet |
 | XP guest (VM1) | `<vm1-ip>` | static, VMnet8 NAT subnet `<vmnet8-subnet>`, gateway/DNS `<vmnet8-gateway>`; computer name `vm-xp1` |
 | XP guest (VM2) | `<vm2-ip>` | the clone of VM1 (2026-12-03, for network play, milestone 7): same subnet, gateway and DNS; computer name `vm-xp2` |

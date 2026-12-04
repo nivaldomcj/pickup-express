@@ -31,7 +31,9 @@ points, because 22 of these functions are reached only through a vtable or `Crea
   per-direction sequence number, are acknowledged at once, resent every second until
   acknowledged, and handed to the game in order.
 - **Times:** resend after 1 s, drop a silent peer after 10 s, host pings every 5 s. Joining
-  gives up after 5 s without an answer.
+  gives up after 5 s without an answer. Over the Internet (7.7) races hold up to 200 ms each
+  way and 10% loss, but one lost ping in a lobby leaves 10.0 s of silence, at the timeout's
+  edge ([The simulated Internet](#the-simulated-internet-77-2026-12-04)).
 - **IPX** is in the code but unreachable in the PT-BR build (see [IPX](#ipx)).
 
 ## The link classes
@@ -211,12 +213,16 @@ in the menu).
 
 | What | Where | Value |
 |---|---|---|
-| Host pings every peer (`0x13`) | `0x4030b0` | every 5,000 ms (`Sleep(5000)`) |
+| Host pings every peer (`0x13`) | `0x4030b0` | every 5,000 ms (`Sleep(5000)`; 4,998-5,031 ms apart on XP, net7) |
 | Host drops a silent peer, event `0x16` "Timeout" | `0x403f80` (slots 0 and 1) | more than 10,000 ms since any datagram from it |
 | Client gives up on a silent server: event `0x18` "Timeout", `0x11` sent | `0x404b00`, `0x404d40` | more than 10,000 ms since any datagram from the server |
 | Resend unacknowledged | `0x403cc0`, `0x405040` | more than 1,000 ms |
 | Server list refresh / expiry | `0x41adc0` | 1 s / 10 s (game ticks) |
 | Join deadline | state 2 sub-state 4 | 5 s; restarted by `0x17`, +5 s by each `0x33` |
+
+In a lobby the pings and their pongs are the only traffic, so one lost ping or pong leaves two
+ping intervals of silence, 10.0 s give or take a few ms, against a test of *more than*
+10,000 ms: a coin toss, and two lost in a row always time the player out (7.7, below).
 
 ## Link events in the game (0x41e030)
 
@@ -296,6 +302,27 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
 - **The host does not drop duplicates.** A resent reliable message whose first copy was
   already delivered stays in the incoming queue forever and is scanned every frame. It is
   never delivered twice.
+- **A join request is sent once.** The client resends only while connected (slots 0 and 1
+  test `+0x1d` first), and it is not connected until the host's `0x34`. A lost `0x22` is never
+  resent: the menu gives up after 5 s and the player joins again (7.7).
+- **Before the accept, the client hands over whatever comes, in arrival order.** The host
+  sends `0x34` and then the lobby's reliable messages (sequences 1 onwards) at once. Until
+  `0x34` arrives the client is not connected, and slot 0 gives the game the queue's head
+  whatever its sequence, without advancing the expected sequence (1, set by the join). If
+  datagrams overtake each other so that sequence 1 comes before `0x34`, it is used up, and
+  after `0x34` the client waits for sequence 1 forever: every later reliable message is held,
+  and the lobby never fills (seen natively with `PUX_NET_REORDER`, 7.7). On a LAN, and on
+  Internet paths that keep the order of back-to-back datagrams, it does not happen.
+- **The server list's join leaves a receive thread behind.** The join from the list opens a
+  second socket and receive thread for the same link (`0x404230` from `0x404400`); the link
+  keeps only the new socket and thread handle, and the first thread lives on, blocked on the
+  first socket. On XP it stays there (net9, net11: a handful of reads on the old socket). But it
+  reads the link's socket field each time round, so a datagram still reaching the old socket
+  (a server-list answer in flight) moves it onto the new one. Two threads then receive into
+  the link's one receive buffer: two datagrams arriving together mix, and closing the link
+  kills only the new thread and frees the buffer under the old one. Over the Internet an
+  answer is in flight at the join much more often than on a LAN. The native game ends the old
+  thread when the link starts the new one (7.7, below).
 - **A reliable message of type 0** is counted but never delivered, and stays queued on the host
   (the game sends none). The client skips it and drops it as a duplicate on the next pass.
 - **The address text in the server info** is uninitialised stack on the host. Joining works
@@ -338,6 +365,8 @@ Faithful behaviour the port has to keep, all *inferred* from the code:
 - **Internet (7.7):** a reliable message waits at least 1 s after a loss, and the in-order
   delivery holds everything behind it. A 10 s silence ends the game. Car states are
   unreliable and every frame, so they cope with delay. Ping and RTT are not measured anywhere.
+  **Checked in 7.7** with a simulated Internet in the native game: races hold, the protocol
+  is unchanged; what it found is in [The simulated Internet](#the-simulated-internet-77-2026-12-04).
 - **Relay (7.8):** the host tells peers apart by address and port. A relay has to give each
   remote client its own source port toward the host (one socket per client), or the host will
   merge them into one peer.
@@ -780,6 +809,91 @@ is a socket call of the link's own, which pxrec does not compare (it compares sl
     link), bit 1 of `+0x18`, the car's coasting byte `+0x158`, which no update has written
     yet at spawn. The cars sit at other heap addresses in the replay, so that byte is heap
     leftover (*inferred*; steps and forces are exact).
+
+## The simulated Internet (7.7, 2026-12-04)
+
+The links' times (resend after 1,000 ms, timeout after 10,000 ms, pings every 5,000 ms) were
+made for a LAN. To see them against 50-200 ms and some loss, the native game's network layer
+(`src/game/sys_net.cpp`) can hold and drop its own datagrams. The game code is unchanged.
+
+| Variable | Effect |
+|---|---|
+| `PUX_NET_DELAY=<ms>` or `<min>-<max>` | every datagram sent and every one received is held that long (a range: each its own time, uniform). Each direction keeps its order: a datagram is never handed on before the one ahead of it on its socket |
+| `PUX_NET_LOSS=<percent>` | that share of the datagrams sent, and of those received, is thrown away, logged as `sendto dropped` / `recvfrom dropped` (as pxrec's `PXNETDROP`) |
+| `PUX_NET_SEED=<number>` | the seed of the drop and delay choices (pxrec's linear congruential generator; default 1) |
+| `PUX_NET_REORDER=1` | with a range, datagrams may overtake each other |
+
+On one game, both directions of its links get the delay, so the round trip is twice the
+delay. On both games, the delays add. Sends go into a queue in time order that a thread of
+its own sends (the game's `sendto` returns at once); received datagrams wait in a queue per
+socket, and the log shows each when the game gets it. A socket closed with datagrams still
+to send sends them on time, through a copy of the socket.
+
+`tools/pxnetstats.py <log>...` sums up a `pux-net.log` or a pxrec `pxnet.log` per peer:
+datagrams sent, received and dropped, reliable sequences and how many went more than once,
+the time from a sequence's first send to its ack, duplicates and late arrivals, and the
+longest silence. It keys peers by address and port, so a client that leaves and joins again
+from the same port counts as one peer.
+
+### Runs (net14, two hidden pux-game on the Mac)
+
+`tools/native/net-session.sh` with `HOST_ENV` / `CLIENT_ENV` for each side; the 7.5 scripts
+(join, chat, Pronto, a 1:30 Delivery Express race with horns, Bonus and Resultados, the
+client leaving, quit). Captures in `captures/net14/` (git-ignored).
+
+| Run | Simulated | Datagrams dropped | Reliable resent | First send to ack | Longest silence | Result |
+|---|---|---|---|---|---|---|
+| `d50` | host: 50 ms (round trip 100 ms) | none | 0 of 67 | 104-117 ms | 5,022 ms | the whole session; the same bonus on both screens |
+| `d200l10` | both: 100 ms and 5% (200 ms each way, about 10% loss each way) | host sent 380 of 7,091, received 341 of 6,690; client 379 of 7,069 and 332 of 6,714 | 13 of 70, each once | median about 410 ms, at most 1,427 ms | 10,000 ms on both sides, in the lobby after the race | the whole session; the same bonus |
+| `j50-250l3` | host: 50-250 ms and 3% | host sent 235 of 6,972, received 221 of 6,953 | 3 of 67 | median about 410 ms, at most 1,420 ms | 9,869 ms | the whole session; the same bonus |
+
+Every reliable message got through. Each loss cost about a second (the resend) and held the
+messages behind it for that long. Unreliable car states every frame simply carried on, and
+the race and its results were the same on both sides. **Races do not break**, so the times
+stay the original's (7.7's rule: faithful by default).
+
+Bandwidth: a native host sent a client 74 datagrams a second in the race, about 200 kbit/s
+with IP and UDP headers (a client: 79 kbit/s), where the original on XP sent about 22 a
+second, 60 kbit/s (net13). The native rate follows the frame rate (7.5). Five clients would
+take about 1 Mbit/s up from the host: no cap is needed.
+
+### What it found
+
+- **One lost ping in a lobby nearly times a player out.** In a lobby the only traffic is the
+  host's ping every 5 s and its pong. One loss leaves 10.0 s of silence on one side or both,
+  against a timeout of more than 10,000 ms. In `d200l10` the silences were 9,999 ms and
+  10,000 ms (first run) and 10,000 ms on both sides (final run), all one lost ping; jitter
+  (`j50-250l3`) moved it to 9,869 ms. Two losses in a row always time out. This is the
+  original's timing (XP's pings are 4,998-5,031 ms apart, net7), so the original would drop
+  lobby players on a lossy line just the same. *To decide* whether the port changes it.
+- **The native ping thread slept too long.** Its `Sleep(5000)` ran in whole 20 ms steps
+  (so a killed thread leaves quickly) and overshot by up to 20 ms: 5,010-5,022 ms between
+  pings, which would turn every single lost ping into a timeout. The last step now ends on
+  the time, as Win32's `Sleep` does.
+- **A lost join request is never resent** ([Quirks](#quirks)). In the first `d200l10` run the
+  client's `0x22` was dropped; the menu gave up after 5 s and the script ran on in the wrong
+  menus. Faithful; the player joins again.
+- **Datagrams that overtake each other can wreck a join** ([Quirks](#quirks)). With
+  `PUX_NET_REORDER=1` and 50-250 ms, the ten lobby messages the host sends with the accept
+  all came before it; the client used them up before it was connected, then waited for
+  sequence 1 forever, and the scripted keys walked it out of an empty lobby
+  (`j50-250l3-reorder`). This is why the simulator keeps each direction in order by default.
+- **The server list's lost receive thread** ([Quirks](#quirks)) showed up three ways natively,
+  each time it had moved onto the new socket: a crash (`SIGBUS` in `0x404700`'s copy out of the
+  receive buffer the close had just freed, first `d50` run), a hang (the second thread blocked
+  in `recvfrom` after the first took the datagram, and the close waited for it forever,
+  `d200l10-hang`), and a mixed datagram (the 9-byte accept written over the head of the
+  33-byte sequence 1, which was acked but never handed over, `j50-250l3-mixed`). **Decided in
+  7.7:** the native thread layer ends a link's older thread for the same procedure and link
+  when the link starts a new one, which is what XP shows on a LAN (the log says
+  `thread t1 ended: a new thread for its link`). The native `recvfrom` also reads without
+  waiting after its poll, so a thread that loses a datagram to another polls again rather
+  than blocking.
+
+Not in 7.7 yet: the original on a VM against a simulated Internet (the Mac's `pux-game`
+joining VM1 by address, as net13, with the simulator on the Mac). The Mac's LAN address
+changed from `<mac-ip>` to another address, and the Windows 11 laptop's forwards and VM1's firewall
+admit only the old one ([vm-ground-truth.md](vm-ground-truth.md#network)).
 
 ## Open points for the captures (7.2)
 
