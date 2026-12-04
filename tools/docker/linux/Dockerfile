@@ -6,4 +6,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         clang-19 lld-19 libc++-19-dev libc++abi-19-dev cmake ninja-build python3 pkg-config \
         libsdl3-dev xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl-mesa0 ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
-ENV CC=clang-19 CXX=clang++-19
+ENV CC=clang-19 CXX=clang++-19 LANG=C.UTF-8

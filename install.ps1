@@ -1,0 +1,119 @@
+<#
+PickUp Express, from your own copy of the game (Windows 10 or 11, 64-bit).
+
+    install.cmd <your copy of the game> <output folder>
+    (or: powershell -ExecutionPolicy Bypass -File install.ps1 <copy> <output folder>)
+
+Your copy: the CD's drive or folder, or an installed copy, or a disc image:
+.cue with its .bin (or other files), CloneCD .ccd with its .img, or .iso. Only an
+image with the audio tracks (.cue/.bin, CloneCD) gives the CD music. Today the
+port plays the Brazilian release (Gugu Games, 2002).
+
+The script builds our programs from this repository. The first time it downloads
+the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB, each
+checked against its SHA-256), and SDL3's source during the build. Then it makes
+the game folder from your copy (pux-install) and lays out <output folder>:
+pux-game.exe (the game), game\, pux-relay.exe and a shortcut "PickUp Express".
+Nothing of the game is in this repository; your copy is only read.
+
+PUX_BUILD_DIR: where to build (default: build-release in the repository).
+docs/install.md has the details.
+#>
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Copy,
+    [Parameter(Mandatory = $true, Position = 1)][string]$Out
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is slow with its progress bar
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Root = $PSScriptRoot
+$Tools = Join-Path $Root 'build-tools'
+$Build = if ($env:PUX_BUILD_DIR) { $env:PUX_BUILD_DIR } else { Join-Path $Root 'build-release' }
+
+function Die([string]$m) { Write-Host "install: $m" -ForegroundColor Red; exit 1 }
+
+if (-not (Test-Path -LiteralPath $Copy)) { Die "${Copy}: not found" }
+if ((Test-Path -LiteralPath $Out) -and (Get-ChildItem -LiteralPath $Out -Force | Select-Object -First 1)) {
+    Die "${Out}: exists and is not empty"
+}
+if (-not [Environment]::Is64BitOperatingSystem) { Die 'a 64-bit Windows is needed' }
+
+# ---- the tools: pinned releases, downloaded once ----
+$Pinned = @(
+    @{ Name = 'llvm-mingw'; Dir = 'llvm-mingw-20261202-ucrt-x86_64'; Exe = 'bin\x86_64-w64-mingw32-clang++.exe'; Into = '.'
+       Url = 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip'
+       Sha = '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158' },
+    @{ Name = 'CMake'; Dir = 'cmake-4.5.1-windows-x86_64'; Exe = 'bin\cmake.exe'; Into = '.'
+       Url = 'https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip'
+       Sha = 'bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c' },
+    @{ Name = 'Ninja'; Dir = 'ninja-1.13.2'; Exe = 'ninja.exe'; Into = 'ninja-1.13.2'
+       Url = 'https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip'
+       Sha = '07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65' }
+)
+function Get-Tool($t) {
+    $exe = Join-Path (Join-Path $Tools $t.Dir) $t.Exe
+    if (Test-Path -LiteralPath $exe) { return $exe }
+    New-Item -ItemType Directory -Force -Path $Tools | Out-Null
+    $zip = Join-Path $Tools ($t.Dir + '.zip')
+    Write-Host "Downloading $($t.Name) ..."
+    Invoke-WebRequest -Uri $t.Url -OutFile $zip -UseBasicParsing
+    $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLower()
+    if ($h -ne $t.Sha) { Remove-Item -LiteralPath $zip; Die "$($t.Name): the download's SHA-256 is $h, not the one expected" }
+    $into = Join-Path $Tools $t.Into
+    New-Item -ItemType Directory -Force -Path $into | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) {
+        & tar.exe -xf $zip -C $into  # Windows 10's bsdtar: much faster than Expand-Archive
+        if ($LASTEXITCODE) { Die "$($t.Name): could not unpack $zip" }
+    } else {
+        Expand-Archive -LiteralPath $zip -DestinationPath $into -Force
+    }
+    Remove-Item -LiteralPath $zip
+    if (-not (Test-Path -LiteralPath $exe)) { Die "$($t.Name): not where expected after unpacking ($exe)" }
+    return $exe
+}
+$clang = Get-Tool $Pinned[0]
+$cmake = Get-Tool $Pinned[1]
+$ninja = Get-Tool $Pinned[2]
+$bin = Split-Path -Parent $clang
+$env:PATH = "$bin;$env:PATH"
+
+# A native program's output into the log; its exit code back. (Windows
+# PowerShell turns a native program's stderr into errors: not stopped on here.)
+New-Item -ItemType Directory -Force -Path $Build | Out-Null
+$Log = Join-Path $Build 'install.log'
+function Invoke-Logged([string]$exe, [string[]]$a) {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    & $exe @a *>> $Log
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $old
+    return $code
+}
+
+# ---- build ----
+Write-Host "Building in $Build (the first time takes several minutes: SDL3 too)"
+Set-Content -LiteralPath $Log -Value ''
+$code = Invoke-Logged $cmake @('-S', $Root, '-B', $Build, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$ninja",
+    '-DCMAKE_BUILD_TYPE=RelWithDebInfo', '-DPUX_BUNDLED_SDL=ON',
+    "-DCMAKE_C_COMPILER=$bin\x86_64-w64-mingw32-clang.exe", "-DCMAKE_CXX_COMPILER=$bin\x86_64-w64-mingw32-clang++.exe",
+    "-DCMAKE_RC_COMPILER=$bin\x86_64-w64-mingw32-windres.exe")
+if ($code) { Get-Content -LiteralPath $Log -Tail 20; Die "CMake failed (all of it in $Log)" }
+$code = Invoke-Logged $cmake @('--build', $Build, '--target', 'pux-game', 'pux-install', 'pux-relay')
+if ($code) { Select-String -LiteralPath $Log -Pattern 'error' | Select-Object -First 20 | ForEach-Object { $_.Line }; Die "the build failed (all of it in $Log)" }
+
+# ---- the game folder, then the layout ----
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$Out = (Resolve-Path -LiteralPath $Out).Path
+& (Join-Path $Build 'pux-install.exe') $Copy (Join-Path $Out 'game')
+if ($LASTEXITCODE) { Die 'your copy could not be read (above)' }
+foreach ($p in 'pux-game.exe', 'pux-relay.exe') {
+    Copy-Item -LiteralPath (Join-Path $Build $p) -Destination $Out
+    & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p)
+}
+$shell = New-Object -ComObject WScript.Shell
+$lnk = $shell.CreateShortcut((Join-Path $Out 'PickUp Express.lnk'))
+$lnk.TargetPath = Join-Path $Out 'pux-game.exe'
+$lnk.WorkingDirectory = $Out
+$lnk.Save()
+Write-Host "Done: run $Out\pux-game.exe (or the shortcut ""PickUp Express"" there)"

@@ -1,0 +1,145 @@
+#!/bin/sh
+# PickUp Express, from your own copy of the game (macOS and Linux).
+#
+#   ./install.sh <your copy of the game> <output folder>
+#
+# Your copy: the CD's folder (the mounted disc) or an installed copy, or a disc
+# image: .cue with its .bin (or other files), CloneCD .ccd with its .img, or
+# .iso. Only an image with the audio tracks (.cue/.bin, CloneCD) gives the CD
+# music. Today the port plays the Brazilian release (Gugu Games, 2002).
+#
+# The script builds our programs from this repository (CMake, Ninja or Make,
+# a C++20 compiler; SDL3 is downloaded and built with them unless the system
+# has it, on Linux), then makes the game folder from your copy (pux-install)
+# and lays it out in <output folder>:
+#   macOS: PickUp Express.app (open it like any app) and pux-relay
+#   Linux: pux-game (run it), game/, pux-relay, pickup-express.desktop
+# Nothing of the game is in this repository; your copy is only read.
+#
+# PUX_BUILD_DIR: where to build (default: build-release in the repository).
+# docs/install.md has the details.
+set -eu
+
+usage() { sed -n '4,5p' "$0" | sed 's/^# //' >&2; exit 2; }
+[ $# -eq 2 ] || usage
+COPY=$1
+OUT=$2
+ROOT=$(cd "$(dirname "$0")" && pwd)
+BUILD=${PUX_BUILD_DIR:-$ROOT/build-release}
+OS=$(uname -s)
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+[ -e "$COPY" ] || die "$COPY: not found"
+if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then die "$OUT: exists and is not empty"; fi
+
+# ---- the tools ----
+missing=""
+have cmake || missing="$missing cmake"
+if have ninja; then GEN=Ninja; elif have make; then GEN="Unix Makefiles"; else missing="$missing ninja"; fi
+case "$OS" in
+  Darwin)
+    if ! xcode-select -p >/dev/null 2>&1; then missing="$missing xcode"; fi
+    if [ -n "$missing" ]; then
+      say "Needed first:"
+      case "$missing" in *xcode*) say "  Apple's command line tools:  xcode-select --install" ;; esac
+      case "$missing" in *cmake*|*ninja*) say "  CMake and Ninja:  brew install cmake ninja   (Homebrew, https://brew.sh), or CMake from https://cmake.org" ;; esac
+      exit 1
+    fi
+    CXX_OPT=""
+    ;;
+  Linux)
+    # clang: a GCC build compiles but does not run yet (docs/install.md)
+    if have clang++; then CXX_OPT="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++";
+    else missing="$missing clang"; fi
+    if [ -n "$missing" ]; then
+      say "Needed first (missing:$missing):"
+      say "  Debian, Ubuntu:  sudo apt install cmake ninja-build clang"
+      say "  Fedora:          sudo dnf install cmake ninja-build clang"
+      say "  Arch:            sudo pacman -S cmake ninja clang"
+      say "and SDL3's development files when your system has them (libsdl3-dev, SDL3-devel, sdl3),"
+      say "else the X11/Wayland, ALSA/PulseAudio development files SDL needs to be built here."
+      exit 1
+    fi
+    ;;
+  *) die "$OS: not supported by this script (Windows: install.cmd)" ;;
+esac
+
+# ---- SDL3: the system's (Linux, when present), else built from its source ----
+SDL_OPT="-DPUX_BUNDLED_SDL=ON"
+if [ "$OS" = Linux ] && have pkg-config && pkg-config --exists sdl3; then
+  SDL_OPT="-DPUX_BUNDLED_SDL=OFF"
+  say "SDL3 $(pkg-config --modversion sdl3) from the system"
+fi
+ARCH_OPT=""
+if [ "$OS" = Darwin ]; then ARCH_OPT="-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"; fi
+
+# ---- build ----
+mkdir -p "$BUILD"
+LOG=$BUILD/install.log
+say "Building in $BUILD (the first time takes a few minutes: SDL3 too)"
+# shellcheck disable=SC2086 # the options split into words on purpose
+cmake -S "$ROOT" -B "$BUILD" -G "$GEN" -DCMAKE_BUILD_TYPE=RelWithDebInfo $SDL_OPT $ARCH_OPT $CXX_OPT >"$LOG" 2>&1 \
+  || { tail -20 "$LOG" >&2; die "CMake failed (all of it in $LOG)"; }
+cmake --build "$BUILD" --target pux-game pux-install pux-relay >>"$LOG" 2>&1 \
+  || { grep -E "error|Error" "$LOG" | head -20 >&2; die "the build failed (all of it in $LOG)"; }
+
+# ---- the game folder, then the layout ----
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+case "$OS" in
+  Darwin)
+    APP="$OUT/PickUp Express.app"
+    GAME="$APP/Contents/Resources/game"
+    ;;
+  Linux)
+    GAME="$OUT/game"
+    ;;
+esac
+"$BUILD/pux-install" "$COPY" "$GAME" || { rm -rf "${APP:-$GAME}"; die "your copy could not be read (above)"; }
+
+case "$OS" in
+  Darwin)
+    mkdir -p "$APP/Contents/MacOS"
+    cp "$BUILD/pux-game" "$APP/Contents/MacOS/pux-game"
+    strip -S "$APP/Contents/MacOS/pux-game" 2>/dev/null || true
+    cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>PickUp Express</string>
+  <key>CFBundleDisplayName</key><string>PickUp Express</string>
+  <key>CFBundleIdentifier</key><string>pux.pickupexpress</string>
+  <key>CFBundleExecutable</key><string>pux-game</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
+</dict>
+</plist>
+PLIST
+    codesign --force --sign - "$APP" >/dev/null 2>&1 || true  # an ad-hoc signature, for Apple silicon
+    cp "$BUILD/pux-relay" "$OUT/pux-relay"
+    say "Done: open \"$APP\""
+    ;;
+  Linux)
+    cp "$BUILD/pux-game" "$BUILD/pux-relay" "$OUT/"
+    strip "$OUT/pux-game" "$OUT/pux-relay" 2>/dev/null || true
+    cat > "$OUT/pickup-express.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=PickUp Express
+Exec="$OUT/pux-game"
+Path=$OUT
+Categories=Game;
+Terminal=false
+DESKTOP
+    say "Done: run $OUT/pux-game"
+    say "(a menu entry: copy $OUT/pickup-express.desktop to ~/.local/share/applications)"
+    ;;
+esac

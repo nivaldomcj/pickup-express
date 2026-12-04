@@ -60,7 +60,21 @@ drop-in replacements that run inside the original game, until everything is
 ours and builds natively. See `docs/stack-research.md` and
 `docs/re-feasibility.md`.
 
-## Build and play
+## Install and play
+
+With your own copy of the game (the CD, a disc image such as `.cue`/`.bin`, or a folder),
+one command builds the programs and makes the game:
+
+```sh
+./install.sh <your copy> <output folder>     # macOS, Linux (needs CMake, Ninja, clang)
+install.cmd <your copy> <output folder>      # Windows 10/11 (fetches its own compiler)
+```
+
+You get `PickUp Express.app` on macOS, or `pux-game` with its `game` folder on Linux and
+Windows. An image with the audio tracks also gives the CD music. Today the port plays the
+Brazilian release (Gugu Games, 2002). Details: `docs/install.md`.
+
+## Build for development
 
 ```sh
 brew install cmake ninja sdl3

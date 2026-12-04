@@ -1,9 +1,11 @@
-// pux-game <game folder> [-driver gtgl] [other Pickup.exe options]
+// pux-game [<game folder>] [-driver gtgl] [other Pickup.exe options]
 //
 // The game itself, natively: the ported Pickup.exe (src/game) on SDL3 and the
 // OpenGL renderer device (src/render/gtgl). <game folder> is the player's copy
 // of the game (the disc tree or an installed copy): its assets, and its
 // Pickup.exe as a data file for the strings and tables (src/game/exe.h).
+// Without one, the folder "game" beside the program (in a macOS app bundle,
+// Contents/Resources/game), where the install script puts it (8.5).
 // Milestone 4: silent and single-player (docs/stack-research.md).
 //
 // This file only provides what Windows provided: the window, the events (as
@@ -44,6 +46,7 @@
 //                      such pictures out of the repository (captures/ or a
 //                      scratch folder).
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>  // Windows: WinMain, so the game opens no console window
 
 #include <algorithm>
 #include <cmath>
@@ -411,14 +414,37 @@ u32 ticks() { return u32(SDL_GetTicks()); }
 
 }  // namespace
 
+#if defined(_WIN32)
+extern "C" __declspec(dllimport) int __stdcall AttachConsole(unsigned long process);
+extern "C" __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long which);
+#endif
+
 int main(int argc, char** argv) {
-    if (argc < 2) {
-        std::fprintf(stderr, "usage: %s <game folder (the disc tree)> [Pickup.exe options, e.g. -driver gtgl]\n", argv[0]);
-        return 2;
+#if defined(_WIN32)
+    // Started from a console: the logs go there (a GUI program has none of its
+    // own). Not when the output goes somewhere already (redirected, Wine).
+    const void* out = GetStdHandle(0xfffffff5u);  // STD_OUTPUT_HANDLE
+    if ((!out || out == reinterpret_cast<void*>(-1)) && AttachConsole(0xffffffffu)) {  // ATTACH_PARENT_PROCESS
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
     }
-    static std::string dir = argv[1];
+#endif
+    // The game folder: the first argument, else "game" beside the program.
+    int first_option = 2;
+    static std::string dir;
+    if (argc >= 2 && argv[1][0] != '-') {
+        dir = argv[1];
+    } else {
+        first_option = 1;
+        const char* base = SDL_GetBasePath();
+        dir = std::string(base ? base : "./") + "game";
+    }
     if (!exe::load((dir + "/Pickup.exe").c_str())) {
-        std::fprintf(stderr, "%s/Pickup.exe: missing, or not the PT-BR Pickup.exe (its data sections are read from it)\n", dir.c_str());
+        const std::string text = dir + "/Pickup.exe: missing, or not the PT-BR Pickup.exe (its data sections are read from it).\n\n"
+                                       "usage: pux-game [<game folder>] [Pickup.exe options]; without a folder, \"game\" beside the program";
+        std::fprintf(stderr, "%s\n", text.c_str());
+        // Also in a box: started from a file manager, nobody sees stderr.
+        if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
         return 1;
     }
     crt::game_dir = dir.c_str();
@@ -450,7 +476,7 @@ int main(int argc, char** argv) {
     if (const char* s = std::getenv("PUX_SOUND")) sound = s[0] == '1';
     if (sound) open_audio();
     if (const char* m = std::getenv("PUX_MUSIC")) sys::cd_folder(m);
-    else sys::cd_folder((std::string(argv[1]) + "/Music").c_str());
+    else sys::cd_folder((dir + "/Music").c_str());
     sys::qpc_hook = qpc;
     sys::qpf_hook = qpf;
     sys::tick_count_hook = ticks;
@@ -463,7 +489,7 @@ int main(int argc, char** argv) {
 
     // The command line as Pickup.exe would get it; the renderer is ours.
     std::string cmd;
-    for (int i = 2; i < argc; ++i) cmd += std::string(i > 2 ? " " : "") + argv[i];
+    for (int i = first_option; i < argc; ++i) cmd += std::string(i > first_option ? " " : "") + argv[i];
     if (cmd.find("-driver") == std::string::npos) cmd += std::string(cmd.empty() ? "" : " ") + "-driver gtgl";
     static std::string cmdline = cmd;
     // On a stack inside the arena: the original's code keeps pointers to its

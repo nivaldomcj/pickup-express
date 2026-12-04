@@ -34,6 +34,11 @@ else()
   find_package(SDL3 CONFIG REQUIRED)
 endif()
 
+# GCC knows the Windows calling conventions only on Windows (clang everywhere,
+# where they mean nothing on 64-bit).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
+  add_compile_definitions(__cdecl= __stdcall= __thiscall= __fastcall=)
+endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
 endif()
@@ -75,6 +80,8 @@ target_compile_options(pux_cc PUBLIC -fno-rtti -Wno-invalid-offsetof -Wno-deprec
 # the image (src/cc/native/arena.cpp); the main thread's stack is 8 MB, as on
 # macOS and Linux (Windows' default is 1 MB); linked statically (no libc++ DLL).
 if(WIN32)
+  enable_language(RC)
+  set(PUX_WIN_RC ${CMAKE_CURRENT_SOURCE_DIR}/src/win/pux.rc)  # the manifest: UTF-8 code page
   target_link_options(pux_cc INTERFACE -static -Wl,--image-base=0x10000 -Wl,--disable-dynamicbase
                       -Wl,--disable-high-entropy-va -Wl,--stack,0x800000)
   target_link_libraries(pux_cc PUBLIC ws2_32 pthread)
@@ -109,21 +116,29 @@ target_include_directories(pux_game PUBLIC src)
 target_link_libraries(pux_game PUBLIC pux_vehicle)
 file(GLOB PUX_GAME_AREA_CHECKS CONFIGURE_DEPENDS tests/game_headers_*.cpp)
 add_executable(pux-game-headers-check tests/game_headers_check.cpp ${PUX_GAME_AREA_CHECKS})
-# The generated include lists (pending callees, substitution tables) follow the
-# areas' own files: regenerated before every build of the game library.
-add_custom_target(pux_game_lists COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py
-                  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMENT "game port: include lists" VERBATIM)
+# The generated list of pending callees follows the areas' own files:
+# regenerated before every build of the game library, by a CMake script (no
+# Python needed; tools/re/game_lists.py also writes the substitution build's).
+add_custom_target(pux_game_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
+                  COMMENT "game port: include lists" VERBATIM)
 add_dependencies(pux_game pux_game_lists)
-execute_process(COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py)
+execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake)
 # The relay for network play over the Internet (src/relay, 7.8): pux-relay [port]
-add_executable(pux-relay src/relay/main.cpp)
+add_executable(pux-relay src/relay/main.cpp ${PUX_WIN_RC})
 if(WIN32)
   target_link_libraries(pux-relay PRIVATE ws2_32)
   target_link_options(pux-relay PRIVATE -static)
 endif()
 
+# The game folder from the player's copy (src/install, 8.5): pux-install <copy> <game folder>
+add_executable(pux-install src/install/main.cpp ${PUX_WIN_RC})
+if(WIN32)
+  target_link_options(pux-install PRIVATE -static)
+endif()
+
 # The game itself, natively (src/game_main): pux-game <game folder>
-add_executable(pux-game src/game_main/main.cpp)
+add_executable(pux-game src/game_main/main.cpp ${PUX_WIN_RC})
+set_target_properties(pux-game PROPERTIES WIN32_EXECUTABLE ON)  # Windows: no console window (SDL_main)
 target_link_libraries(pux-game PRIVATE pux_game pux_render_gl)
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 # The native CD music emulation on synthetic tracks (src/game/sys_cd.cpp)

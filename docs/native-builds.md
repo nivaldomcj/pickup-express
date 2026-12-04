@@ -28,6 +28,12 @@ binaries on the Mac's disk ([dev-environment.md](dev-environment.md)). It is lin
 statically (no libc++ or SDL DLL); `pux-game.exe` imports only system DLLs (the UCRT,
 `USER32`, `WS2_32`, `WINMM` and the like).
 
+The player's install (`install.sh`, `install.cmd`) builds the same tree:
+[install.md](install.md). No Python is needed to build: the list of pending callees comes
+from `cmake/game_lists.cmake` (the same file `tools/re/game_lists.py` writes). GCC compiles
+the tree but its `pux-game` crashes at start ([install.md](install.md#checked-2026-12-04)),
+so the Linux builds use clang.
+
 ## Running without a screen
 
 Both Docker scripts run `pux-game` hidden (`PUX_HIDDEN=1`) on the player's game folder,

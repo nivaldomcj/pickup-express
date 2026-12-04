@@ -1,0 +1,106 @@
+# Installing the game from your own copy (milestone 8.5)
+
+One command builds our programs from this repository and makes a playable game from the
+player's own copy of PickUp Express. Nothing of the game is in the repository, and the copy
+is only read. Decided 2026-12-04: the script builds from source on the player's machine (no
+prebuilt programs are shipped). See [re-feasibility.md](re-feasibility.md#final-goal-2026-11-29-the-last-milestones-deliverable).
+
+```sh
+./install.sh <your copy> <output folder>          # macOS, Linux
+install.cmd <your copy> <output folder>           # Windows 10 or 11, 64-bit
+```
+
+Today the port plays the **Brazilian release** (Gugu Games, 2002). The other discs (the
+Swedish PickUp Express, PickUp Express 2) are recognised and refused with a message; they
+are milestone 8.4.
+
+## Your copy
+
+| Copy | Example | The CD music |
+|---|---|---|
+| a disc image with its audio tracks | `PICKUP_EXPRESS.CUE` with its `.BIN`; a CloneCD `.ccd` with its `.img` | yes, from the image's audio tracks |
+| a data-only image | an `.iso` | no |
+| the CD itself, or a folder | the mounted disc (`/Volumes/PICKUP_EXPRESS`, `D:\`), an installed copy, an extracted disc | no (unless the folder already has `Music/Track02.wav` ...) |
+| a folder holding one image | the folder a downloaded image was unpacked into | as for that image |
+
+Without the music the game plays as on a PC without a CD in the drive. For it, make an
+image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tracks in
+`<game folder>/Music` as `Track02.wav` ... `Track07.wav` (16-bit stereo 44,100 Hz;
+[cd-music.md](cd-music.md)).
+
+## What the script does
+
+1. **Checks the tools** and says how to get what is missing.
+   - macOS: Apple's command line tools (`xcode-select --install`), CMake and Ninja
+     (`brew install cmake ninja`, or CMake from cmake.org: Make is used without Ninja).
+   - Linux: CMake, Ninja (or Make) and **clang** (a GCC build compiles but crashes at
+     start-up: below), and either the system's SDL3 development files (`libsdl3-dev`,
+     `SDL3-devel`) or the X11/Wayland and ALSA/PulseAudio development files SDL needs to be
+     built here.
+   - Windows: nothing first. The script downloads llvm-mingw 20261202 (clang 23, the UCRT),
+     CMake 4.5.1 and Ninja 1.13.2 into `build-tools\`, each checked against the SHA-256 in
+     `install.ps1` (the digests GitHub lists for those release files).
+2. **Builds** `pux-game`, `pux-install` and `pux-relay` in `build-release/`
+   (`PUX_BUILD_DIR` to change it), with SDL 3.4.22 built from its source and linked in
+   (`PUX_BUNDLED_SDL`; on Linux the system's SDL3 when there is one). The log is
+   `build-release/install.log`. No Python is needed (the list of pending callees is made
+   by `cmake/game_lists.cmake`).
+3. **Makes the game folder** with `pux-install <copy> <game folder>` (`src/install`): every
+   file of the copy except what only Windows used (DirectX's installer, the setup, the DLLs:
+   the renderer and the engine are ours), `Pickup.exe` included as a data file; from an
+   image with audio tracks, the CD music as `Music/TrackNN.wav`. It reads the copy's ISO
+   9660 file system itself (Joliet names when the disc has them; raw Mode 1 and Mode 2 XA
+   sectors) and checks `Pickup.exe` by its SHA-256. A failure removes the half-made folder.
+4. **Lays out** the output folder:
+
+| System | Output |
+|---|---|
+| macOS | `PickUp Express.app` (the game in `Contents/Resources/game`, signed ad hoc) and `pux-relay` |
+| Linux | `pux-game`, `game/`, `pux-relay` and `pickup-express.desktop` (copy it to `~/.local/share/applications` for a menu entry) |
+| Windows | `pux-game.exe`, `game\`, `pux-relay.exe` and a shortcut `PickUp Express` |
+
+`pux-game` run with no folder looks for `game` beside itself (in the app bundle,
+`Contents/Resources/game`), and shows a message box when it is not there. Settings and
+records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the
+game has no console window; started from a console it writes its log there.
+
+## The images, read in C++
+
+`pux-install` is the C++ counterpart of `tools/cdtracks.py` and `tools/bin2iso.py`, with
+the same track spans (from a track's INDEX 01 to the next one's, the last to the disc's
+end; pregaps and postgaps as silence; big-endian `MOTOROLA` files swapped; `WAVE` files read
+through their `data` chunk). Checked against them (2026-12-04):
+
+| Copy | Files of the game | Music |
+|---|---|---|
+| the PT-BR `.cue`/`.bin` | the 994 files of the extracted disc, byte for byte, without the 15 Windows-only ones | the 6 tracks identical to `cdtracks.py`'s |
+| the Internet Archive's CloneCD image (`pickupexpress`) | the same 994 files | the 6 tracks identical to `cdtracks.py`'s on the same `.ccd` (a different rip from the `.bin`: its samples differ) |
+| the PT-BR `track1.iso`, the extracted folder | the same 994 files | none (said so) |
+| the Swedish disc's folder | refused: "not supported yet", nothing left behind | |
+
+The names come out in NFC (the Joliet names' composed letters); the extraction made with
+7-Zip had 13 names in NFD (`grassGång01.gti` and the like). The game finds both
+([formats/files.cpp](../src/formats/files.cpp) compares names by their base letters).
+
+## Windows details
+
+- **UTF-8 everywhere:** the programs carry a manifest (`src/win/pux.manifest`) that sets the
+  process code page to UTF-8 (Windows 10 1903 and later), so a folder like `C:\Users\João`
+  and the 13 texture names with Swedish letters work through the C runtime's narrow
+  functions as on macOS and Linux. The name matching itself reads names as UTF-8 on every
+  platform (`u8string`).
+- **The console:** the game is a GUI program (`SDL_main`). It attaches to its parent's
+  console only when it has no output of its own: under Wine, where it has one, reopening
+  the console crashed it.
+- Under Wine in Docker the container needs a UTF-8 locale (`LANG=C.UTF-8`, set in
+  `tools/docker/wine`): without one, Wine cannot make file names with non-ASCII letters.
+
+## Checked (2026-12-04)
+
+| Where | What | Result |
+|---|---|---|
+| the Mac (arm64) | `./install.sh` from the PT-BR `.cue` | built in 37 s (SDL included), `PickUp Express.app` of 452 MB (the music is 300 MB of it); the app's game, run hidden, found its folder and played the CD music in the menu |
+| Debian trixie in Docker, nothing but the packages above | `./install.sh` with clang and SDL built from source | the whole install; the installed `pux-game` played a 1:30 Delivery Express to its results under Xvfb |
+| the same, with GCC 14 | | compiles (after `__cdecl` and two clang builtins were made portable) but crashes at start in the chunk reader (`CcChunkReadStream::ChunksLeft`), with or without strict aliasing, lifetime DSE and null-pointer-check deletion; open |
+| Wine in Docker | `pux-install.exe` from the `.cue`, then `pux-game.exe` on that folder | the same folder as the Mac's, byte for byte; a race |
+| Windows | `install.cmd` | not run yet: its first run is at 8.6, on a real Windows (decided 2026-12-04); `install.ps1` parses (PowerShell 7) |
