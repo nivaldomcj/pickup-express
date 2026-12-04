@@ -84,6 +84,9 @@ add_custom_target(pux_game_lists COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re
                   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMENT "game port: include lists" VERBATIM)
 add_dependencies(pux_game pux_game_lists)
 execute_process(COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py)
+# The relay for network play over the Internet (src/relay, 7.8): pux-relay [port]
+add_executable(pux-relay src/relay/main.cpp)
+
 # The game itself, natively (src/game_main): pux-game <game folder>
 add_executable(pux-game src/game_main/main.cpp)
 target_link_libraries(pux-game PRIVATE pux_game pux_render_gl)
