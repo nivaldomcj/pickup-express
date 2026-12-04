@@ -865,7 +865,10 @@ take about 1 Mbit/s up from the host: no cap is needed.
   10,000 ms (first run) and 10,000 ms on both sides (final run), all one lost ping; jitter
   (`j50-250l3`) moved it to 9,869 ms. Two losses in a row always time out. This is the
   original's timing (XP's pings are 4,998-5,031 ms apart, net7), so the original would drop
-  lobby players on a lossy line just the same. *To decide* whether the port changes it.
+  lobby players on a lossy line just the same. **Decided in 7.7 (2026-12-04): kept as the
+  original's**, since races do not break; to look at again with real Internet sessions in
+  7.8. The alternative weighed: native links pinging every 2.5 s, host and client (an
+  original answers any ping, so it would work against originals too).
 - **The native ping thread slept too long.** Its `Sleep(5000)` ran in whole 20 ms steps
   (so a killed thread leaves quickly) and overshot by up to 20 ms: 5,010-5,022 ms between
   pings, which would turn every single lost ping into a timeout. The last step now ends on
