@@ -28,7 +28,8 @@ no MSVC runtime.
 | MCI and the mixer, the CD music (6.4, 6.7: 2026-12-03) | the exe's WINMM imports | the emulation over the track files (`Music\TrackNN.wav`) through a `waveOut` stream when there are track files, else winmm.dll's (the disc in the first CD drive, Windows' CD volume, as the original); `PUX_CD=files\|real` forces one (`src/pickup/cd.cpp`) | the emulation over the track files (6.6) |
 | C runtime | the exe's msvcrt slots | `msvcrt.dll` imports | ours (`crt.cpp`) |
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
-| AVI, network | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
+| Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` | fails as on a PC without TCP/IP (`sys_net.cpp`) until 7.5 |
+| AVI | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
 | `exe::` data | the live image | `PickupOriginal.exe` | the folder's `Pickup.exe` |
 
 In the sources, `PUX_STANDALONE` takes the native branches (`#ifndef PUX_SUBST`)
@@ -40,7 +41,7 @@ everywhere except the platform layer:
 | `src/game/crt.h` | msvcrt's functions, as declared for the substitution build; `FindFirstFileA`/`OutputDebugStringA` direct |
 | `src/game/crt_subst.cpp` | the functions the original inlined (`memcpy`, `memset`, `strlen`, `strcpy`, `strcat`, `strcmp`), ours as in the substitution build |
 | `src/game/sys.cpp`, `crt.cpp`, `exe.cpp` | the native emulation left out |
-| `src/game/menu.cpp` | the loading screen's message pump is real; `ShellExecuteA`/`ExA` for the links and the manual (the network stays the native stand-in) |
+| `src/game/menu.cpp` | the loading screen's message pump is real; `ShellExecuteA`/`ExA` for the links and the manual; `UuidCreate` for a host's server GUID |
 | `src/game/input.h` | the force-feedback `DIEFFECT` gets its pointers, as the original's (real DirectInput) |
 | `src/pickup/std/` | `<new>`, `<cstdio>`, `<cstdlib>`, `<cstring>`, `<cctype>` declared over msvcrt, for the native branches' few standard calls (the build is freestanding) |
 | `src/pickup/entry.cpp` | the C runtime entry |
@@ -88,8 +89,11 @@ From `build-pickup/Pickup.map` (2026-11-30), 233 functions:
 
 Imported since milestones 5 and 6: `dsound.dll` (`DirectSoundCreate`), `winmm.dll`
 (`mciSendCommandA` and the four mixer calls; `waveOutOpen`, `waveOutPrepareHeader`,
-`waveOutWrite` for the emulated CD music), by name. Not imported, unlike the original:
-`wsock32.dll`, `rpcrt4.dll`, `avifil32.dll` (single-player, no intro video).
+`waveOutWrite` for the emulated CD music), by name. Since 7.4 (2026-12-04): `wsock32.dll`
+(the 13 Winsock 1.1 calls the links make, by name where the original imports them by
+ordinal, so pxrec finds them), `rpcrt4.dll` (`UuidCreate`), and kernel32's
+`TerminateThread`, `CloseHandle` and the critical sections. Not imported, unlike the
+original: `avifil32.dll` (no intro video).
 `SHGetFolderPathA` is loaded at run time from `shfolder.dll`, as the original does.
 
 Subsystem and OS version 4.0 as the original's header; image base `0x400000` (the same
@@ -152,12 +156,14 @@ Runs of our `Pickup.exe` on the XP VM, launched from the Run box (`c:\tools\pxre
 | Championship to its trophy (`champ2.txt`: pxrec's `win` in each race, then Enter), in `C:\PickupAll` | gtDirect3D full screen | both Iniciante races won; Resultados (Nivald 300, Johnny 150, Penny 100), "Você é o campeão!", "Quer registrar seus pontos?" Sim opens `www.gugugames.com` (`ShellExecuteA`), "Seguir para o próximo nível?" Sim: the next level's first race (Country) loads |
 | `race6.pxr` replayed in `C:\PickupAll` (our exe and our `Cc.dll`: nothing of the original's code) | gtDirect3D full screen | 19,032 steps, 235,811 forces, 5,889 `rand`: none differ |
 
-Not covered: network play (milestone 7). Sound and CD music: [sound.md](sound.md), [cd-music.md](cd-music.md).
+Network play: [network-protocol.md](network-protocol.md#our-exe-against-the-original-net10-net11-74-2026-12-04). Sound and CD music: [sound.md](sound.md), [cd-music.md](cd-music.md).
 
 ### Replays of the original's recordings
 
 pxrec (`src/pxrec`) works with our exe: the exe exports `pux_pxrec` (`src/pickup/entry.cpp`),
-where its car vtable is, and pxrec hooks that instead of the original's `0x43dbb0`; the AI
+where its car vtable is, and pxrec hooks that instead of the original's `0x43dbb0` (version 2,
+7.4: also the four links' vtables, the message free and an allocator, for the network
+records); the AI
 stack thunks (the original's stray stack read, which ours does not have) and `PXGAME` stay
 out. Recorded by the original exe, replayed by ours, gtDirect3D:
 

@@ -599,6 +599,57 @@ Read from the assembly while porting, and folded into the sections above:
   the server list opened one already (two sockets per join in net4, net8 and net9), and when
   `gethostbyname` fails it calls `inet_addr` twice. Ported as they are.
 
+## Our exe against the original (net10, net11; 7.4, 2026-12-04)
+
+Our standalone `Pickup.exe` ([pickup-standalone.md](pickup-standalone.md)) now calls the real
+Winsock: `wsock32.dll` imported by name (the original imports it by ordinal), the threads and
+critical sections from kernel32, and `UuidCreate` from rpcrt4 for a host's server GUID (it was
+a "not ported" stop before, so our exe could not host). pxrec hooks our exe's Winsock imports
+by name and its links' slots 0 and 1 through `pux_pxrec` version 2 ([replay.md](replay.md)), so
+its sessions record and replay as the original's do. `refrec.bat` records our exe with
+`RECDIR=C:\PickupStandalone`.
+
+**First, our exe replaying net4** (the original's recordings): both sides replay exactly
+(72,616 and 72,619 steps, every link read). The sends showed two gaps in game code ported
+earlier, not in the network code, both fixed (`4e2a8aa`):
+- **A car's spawn did not broadcast its state.** The vehicle's slot 5 (`0x4343c0`) ends by
+  snapping the followed car's camera and broadcasting the car's state (message 0x12, bit 0 of
+  `+0x18` set, so receivers snap their camera too). Ours stopped after placing the body, so a
+  host never sent the race's cars as they were created, before their 0x11 (32 sends short in
+  net4's host, also in the substitution build).
+- **Horns sent nothing** natively and in our exe: `horn()` only set the flag, so the host
+  never sent its computer drivers' horns (message 3; 16 sends short in net4's host).
+With both fixed, our exe and the substitution build send all 128,032 of net4's host messages,
+frame by frame, differing only in bytes the game never writes: player-info string tails,
+`+0x12`/`+0x13`, the 0x11 and 0x14 string tails, the car state's `+0x5c..+0x5f`, 0x15's `+0x14`.
+
+Then two live sessions, both recorded with `PXNETLOG=1`, Delivery Express in Country (1:30,
+two computer drivers), driven over VNC. Captures in `captures/net10/`, `captures/net11/`.
+
+- **net10, our exe hosting (VM2), the original joining (VM1):** found (7 queries, 7 answers),
+  joined (10 acks and `0x34`), chat, Pronto, a race with a horn from each side, the same bonus
+  and results on both screens, both back in the lobby, the client leaving (Voltar, Sim: `0x11`,
+  dropped from our host's lobby), both quit. Every datagram sent arrived (host 2,405 game
+  datagrams, client 2,125; 51 pings answered). Our host's datagrams are the original host's
+  kinds: 315-byte batches of three car states, 33-byte singles, 133-byte player infos,
+  129-byte packages.
+- **net11, the original hosting (VM2), our exe joining (VM1):** found, joined, chat, Pronto, a
+  race with a horn from each side, the same results, then the host left with our client in
+  its lobby: our client answered `0x11` with `0x11`, closed its socket and went back to the
+  Multiplayer menu, as the original client does (net4). Our client's reliable messages are
+  the original client's of net10, one for one (chat, horn, five player infos, 7, Pronto), and
+  its datagrams the same kinds (105-byte car states, 33-byte singles).
+- **Socket calls** on all four sides follow net4's pattern call for call (two sockets per
+  join on a client, `inet_ntoa` of the joining peer on the host, the closing pair).
+
+**Replays:** each side alone, with the exe that recorded it. All four are exact (steps,
+forces, controls, `rand` values and, for the original, their callers; every link read and
+typed character): net10's host (ours) 36,568 steps and 63,207 link reads, its client (the
+original) 36,566 and 55,283; net11's client (ours) 36,592 and 47,360, its host (the
+original) 37,025 and 65,621. The sends differ only in unwritten bytes, which our exe leaves
+too (its stack buffers are not cleared): 250 of our host's 65,220 and 4 of our client's
+5,640, every frame with the recorded messages.
+
 ## Open points for the captures (7.2)
 
 - Why the number of sound buffers at a race's first sound update differs between a host's
