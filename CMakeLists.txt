@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(pickup_express LANGUAGES CXX)
+project(pickup_express LANGUAGES C CXX)
 
 # Port of PickUp Express (docs/re-feasibility.md, docs/stack-research.md).
 # Game data is never bundled: every program takes the path of the player's
@@ -11,6 +11,27 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+
+# SDL3: the system's (Homebrew, a Linux distribution), or with
+# PUX_BUNDLED_SDL=ON built from its pinned source release and linked in
+# statically (milestone 8.2.4): one SDL version on every platform, a universal
+# macOS build, Windows, and packages that need no SDL installed. Before our
+# warning options, which are not SDL's.
+option(PUX_BUNDLED_SDL "build SDL3 from its pinned source release, statically" OFF)
+if(PUX_BUNDLED_SDL)
+  include(FetchContent)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(SDL3
+    URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+    URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    DOWNLOAD_EXTRACT_TIMESTAMP ON)
+  FetchContent_MakeAvailable(SDL3)
+else()
+  find_package(SDL3 CONFIG REQUIRED)
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -41,6 +62,7 @@ list(REMOVE_ITEM PUX_CC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/cc/dllmain.cpp)
 add_library(pux_cc STATIC ${PUX_CC_SOURCES}
   src/cc/native/arena.cpp
   src/cc/native/platform.cpp
+  src/cc/native/stack.cpp
   src/cc/native/syms.cpp
   src/cc/native/vtables.cpp)
 target_include_directories(pux_cc PUBLIC src)
@@ -48,6 +70,15 @@ target_compile_definitions(pux_cc PUBLIC CC_PORTABLE)
 # No RTTI on either side: the classes' vtables come from src/cc.
 # The headers' layout checks use offsetof on classes with vtables, deliberately.
 target_compile_options(pux_cc PUBLIC -fno-rtti -Wno-invalid-offsetof -Wno-deprecated-copy-with-user-provided-copy PRIVATE -w -fno-exceptions -fno-math-errno -ffp-contract=off)
+# Windows (8.2.5): the programs load low and at a fixed address, so the
+# stacks Windows gives their threads lie within the arena's 4 GB window above
+# the image (src/cc/native/arena.cpp); the main thread's stack is 8 MB, as on
+# macOS and Linux (Windows' default is 1 MB); linked statically (no libc++ DLL).
+if(WIN32)
+  target_link_options(pux_cc INTERFACE -static -Wl,--image-base=0x10000 -Wl,--disable-dynamicbase
+                      -Wl,--disable-high-entropy-va -Wl,--stack,0x800000)
+  target_link_libraries(pux_cc PUBLIC ws2_32 pthread)
+endif()
 set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-ffreestanding;-include;${CMAKE_CURRENT_SOURCE_DIR}/src/cc/native/crt_names.h")
 
@@ -86,6 +117,10 @@ add_dependencies(pux_game pux_game_lists)
 execute_process(COMMAND python3 -I ${CMAKE_SOURCE_DIR}/tools/re/game_lists.py)
 # The relay for network play over the Internet (src/relay, 7.8): pux-relay [port]
 add_executable(pux-relay src/relay/main.cpp)
+if(WIN32)
+  target_link_libraries(pux-relay PRIVATE ws2_32)
+  target_link_options(pux-relay PRIVATE -static)
+endif()
 
 # The game itself, natively (src/game_main): pux-game <game folder>
 add_executable(pux-game src/game_main/main.cpp)
@@ -114,7 +149,6 @@ add_executable(pux-formats-check tests/formats_check.cpp)
 target_link_libraries(pux-formats-check PRIVATE pux_formats)
 
 # Town viewer (milestone 1): SDL3 + OpenGL 3.3 core
-find_package(SDL3 CONFIG REQUIRED)
 add_executable(pux-viewer
   src/viewer/main.cpp
   src/viewer/gl.cpp

@@ -122,19 +122,19 @@ bool header_ok(Ptr32<FILE>& in) {
 
 int GtImage::ReadInt() {  // 0x10044dc0
     if (!in) return 0;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(&v, 4, 1, in);
     return int(v);
 }
 short GtImage::ReadShort() {  // 0x10044df0
     if (!in) return 0;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(reinterpret_cast<u8*>(&v) + 2, 2, 1, in);
     return short(v >> 16);
 }
 char GtImage::ReadChar() {  // 0x10044e20
     if (!in) return 0;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(reinterpret_cast<u8*>(&v) + 3, 1, 1, in);
     return char(v >> 24);
 }
@@ -160,19 +160,19 @@ void GtImage::WriteBlock(void* src, int n) {  // 0x10044f60
 }
 void GtImage::CopyInt() {  // 0x10044f80
     if (!in || !out) return;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(&v, 4, 1, in);
     fwrite(&v, 4, 1, out);
 }
 void GtImage::CopyShort() {  // 0x10044fc0
     if (!in || !out) return;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(reinterpret_cast<u8*>(&v) + 2, 2, 1, in);
     fwrite(reinterpret_cast<u8*>(&v) + 2, 2, 1, out);
 }
 void GtImage::CopyChar() {  // 0x10045000
     if (!in || !out) return;
-    unsigned v = unsigned(reinterpret_cast<unsigned long>(this));
+    unsigned v = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(this));
     fread(reinterpret_cast<u8*>(&v) + 3, 1, 1, in);
     fwrite(reinterpret_cast<u8*>(&v) + 3, 1, 1, out);
 }
@@ -484,7 +484,7 @@ bool GtTga::Load(char* file) {
         palette = reinterpret_cast<CcColorInt*>(alloc(unsigned(n) * 4));
         levels = 1;
         level[0] = alloc(unsigned(height * width));
-        unsigned c = unsigned(reinterpret_cast<unsigned long>(file));
+        unsigned c = unsigned(reinterpret_cast<__UINTPTR_TYPE__>(file));
         u8* const pal = ptr_as<u8>(palette);
         for (int i = 0; i < n; ++i) {
             fread(&c, 1, 3, in);

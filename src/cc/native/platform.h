@@ -19,3 +19,15 @@ using OpenFile = void* (*)(const char* path, const char* mode);
 void set_open_file(OpenFile open);
 
 }  // namespace pux::cc::native
+
+namespace pux::cc::native {
+
+// Whether p lies in the arena's 4 GB window (ptr32.h).
+bool in_arena(const void* p);
+
+// fn(arg) on a stack of `size` bytes inside the arena, on the calling thread
+// (stack.cpp): the original's code keeps pointers to its stack objects in
+// 32-bit fields. Called directly when the thread's stack is inside already.
+void run_on_stack(void (*fn)(void*), void* arg, unsigned long size);
+
+}  // namespace pux::cc::native

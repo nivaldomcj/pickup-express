@@ -1,0 +1,49 @@
+#!/bin/sh
+# The native programs on Linux, in Docker (milestone 8.2.3): built with
+# clang and Debian's SDL3, run without a screen (Xvfb and Mesa's software
+# OpenGL). The build lives in a Docker volume per architecture
+# (pux-linux-<arch>); the sources are copied in from the repo (mounted
+# read-only), so the generated include lists are made inside.
+#
+#   tools/docker/linux.sh [-a arm64|amd64] build
+#   tools/docker/linux.sh [-a arm64|amd64] run <game folder> <out folder> [VAR=value ...]
+#       pux-game hidden on <game folder> (mounted read-only at /disc), with its
+#       settings in <out folder>/settings and the given variables, e.g.
+#       PUX_SCRIPT=/repo/tools/native/express-end.txt PUX_SHOT=200:/out/menu.ppm
+#       (the repo is /repo, <out folder> is /out); its output in <out>/out.txt
+#   tools/docker/linux.sh [-a arm64|amd64] shell [docker run options]
+#
+# amd64 on an arm64 Mac runs emulated (Docker Desktop: Rosetta or QEMU), slowly.
+set -eu
+ARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+if [ "${1:-}" = -a ]; then ARCH=$2; shift 2; fi
+[ $# -ge 1 ] || { echo "usage: $0 [-a arm64|amd64] build | run <game folder> <out folder> [VAR=value ...] | shell" >&2; exit 2; }
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+IMAGE=pux-linux-$ARCH
+docker build -q --platform "linux/$ARCH" -t "$IMAGE" "$ROOT/tools/docker/linux" >/dev/null
+VOL="pux-linux-$ARCH:/work"
+what=$1; shift
+case "$what" in
+  build)
+    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" "$IMAGE" bash -c '
+set -eu
+mkdir -p /work/src && cd /repo
+tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals \
+    --exclude=./audio --exclude=./.wine --exclude=./analysis --exclude=./.git -cf - . | tar -xf - -C /work/src
+cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
+ninja -C /work/build | grep -E "error|FAILED" || true
+ninja -C /work/build | tail -1'
+    ;;
+  run)
+    [ $# -ge 2 ] || { echo "usage: $0 run <game folder> <out folder> [VAR=value ...]" >&2; exit 2; }
+    GAME=$(cd "$1" && pwd); mkdir -p "$2/settings"; OUT=$(cd "$2" && pwd); shift 2
+    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$GAME":/disc:ro -v "$OUT":/out -v "$VOL" "$IMAGE" \
+      env PUX_HIDDEN=1 PUX_SETTINGS_DIR=/out/settings "$@" bash -c '
+cd /out && xvfb-run -a -s "-screen 0 1024x768x24" /work/build/pux-game /disc > /out/out.txt 2>&1; r=$?
+echo "pux-game: exit $r"; exit $r'
+    ;;
+  shell)
+    docker run --rm -it --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" "$@" "$IMAGE" bash
+    ;;
+  *) echo "unknown: $what" >&2; exit 2 ;;
+esac

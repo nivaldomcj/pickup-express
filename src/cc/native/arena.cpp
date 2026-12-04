@@ -9,7 +9,11 @@
 // src/cc's malloc family (platform.cpp) and the global operator new. What is
 // left outside is the stack and other libraries' memory: a Ptr32 of such a
 // pointer is a fatal error (outside), so tests find each case.
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +26,12 @@
 #include <mach/mach_vm.h>
 extern "C" const char _mh_execute_header[];  // the main image's Mach-O header
 #define PUX_IMAGE_START _mh_execute_header
+#elif defined(_WIN32)
+// The image's first byte. The program is linked to load low and at a fixed
+// address (CMakeLists.txt: 0x10000, no ASLR), so that the stacks Windows
+// gives its threads, and the heap below, lie within 4 GB above it.
+extern "C" const char __ImageBase[];
+#define PUX_IMAGE_START __ImageBase
 #elif defined(__linux__)
 extern "C" const char __executable_start[];  // GNU ld, lld
 #define PUX_IMAGE_START __executable_start
@@ -70,7 +80,10 @@ Free* g_large;  // freed blocks above kSmall, any order
 
 // Memory at exactly a, or false when anything is mapped there already.
 bool map_at(char* a, size_t_ n) {
-#if defined(__APPLE__)
+#if defined(_WIN32)
+    // Reserved and committed at once: Windows hands out the pages on first touch.
+    return VirtualAlloc(a, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == a;
+#elif defined(__APPLE__)
     mach_vm_address_t addr = reinterpret_cast<mach_vm_address_t>(a);
     return mach_vm_allocate(mach_task_self(), &addr, n, VM_FLAGS_FIXED) == KERN_SUCCESS;
 #else

@@ -17,11 +17,17 @@
 //
 // The rules live in Relay::frame, apart from the UDP loop in main, so another
 // front (a WebSocket one for the web build, 8.3) can feed the same rules.
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define poll WSAPoll
+#else
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 #include <chrono>
 #include <cstdarg>
@@ -236,7 +242,8 @@ void udp_send(const Flow& to, const Bytes& frame, void* ctx) {
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = to.addr;
     sa.sin_port = htons(to.port);
-    ::sendto(*static_cast<int*>(ctx), frame.data(), frame.size(), 0, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
+    ::sendto(*static_cast<int*>(ctx), reinterpret_cast<const char*>(frame.data()), int(frame.size()), 0, reinterpret_cast<sockaddr*>(&sa),
+             sizeof sa);
 }
 
 }  // namespace
@@ -247,7 +254,11 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: pux-relay [port]   (UDP, default %u)\n", kDefaultPort);
         return 2;
     }
-    int s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+#if defined(_WIN32)
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+    int s = int(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
     sockaddr_in sa = {};
 #if defined(__APPLE__)
     sa.sin_len = sizeof sa;
@@ -263,11 +274,13 @@ int main(int argc, char** argv) {
     auto swept = Clock::now();
     std::vector<uint8_t> buf(0x10000);
     for (;;) {
-        pollfd p = {s, POLLIN, 0};
+        pollfd p = {};
+        p.fd = decltype(p.fd)(s);
+        p.events = POLLIN;
         if (::poll(&p, 1, 1000) > 0) {
             sockaddr_in from = {};
             socklen_t fl = sizeof from;
-            const ssize_t n = ::recvfrom(s, buf.data(), buf.size(), 0, reinterpret_cast<sockaddr*>(&from), &fl);
+            const auto n = ::recvfrom(s, reinterpret_cast<char*>(buf.data()), int(buf.size()), 0, reinterpret_cast<sockaddr*>(&from), &fl);
             if (n > 0) relay.frame(Flow{from.sin_addr.s_addr, ntohs(from.sin_port)}, buf.data(), size_t(n));
         }
         if (Clock::now() - swept > std::chrono::seconds(1)) {

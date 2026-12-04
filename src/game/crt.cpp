@@ -88,7 +88,7 @@ void free(void* p) { cc_free(p); }
 // files have CR LF ends). The translated bytes are served from a temporary
 // file, so ftell / fseek count them (the game only sizes buffers with them).
 File* fopen(const char* path, const char* mode) {
-    std::FILE* f = std::fopen(resolve(path).c_str(), mode);
+    std::FILE* f = std::fopen(resolve(path).string().c_str(), mode);
     if (!f || mode[0] != 'r' || std::strchr(mode, 'b') || std::strchr(mode, '+')) return reinterpret_cast<File*>(f);
     std::vector<char> in;
     char buf[4096];

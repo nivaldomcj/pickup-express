@@ -1,6 +1,6 @@
 // The network section of the platform layer (src/game/sys.h) for the native
-// game (milestone 7.5): Winsock 1.1 over BSD sockets, the links' threads over
-// pthreads, critical sections over recursive mutexes, UuidCreate over the
+// game (milestone 7.5): Winsock 1.1 over BSD sockets (over Winsock 2 in the
+// native Windows build, 8.2.5), the links' threads over pthreads, critical sections over recursive mutexes, UuidCreate over the
 // system's random source. Our standalone exe calls the real Winsock (sys.h,
 // 7.4); the substitution build the original's import slots.
 //
@@ -34,14 +34,19 @@
 
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
-#include <pthread.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
+#include <pthread.h>
 
 #include <algorithm>
 #include <atomic>
@@ -60,11 +65,101 @@
 #include <thread>
 #include <vector>
 
+#include "cc/ptr32.h"
 #include "game/core.h"
 
 namespace pux::game::sys {
 
 namespace {
+
+// ---- the host's sockets: BSD, or Winsock 2 natively on Windows (8.2.5) ----
+//
+// On Windows every socket is non-blocking (FIONBIO at its creation): a read
+// waits in poll first, as everywhere, and then never blocks, as MSG_DONTWAIT
+// gives elsewhere. A datagram larger than the buffer fails there by itself
+// (WSAEMSGSIZE); elsewhere MSG_TRUNC tells.
+namespace os {
+#if defined(_WIN32)
+using ssize = long long;
+void start() {
+    static const bool started = [] {
+        WSADATA d;
+        return WSAStartup(MAKEWORD(2, 2), &d) == 0;
+    }();
+    (void)started;
+}
+int socket_udp() {
+    start();
+    const SOCKET s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return -1;
+    u_long on = 1;
+    ::ioctlsocket(s, FIONBIO, &on);
+    return int(s);  // a small number in practice: the game keeps a 32-bit word
+}
+int close(int fd) { return ::closesocket(SOCKET(fd)); }
+// A copy of the socket that stays open after the game closes it (sim_close).
+int dup(int fd) {
+    WSAPROTOCOL_INFOW info;
+    if (WSADuplicateSocketW(SOCKET(fd), GetCurrentProcessId(), &info) != 0) return -1;
+    const SOCKET s = WSASocketW(FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO, &info, 0, 0);
+    return s == INVALID_SOCKET ? -1 : int(s);
+}
+int poll(int fd, int ms) {
+    WSAPOLLFD p = {SOCKET(fd), POLLRDNORM, 0};
+    return WSAPoll(&p, 1, ms);
+}
+bool interrupted() { return false; }
+bool again() { return WSAGetLastError() == WSAEWOULDBLOCK; }
+ssize sendto(int fd, const void* buf, size_t len, int flags, const sockaddr_in& to) {
+    return ::sendto(SOCKET(fd), static_cast<const char*>(buf), int(len), flags, reinterpret_cast<const sockaddr*>(&to), sizeof to);
+}
+constexpr bool kNonBlocking = true;
+// One datagram, never waiting; *trunc when it was larger than len.
+ssize recv(int fd, void* buf, size_t len, sockaddr_in& from, bool* trunc, bool) {
+    int fl = sizeof from;
+    const int n = ::recvfrom(SOCKET(fd), static_cast<char*>(buf), int(len), 0, reinterpret_cast<sockaddr*>(&from), &fl);
+    *trunc = n < 0 && WSAGetLastError() == WSAEMSGSIZE;
+    return *trunc ? ssize(len) : n;
+}
+int set_broadcast(int fd, int on) { return ::setsockopt(SOCKET(fd), SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof on); }
+int bind(int fd, const sockaddr_in& sa) { return ::bind(SOCKET(fd), reinterpret_cast<const sockaddr*>(&sa), sizeof sa); }
+#else
+using ssize = ssize_t;
+constexpr bool kNonBlocking = false;
+int socket_udp() {
+    const int fd = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd >= 0) ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+    return fd;
+}
+int close(int fd) { return ::close(fd); }
+int dup(int fd) { return ::dup(fd); }
+int poll(int fd, int ms) {
+    pollfd p = {fd, POLLIN, 0};
+    return ::poll(&p, 1, ms);
+}
+bool interrupted() { return errno == EINTR; }
+bool again() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
+ssize sendto(int fd, const void* buf, size_t len, int flags, const sockaddr_in& to) {
+    return ::sendto(fd, buf, len, flags, reinterpret_cast<const sockaddr*>(&to), sizeof to);
+}
+// One datagram (a link thread's without waiting: should another thread share
+// the socket, as the original's lost one could, it may take it first);
+// *trunc when it was larger than len.
+ssize recv(int fd, void* buf, size_t len, sockaddr_in& from, bool* trunc, bool wait) {
+    iovec iov = {buf, len};
+    msghdr m = {};
+    m.msg_name = &from;
+    m.msg_namelen = sizeof from;
+    m.msg_iov = &iov;
+    m.msg_iovlen = 1;
+    const ssize_t n = ::recvmsg(fd, &m, wait ? 0 : MSG_DONTWAIT);
+    *trunc = n >= 0 && (m.msg_flags & MSG_TRUNC);
+    return n;
+}
+int set_broadcast(int fd, int on) { return ::setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, sizeof on); }
+int bind(int fd, const sockaddr_in& sa) { return ::bind(fd, reinterpret_cast<const sockaddr*>(&sa), sizeof sa); }
+#endif
+}  // namespace os
 
 // ---- the call log (PUX_NETLOG=1) ----
 
@@ -241,11 +336,11 @@ void sender() {
             continue;
         }
         const Held& h = g_out.front();
-        ::sendto(h.fd, h.data.data(), h.data.size(), h.flags, reinterpret_cast<const sockaddr*>(&h.addr), sizeof h.addr);
+        os::sendto(h.fd, h.data.data(), h.data.size(), h.flags, h.addr);
         const int fd = h.fd;
         g_out.pop_front();
         if (auto it = g_closed.find(fd); it != g_closed.end() && --it->second == 0) {
-            ::close(fd);
+            os::close(fd);
             g_closed.erase(it);
         }
     }
@@ -279,7 +374,7 @@ int sim_close(int fd) {
         std::lock_guard<std::mutex> l(g_out_lock);
         unsigned left = 0;
         for (const Held& h : g_out) left += h.fd == fd;
-        const int copy = left ? ::dup(fd) : -1;
+        const int copy = left ? os::dup(fd) : -1;
         for (auto it = g_out.begin(); it != g_out.end();) {
             if (it->fd != fd) ++it;
             else if (copy >= 0) (it++)->fd = copy;
@@ -287,7 +382,7 @@ int sim_close(int fd) {
         }
         if (copy >= 0) g_closed[copy] = left;
         g_last_out.erase(fd);
-        r = ::close(fd);
+        r = os::close(fd);
     }
     std::lock_guard<std::mutex> l(g_in_lock);
     g_in.erase(fd);
@@ -350,7 +445,13 @@ struct Thread {
     void* param;
     bool used, joined, closed, done;
     std::atomic<bool> killed;
+    char* stack;  // in the arena (8.2.3), the slot's for good
 };
+// A link thread's stack: inside the arena, as the game thread's
+// (src/cc/native/stack.cpp), for the pointers the links keep to their stack
+// objects. 1 MB, Windows' default for the original's CreateThread.
+constexpr size_t kThreadStack = size_t(1) << 20;
+constexpr size_t kPage = 0x4000;
 constexpr unsigned kThreads = 64;
 Thread g_threads[kThreads];
 std::mutex g_threads_lock;
@@ -359,9 +460,7 @@ std::mutex g_threads_lock;
 // free once its handle is closed too.
 void leave(unsigned self) {
     std::lock_guard<std::mutex> l(g_threads_lock);
-    Thread& th = g_threads[self - 1];
-    th.done = true;
-    if (th.closed && !th.joined) th.used = false;  // detached: nobody joins it
+    g_threads[self - 1].done = true;  // its slot is taken again once its handle is closed (create_thread joins it)
 }
 [[noreturn]] void exit_killed() {
     leave(t_self);
@@ -399,8 +498,7 @@ int32_t wsa_startup(u32 version, void* data) {
 
 u32 net_socket(int32_t af, int32_t type, int32_t proto) {
     int fd = -1;
-    if (af == 2 && type == 2 && (proto == 17 || proto == 0)) fd = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (fd >= 0) ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+    if (af == 2 && type == 2 && (proto == 17 || proto == 0)) fd = os::socket_udp();
     const u32 r = fd >= 0 ? u32(fd) : kInvalidSocket;
     log_line("socket", " %d %d %d = %x", af, type, proto, r);
     return r;
@@ -408,7 +506,7 @@ u32 net_socket(int32_t af, int32_t type, int32_t proto) {
 
 int32_t net_bind(u32 s, const void* addr, int32_t len) {
     sockaddr_in sa;
-    const int32_t r = to_native(addr, len, sa) && ::bind(int(s), reinterpret_cast<sockaddr*>(&sa), sizeof sa) == 0 ? 0 : kSocketError;
+    const int32_t r = to_native(addr, len, sa) && os::bind(int(s), sa) == 0 ? 0 : kSocketError;
     char a[64];
     addr_text(a, sizeof a, static_cast<const u8*>(addr));
     log_line("bind", " %x%s = %d", s, a, r);
@@ -421,7 +519,7 @@ int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_
     if (level == 0xffff && name == 0x20 && v && len >= 4) {  // SOL_SOCKET, SO_BROADCAST
         int on;
         std::memcpy(&on, v, 4);
-        r = ::setsockopt(int(s), SOL_SOCKET, SO_BROADCAST, &on, sizeof on) == 0 ? 0 : kSocketError;
+        r = os::set_broadcast(int(s), on) == 0 ? 0 : kSocketError;
     }
     char hex[40] = {};
     for (int32_t i = 0; v && i < len && i < 16; ++i) std::snprintf(hex + 2 * i, 3, "%02x", static_cast<const u8*>(v)[i]);
@@ -438,7 +536,7 @@ int32_t send_wire(u32 s, const void* buf, int32_t len, int native, const sockadd
         if (!*dropped) sim_send(int(s), buf, len, native, sa);
         return len;
     }
-    const ssize_t n = ::sendto(int(s), buf, size_t(len), native, reinterpret_cast<const sockaddr*>(&sa), sizeof sa);
+    const os::ssize n = os::sendto(int(s), buf, size_t(len), native, sa);
     return n >= 0 ? int32_t(n) : kSocketError;
 }
 }  // namespace
@@ -533,15 +631,14 @@ int32_t sim_receive(u32 s, void* buf, int32_t len, u8* wa, bool* got) {
             std::memcpy(buf, h.data.data(), size_t(n <= len ? n : len));
             return n <= len ? n : kSocketError;  // larger than the buffer: WSAEMSGSIZE
         }
-        pollfd p = {fd, POLLIN, 0};
-        const int k = ::poll(&p, 1, wait);
+        const int k = os::poll(fd, wait);
         if (killed()) exit_killed();
-        if (k == 0 || (k < 0 && errno == EINTR)) continue;
+        if (k == 0 || (k < 0 && os::interrupted())) continue;
         sockaddr_in sa = {};
-        socklen_t sl = sizeof sa;
+        bool trunc;
         // Without waiting, as below (receive).
-        const ssize_t n = ::recvfrom(fd, in.data(), in.size(), MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&sa), &sl);
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) continue;
+        const os::ssize n = os::recv(fd, in.data(), in.size(), sa, &trunc, false);
+        if (n < 0 && os::again()) continue;
         if (n < 0) return kSocketError;
         if (sim_drop()) {
             u8 da[16];
@@ -565,31 +662,28 @@ int32_t receive(u32 s, void* buf, int32_t len, u8* wa, bool* got) {
     *got = false;
     if (t_self && sim().on) return sim_receive(s, buf, len, wa, got);
     sockaddr_in sa = {};
-    iovec iov = {buf, size_t(len)};
-    msghdr m = {};
-    ssize_t n;
+    bool trunc = false;
+    os::ssize n;
     for (;;) {
         if (t_self) {
             if (killed()) exit_killed();
             relay::tick(s);
-            pollfd p = {int(s), POLLIN, 0};
-            const int k = ::poll(&p, 1, 20);
+            const int k = os::poll(int(s), 20);
             if (killed()) exit_killed();
-            if (k == 0 || (k < 0 && errno == EINTR)) continue;
+            if (k == 0 || (k < 0 && os::interrupted())) continue;
+#if defined(_WIN32)
+        } else {
+            os::poll(int(s), -1);  // the socket never blocks here (os)
+#endif
         }
-        m = {};
-        m.msg_name = &sa;
-        m.msg_namelen = sizeof sa;
-        m.msg_iov = &iov;
-        m.msg_iovlen = 1;
         // A link thread reads without waiting, after its poll: should another
         // thread share the socket (as the original's lost one could,
         // create_thread), it may take the datagram first.
-        n = ::recvmsg(int(s), &m, t_self ? MSG_DONTWAIT : 0);
-        if (!(t_self && n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))) break;
+        n = os::recv(int(s), buf, size_t(len), sa, &trunc, !t_self);
+        if (!((t_self || os::kNonBlocking) && n < 0 && os::again())) break;
     }
-    if (n >= 0) to_winsock(sa, wa), *got = true;
-    return n >= 0 && !(m.msg_flags & MSG_TRUNC) ? int32_t(n) : kSocketError;
+    if (n >= 0 || trunc) to_winsock(sa, wa), *got = true;
+    return n >= 0 && !trunc ? int32_t(n) : kSocketError;
 }
 
 }  // namespace
@@ -626,7 +720,7 @@ int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t, void* from, int32_t
 
 int32_t net_closesocket(u32 s) {
     relay::closed(s);
-    const int32_t r = (sim().on ? sim_close(int(s)) : ::close(int(s))) == 0 ? 0 : kSocketError;
+    const int32_t r = (sim().on ? sim_close(int(s)) : os::close(int(s))) == 0 ? 0 : kSocketError;
     log_line("closesocket", " %x = %d", s, r);
     return r;
 }
@@ -724,9 +818,16 @@ u32 create_thread(ThreadProc proc, void* param, u32* tid) {
     unsigned self = 0;
     {
         std::lock_guard<std::mutex> l(g_threads_lock);
-        for (unsigned i = 0; i < kThreads && !self; ++i)
-            if (!g_threads[i].used) {
-                Thread& th = g_threads[i];
+        for (unsigned i = 0; i < kThreads && !self; ++i) {
+            Thread& th = g_threads[i];
+            if (th.used && th.closed && th.done && !th.joined) {
+                // ended and its handle closed: joined (at once: it is past its
+                // last use of the slot), so its stack is free for the next one
+                pthread_join(th.t, nullptr);
+                th.joined = true;
+                th.used = false;
+            }
+            if (!th.used) {
                 th.used = true;
                 th.joined = th.closed = th.done = false;
                 th.killed = false;
@@ -734,9 +835,20 @@ u32 create_thread(ThreadProc proc, void* param, u32* tid) {
                 th.param = param;
                 self = i + 1;
             }
+        }
     }
     if (!self) return 0;
-    if (pthread_create(&g_threads[self - 1].t, nullptr, &trampoline, reinterpret_cast<void*>(uintptr_t(self))) != 0) {
+    Thread& th = g_threads[self - 1];
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+#if !defined(_WIN32)  // Windows: the image sits low, its threads' stacks above it (src/cc/native/arena.cpp)
+    if (!th.stack) th.stack = static_cast<char*>(pux::cc::arena::alloc(kThreadStack + kPage));
+    pthread_attr_setstack(&attr, reinterpret_cast<char*>((reinterpret_cast<uintptr_t>(th.stack) + kPage - 1) & ~uintptr_t(kPage - 1)),
+                          kThreadStack);
+#endif
+    const int created = pthread_create(&th.t, &attr, &trampoline, reinterpret_cast<void*>(uintptr_t(self)));
+    pthread_attr_destroy(&attr);
+    if (created != 0) {
         std::lock_guard<std::mutex> l(g_threads_lock);
         g_threads[self - 1].used = false;
         return 0;
@@ -761,19 +873,10 @@ int32_t terminate_thread(u32 h, u32) {
 int32_t close_handle(u32 h) {
     if (!h || h > kThreads) return 0;
     Thread& th = g_threads[h - 1];
-    bool detach = false;
-    {
-        std::lock_guard<std::mutex> l(g_threads_lock);
-        if (!th.used || th.closed) return 0;
-        th.closed = true;
-        if (th.joined) th.used = false;  // joined: gone
-        else detach = true;
-    }
-    if (detach) {
-        pthread_detach(th.t);
-        std::lock_guard<std::mutex> l(g_threads_lock);
-        if (th.done) th.used = false;  // it ended before the handle closed
-    }
+    std::lock_guard<std::mutex> l(g_threads_lock);
+    if (!th.used || th.closed) return 0;
+    th.closed = true;
+    if (th.joined) th.used = false;  // joined: gone; else create_thread joins it once it has ended
     return 1;
 }
 

@@ -466,7 +466,17 @@ int main(int argc, char** argv) {
     for (int i = 2; i < argc; ++i) cmd += std::string(i > 2 ? " " : "") + argv[i];
     if (cmd.find("-driver") == std::string::npos) cmd += std::string(cmd.empty() ? "" : " ") + "-driver gtgl";
     static std::string cmdline = cmd;
-    const int r = game_main(cmdline.c_str(), 1);
+    // On a stack inside the arena: the original's code keeps pointers to its
+    // stack objects (src/cc/native/stack.cpp; 8 MB, a Linux main thread's).
+    struct Run {
+        const char* cmd;
+        int r;
+    } run{cmdline.c_str(), 0};
+    pux::cc::native::run_on_stack([](void* p) {
+        auto* run = static_cast<Run*>(p);
+        run->r = game_main(run->cmd, 1);
+    }, &run, 8ul << 20);
+    const int r = run.r;
     if (g_audio) SDL_DestroyAudioStream(g_audio);  // the audio thread stopped
     if (g_wav) wav_header(g_wav_bytes), std::fclose(g_wav);
     SDL_Quit();
