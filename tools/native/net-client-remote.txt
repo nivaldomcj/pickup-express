@@ -1,0 +1,29 @@
+# pux-game input script (PUX_SCRIPT; 7.6): net-client.txt with longer waits, for a host on
+# another computer driven by hand (over VNC), joined by address (PUX_CONNECT; start this once
+# the host is in its lobby). Multiplayer -> Conectar servidor -> the first server; Chat "oi";
+# Pronto; a horn in the race (the host starts it within half a minute of Pronto); Enter
+# through Bonus and Resultados well after a 01:30 race; Voltar -> Sim; quit.
+150   tap d0
+200   tap 1c    # Multiplayer
+300   tap 1c    # Conectar servidor: the server list
+600   tap 1c    # the first server: the lobby
+1200  tap d0
+1240  tap d0
+1280  tap d0
+1320  tap d0    # Chat
+1400  tap 1c
+1450  type oi
+1500  tap 1c    # sent
+1600  tap c8    # Pronto
+1660  tap 1c
+5000  tap 39    # horn
+16000 tap 1c    # Bonus -> Resultados
+16100 tap 1c    # Resultados -> the lobby
+16500 tap d0
+16540 tap d0
+16580 tap d0
+16620 tap d0
+16660 tap d0    # Voltar
+16740 tap 1c
+16820 tap 1c    # Sim: the client leaves
+17500 quit

@@ -726,7 +726,7 @@ answer came last: each second the address's answer comes after the broadcast's, 
 the same host. The port matters when a router forwards another port to the host's 19900. The
 host's side is unchanged: it answers a `0x21` from anyone, and a client behind a NAT is the
 address and port the NAT gives it. The original cannot type an address, so it can only be the
-host in such a game. A recording made with `PUX_CONNECT` replays without it: the extra query
+host in such a game (net13 below). A recording made with `PUX_CONNECT` replays without it: the extra query
 is a socket call of the link's own, which pxrec does not compare (it compares slot 1).
 
 **Checked:**
@@ -754,6 +754,32 @@ is a socket call of the link's own, which pxrec does not compare (it compares sl
     165,391 link reads, the 23 typed characters. 6 of its 7,008 sends differ, each in 13
     bytes from game message `+0x1e`: the tail of a player info's name, which the game never
     writes (as in 7.4).
+- **net13, the native game on the Mac joining the original hosting on VM1**
+  (`PUX_CONNECT=<laptop-ip>`, the Windows 11 laptop). The Windows 11 laptop forwards UDP 19900 to VM1 (VMware NAT, a
+  Win11 firewall rule for the Mac), and VM1's XP firewall exception for the game was widened
+  from its subnet to the Mac's address, since the forward keeps the sender's address
+  ([vm-ground-truth.md](vm-ground-truth.md)). The original was recorded (`refrec.bat`,
+  `PXNETLOG=1`) and driven over VNC; the Mac's client ran `tools/native/net-client-remote.txt`.
+  - Found within a second of starting and joined. The original saw the Mac as
+    `<mac-ip>:56199`. It got two queries a second: the one by address, and the Mac's
+    broadcast, which reached the Windows 11 laptop's forwarded port 19900 too (the Windows 11 laptop is on the Mac's
+    LAN). Both answers came from `<laptop-ip>:19900`, so both carried the typed host.
+  - Chat, Pronto, a Delivery Express race (01:30) with the host's horn, the same bonus and
+    results on both screens (Biker 750, Penny 360, Player 300, Nivald 150), back to the lobby,
+    the client leaving (`0x11`; the original's lobby dropped it), both quit.
+  - **Every datagram arrived both ways:** 6,936 from the Mac (6,829 game, 61 acks, 44 pongs,
+    the `0x22`, the `0x11`) and 2,240 from the original (2,185 game, 44 pings, 10 acks, the
+    `0x34`). The native client sends about three times the original's rate (7.5).
+  - **The original's replay** (`refrep.bat`, `ORIGONLY=1`) is exact: 36,616 steps, 463,700
+    forces, 7,723 `rand` values and their callers, 3,972 AI stack values, all 70,111 link
+    reads, the 12 typed characters. One control block differs, the known padding byte
+    `+0x130` of a new car ([replay.md](replay.md), item 5). All 90,244 sends come in the
+    same frames (`tools/pxlink.py`); 258 differ in bytes the game never writes before
+    sending: player-info, 0x11 and 0x14 string tails and message 5's `+0x12`/`+0x13` (as in
+    7.4), and in the 16 car states broadcast at the race's start (one per car and client
+    link), bit 1 of `+0x18`, the car's coasting byte `+0x158`, which no update has written
+    yet at spawn. The cars sit at other heap addresses in the replay, so that byte is heap
+    leftover (*inferred*; steps and forces are exact).
 
 ## Open points for the captures (7.2)
 
