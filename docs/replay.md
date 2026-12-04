@@ -153,6 +153,10 @@ The driver defaults to gtDirect3D, the reference precision (24-bit). Recordings 
 derived from the game: copy them to `captures/pxrec/` (git-ignored), never into the repo.
 
 `tools/pxr.py summary|keys|bodies|diff` reads recordings (standard library only).
+`tools/pxlink.py sends <recorded> <replay>` compares two `pxlink.log`s (`PXNETLOG=1`) frame by
+frame: pxrec's send count compares in order, so one missing send makes every later one
+differ; paired per frame, a missing message shows as a frame and leftovers as a few offsets
+(it found 7.4's two missing kinds of send: [network-protocol.md](network-protocol.md#our-exe-against-the-original-net10-net11-74-2026-12-04)).
 
 **The end of a replay** (2026-12-01): when the recording's input runs out, the replay ends:
 `pxrec` sends `WM_CLOSE` to the game's windows (the game quits as when closed, 0x42c8f0)
