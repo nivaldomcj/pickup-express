@@ -647,9 +647,10 @@ slot 6 (CcPosition), `velocity(buf)` = slot 11.
   4.167 with its horn timer at 0: ai.h:440-443) unless the horn is already playing, which
   also sends message 3 to the host and everyone; peers set +0x15b on message 3
   (vehicle.h:652-658, 0x4382c0).
-- Port divergence: natively `horn()` is `pux::vehicle::set_horn` (input.h:197, ai.h:134,
-  src/vehicle/controls.h:32), which only sets +0x15b: no "already playing" test and no
-  message 3. `vehicle_horn_0x433db0` (vehicle.h:344) is ported but not called natively.
+- Natively and in our exe, `horn()` (input.h, ai.h) was `pux::vehicle::set_horn`, which only
+  set +0x15b: no "already playing" test and no message 3, so a host never sent its computer
+  drivers' horns (found in 7.4 replaying net4's host with our exe). Since 2026-12-04 every
+  build calls `vehicle_horn_0x433db0` (vehicle.h).
 
 **Step 4, refuelling (0x436616..0x4366ca), game +0x1678 Refuling.wav, id +0x110c.**
 - While +0x15e (set by the car update when within 5 m of a pump and actually buying fuel this

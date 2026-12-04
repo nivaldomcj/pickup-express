@@ -84,6 +84,7 @@
 #ifndef PUX_SUBST
 #include "vehicle/controls.h"
 #include "game/settings.h"
+#include "game/vehicle.h"
 #endif
 
 namespace pux::game {
@@ -194,7 +195,7 @@ inline void analog_steer(void* c, float v) { pux::vehicle::set_analog_steer(car_
 inline void axis(void* c, float v) { pux::vehicle::set_axis(car_of(c), v); }
 inline void zoom_in(void* c, float v) { pux::vehicle::set_zoom_in(car_of(c), v); }
 inline void zoom_out(void* c, float v) { pux::vehicle::set_zoom_out(car_of(c), v); }
-inline void horn(void* c, bool on) { pux::vehicle::set_horn(car_of(c), on); }
+inline void horn(void* c, bool on) { vehicle_horn_0x433db0(c, on); }  // message 3 too (7.4: net4's host)
 #endif
 
 template <class X>

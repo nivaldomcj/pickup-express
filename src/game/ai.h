@@ -131,7 +131,7 @@ inline void brake(void* c, float v) { pux::vehicle::set_brake(car_of(c), v); }
 inline void left(void* c, float v) { pux::vehicle::set_left(car_of(c), v); }
 inline void right(void* c, float v) { pux::vehicle::set_right(car_of(c), v); }
 inline void clear(void* c) { pux::vehicle::clear_controls(car_of(c)); }
-inline void horn(void* c, bool on) { pux::vehicle::set_horn(car_of(c), on); }
+inline void horn(void* c, bool on) { vehicle_horn_0x433db0(c, on); }  // message 3 too (7.4: net4's host)
 #endif
 
 template <class X>

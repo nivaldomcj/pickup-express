@@ -392,23 +392,39 @@ void PUX_THISCALL vehicle_visual_0x434570(void* o);
 template <class X>
 void PUX_THISCALL vehicle_frame_0x435ee0(void* o);
 
+// 0x4343c0 (slot 5, spawn point or null): the body placed (src/vehicle
+// car_spawn), then (0x434510) the chase camera snapped if this is the followed
+// car (game +0x12e0), and the car's state (message 0x12, 0x60 bytes,
+// 0x40fcc0) with bit 0 of +0x18 set (receivers snap their camera to it)
+// broadcast, unreliable (0x40fa70, flag 0). Every spawn sends it: a race's
+// cars as they are created, before their 0x11 (found in 7.4: net4's host).
 template <class X>
 void PUX_THISCALL vehicle_spawn_0x4343c0(void* o, const Spawn* s) {
-    CarScope sc(o);
+    {
+        CarScope sc(o);  // natively synced back to the raw fields the camera and the message read
 #ifdef PUX_SUBST
-    pux::vehicle::car_spawn<X>(sc.car, reinterpret_cast<const pux::vehicle::SpawnPoint*>(s));
+        pux::vehicle::car_spawn<X>(sc.car, reinterpret_cast<const pux::vehicle::SpawnPoint*>(s));
 #else
-    if (!s) {
-        pux::vehicle::car_spawn<X>(sc.car, static_cast<const pux::vehicle::SpawnPoint*>(nullptr));
-        return;
-    }
-    pux::vehicle::SpawnPoint sp;
-    sp.pos = s->pos.pos;
-    sp.room = s->pos.room;
-    for (unsigned i = 0; i < 11; ++i) at<u32>(&sp.rot, 4 * i) = rd<u32>(&s->rot, 4 * i);
-    sp.vel = s->vel;
-    pux::vehicle::car_spawn<X>(sc.car, &sp);
+        if (!s) {
+            pux::vehicle::car_spawn<X>(sc.car, static_cast<const pux::vehicle::SpawnPoint*>(nullptr));
+        } else {
+            pux::vehicle::SpawnPoint sp;
+            sp.pos = s->pos.pos;
+            sp.room = s->pos.room;
+            for (unsigned i = 0; i < 11; ++i) at<u32>(&sp.rot, 4 * i) = rd<u32>(&s->rot, 4 * i);
+            sp.vel = s->vel;
+            pux::vehicle::car_spawn<X>(sc.car, &sp);
+        }
 #endif
+    }
+    Game* g = ptr<Game>(o, entity::kGame);
+    if (o == ptr<void>(g, player::kGameFollowed)) car_camera_0x43a2b0<X>(o, true);
+    u8 msg[0x60];
+    msg_init(msg, at<u32>(o, entity::kId), 0x12);
+    at<u32>(msg, 0x0c) = 0x60;
+    msg_body_state_0x40fcc0<X>(msg, o);
+    at<u8>(msg, 0x18) |= 1;
+    msg_broadcast_0x40fa70(msg, g, 0);
 }
 template <class X>
 CcPosition* PUX_THISCALL vehicle_position_0x433e40(void* o, CcPosition* out) {
