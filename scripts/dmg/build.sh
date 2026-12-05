@@ -6,7 +6,7 @@
 # (Contents/MacOS/pux-relay) and a link to /Applications beside it, to drag
 # the app onto. Called by build.sh --target=dmg, on macOS.
 #
-#   tools/dmg/build.sh <your copy> <output folder>
+#   scripts/dmg/build.sh <your copy> <output folder>
 #
 # Out: <output folder>/PickUp_Express-macOS.dmg. The app is signed ad hoc (no
 # Apple Developer ID): on another Mac, macOS asks once before it opens it

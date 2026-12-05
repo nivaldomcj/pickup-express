@@ -1,11 +1,11 @@
 #!/bin/sh
 # The Linux AppImage that carries the game (milestone 8.10.2), built in Docker
-# on Ubuntu 22.04 (tools/appimage/Dockerfile): PickUpExpress (pux-game) and
+# on Ubuntu 22.04 (scripts/linux/Dockerfile): PickUpExpress (pux-game) and
 # pux-relay, SDL3 and the C++ runtime linked in, the launcher AppRun, and the
 # game folder pux-install makes from the player's copy, without the CD music
 # for now (docs/improvements.md 11.4). Called by build.sh --target=appimage.
 #
-#   tools/appimage/build.sh <your copy> <output folder>
+#   scripts/linux/build.sh <your copy> <output folder>
 #
 # Out: <output folder>/PickUp_Express-x86_64.AppImage. With PUX_WINDOWED=1
 # (and GTGL_SCALE=<n>) the AppImage opens in a window unless told otherwise,
@@ -23,7 +23,7 @@ DEFAULTS=
 [ "${PUX_WINDOWED:-}" = 1 ] && DEFAULTS=': "${PUX_WINDOWED:=1}"; export PUX_WINDOWED'
 case "${GTGL_SCALE:-}" in [1-9]) DEFAULTS="$DEFAULTS
 : \"\${GTGL_SCALE:=$GTGL_SCALE}\"; export GTGL_SCALE" ;; esac
-docker build -q --platform linux/amd64 -t pux-appimage "$ROOT/tools/appimage" >/dev/null
+docker build -q --platform linux/amd64 -t pux-appimage "$ROOT/scripts/linux" >/dev/null
 docker run --rm --platform linux/amd64 -v "$ROOT":/repo:ro -v "$SRC":/source:ro -v "$OUT":/out -v pux-appimage-build:/work \
     -e NAME="$NAME" -e DEFAULTS="$DEFAULTS" -e OWNER="$(id -u):$(id -g)" pux-appimage bash -c '
 set -eu
@@ -41,10 +41,10 @@ cp /work/build/pux-game $A/usr/bin/PickUpExpress
 cp /work/build/pux-relay $A/usr/bin/
 strip $A/usr/bin/*
 mv /work/game $A/game
-awk "\$0 == \"# PUX_DEFAULTS\" { if (ENVIRON[\"DEFAULTS\"] != \"\") print ENVIRON[\"DEFAULTS\"]; next } { print }" /work/src/tools/appimage/AppRun > $A/AppRun
+awk "\$0 == \"# PUX_DEFAULTS\" { if (ENVIRON[\"DEFAULTS\"] != \"\") print ENVIRON[\"DEFAULTS\"]; next } { print }" /work/src/scripts/linux/AppRun > $A/AppRun
 chmod +x $A/AppRun
 # The game icon (pux-install wrote it from the copy, Pickup.exe), else ours.
-cp $A/game/pux-icon.png $A/pickup-express.png 2>/dev/null || python3 -I /work/src/tools/appimage/icon.py $A/pickup-express.png
+cp $A/game/pux-icon.png $A/pickup-express.png 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py $A/pickup-express.png
 cat > $A/pickup-express.desktop <<DESKTOP
 [Desktop Entry]
 Type=Application

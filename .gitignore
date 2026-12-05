@@ -43,5 +43,5 @@ src/game/pending/all.def
 src/pxgame/subst/all.inc
 src/pxgame/subst/tables.inc
 
-# Packages made by tools/appimage (our programs only)
+# Packages made by build.sh / build.cmd (scripts/)
 /dist/

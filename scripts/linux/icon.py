@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """icon.py: the AppImage's icon, drawn here (no game artwork): a 256 x 256 PNG.
 
-usage: python3 -I tools/appimage/icon.py <out.png>
+usage: python3 -I scripts/linux/icon.py <out.png>
 
 A rounded orange square with a white parcel: plain shapes, Python standard library only."""
 import struct

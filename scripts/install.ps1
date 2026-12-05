@@ -2,7 +2,7 @@
 PickUp Express, from your own copy of the game (Windows 10 or 11, 64-bit).
 
     install.cmd <your copy of the game> <output folder>
-    (or: powershell -ExecutionPolicy Bypass -File install.ps1 <copy> <output folder>)
+    (or: powershell -ExecutionPolicy Bypass -File scripts\install.ps1 <copy> <output folder>)
 
 Your copy: the CD's drive or folder, or an installed copy, or a disc image:
 .cue with its .bin (or other files), CloneCD .ccd with its .img, or .iso. Only an
@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is slow with its progress bar
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Root = $PSScriptRoot
+$Root = Split-Path -Parent $PSScriptRoot  # the repository (this is scripts\install.ps1)
 $Tools = Join-Path $Root 'build-tools'
 $Build = if ($env:PUX_BUILD_DIR) { $env:PUX_BUILD_DIR } else { Join-Path $Root 'build-release' }
 

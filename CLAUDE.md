@@ -24,6 +24,9 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 - `extracted/<zip-name>/`: BIN/CUE, `track1.iso`, `disc/` file tree (git-ignored)
 - `audio/<zip-name>/`: ripped CD-audio WAVs (git-ignored)
 - `tools/`: our scripts (Python 3 standard library only); the reference for formats
+- `install.sh`/`.cmd`, `build.sh`/`.cmd` (root): what a player types; their helpers in
+  `scripts/` (`install.ps1`, `build.ps1`, `linux/`: AppImage, deb, rpm in Docker; `dmg/`).
+  See `docs/install.md`
 - `src/formats/`, `src/engine/`, `src/viewer/`, `tests/`: the C++20 port (CMake + Ninja, SDL3,
   OpenGL 3.3); build into `build/` (git-ignored). Programs take the disc path;
   never bundle or commit game data or screenshots of it. See `docs/viewer.md`

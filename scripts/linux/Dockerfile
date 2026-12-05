@@ -3,7 +3,7 @@
 # from apt.llvm.org, CMake 4.5.1, the development files SDL3 needs to be built
 # with X11, Wayland, ALSA, PulseAudio and PipeWire (it loads them at run time),
 # and appimagetool 1.9.1 with the type-2 runtime 20251108, each pinned by
-# SHA-256. x86_64 (emulated on an arm64 Mac). tools/appimage/build.sh.
+# SHA-256. x86_64 (emulated on an arm64 Mac). scripts/linux/build.sh.
 FROM --platform=linux/amd64 ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg python3 file \

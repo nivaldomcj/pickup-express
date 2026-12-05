@@ -99,7 +99,7 @@ CD music.
 
 ### The AppImage (8.10.2)
 
-`tools/appimage/build.sh <your copy> <output folder>` (what `build.sh --target=appimage`
+`scripts/linux/build.sh <your copy> <output folder>` (what `build.sh --target=appimage`
 runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
 
 - built on **Ubuntu 22.04** with clang 19 (apt.llvm.org), SDL3 and the C++ runtime linked
@@ -107,7 +107,7 @@ runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
   on distributions from 2022 on. SDL loads X11 or Wayland, OpenGL and the sound system at
   run time.
 - **the game in it:** `usr/bin/PickUpExpress` (`pux-game`) and `pux-relay`, the launcher
-  (`tools/appimage/AppRun`), and `game/`, made in the container by `pux-install --no-music`
+  (`scripts/linux/AppRun`), and `game/`, made in the container by `pux-install --no-music`
   from the copy (mounted read-only). The icon is the game's own (`game/pux-icon.png`).
   From the PT-BR `.cue`: 994 files, 149.4 MB, packed into an AppImage of **38.5 MB**
   (2026-12-05, 24 s with the build tree in the `pux-appimage-build` volume).
@@ -135,8 +135,8 @@ on the desktop ran its 90 s (not seen: the VM's VNC did not answer).
 
 ### Windows: a folder and a zip (8.10.3)
 
-`build.cmd` runs `build.ps1` (whatever the PowerShell script policy, as `install.cmd`).
-It lays out `<output>\PickUp Express` with `install.ps1 -NoMusic -NoShortcut`: the same
+`build.cmd` runs `scripts/build.ps1` (whatever the PowerShell script policy, as `install.cmd`).
+It lays out `<output>\PickUp Express` with `scripts/install.ps1 -NoMusic -NoShortcut`: the same
 build and tools as the install (llvm-mingw, CMake and Ninja downloaded once into
 `build-tools\`), `PickUpExpress.exe` with the game's icon linked in, `pux-relay.exe` and
 `game\`, but no CD music and no shortcut (a shortcut holds an absolute path). Then it zips
@@ -164,7 +164,7 @@ settings folder, the game folder left as it was. The exe's resources: the game's
 
 ### macOS: a disk image (8.10.4)
 
-`tools/dmg/build.sh <your copy> <output folder>` (what `build.sh --target=dmg` runs, on
+`scripts/dmg/build.sh <your copy> <output folder>` (what `build.sh --target=dmg` runs, on
 macOS) makes `PickUp_Express-macOS.dmg`:
 
 - `install.sh` with `PUX_NO_MUSIC=1 PUX_UNIVERSAL=1`, built in `build-universal`: the app
@@ -204,7 +204,7 @@ Swedish-named texture, `stängsel01.gti`, among it); each screenshot in its sett
 ### Before: the AppImage of our programs (8.6.1, 2026-12-04)
 
 The first test package had no game file in it: `pux-game`, `pux-install`, `pux-relay` and
-an icon drawn by `tools/appimage/icon.py` (still the fallback when a copy has no icon),
+an icon drawn by `scripts/linux/icon.py` (still the fallback when a copy has no icon),
 3.3 MB. The tester made the game folder from their own copy with `--install`, into
 `~/.local/share/pickup-express/game`. Its steps:
 
