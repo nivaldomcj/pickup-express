@@ -117,6 +117,7 @@ case "$OS" in
   <key>CFBundleIdentifier</key><string>pux.pickupexpress</string>
   <key>CFBundleExecutable</key><string>PickUpExpress</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+PLIST_ENV
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -126,6 +127,12 @@ case "$OS" in
 </dict>
 </plist>
 PLIST
+    # PUX_WINDOWED=1 ./install.sh ...: the app opens in a window (the original's
+    # -windowed; a double-clicked app gets no options, its LSEnvironment does).
+    ENVXML=""
+    [ "${PUX_WINDOWED:-}" = 1 ] && ENVXML="  <key>LSEnvironment</key><dict><key>PUX_WINDOWED</key><string>1</string></dict>"
+    awk -v env="$ENVXML" '$0 == "PLIST_ENV" { if (env != "") print env; next } { print }' "$APP/Contents/Info.plist" > "$APP/Contents/Info.plist.tmp" \
+      && mv "$APP/Contents/Info.plist.tmp" "$APP/Contents/Info.plist"
     # The game's own icon (pux-install's, from the copy's Pickup.exe) for Finder and the Dock.
     [ -f "$GAME/pux-icon.png" ] && sips -s format icns "$GAME/pux-icon.png" --out "$APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
     codesign --force --sign - "$APP" >/dev/null 2>&1 || true  # an ad-hoc signature, for Apple silicon

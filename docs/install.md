@@ -59,6 +59,10 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
 | Linux | `PickUpExpress` (our `pux-game`), `game/`, `pux-relay` and `pickup-express.desktop` (copy it to `~/.local/share/applications` for a menu entry; its icon is `game/pux-icon.png`, the game's own from `Pickup.exe`, written by `pux-install`) |
 | Windows | `PickUpExpress.exe` (our `pux-game.exe`, named apart from the original's `Pickup.exe`, decided 2026-12-05; with the game's icon, linked in from `game\pux-icon.ico`), `game\`, `pux-relay.exe` and a shortcut `PickUp Express` |
 
+On macOS, `PUX_WINDOWED=1 ./install.sh <copy> <out>` makes an app that opens in a window
+(the original's `-windowed`, set in the app's `LSEnvironment`); without it the app opens
+fullscreen, as the original.
+
 `pux-game` run with no folder looks for `game` beside itself (in the app bundle,
 `Contents/Resources/game`), and shows a message box when it is not there. Settings and
 records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the

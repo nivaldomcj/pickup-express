@@ -264,6 +264,7 @@ screen.
 | `PUX_SCRIPT=<file>` | timed key events: `<frame> tap\|down\|up <DIK hex>`, `<frame> type <text>`, `<frame> quit` (frames are presented frames; a tap is down, then up two frames later) | `tools/native/*.txt` |
 | `PUX_SCRIPT_LOG=1` | each scripted key logged | |
 | `PUX_SHOT=<frame>:<path.ppm>[,...]` | the presented frame read back (`GtDevice::ReadScreen`) as a PPM | |
+| `PUX_WINDOWED=1` | the original's `-windowed` (a window, 2x the game's mode where it fits; `GTGL_SCALE`), for a launch that passes no options: `install.sh` writes it into the macOS app's `LSEnvironment` when run with `PUX_WINDOWED=1` (2026-12-05) | |
 | `PUX_HIDDEN=1` | a window that is never shown, raised, moved or made fullscreen, in a background app (`SDL_HINT_MAC_BACKGROUND_APP`: no Dock icon, never activated, so the desktop keeps its focus) that ignores the real keyboard, mouse and gamepads. Use it for every unattended run: a fullscreen window opens a macOS Space | |
 
 Our exe also takes `PUX_CD=files|real` and `PUX_MUSIC_WAV=<path>` for its CD music

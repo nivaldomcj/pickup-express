@@ -24,6 +24,7 @@
 //                      Esc downs also give their WM_CHAR, as a keyboard does.
 //                      While a script runs the window counts as focused
 //                      whatever the desktop does.
+//   PUX_WINDOWED=1     the original's -windowed (for a launch without options)
 //   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
 //                      made fullscreen or moved (the game's own fullscreen
 //                      setting is ignored); rendering and PUX_SHOT still work.
@@ -565,6 +566,10 @@ int main(int argc, char** argv) {
     std::string cmd;
     for (int i = first_option; i < argc; ++i) cmd += std::string(i > first_option ? " " : "") + argv[i];
     if (cmd.find("-driver") == std::string::npos) cmd += std::string(cmd.empty() ? "" : " ") + "-driver gtgl";
+    // PUX_WINDOWED=1: the original's -windowed, for a launch that passes no
+    // options (a double-clicked macOS app: install.sh puts it in the app's
+    // LSEnvironment when asked).
+    if (const char* w = std::getenv("PUX_WINDOWED"); w && w[0] == '1' && cmd.find("-windowed") == std::string::npos) cmd += " -windowed";
     static std::string cmdline = cmd;
     // On a stack inside the arena: the original's code keeps pointers to its
     // stack objects (src/cc/native/stack.cpp; 8 MB, a Linux main thread's).
