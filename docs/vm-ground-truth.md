@@ -108,9 +108,11 @@ inbound rule on the Windows 11 laptop (remote console ports 902/912, not used).
 
 ## Access from the Mac
 
-- **VNC:** MCP server `vnc` (`@hrrrsn/mcp-vnc`, entry `dist/index.js`) → `<laptop-ip>:5901`
-  (VM1); `vnc2`, the same with port 5902 (VM2; added 2026-12-03); `vnc3`..`vnc7`, ports
-  5903-5907 (VM3-VM7; added 2026-12-03, loaded at the next session start).
+- **VNC:** MCP servers `vnc-laptop-vm-x86winxp-1` .. `-7` (`@hrrrsn/mcp-vnc`, entry
+  `dist/index.js`) → `<laptop-ip>:5901` .. `5907`, VM1-VM7 (VM2-VM7 added 2026-12-03).
+  Until 2026-12-05 they were named `vnc`, `vnc2` .. `vnc7`: older notes and commits use
+  those names. The scheme is `vnc-<machine>[-vm-<arch><os>]`
+  ([dev-environment.md](dev-environment.md#agent-profiles)).
   Screenshots come back at the guest's resolution (1024×768 desktop, 640×480 in game),
   so clicks map 1:1.
 - **SSH/SFTP:** Bitvise SSH Server in the guest; Mac side uses a private ssh config
