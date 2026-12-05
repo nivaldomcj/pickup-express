@@ -69,24 +69,72 @@ fullscreen, as the original. `GTGL_SCALE=<n>` with it sets the window's size, n 
 records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the
 game has no console window; started from a console it writes its log there.
 
-## A test package for Linux: the AppImage (8.6)
+## Packages that carry the game: `build.sh` (8.10)
 
-For a tester on Linux, decided 2026-12-04: a ready-made AppImage of our programs instead
-of the build (the public install still builds from source). `tools/appimage/build.sh`
-makes `dist/PickUp_Express-x86_64.AppImage` (git-ignored) in Docker:
+Decided by the user 2026-12-05: for a tester, a package made from one's own copy that
+**carries the game** and plays on another computer as it is (double-click and play; no copy
+of the game is needed there). This changes the 2026-12-04 decision of a package with our
+programs only. No CD music in it for now: the WAVs are 300 MB, and the music may come later
+in another format ([improvements.md](improvements.md) 11.4).
+
+```sh
+./build.sh --target=appimage --source=<your copy> [--output=<folder>]
+```
+
+`--source` takes what `pux-install` takes (a `.cue` with its `.bin`, a CloneCD `.ccd`, an
+`.iso`, the CD's folder or an installed copy); `--output` defaults to the current folder;
+`--target` is matched in any case (`AppImage`). Targets so far: `appimage`. To come, in the
+user's order: `windows` (a folder and a zip), `dmg`, `deb`, `rpm`. `PUX_WINDOWED=1` (and
+`GTGL_SCALE=<n>`) before `./build.sh` makes the package open in a window unless told
+otherwise, as `install.sh`'s macOS app.
+
+Inside a package the game folder is read-only: the game writes only its settings and its
+screenshots, both in the user's folder (screenshots since 8.10.1,
+[game-port.md](game-port.md)). `pux-install --no-music` makes the game folder without the
+CD music.
+
+### The AppImage (8.10.2)
+
+`tools/appimage/build.sh <your copy> <output folder>` (what `build.sh --target=appimage`
+runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
 
 - built on **Ubuntu 22.04** with clang 19 (apt.llvm.org), SDL3 and the C++ runtime linked
   in: the programs need only `libc`, `libm` and the loader, glibc 2.35 at most, so it runs
   on distributions from 2022 on. SDL loads X11 or Wayland, OpenGL and the sound system at
-  run time. 3.3 MB.
-- **no game file in it:** `pux-game`, `pux-install`, `pux-relay`, the launcher
-  (`tools/appimage/AppRun`) and an icon drawn by `tools/appimage/icon.py`.
+  run time.
+- **the game in it:** `usr/bin/PickUpExpress` (`pux-game`) and `pux-relay`, the launcher
+  (`tools/appimage/AppRun`), and `game/`, made in the container by `pux-install --no-music`
+  from the copy (mounted read-only). The icon is the game's own (`game/pux-icon.png`).
+  From the PT-BR `.cue`: 994 files, 149.4 MB, packed into an AppImage of **38.5 MB**
+  (2026-12-05, 24 s with the build tree in the `pux-appimage-build` volume).
 - appimagetool 1.9.1 and the type-2 runtime 20251108, pinned by SHA-256. Docker's Rosetta
   will not run an AppImage as it is (the `AI` magic at byte 8 of its ELF header): the tool
   is unpacked with those bytes zeroed. The same holds for testing the AppImage in a
   container; on a real Linux it runs as it is.
 
 The tester's steps:
+
+```sh
+chmod +x PickUp_Express-x86_64.AppImage   # if the download lost the execute bit
+./PickUp_Express-x86_64.AppImage                  # play (or double-click it)
+./PickUp_Express-x86_64.AppImage -windowed        # in a window (PUX_WINDOWED=1 too)
+./PickUp_Express-x86_64.AppImage --relay          # pux-relay, for play over the Internet
+```
+
+Settings, records and screenshots go to `~/.local/share/pux/PickupExpress`.
+
+Checked (2026-12-05) on **Debian 13** amd64 in the Windows 11 laptop's VM (GNOME on Wayland, VMware
+SVGA3D), the AppImage as it is through FUSE: `--help`; a hidden race (`express-end.txt` and
+a Print Screen at frame 4000) whole in 192 s, the settings and `ScreenShots/image000.tga`
+(the race, drawn right) in `~/.local/share/pux/PickupExpress`; a visible `-windowed` start
+on the desktop ran its 90 s (not seen: the VM's VNC did not answer).
+
+### Before: the AppImage of our programs (8.6.1, 2026-12-04)
+
+The first test package had no game file in it: `pux-game`, `pux-install`, `pux-relay` and
+an icon drawn by `tools/appimage/icon.py` (still the fallback when a copy has no icon),
+3.3 MB. The tester made the game folder from their own copy with `--install`, into
+`~/.local/share/pickup-express/game`. Its steps:
 
 ```sh
 chmod +x PickUp_Express-x86_64.AppImage

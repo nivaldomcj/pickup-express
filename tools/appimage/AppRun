@@ -1,48 +1,26 @@
 #!/bin/sh
-# The AppImage's launcher (milestone 8.6): our programs only; the game folder is
-# made once from the player's own copy and kept outside the AppImage.
+# The AppImage's launcher (milestone 8.10.2): the game is inside the AppImage,
+# made by build.sh --target=appimage from the player's own copy (no CD music
+# for now).
 #
-#   PickUp_Express-x86_64.AppImage --install <your copy>   make the game folder
-#   PickUp_Express-x86_64.AppImage [Pickup.exe options]    play
-#   PickUp_Express-x86_64.AppImage --relay [port]          run pux-relay (Internet play)
+#   PickUp_Express-x86_64.AppImage [Pickup.exe options]   play (-windowed: in a window)
+#   PickUp_Express-x86_64.AppImage --relay [port]         run pux-relay (Internet play)
 #
-# Your copy: a .cue with its .bin (or other files), a CloneCD .ccd with its .img,
-# an .iso, or the CD's folder. The CD music needs an image with the audio tracks
-# (.cue/.bin or CloneCD). The game folder: $XDG_DATA_HOME/pickup-express/game
-# (~/.local/share/pickup-express/game), or PUX_GAME_DIR.
+# The AppImage is read-only: the settings and the screenshots (Print Screen) go
+# to ~/.local/share/pux/PickupExpress. PUX_WINDOWED=1 opens the game in a
+# window, GTGL_SCALE=<n> sizes it (n times 640 x 480).
 HERE=$(dirname "$(readlink -f "$0")")
-ME=${APPIMAGE:-$0}
-GAME=${PUX_GAME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pickup-express/game}
-
-usage() {
-  cat <<EOF
-PickUp Express (the port; your own copy of the game is needed)
-  $ME --install <your copy>   make the game folder (once): a .cue with its .bin, a
-                              CloneCD .ccd, an .iso, or the CD's folder
-  $ME [options]               play
-  $ME --relay [port]          run pux-relay, for play over the Internet
-The game folder: $GAME
-EOF
-}
-
+# PUX_DEFAULTS
 case "${1:-}" in
-  --install)
-    [ $# -eq 2 ] || { usage >&2; exit 2; }
-    if [ -e "$GAME" ]; then
-      echo "$GAME exists already: remove it first to make it again" >&2
-      exit 1
-    fi
-    mkdir -p "$(dirname "$GAME")"
-    exec "$HERE/usr/bin/pux-install" "$2" "$GAME"
-    ;;
   --relay) shift; exec "$HERE/usr/bin/pux-relay" "$@" ;;
-  --help|-h) usage; exit 0 ;;
+  --help|-h)
+    ME=${APPIMAGE:-$0}
+    cat <<EOF
+PickUp Express (the port), with the game inside
+  $ME [options]          play (-windowed: in a window)
+  $ME --relay [port]     run pux-relay, for play over the Internet
+Settings and screenshots: ${XDG_DATA_HOME:-$HOME/.local/share}/pux/PickupExpress
+EOF
+    exit 0 ;;
 esac
-
-if [ ! -e "$GAME/Pickup.exe" ] && [ ! -e "$GAME/PickUp.exe" ]; then
-  usage >&2
-  # The game's own message box says it too, for a start from a file manager.
-  export PUX_HINT="Make the game folder once from your own copy of the game:
-$ME --install <your copy: a .cue with its .bin, a CloneCD .ccd, an .iso, or the CD's folder>"
-fi
-exec "$HERE/usr/bin/pux-game" "$GAME" "$@"
+exec "$HERE/usr/bin/PickUpExpress" "$HERE/game" "$@"

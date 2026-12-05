@@ -70,9 +70,16 @@ one command builds the programs and makes the game:
 install.cmd <your copy> <output folder>      # Windows 10/11 (fetches its own compiler)
 ```
 
-You get `PickUp Express.app` on macOS, or `pux-game` with its `game` folder on Linux and
-Windows. An image with the audio tracks also gives the CD music. Today the port plays the
-Brazilian release (Gugu Games, 2002). Details: `docs/install.md`.
+You get `PickUp Express.app` on macOS, or `PickUpExpress` (`PickUpExpress.exe`) with its
+`game` folder on Linux and Windows. An image with the audio tracks also gives the CD music.
+Today the port plays the Brazilian release (Gugu Games, 2002). Details: `docs/install.md`.
+
+A package that carries the game, to play on another computer as it is (no CD music in it
+for now):
+
+```sh
+./build.sh --target=appimage --source=<your copy> [--output=<folder>]   # Linux x86_64 (needs Docker)
+```
 
 ## Build for development
 
