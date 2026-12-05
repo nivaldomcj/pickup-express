@@ -230,7 +230,7 @@ CMake) are unaffected: the antivirus only objects to the Windows programs.
 
 Git-ignored and kept: `originals/` (the user's game ZIPs), `extracted/` (the disc trees),
 `.vm/` (SSH keys and pinned host keys), `dist/` (packages and the user's macOS app),
-`analysis/`, `TODO.md`, and the build trees the scripts write to: `build/` (development),
+`analysis/`, and the build trees the scripts write to: `build/` (development),
 `build-release/` (`install.sh`), `build-universal/` (the dmg), and `build-cc/`,
 `build-gtmodern/`, `build-pickup/`, `build-pxgame/` and `build-pxrec/` (the 32-bit
 Windows programs' scripts). Of `captures/` only `pxrec/` (the original's recordings, the
