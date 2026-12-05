@@ -11,6 +11,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [sound.md](sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
 | [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
+| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (8.4) |
 | [improvements.md](improvements.md) | After the port: the improvements that would change the game's behaviour (more resolutions, widescreen, a sharper large window) and the optional work (music in the packages, a GCC build), kept out of the milestones |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
 | [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
