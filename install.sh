@@ -13,7 +13,9 @@
 # has it, on Linux), then makes the game folder from your copy (pux-install)
 # and lays it out in <output folder>:
 #   macOS: PickUp Express.app (open it like any app) and pux-relay
-#   Linux: pux-game (run it), game/, pux-relay, pickup-express.desktop
+#   Linux: PickUpExpress (the game, run it), game/, pux-relay, pickup-express.desktop
+# The game is our pux-game, installed as PickUpExpress: a name apart from the
+# original's Pickup.exe in game/ (Windows: PickUpExpress.exe; decided 2026-12-05).
 # Nothing of the game is in this repository; your copy is only read.
 #
 # PUX_BUILD_DIR: where to build (default: build-release in the repository).
@@ -103,8 +105,8 @@ esac
 case "$OS" in
   Darwin)
     mkdir -p "$APP/Contents/MacOS"
-    cp "$BUILD/pux-game" "$APP/Contents/MacOS/pux-game"
-    strip -S "$APP/Contents/MacOS/pux-game" 2>/dev/null || true
+    cp "$BUILD/pux-game" "$APP/Contents/MacOS/PickUpExpress"
+    strip -S "$APP/Contents/MacOS/PickUpExpress" 2>/dev/null || true
     cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -113,7 +115,7 @@ case "$OS" in
   <key>CFBundleName</key><string>PickUp Express</string>
   <key>CFBundleDisplayName</key><string>PickUp Express</string>
   <key>CFBundleIdentifier</key><string>pux.pickupexpress</string>
-  <key>CFBundleExecutable</key><string>pux-game</string>
+  <key>CFBundleExecutable</key><string>PickUpExpress</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -131,20 +133,21 @@ PLIST
     say "Done: open \"$APP\""
     ;;
   Linux)
-    cp "$BUILD/pux-game" "$BUILD/pux-relay" "$OUT/"
-    strip "$OUT/pux-game" "$OUT/pux-relay" 2>/dev/null || true
+    cp "$BUILD/pux-game" "$OUT/PickUpExpress"
+    cp "$BUILD/pux-relay" "$OUT/pux-relay"
+    strip "$OUT/PickUpExpress" "$OUT/pux-relay" 2>/dev/null || true
     cat > "$OUT/pickup-express.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PickUp Express
-Exec="$OUT/pux-game"
+Exec="$OUT/PickUpExpress"
 Path=$OUT
 Icon=$OUT/game/pux-icon.png
 StartupWMClass=pux.pickupexpress
 Categories=Game;
 Terminal=false
 DESKTOP
-    say "Done: run $OUT/pux-game"
+    say "Done: run $OUT/PickUpExpress"
     say "(a menu entry: copy $OUT/pickup-express.desktop to ~/.local/share/applications)"
     ;;
 esac
