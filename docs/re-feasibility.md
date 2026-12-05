@@ -108,6 +108,12 @@ though one lost ping in a lobby can time a player out, as in the original.
 
 ## Final goal (2026-11-29; the last milestone's deliverable)
 
+**Reached on 2026-12-05 but for the public repository:** `install.sh` / `install.cmd`
+take the player's own copy and an output folder and build a playable game, checked on
+macOS, Debian (amd64, arm64) and Windows 11 (x64, arm64) ([install.md](install.md)); the
+packages of `build.sh` / `build.cmd` carry the game to other computers. The public
+repository waits for the history scrub (TODO 12.1, for later).
+
 The repository is public (our code only). A player clones it, has their own copy of the
 game (ISO, CD or a folder), and runs one script that takes that copy and an output folder
 and produces a playable game for their platform: it builds our programs and copies the

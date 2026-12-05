@@ -287,13 +287,14 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 
 - [~] Milestone 8 — Native builds and release (the last milestone)
   Renumbered 2026-12-05 (the user): 8.3 (web build) and 8.4 (the other releases) moved to
-  section 11, the rest in order of work; then the pre-public scrub (8.5) to section 12. Commit messages and "was" notes keep the old numbers:
+  section 11, the rest in order of work; then the pre-public scrub (8.5) to section 12, and the final goal (8.8)
+  removed as reached. Commit messages and "was" notes keep the old numbers:
 
   | Old | New | | Old | New |
   |---|---|---|---|---|
   | 8.2 | 8.1 native builds | | 8.8 | 8.6 viewer (optional) |
   | 8.5 | 8.2 one-script install | | 8.9 | 8.7 gtModern scaling (optional) |
-  | 8.6 | 8.3 test machines, first tester | | 8.1 | 8.8 the final goal |
+  | 8.6 | 8.3 test machines, first tester | | 8.1 | removed: reached (8.2) |
   | 8.10 | 8.4 packages that carry the game | | 8.3 | 11.7 web build |
   | 8.7 | 12.1 pre-public scrub | | 8.4 | 11.6 the other releases |
   - [x] 8.1 Remove Windows shims; native builds for macOS (arm64/x64), Linux, Windows (open: a run on a real Windows machine)
@@ -305,7 +306,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 8.1.6 macOS x86_64 (universal binary, bundled SDL), run under Rosetta: a race to its results — 54f76b3
     - [x] 8.1.7 Cross-platform network: Mac host, Linux client through the relay; Mac host, Windows (Wine) client by PUX_CONNECT; whole sessions, every datagram, same bonus
     - [x] 8.1.8 Docs: docs/native-builds.md, README, docs/README, dev-environment, re-feasibility — 6b24167 (fix 2d2271d: hidden window size synced)
-  - [x] 8.2 Packaging and the one-script install (decided 2026-12-04: the script builds from source on the player's machine; order: 8.2 + 8.8 for the PT-BR disc, then 8.3, then 11.6, then 11.7; a real Windows run waits for 8.3)
+  - [x] 8.2 Packaging and the one-script install (decided 2026-12-04: the script builds from source on the player's machine; order: 8.2 + 8.8 for the PT-BR disc, then 8.3, then 11.6, then 11.7; a real Windows run waits for 8.3) **The final goal is reached (2026-12-05, the user)**: one script (install.sh / install.cmd) takes the player's own copy and an output folder and gives a playable game, checked on the Mac, Debian amd64/arm64, Windows 11 x64/arm64 and by the friend; only the public repository is left, and that is 12.1 (the goal's own step, 8.8 after the renumbering, removed)
     - [x] 8.2.1 pux-game finds its game folder beside itself when given none (`<program dir>/game`; in the macOS bundle Contents/Resources/game); Windows: no console window (GUI subsystem, SDL_main), the parent console's output when started from one (only without an output of its own: reopening CONOUT$ crashed it under Wine) — 007d2e7
     - [x] 8.2.2 pux-install (C++, built with the game): the player's copy (a disc folder or installed copy, .iso, .cue + .bin, CloneCD .ccd + .img) -> <out>/game: the files the game reads (not DirectX, the setup, the DLLs), Pickup.exe as data; the CD audio as game/Music/TrackNN.wav from an image with audio; checks the PT-BR disc (Pickup.exe's SHA-256) — 007d2e7 (byte-identical to the extracted disc and cdtracks.py; UTF-8 names fix 8a044e6; Windows UTF-8 manifest)
     - [x] 8.2.3 install.sh (macOS, Linux) and install.ps1 (Windows): check the tools (CMake, Ninja, a C++20 compiler; on Windows fetch llvm-mingw, CMake and Ninja when missing), build with PUX_BUNDLED_SDL=ON (Linux: the system's SDL3 when present), run pux-install, lay out the output (macOS: Pickup Express.app; Linux: a folder, a launcher, a .desktop file; Windows: a folder with a shortcut) — 007d2e7 (no Python needed: cmake/game_lists.cmake; Linux requires clang)
@@ -326,7 +327,6 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 8.4.5 --target=deb, --target=rpm: scripts/linux (one Docker build for appimage/deb/rpm; build.sh outside, pack.sh inside; volume pux-linux-packages) — 714239c. /opt/pickup-express + /usr/bin links + menu entry + icon. dist/pickup-express_1.0-202612051852_amd64.deb 29.5 MB, pickup-express-1.0-202612051852.x86_64.rpm 28.8 MB. Containers: Ubuntu 22.04, Debian 13 (deb), Fedora 45 (rpm): install + race from /usr/bin 193-197 s, screenshot in ~/.local/share. x64debian (2026-12-05): apt install + upgrade, desktop-file-validate, race 192 s, gtk-launch -> main menu; found and fixed the icon bug (fallback icon in all three Linux packages: game/ moved before the copy) — f512732. Menu not seen (VNC timeout). (Helpers moved to scripts/ first, user's choice: 5670a02)
   - [ ] 8.6 (optional) Viewer: Windows/Linux builds (from milestone 1)
   - [ ] 8.7 (optional) gtModern with display scaling >100%: `__COMPAT_LAYER=HighDpiAware` in the launchers; an NVIDIA GPU run (from milestone 2)
-  - [ ] 8.8 The final goal (2026-11-29): public repo; the player clones it, has their own ISO/CD/copy, runs one script (`.sh`, or `.exe`/`.ps1` on Windows) with that copy and an output folder, and gets a playable game for their platform (our programs built, the needed files copied from their copy: assets, and Pickup.exe only as a data file)
 
 - [ ] 9 Open research (low priority)
   - [ ] 9.1 Championship winner's name
@@ -356,4 +356,4 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - XP without POSReady updates has no TLS 1.2, so IE can't reach most HTTPS sites. Tools are downloaded on the Mac and served to XP over HTTP (`python3 -m http.server 8000 --bind <mac-ip>`, `c:\tools\get.vbs`) or copied with `tools/vm/xp.sh put`. Details: `docs/dev-environment.md`
 
 - [ ] 12 For later / not planned (2026-12-05, the user): work kept in view, with no time set
-  - [ ] 12.1 Pre-public scrub: history audit (personal data, game files, secrets), then create the public repo. The user's plan (2026-12-05): a new public repository whose history agents rewrite, leaving out what must not be public (personal data, machine details, game-derived material: analysis/, captures/pxrec). (Was 8.5, before that 8.7; moved 2026-12-05.) The final goal (8.8) needs it
+  - [ ] 12.1 Pre-public scrub: history audit (personal data, game files, secrets), then create the public repo. The user's plan (2026-12-05): a new public repository whose history agents rewrite, leaving out what must not be public (personal data, machine details, game-derived material: analysis/, captures/pxrec). (Was 8.5, before that 8.7; moved 2026-12-05.) It is the last part of the final goal: the public repository
