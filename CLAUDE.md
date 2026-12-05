@@ -22,7 +22,8 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 
 - `originals/`: the user's own game ZIPs (git-ignored, never commit)
 - `extracted/<zip-name>/`: BIN/CUE, `track1.iso`, `disc/` file tree (git-ignored)
-- `audio/<zip-name>/`: ripped CD-audio WAVs (git-ignored)
+- `audio/<zip-name>/`: CD-audio WAVs ripped by `tools/rip.py` (git-ignored; deleted 2026-12-05,
+  rip again when needed: `pux-install` writes the game's music itself)
 - `tools/`: our scripts (Python 3 standard library only); the reference for formats
 - `install.sh`/`.cmd`, `build.sh`/`.cmd` (root): what a player types; their helpers in
   `scripts/` (`install.ps1`, `build.ps1`, `linux/`: AppImage, deb, rpm in Docker; `dmg/`).
@@ -35,8 +36,12 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 - `src/cc/`: our `Cc.dll` for the original game, forwarding what isn't implemented yet to
   the original renamed `CcOrig.dll` (`src/cc/build.sh <disc>` → `build-cc/`). See
   `docs/cc-replacement.md`
-- `.wine/`: Wine prefix with a game copy for testing (git-ignored, never commit)
+- `.wine/`: a Wine prefix with a game copy, from the early milestones (git-ignored, never
+  commit; deleted 2026-12-05: Windows tests run in Docker or on the VMs)
 - `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
+- `captures/`: run outputs (git-ignored). Since the 2026-12-05 cleanup only `pxrec/` (the
+  original's recordings on XP) and `winbuild/` remain; other `captures/...` paths in the docs
+  are records of past runs, not files to look for
 
 Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 

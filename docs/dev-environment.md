@@ -226,6 +226,23 @@ game: Windows keeps a running DLL or exe locked, so writing over it would fail.
 either); check builds on the VM, or read the `.map` file. The native builds (`build/`,
 CMake) are unaffected: the antivirus only objects to the Windows programs.
 
+## Local files outside git, and the 2026-12-05 cleanup
+
+Git-ignored and kept: `originals/` (the user's game ZIPs), `extracted/` (the disc trees),
+`.vm/` (SSH keys and pinned host keys), `dist/` (packages and the user's macOS app),
+`analysis/`, `TODO.md`, and the build trees the scripts write to: `build/` (development),
+`build-release/` (`install.sh`), `build-universal/` (the dmg), and `build-cc/`,
+`build-gtmodern/`, `build-pickup/`, `build-pxgame/` and `build-pxrec/` (the 32-bit
+Windows programs' scripts). Of `captures/` only `pxrec/` (the original's recordings, the
+replays' ground truth) and `winbuild/` remain.
+
+Deleted on 2026-12-05 at the user's request (about 4.5 GB): the per-step build trees of
+milestones 4-7 (`build-<area>`, `build-pxgame-<step>`, `build-dbg`), clangd's `.cache`,
+Python caches, the network runs' and other captures (`captures/net*`, `m8`, `linux1`,
+`win11`, ...), `audio/` and `.wine/`. The docs still name capture folders as the record of
+where a run's output went; those files are gone, and a run is repeated when its output is
+needed again.
+
 ## Shell quirks on this Mac
 
 - The `rtk` command-rewriting hook mangles shell variables in compound one-liners
