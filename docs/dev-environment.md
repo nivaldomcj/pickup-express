@@ -39,6 +39,19 @@ State is kept in `.vm/` at the repo root (git-ignored):
 The ssh `ControlPath` lives in `/tmp/pux-ssh/` because macOS limits socket paths
 to 104 bytes.
 
+### SSH to the Windows 11 laptop itself: `tools/vm/win.sh`
+
+```bash
+tools/vm/win.sh 'Get-ChildItem D:\PickupExpressTest'          # run a PowerShell command line
+tools/vm/win.sh put file1 file2 D:/PickupExpressTest/copy/     # copy to the Windows 11 laptop (scp paths: D:/...)
+tools/vm/win.sh get D:/PickupExpressTest/out/x.log .           # copy from the Windows 11 laptop
+```
+
+Key auth with `.vm/test_ed25519`; the host key is pinned in `.vm/known_hosts` (strict).
+The session is the user's admin account, elevated (setup in
+[vm-ground-truth.md](vm-ground-truth.md#network)). Source goes over as a
+`git archive` (the Windows 11 laptop has no GitHub login), unpacked there with `tar.exe`.
+
 ### VNC
 
 Through the `vnc-laptop-vm-x86winxp-<n>` MCPs (screenshot, click, key, type). See the typing quirks in

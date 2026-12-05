@@ -145,11 +145,11 @@ bool load_script(const char* path) {
         char cmd[16] = {};
         if (char word[64] = {}; std::sscanf(line, "%u %15s %63s", &frame, cmd, word) == 3 && !std::strcmp(cmd, "type")) {
             for (unsigned i = 0; word[i]; ++i) {
-                const unsigned f = frame + 4 * i;
+                const unsigned at = frame + 4 * i;
                 const u32 key = sys::dik_from_hid(hid_from_char(word[i]));
-                if (key) g_script.push_back({f, 0, key});
-                g_script.push_back({f, 3, u32(u8(word[i]))});  // after the key down, as TranslateMessage
-                if (key) g_script.push_back({f + 2, 1, key});
+                if (key) g_script.push_back({at, 0, key});
+                g_script.push_back({at, 3, u32(u8(word[i]))});  // after the key down, as TranslateMessage
+                if (key) g_script.push_back({at + 2, 1, key});
             }
             continue;
         }

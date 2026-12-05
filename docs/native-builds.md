@@ -119,6 +119,7 @@ so the check is that the session runs whole and draws right, not equal numbers.
 | Linux arm64 | Docker, Xvfb, llvmpipe | whole session, 3 min 13 s |
 | Linux x86_64 | Docker (Rosetta), Xvfb, llvmpipe | whole session |
 | Windows x64 | Docker (Rosetta), Wine 10, Xvfb, llvmpipe | whole session, 3 min 21 s |
+| Windows x64, built by `install.cmd` (2026-12-05) | the Windows 11 laptop (NVIDIA RTX 3060, OpenGL 4.6), hidden, started over SSH | whole session, 3 min 15 s ([install.md](install.md#checked-2026-12-04-2026-12-05)) |
 
 Network play across platforms (8.2.7): the Mac's `pux-game` hosting
 (`tools/native/net-host-remote.txt`), a Docker container's joining 10 s later

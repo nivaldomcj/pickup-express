@@ -128,10 +128,14 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
 - **The console:** the game is a GUI program (`SDL_main`). It attaches to its parent's
   console only when it has no output of its own: under Wine, where it has one, reopening
   the console crashed it.
+- **The log:** `install.ps1` writes `install.log` in UTF-8 itself, one line per line of
+  output: Windows PowerShell 5.1's own redirection (`*>>`) wrote UTF-16 and wrapped each
+  line a program wrote to stderr in PowerShell's error text.
+- **Paths for CMake** go with forward slashes (`To-CMake`).
 - Under Wine in Docker the container needs a UTF-8 locale (`LANG=C.UTF-8`, set in
   `tools/docker/wine`): without one, Wine cannot make file names with non-ASCII letters.
 
-## Checked (2026-12-04)
+## Checked (2026-12-04, 2026-12-05)
 
 | Where | What | Result |
 |---|---|---|
@@ -139,4 +143,4 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
 | Debian trixie in Docker, nothing but the packages above | `./install.sh` with clang and SDL built from source | the whole install; the installed `pux-game` played a 1:30 Delivery Express to its results under Xvfb |
 | the same, with GCC 14 | | compiles (after `__cdecl` and two clang builtins were made portable) but crashes at start in the chunk reader (`CcChunkReadStream::ChunksLeft`), with or without strict aliasing, lifetime DSE and null-pointer-check deletion; open |
 | Wine in Docker | `pux-install.exe` from the `.cue`, then `pux-game.exe` on that folder | the same folder as the Mac's, byte for byte; a race |
-| Windows | `install.cmd` | not run yet: its first run is at 8.6, on a real Windows (decided 2026-12-04); `install.ps1` parses (PowerShell 7) |
+| the laptop's Windows 11 Pro (build 26300, x64, en-GB), over SSH (2026-12-05, 8.6.3) | `install.cmd` from the PT-BR `.cue`, Windows PowerShell 5.1 | the first run downloaded and checked the three tools, then CMake failed: `install.ps1` gave it the compiler paths with backslashes, and CMake writes the resource compiler's path as it is into a generated file, where `\P` is an escape (fixed: forward slashes). After the fix the whole install in 1 min 29 s with the tools in place, SDL built from source (`build-tools\` 861 MB unpacked, the build 204 MB, the output 450 MB); its game folder identical to the Mac's, all 1000 files, names and contents. The installed `pux-game.exe`, hidden, played `express-end.txt` whole in 195 s, drawing right, on the NVIDIA RTX 3060's OpenGL 4.6, even from the SSH session |

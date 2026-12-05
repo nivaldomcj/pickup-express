@@ -10,8 +10,8 @@ image with the audio tracks (.cue/.bin, CloneCD) gives the CD music. Today the
 port plays the Brazilian release (Gugu Games, 2002).
 
 The script builds our programs from this repository. The first time it downloads
-the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB, each
-checked against its SHA-256), and SDL3's source during the build. Then it makes
+the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB to
+download, 860 MB unpacked, each checked against its SHA-256), and SDL3's source during the build. Then it makes
 the game folder from your copy (pux-install) and lays out <output folder>:
 pux-game.exe (the game), game\, pux-relay.exe and a shortcut "PickUp Express".
 Nothing of the game is in this repository; your copy is only read.
@@ -78,26 +78,37 @@ $ninja = Get-Tool $Pinned[2]
 $bin = Split-Path -Parent $clang
 $env:PATH = "$bin;$env:PATH"
 
-# A native program's output into the log; its exit code back. (Windows
-# PowerShell turns a native program's stderr into errors: not stopped on here.)
+# A native program's output into the log (UTF-8; Windows PowerShell's own
+# redirection writes UTF-16), its exit code back. Windows PowerShell turns a
+# native program's stderr lines into error records: written as plain text here,
+# not stopped on.
 New-Item -ItemType Directory -Force -Path $Build | Out-Null
 $Log = Join-Path $Build 'install.log'
+[IO.File]::WriteAllText($Log, '')
 function Invoke-Logged([string]$exe, [string[]]$a) {
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    & $exe @a *>> $Log
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = $old
+    $w = New-Object IO.StreamWriter($Log, $true, (New-Object Text.UTF8Encoding($false)))
+    try {
+        & $exe @a 2>&1 | ForEach-Object { $w.WriteLine("$_") }
+        $code = $LASTEXITCODE
+    } finally {
+        $w.Close()
+        $ErrorActionPreference = $old
+    }
     return $code
 }
+# Paths for CMake with forward slashes: it copies some (the resource compiler's)
+# into its generated files as they are, where a backslash starts an escape.
+function To-CMake([string]$p) { return $p -replace '\\', '/' }
 
 # ---- build ----
 Write-Host "Building in $Build (the first time takes several minutes: SDL3 too)"
-Set-Content -LiteralPath $Log -Value ''
-$code = Invoke-Logged $cmake @('-S', $Root, '-B', $Build, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$ninja",
-    '-DCMAKE_BUILD_TYPE=RelWithDebInfo', '-DPUX_BUNDLED_SDL=ON',
-    "-DCMAKE_C_COMPILER=$bin\x86_64-w64-mingw32-clang.exe", "-DCMAKE_CXX_COMPILER=$bin\x86_64-w64-mingw32-clang++.exe",
-    "-DCMAKE_RC_COMPILER=$bin\x86_64-w64-mingw32-windres.exe")
+$cbin = To-CMake $bin
+$code = Invoke-Logged $cmake @('-S', (To-CMake $Root), '-B', (To-CMake $Build), '-G', 'Ninja',
+    "-DCMAKE_MAKE_PROGRAM=$(To-CMake $ninja)", '-DCMAKE_BUILD_TYPE=RelWithDebInfo', '-DPUX_BUNDLED_SDL=ON',
+    "-DCMAKE_C_COMPILER=$cbin/x86_64-w64-mingw32-clang.exe", "-DCMAKE_CXX_COMPILER=$cbin/x86_64-w64-mingw32-clang++.exe",
+    "-DCMAKE_RC_COMPILER=$cbin/x86_64-w64-mingw32-windres.exe")
 if ($code) { Get-Content -LiteralPath $Log -Tail 20; Die "CMake failed (all of it in $Log)" }
 $code = Invoke-Logged $cmake @('--build', $Build, '--target', 'pux-game', 'pux-install', 'pux-relay')
 if ($code) { Select-String -LiteralPath $Log -Pattern 'error' | Select-Object -First 20 | ForEach-Object { $_.Line }; Die "the build failed (all of it in $Log)" }

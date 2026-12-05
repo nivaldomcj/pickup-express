@@ -449,9 +449,12 @@ struct Thread {
 };
 // A link thread's stack: inside the arena, as the game thread's
 // (src/cc/native/stack.cpp), for the pointers the links keep to their stack
-// objects. 1 MB, Windows' default for the original's CreateThread.
+// objects. 1 MB, Windows' default for the original's CreateThread. (Windows
+// itself: the OS's stacks, already inside: create_thread.)
+#if !defined(_WIN32)
 constexpr size_t kThreadStack = size_t(1) << 20;
 constexpr size_t kPage = 0x4000;
+#endif
 constexpr unsigned kThreads = 64;
 Thread g_threads[kThreads];
 std::mutex g_threads_lock;
@@ -465,6 +468,7 @@ void leave(unsigned self) {
 [[noreturn]] void exit_killed() {
     leave(t_self);
     pthread_exit(nullptr);
+    __builtin_unreachable();  // winpthreads does not declare pthread_exit noreturn
 }
 bool killed() { return t_self && g_threads[t_self - 1].killed.load(); }
 
