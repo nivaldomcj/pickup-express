@@ -203,6 +203,9 @@ the sound (`PUX_SOUND`): `PUX_MUSIC=<folder>`, by default `<game folder>/Music`.
 an audio output or a track file, `MCI_OPEN` fails as without a CD drive: no music,
 the game as before (so hidden runs are unchanged).
 
+**Listened to (2026-12-05):** in the user's first play of the Windows build (the Windows 11 laptop, the music made by `pux-install` from the `.cue`): the music and its balance
+with the effects right ([sound.md](sound.md#5-the-native-backend-54-2026-12-02)).
+
 | What | How (as XP's MCI answered on the VM, "Calls logged and replayed") |
 |---|---|
 | `MCI_OPEN` by type "cdaudio" | device 1 |

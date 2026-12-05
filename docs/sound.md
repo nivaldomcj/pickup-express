@@ -788,6 +788,10 @@ in `sys.cpp`), and `src/game_main/main.cpp` plays the result through an SDL3 aud
 (44,100 Hz stereo float). `pux_game` itself does not depend on SDL: its audio thread calls
 `sys::sound_mix`.
 
+**Listened to (2026-12-05, 10.1):** the user played the Windows build made by `install.cmd`
+on the Windows 11 laptop (SDL's WASAPI output): the effects and the CD music right, no
+distortion. Until then the native sound had only been measured.
+
 The emulated objects are COM-shaped, in the arena (the game keeps their 32-bit words):
 - the IDirectSound
 - its buffers: the primary, and static secondary buffers whose duplicates share their data
