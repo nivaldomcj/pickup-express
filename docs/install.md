@@ -103,10 +103,10 @@ screenshots, both in the user's folder (screenshots since 8.10.1,
 [game-port.md](game-port.md)). `pux-install --no-music` makes the game folder without the
 CD music.
 
-**The first tester (2026-12-05, 8.6.2, the user's report):** a friend played the package
-that carries the game on his own Linux machine with no problem; everything worked as
-intended, and he was impressed by its fidelity to the original. (Which of the Linux
-packages and which distribution were not reported.)
+**The first tester (2026-12-05, 8.6.2, the user's report):** a friend played the
+AppImage that carries the game on his own machine, **Linux Mint** with the **Cinnamon**
+desktop, with no problem; everything worked as intended, and he was impressed by its
+fidelity to the original.
 
 ### The AppImage (8.10.2)
 
