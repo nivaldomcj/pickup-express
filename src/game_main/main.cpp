@@ -293,32 +293,40 @@ void destroy_window(void*) {
     g_window = nullptr;
 }
 
-// The pointer: hidden, and the mouse the game's, while the game holds its
-// exclusive mouse with the focus, as Windows does for the original's
-// DISCL_EXCLUSIVE DirectInput mouse. SDL's relative mode, except on X11: there
-// it grabs the pointer, and GNOME's overview and Alt+Tab cannot open while
-// another program holds a grab (8.6.4). On X11 the pointer is hidden and
-// brought back to the window's centre when it strays (motion events), so the
-// motion never stops at the screen's edge; SDL reports no motion for its warps.
-bool g_x11 = false, g_pointer_held = false;
-void hold_pointer(bool hold) {
-    if (hold == g_pointer_held) return;
-    g_pointer_held = hold;
-    if (!g_x11) {
-        SDL_SetWindowRelativeMouseMode(g_window, hold);
-        return;
-    }
-    if (hold) {
+// The pointer, while the game holds its exclusive mouse with the focus (the
+// original's DISCL_EXCLUSIVE DirectInput mouse, for which Windows hides the
+// pointer and gives the game the mouse):
+// - fullscreen, taken: the mouse is the game's, its motion with no screen edge.
+//   SDL's relative mode, except on X11: there it grabs the pointer, and GNOME's
+//   overview and Alt+Tab cannot open while another program holds a grab
+//   (8.6.4). On X11 the pointer is hidden and brought back to the window's
+//   centre when it strays (motion events); SDL reports no motion for its warps.
+// - windowed, hidden: only hidden while it is over the window, free to leave it
+//   (the user, 2026-12-05: a held pointer in a window gets in the way). SDL
+//   hides it over its window alone on every system (macOS: a cursor rectangle
+//   on the window's view; Windows: the client area; X11 and Wayland: the
+//   window's cursor). The game gets the motion while the pointer is over it.
+enum class Pointer { shown, hidden, taken };
+bool g_x11 = false;
+Pointer g_pointer = Pointer::shown;
+void set_pointer(Pointer p) {
+    if (p == g_pointer) return;
+    if (g_pointer == Pointer::taken && !g_x11) SDL_SetWindowRelativeMouseMode(g_window, false);
+    else if (g_pointer != Pointer::shown) SDL_ShowCursor();
+    g_pointer = p;
+    if (p == Pointer::hidden) {
+        SDL_HideCursor();
+    } else if (p == Pointer::taken && !g_x11) {
+        SDL_SetWindowRelativeMouseMode(g_window, true);
+    } else if (p == Pointer::taken) {
         int w = 0, h = 0;
         SDL_GetWindowSize(g_window, &w, &h);
         SDL_WarpMouseInWindow(g_window, float(w) / 2, float(h) / 2);
         SDL_HideCursor();
-    } else {
-        SDL_ShowCursor();
     }
 }
 void recentre_pointer(float x, float y) {
-    if (!g_x11 || !g_pointer_held) return;
+    if (!g_x11 || g_pointer != Pointer::taken) return;
     int w = 0, h = 0;
     SDL_GetWindowSize(g_window, &w, &h);
     if (std::fabs(x - float(w) / 2) > float(w) / 4 || std::fabs(y - float(h) / 2) > float(h) / 4)
@@ -387,7 +395,12 @@ void events() {
             break;
         }
     }
-    if (g_window && !g_hidden) hold_pointer(sys::mouse_exclusive() && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS));
+    if (g_window && !g_hidden) {
+        const SDL_WindowFlags f = SDL_GetWindowFlags(g_window);
+        set_pointer(!sys::mouse_exclusive() || !(f & SDL_WINDOW_INPUT_FOCUS) ? Pointer::shown
+                    : f & SDL_WINDOW_FULLSCREEN                             ? Pointer::taken
+                                                                            : Pointer::hidden);
+    }
 }
 
 // The script's `<frame> win`: a test aid of this runner, not of the game. In a

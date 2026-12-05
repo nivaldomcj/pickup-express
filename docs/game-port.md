@@ -286,14 +286,25 @@ acquired mouse with the focus, and the game gets the mouse's motion with no scre
 mouse leaves the attract demo). Natively the pointer stayed visible over the game (found
 on the Debian VM, 8.6.4): the emulated mouse ignored the cooperative level and nothing
 asked SDL for the mouse. Now the emulated mouse keeps the level (`sys.cpp`
-`dev_set_cooperative`, `sys::mouse_exclusive`), and `pux-game` holds the pointer while the
+`dev_set_cooperative`, `sys::mouse_exclusive`), and `pux-game` hides the pointer while the
 mouse is acquired exclusively and the window has the focus (decided by the user
-2026-12-05: as the original, in fullscreen and `-windowed` alike):
+2026-12-05). In fullscreen it takes the pointer, as the original does:
 
-| Display system | How |
+| Display system | Fullscreen |
 |---|---|
 | Windows, macOS, Wayland | SDL's relative mode: the pointer hidden, motion with no edge |
 | X11 | the pointer hidden and warped back to the window's centre when it strays, **no grab**: SDL's relative mode grabs the pointer on X11, and GNOME's overview and Alt+Tab need a grab of their own (a test program's `XGrabPointer` on the root window got `AlreadyGrabbed` with relative mode, `GrabSuccess` without) |
+
+In a window (`-windowed`, `PUX_WINDOWED=1`) the pointer is only hidden while it is over
+the window, and moves in and out of it freely: no relative mode, grab or warp. The user
+asked for this after playing the windowed macOS app (2026-12-05: the held pointer got in
+the way); it differs from the original, whose exclusive mouse holds the pointer in a
+window too. SDL hides the pointer over its own window alone on every system (macOS: the
+invisible cursor in a cursor rectangle on the window's view, `SDL_cocoawindow.m`
+`resetCursorRects`; Windows: `WM_SETCURSOR` in the client area; X11 and Wayland: the
+window's cursor). The game gets the mouse's motion while the pointer is over the window,
+so with the pause menu's "Mouse / Teclado" controls (the mouse's x axis steers) a window
+steers only while the pointer is inside it; fullscreen has no such limit.
 
 Losing the focus gives the pointer back (Alt+Tab, another window), as Windows does.
 
