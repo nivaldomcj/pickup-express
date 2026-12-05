@@ -506,13 +506,15 @@ void copy_iso(Iso& iso, u32 lba, u32 size, const std::string& prefix, Out& out) 
     }
 }
 
-void copy_folder(const fs::path& from, Out& out) {
+// no_music: without its CD music (a folder made by pux-install has Music/).
+void copy_folder(const fs::path& from, Out& out, bool no_music) {
     for (auto it = fs::recursive_directory_iterator(from); it != fs::recursive_directory_iterator(); ++it) {
         const std::string rel = text(fs::relative(it->path(), from));
         std::string rel_slash = rel;
         for (char& c : rel_slash)
             if (c == '\\') c = '/';
-        if (skipped(lower(rel_slash))) {
+        const std::string low = lower(rel_slash);
+        if (skipped(low) || (no_music && (low == "music" || low.rfind("music/", 0) == 0))) {
             if (it->is_directory()) it.disable_recursion_pending();
             continue;
         }
@@ -564,9 +566,13 @@ bool has_exe(const fs::path& dir) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // --no-music: no CD music in the game folder (the packages that carry the
+    // game, build.sh: no music for now, docs/improvements.md 11.4).
+    const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
+    if (no_music) ++argv, --argc;
     if (argc != 3) {
         std::fprintf(stderr,
-                     "usage: pux-install <your copy of the game> <game folder>\n"
+                     "usage: pux-install [--no-music] <your copy of the game> <game folder>\n"
                      "  your copy: the disc's folder (a mounted CD) or an installed copy, or a disc image\n"
                      "  (.cue with its .bin, CloneCD .ccd with its .img, or .iso), or a folder holding one image\n");
         return 2;
@@ -586,7 +592,7 @@ int main(int argc, char** argv) {
     bool music = false;
     if (fs::is_directory(from)) {
         std::printf("copying the game's files from the folder %s\n", text(from).c_str());
-        copy_folder(from, out);
+        copy_folder(from, out, no_music);
         music = fs::exists(out.root / "Music");
     } else {
         const std::string ext = lower(text(from.extension()));
@@ -598,7 +604,7 @@ int main(int argc, char** argv) {
         copy_iso(iso, iso.root_lba, iso.root_size, "", out);
         for (size_t i = 0; i < img.tracks.size(); ++i) {
             const Track& t = img.tracks[i];
-            if (!t.audio) continue;
+            if (!t.audio || no_music) continue;
             const u32 stop = i + 1 < img.tracks.size() ? img.tracks[i + 1].start : img.end;
             char name[32];
             std::snprintf(name, sizeof name, "Track%02u.wav", t.n);
@@ -632,7 +638,9 @@ int main(int argc, char** argv) {
     g_made.clear();
     std::printf("%s: %llu files of the game, %.1f MB, in %s\n", v->name, static_cast<unsigned long long>(out.files), double(out.bytes) / 1e6,
                 text(out.root).c_str());
-    if (!music)
+    if (no_music)
+        std::printf("no CD music (--no-music)\n");
+    else if (!music)
         std::printf("no CD music: a folder or an .iso has no audio tracks. For the music, give a .cue/.bin or CloneCD image\n"
                     "of your CD, or put its tracks in %s as Track02.wav ... (docs/cd-music.md)\n",
                     text(out.root / "Music").c_str());
