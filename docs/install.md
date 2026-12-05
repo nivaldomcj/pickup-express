@@ -79,6 +79,8 @@ in another format ([improvements.md](improvements.md) 11.4).
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker
+./build.sh --target=deb --source=<your copy> [--output=<folder>]           # the same
+./build.sh --target=rpm --source=<your copy> [--output=<folder>]           # the same
 ./build.sh --target=dmg --source=<your copy> [--output=<folder>]           # macOS
 build.cmd --target=windows --source=<your copy> [--output=<folder>]        # Windows 10 or 11, 64-bit
 ```
@@ -86,9 +88,13 @@ build.cmd --target=windows --source=<your copy> [--output=<folder>]        # Win
 `--source` takes what `pux-install` takes (a `.cue` with its `.bin`, a CloneCD `.ccd`, an
 `.iso`, the CD's folder or an installed copy); `--output` defaults to the current folder;
 `--target` is matched in any case (`AppImage`). Each package is made on a system of its
-kind (the user's design, 2026-12-05): `build.sh` refuses `windows` and `build.cmd`
-`appimage` and `dmg`, each naming the other. Targets so far: `appimage`, `windows`, `dmg`.
-To come, in the user's order: `deb`, `rpm`. `PUX_WINDOWED=1` (and
+kind (the user's design, 2026-12-05; the Linux ones in a Linux container):
+`build.sh` refuses `windows` and `build.cmd` the others, each naming the other. All the
+targets: `appimage`, `windows`, `dmg`, `deb`, `rpm` (made in the user's order). The
+helpers are in `scripts/` (moved there from the root and `tools/` on 2026-12-05, the
+user's choice): `install.ps1`, `build.ps1`, `linux/` (the Docker build of the three Linux
+packages: `Dockerfile`, `build.sh` outside, `pack.sh` inside, `AppRun`, `icon.py`) and
+`dmg/`. `PUX_WINDOWED=1` (and
 `GTGL_SCALE=<n>`) before `./build.sh` makes the package open in a window unless told
 otherwise, as `install.sh`'s macOS app.
 
@@ -99,7 +105,7 @@ CD music.
 
 ### The AppImage (8.10.2)
 
-`scripts/linux/build.sh <your copy> <output folder>` (what `build.sh --target=appimage`
+`scripts/linux/build.sh appimage <your copy> <output folder>` (what `build.sh --target=appimage`
 runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
 
 - built on **Ubuntu 22.04** with clang 19 (apt.llvm.org), SDL3 and the C++ runtime linked
@@ -110,7 +116,7 @@ runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
   (`scripts/linux/AppRun`), and `game/`, made in the container by `pux-install --no-music`
   from the copy (mounted read-only). The icon is the game's own (`game/pux-icon.png`).
   From the PT-BR `.cue`: 994 files, 149.4 MB, packed into an AppImage of **38.5 MB**
-  (2026-12-05, 24 s with the build tree in the `pux-appimage-build` volume).
+  (2026-12-05, 24 s with the build tree in the Docker volume, now `pux-linux-packages`).
 - appimagetool 1.9.1 and the type-2 runtime 20251108, pinned by SHA-256. Docker's Rosetta
   will not run an AppImage as it is (the `AI` magic at byte 8 of its ELF header): the tool
   is unpacked with those bytes zeroed. The same holds for testing the AppImage in a
@@ -132,6 +138,47 @@ SVGA3D), the AppImage as it is through FUSE: `--help`; a hidden race (`express-e
 a Print Screen at frame 4000) whole in 192 s, the settings and `ScreenShots/image000.tga`
 (the race, drawn right) in `~/.local/share/pux/PickupExpress`; a visible `-windowed` start
 on the desktop ran its 90 s (not seen: the VM's VNC did not answer).
+
+### Linux: deb and rpm (8.10.5)
+
+`scripts/linux/build.sh deb|rpm <your copy> <output folder>` (what `build.sh --target=deb`
+and `--target=rpm` run) uses the AppImage's Docker build, the same programs (glibc 2.35 at
+most, SDL3 and the C++ runtime linked in) and the same game folder, and lays out one tree
+for both:
+
+| Path | What |
+|---|---|
+| `/opt/pickup-express/PickUpExpress`, `pux-relay` | our programs |
+| `/opt/pickup-express/game/` | the game folder (`pux-install --no-music`); the program finds it beside itself, through the link too (SDL resolves `/proc/self/exe`) |
+| `/usr/bin/PickUpExpress`, `/usr/bin/pux-relay` | relative links to them (`rpmbuild` warns about absolute ones) |
+| `/usr/share/applications/pickup-express.desktop` | the menu entry (`StartupWMClass=pux.pickupexpress`); with `PUX_WINDOWED=1` at build time its `Exec` sets it with `env` |
+| `/usr/share/icons/hicolor/48x48/apps/pickup-express.png` | the game's icon |
+
+- **deb:** `pickup-express_1.0-<release>_amd64.deb`, made by `dpkg-deb --root-owner-group
+  -Zxz`. `Depends: libc6 (>= 2.35)`, `Recommends: libgl1` (SDL loads OpenGL and the rest at
+  run time); section `games`; the maintainer a placeholder (`pickup-express@localhost`).
+- **rpm:** `pickup-express-1.0-<release>.x86_64.rpm`, made by `rpmbuild` (Ubuntu's `rpm`
+  package, added to the image), its requirements found by rpm itself (`libc.so.6` up to
+  `GLIBC_2.35`, `libm.so.6`, the loader); no debug package, no `brp` post-processing, no
+  build-id links; xz payload; `License: MIT and Proprietary` (our code, the game).
+- Version 1.0; the release is the build's UTC time (`202612051852`), so a newer package
+  replaces an older one.
+
+The player installs it with the system's tool (`sudo apt install ./pickup-express_….deb`,
+`sudo dnf install ./pickup-express-….rpm`, or a double-click into the software center) and
+starts PickUp Express from the menu, or `PickUpExpress` in a terminal. Removing it:
+`sudo apt remove pickup-express`, `sudo dnf remove pickup-express`. Settings and
+screenshots stay in `~/.local/share/pux/PickupExpress`.
+
+Checked (2026-12-05), from the PT-BR `.cue`: the deb 29.5 MB and the rpm 28.8 MB (the
+game's 149.4 MB; installed 150 MB); the first build 4.4 min in the new volume (SDL too),
+then 36 s each. In clean amd64 containers on the Mac (Rosetta), with only Xvfb and Mesa
+added: **Ubuntu 22.04** and **Debian 13** (`apt install ./….deb`) and **Fedora 45**
+(`dnf install ./….rpm`): each installed with its dependencies, the links and the menu
+entry in place, the 996 files; then `PickUpExpress` from `/usr/bin` with no folder, a
+hidden race (`express-end.txt` and a Print Screen at frame 4000) whole in 193-197 s on
+llvmpipe, drawn right, and the screenshot in `~/.local/share/pux/PickupExpress/ScreenShots`.
+Not yet on a desktop: the menu entry and its icon in GNOME (the Debian VM was off).
 
 ### Windows: a folder and a zip (8.10.3)
 

@@ -6,8 +6,8 @@ from your own copy (Windows 10 or 11, 64-bit):
 
 --target   windows: the folder "PickUp Express" (PickUpExpress.exe, game\,
            pux-relay.exe) and the same as PickUp_Express-windows-x64.zip.
-           (appimage and dmg, and the others to come, are made by build.sh
-           on macOS or Linux.)
+           (appimage, deb, rpm and dmg are made by build.sh on macOS or
+           Linux.)
 --source   your copy, as for install.cmd: the CD's drive or folder, an
            installed copy, a .cue with its .bin, a CloneCD .ccd, or an .iso
 --output   where the folder and the zip go (default: the current folder)
@@ -35,9 +35,8 @@ foreach ($a in $args) {
 if (-not $Target -or -not $Source) { Write-Host $Usage; exit 2 }
 switch ($Target) {
     'windows' { }
-    'appimage' { Die '--target=appimage is made by build.sh, on macOS or Linux (Docker)' }
+    { $_ -in @('appimage', 'deb', 'rpm') } { Die "--target=$Target is made by build.sh, on macOS or Linux (Docker)" }
     'dmg' { Die '--target=dmg is made by build.sh, on macOS' }
-    { $_ -in @('deb', 'rpm') } { Die "--target=$Target is not made yet (milestone 8.10)" }
     default { Die "unknown target ""$Target"" (windows)" }
 }
 if (-not (Test-Path -LiteralPath $Source)) { Die "${Source}: not found" }

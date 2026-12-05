@@ -3,9 +3,9 @@
 #
 #   ./build.sh --target=<target> --source=<your copy> [--output=<folder>]
 #
-#   --target   appimage: Linux x86_64, built in Docker (scripts/linux/build.sh)
+#   --target   appimage, deb, rpm: Linux x86_64, built in Docker (scripts/linux/build.sh)
 #              dmg: macOS, the app for arm64 and x86_64 (scripts/dmg/build.sh), on macOS
-#              (windows: build.cmd, on Windows; to come: deb, rpm)
+#              (windows: build.cmd, on Windows)
 #   --source   your copy: a .cue with its .bin, a CloneCD .ccd with its .img,
 #              an .iso, or the CD's folder (a mounted CD, an installed copy)
 #   --output   where the package goes (default: the current folder)
@@ -32,9 +32,8 @@ case "$SOURCE" in "~/"*) SOURCE=$HOME/${SOURCE#"~/"} ;; esac
 case "$OUTPUT" in "~/"*) OUTPUT=$HOME/${OUTPUT#"~/"} ;; esac
 ROOT=$(cd "$(dirname "$0")" && pwd)
 case "$TARGET" in
-  appimage) exec "$ROOT/scripts/linux/build.sh" "$SOURCE" "$OUTPUT" ;;
+  appimage|deb|rpm) exec "$ROOT/scripts/linux/build.sh" "$TARGET" "$SOURCE" "$OUTPUT" ;;
   windows) echo "build.sh: --target=windows is made on Windows: build.cmd --target=windows --source=<your copy>" >&2; exit 2 ;;
   dmg) exec "$ROOT/scripts/dmg/build.sh" "$SOURCE" "$OUTPUT" ;;
-  deb|rpm) echo "build.sh: --target=$TARGET is not made yet (milestone 8.10)" >&2; exit 2 ;;
-  *) echo "build.sh: unknown target \"$TARGET\" (appimage, dmg)" >&2; exit 2 ;;
+  *) echo "build.sh: unknown target \"$TARGET\" (appimage, deb, rpm, dmg)" >&2; exit 2 ;;
 esac

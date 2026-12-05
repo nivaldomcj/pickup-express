@@ -1,63 +1,39 @@
 #!/bin/sh
-# The Linux AppImage that carries the game (milestone 8.10.2), built in Docker
-# on Ubuntu 22.04 (scripts/linux/Dockerfile): PickUpExpress (pux-game) and
-# pux-relay, SDL3 and the C++ runtime linked in, the launcher AppRun, and the
-# game folder pux-install makes from the player's copy, without the CD music
-# for now (docs/improvements.md 11.4). Called by build.sh --target=appimage.
+# The Linux packages that carry the game (milestones 8.10.2, 8.10.5), built in
+# Docker on Ubuntu 22.04 (scripts/linux/Dockerfile; pack.sh inside): our
+# programs with SDL3 and the C++ runtime linked in, so they run on
+# distributions from 2022 on (glibc 2.35), and the game folder pux-install
+# makes from the player's copy, without the CD music for now
+# (docs/improvements.md 11.4). x86_64. Called by build.sh --target=<target>.
 #
-#   scripts/linux/build.sh <your copy> <output folder>
+#   scripts/linux/build.sh appimage|deb|rpm <your copy> <output folder>
 #
-# Out: <output folder>/PickUp_Express-x86_64.AppImage. With PUX_WINDOWED=1
-# (and GTGL_SCALE=<n>) the AppImage opens in a window unless told otherwise,
-# as install.sh's macOS app.
+# Out, in <output folder>:
+#   appimage  PickUp_Express-x86_64.AppImage (the game inside; run it)
+#   deb       pickup-express_<version>_amd64.deb (Debian, Ubuntu and the like)
+#   rpm       pickup-express-<version>.x86_64.rpm (Fedora, openSUSE and the like)
+# deb and rpm install /opt/pickup-express (PickUpExpress, pux-relay, game/),
+# PickUpExpress and pux-relay in /usr/bin, a menu entry and the game's icon.
+# With PUX_WINDOWED=1 (and GTGL_SCALE=<n>) the game opens in a window unless
+# told otherwise, as install.sh's macOS app.
 set -eu
-[ $# -eq 2 ] || { echo "usage: $0 <your copy> <output folder>" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "usage: $0 appimage|deb|rpm <your copy> <output folder>" >&2; exit 2; }
+case "$1" in appimage|deb|rpm) ;; *) echo "$1: not a Linux package (appimage, deb, rpm)" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-[ -e "$1" ] || { echo "$1: not found" >&2; exit 1; }
-mkdir -p "$2"
-OUT=$(cd "$2" && pwd)
+[ -e "$2" ] || { echo "$2: not found" >&2; exit 1; }
+mkdir -p "$3"
+OUT=$(cd "$3" && pwd)
 # The copy is mounted read-only: a folder as it is, an image file with the
 # folder it is in (a .cue's .bin, a .ccd's .img beside it).
-if [ -d "$1" ]; then SRC=$(cd "$1" && pwd); NAME=; else SRC=$(cd "$(dirname "$1")" && pwd); NAME=$(basename "$1"); fi
-DEFAULTS=
-[ "${PUX_WINDOWED:-}" = 1 ] && DEFAULTS=': "${PUX_WINDOWED:=1}"; export PUX_WINDOWED'
-case "${GTGL_SCALE:-}" in [1-9]) DEFAULTS="$DEFAULTS
-: \"\${GTGL_SCALE:=$GTGL_SCALE}\"; export GTGL_SCALE" ;; esac
-docker build -q --platform linux/amd64 -t pux-appimage "$ROOT/scripts/linux" >/dev/null
-docker run --rm --platform linux/amd64 -v "$ROOT":/repo:ro -v "$SRC":/source:ro -v "$OUT":/out -v pux-appimage-build:/work \
-    -e NAME="$NAME" -e DEFAULTS="$DEFAULTS" -e OWNER="$(id -u):$(id -g)" pux-appimage bash -c '
-set -eu
-mkdir -p /work/src && cd /repo
-tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals --exclude=./audio \
-    --exclude=./.wine --exclude=./analysis --exclude=./.git --exclude=./dist -cf - . | tar -xf - -C /work/src
-cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPUX_BUNDLED_SDL=ON \
-      "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc" >/dev/null
-ninja -C /work/build pux-game pux-install pux-relay | tail -1
-rm -rf /work/game
-/work/build/pux-install --no-music "/source/$NAME" /work/game
-A=/work/AppDir
-rm -rf $A && mkdir -p $A/usr/bin
-cp /work/build/pux-game $A/usr/bin/PickUpExpress
-cp /work/build/pux-relay $A/usr/bin/
-strip $A/usr/bin/*
-mv /work/game $A/game
-awk "\$0 == \"# PUX_DEFAULTS\" { if (ENVIRON[\"DEFAULTS\"] != \"\") print ENVIRON[\"DEFAULTS\"]; next } { print }" /work/src/scripts/linux/AppRun > $A/AppRun
-chmod +x $A/AppRun
-# The game icon (pux-install wrote it from the copy, Pickup.exe), else ours.
-cp $A/game/pux-icon.png $A/pickup-express.png 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py $A/pickup-express.png
-cat > $A/pickup-express.desktop <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=PickUp Express
-Comment=The PickUp Express port
-Exec=AppRun
-Icon=pickup-express
-StartupWMClass=pux.pickupexpress
-Categories=Game;
-Terminal=false
-DESKTOP
-echo "needed shared libraries:"; for f in $A/usr/bin/*; do objdump -p $f | sed -n "s/ *NEEDED *//p"; done | sort -u | tr "\n" " "; echo
-echo "newest glibc symbol: $(objdump -T $A/usr/bin/* | grep -o "GLIBC_[0-9.]*" | sort -V | tail -1)"
-ARCH=x86_64 /opt/appimagetool.d/AppRun --no-appstream --runtime-file /opt/runtime-x86_64 $A /out/PickUp_Express-x86_64.AppImage 2>&1 | tail -2
-chown "$OWNER" /out/PickUp_Express-x86_64.AppImage'
-ls -l "$OUT/PickUp_Express-x86_64.AppImage"
+if [ -d "$2" ]; then SRC=$(cd "$2" && pwd); NAME=; else SRC=$(cd "$(dirname "$2")" && pwd); NAME=$(basename "$2"); fi
+WINDOWED=
+[ "${PUX_WINDOWED:-}" = 1 ] && WINDOWED=1
+SCALE=
+case "${GTGL_SCALE:-}" in [1-9]) SCALE=$GTGL_SCALE ;; esac
+# The packages' version: 1.0, and the build's time as the release, so a
+# newer package replaces an older one.
+RELEASE=$(date -u +%Y%m%d%H%M)
+docker build -q --platform linux/amd64 -t pux-linux-packages "$ROOT/scripts/linux" >/dev/null
+docker run --rm --platform linux/amd64 -v "$ROOT":/repo:ro -v "$SRC":/source:ro -v "$OUT":/out -v pux-linux-packages:/work \
+    -e TARGET="$1" -e NAME="$NAME" -e WINDOWED="$WINDOWED" -e SCALE="$SCALE" -e RELEASE="$RELEASE" \
+    -e OWNER="$(id -u):$(id -g)" pux-linux-packages bash /repo/scripts/linux/pack.sh
