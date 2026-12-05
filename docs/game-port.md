@@ -252,7 +252,7 @@ screen.
 
 | Variable | Effect | More |
 |---|---|---|
-| `PUX_SETTINGS_DIR=<folder>` | the settings file's folder (default: the user's, SDL's preference path `pux/PickupExpress`) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
+| `PUX_SETTINGS_DIR=<folder>` | the settings file's folder, and the screenshots' (default: the user's, SDL's preference path `pux/PickupExpress`) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
 | `PUX_SOUND=0\|1` | the game's sound (on by default, off with `PUX_HIDDEN`) | [sound.md](sound.md#5-the-native-backend-54-2026-12-02) |
 | `PUX_SOUND_WAV=<path>` | the sound mix also written as a WAV | [sound.md](sound.md#5-the-native-backend-54-2026-12-02) |
 | `PUX_MUSIC=<folder>` | the CD music's track files (default `<game folder>/Music`) | [cd-music.md](cd-music.md#the-native-game-66-2026-12-03) |
@@ -329,6 +329,14 @@ Start each from the default settings file unless noted (natively
 `SDL_GetPrefPath("pux", "PickupExpress")`; `tools/pucfg.py` decodes it).
 `PUX_SETTINGS_DIR=<folder>` gives a run its own settings folder instead, so a run that
 saves records or unlocks leaves the user's file alone.
+
+**Screenshots** (Print Screen, `input.h` `screenshot`, 0x41f565) go to `ScreenShots/` in
+the same folder since 2026-12-05 (8.10.1), not into the game folder as the original's: the
+game folder may be read-only (inside an AppImage or another package). `ScreenShots` was the
+only thing the game wrote into its own folder (its settings were already elsewhere): `crt::base_dir` sends game paths under it to
+`crt::user_dir` (the settings folder), for opening files and for making the folder.
+Checked: a hidden run on a read-only game folder, two Print Screens, `image000.tga` and
+`image001.tga` in the settings folder's `ScreenShots/`, nothing written in the game folder.
 
 **`<frame> win`** (2026-12-01) is a script command of the runner (`src/game_main/main.cpp`
 `script_win`), not of the game: in a race it hands the game a won position and the game's

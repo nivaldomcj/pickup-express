@@ -544,6 +544,7 @@ int main(int argc, char** argv) {
     if (!pref || !*pref) pref = SDL_GetPrefPath("pux", "PickupExpress");
     g_settings_dir = pref ? pref : ".";
     if (!g_settings_dir.empty() && g_settings_dir.back() == '/') g_settings_dir.pop_back();
+    crt::user_dir = g_settings_dir.c_str();  // screenshots too (8.10.1)
 
     if (const char* s = std::getenv("PUX_HIDDEN")) g_hidden = s[0] == '1';
     pux::render::set_hidden(g_hidden);

@@ -52,8 +52,9 @@ namespace {
 std::filesystem::path resolve(const char* path) {
     std::string rel(path);
     std::replace(rel.begin(), rel.end(), '\\', '/');
-    if (auto p = pux::find_path(game_dir, rel)) return *p;
-    return std::filesystem::path(game_dir) / rel;
+    const char* base = base_dir(path);
+    if (auto p = pux::find_path(base, rel)) return *p;
+    return std::filesystem::path(base) / rel;
 }
 bool wild(const char* p, const char* s) {  // FindFirstFileA's * and ?, case-insensitive
     if (!*p) return !*s;
@@ -81,6 +82,14 @@ void fill(const Find& f, size_t i, FindData* d) {
 }  // namespace
 
 const char* game_dir = ".";
+const char* user_dir = nullptr;
+const char* base_dir(const char* path) {
+    static constexpr char kShots[] = "screenshots";  // 0x442f28, any case
+    size_t i = 0;
+    for (; kShots[i] && std::tolower(static_cast<unsigned char>(path[i])) == kShots[i]; ++i) {}
+    const bool shots = !kShots[i] && (!path[i] || path[i] == '\\' || path[i] == '/');
+    return shots && user_dir ? user_dir : game_dir;
+}
 char* strdup(const char* s) { return cc_strdup(s); }
 void free(void* p) { cc_free(p); }
 // msvcrt's text mode ("r", "rt": a read without 'b' or '+'): CR LF read as LF

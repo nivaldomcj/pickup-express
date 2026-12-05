@@ -322,7 +322,7 @@ void sound_mix(float* out, int frames);
 inline u32 tick_count() { return tick_count_hook(); }
 inline void set_active_window(void*) {}
 inline void* module_handle() { return nullptr; }
-void create_directory(const char* path);  // under crt::game_dir ('\\' as the separator)
+void create_directory(const char* path);  // under crt::base_dir ('\\' as the separator)
 // The native program's side (above).
 void input_key(u32 dik, bool down);
 void input_mouse_motion(int32_t dx, int32_t dy);

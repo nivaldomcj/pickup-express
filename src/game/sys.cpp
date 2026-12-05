@@ -424,7 +424,7 @@ int32_t di_create(void*, u32, u32* out) {
 }
 
 void create_directory(const char* path) {
-    std::string p = std::string(crt::game_dir) + "/" + path;
+    std::string p = std::string(crt::base_dir(path)) + "/" + path;
     std::replace(p.begin(), p.end(), '\\', '/');
     std::error_code ec;
     std::filesystem::create_directories(p, ec);
