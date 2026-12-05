@@ -11,9 +11,6 @@
 __pycache__/
 *.pyc
 
-# Personal progress board — local only
-TODO.md
-
 # XP VM access state (ssh known_hosts, askpass with the VM password) — local only
 /.vm/
 
