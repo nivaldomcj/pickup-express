@@ -5,6 +5,11 @@
 # area's.
 #
 #   cmake -DROOT=<repository> -P cmake/game_lists.cmake
+#
+# The project's minimum, for the policies: a script run with -P starts from
+# CMake 3.x's old defaults otherwise (IN_LIST needs CMP0057; CMake 4 has no
+# old behaviours left, so only a 3.x showed it: Debian 13's 3.31, 8.6.4).
+cmake_minimum_required(VERSION 3.24)
 if(NOT ROOT)
   get_filename_component(ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 endif()

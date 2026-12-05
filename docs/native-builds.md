@@ -120,6 +120,8 @@ so the check is that the session runs whole and draws right, not equal numbers.
 | Linux x86_64 | Docker (Rosetta), Xvfb, llvmpipe | whole session |
 | Windows x64 | Docker (Rosetta), Wine 10, Xvfb, llvmpipe | whole session, 3 min 21 s |
 | Windows x64, built by `install.cmd` (2026-12-05) | the Windows 11 laptop (NVIDIA RTX 3060, OpenGL 4.6), hidden, started over SSH | whole session, 3 min 15 s ([install.md](install.md#checked-2026-12-04-2026-12-05)) |
+| Linux x86_64, the AppImage (2026-12-05) | Debian 13 in a VMware VM on the Windows 11 laptop (VMware SVGA3D, OpenGL 4.3; PipeWire): hidden, and visible on Wayland, XWayland and Xorg | each whole, 192-214 s, 59-60 fps visible ([install.md](install.md#a-test-package-for-linux-the-appimage-86)) |
+| Linux x86_64, built by `install.sh` with Debian's SDL 3.2.10, clang 19, CMake 3.31 (2026-12-05) | the same VM, visible on Xorg | whole, 212 s (after the `cmake -P` policy fix: [install.md](install.md#checked-2026-12-04-2026-12-05)) |
 
 Network play across platforms (8.2.7): the Mac's `pux-game` hosting
 (`tools/native/net-host-remote.txt`), a Docker container's joining 10 s later
@@ -137,7 +139,7 @@ through its own NAT (the host sees the client at `127.0.0.1`, the client the hos
 Captures in `captures/m8/` (the Windows 11 laptop: `captures/m8/laptop-net1/`) and `captures/linux1/` (git-ignored).
 
 Windows on a real Windows machine ran on 2026-12-05 (the row above: the Windows 11 laptop's link threads,
-on Windows' own stacks, worked). Not run yet: a Linux desktop with a real GPU and sound, and
-the Windows 11 laptop hosting: VMware's NAT service (`vmnat`) holds UDP 19900 there for the forward to
+on Windows' own stacks, worked). A Linux desktop with a GPU driver and sound ran on 2026-12-05 too (Debian 13 in a VM, the rows
+above). Not run yet: the Windows 11 laptop hosting: VMware's NAT service (`vmnat`) holds UDP 19900 there for the forward to
 XP VM1 even with the VMs off, so a game on the Windows 11 laptop cannot bind the host's port while that
 forward exists ([vm-ground-truth.md](vm-ground-truth.md#network)).

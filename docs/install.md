@@ -100,6 +100,21 @@ FUSE in a container): **Fedora 45** with the PT-BR `.cue` (the game folder and t
 tracks) and **Ubuntu 24.04** with `track1.iso` (no music, said so); on both, the message
 before the install and a 1:30 Delivery Express to its results.
 
+Checked on a real x86_64 Linux (2026-12-05, 8.6.4): **Debian 13** (glibc 2.41) in a VMware
+VM on the Windows 11 laptop, GNOME, the VM's 3D driver (VMware SVGA3D, OpenGL 4.3, Mesa 25.0.7), PipeWire,
+with the AppImage as it is (mounted through FUSE: `fusermount3`, nothing installed first):
+
+| Step | Result |
+|---|---|
+| started before the install, from a terminal | the usage in the terminal and the game's message box on the desktop (SDL's box through `zenity`), which waits for OK |
+| `--install` the PT-BR `.cue` | 1.9 s; the game folder identical to the Mac's (1000 files, names and contents) |
+| a hidden race (`express-end.txt`) | whole, 192 s |
+| visible, fullscreen, with sound: GNOME on **Wayland** (SDL's Wayland driver), through **XWayland**, and **GNOME on Xorg** | each whole (205-214 s), 59-60 fps, drawn right; PipeWire listed the game's stream on the VM's sound card |
+
+On Xorg the first run had no sound ("No default audio device available"): it started at
+the login, while PipeWire was being restarted for the new session. The game opens its sound
+once, at start, as the original opens DirectSound; a run a few seconds later had it.
+
 ## The images, read in C++
 
 `pux-install` is the C++ counterpart of `tools/cdtracks.py` and `tools/bin2iso.py`, with
@@ -140,6 +155,7 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
 | Where | What | Result |
 |---|---|---|
 | the Mac (arm64) | `./install.sh` from the PT-BR `.cue` | built in 37 s (SDL included), `PickUp Express.app` of 452 MB (the music is 300 MB of it); the app's game, run hidden, found its folder and played the CD music in the menu |
+| Debian 13 on a VM (2026-12-05, 8.6.4), nothing installed for building | `./install.sh` from the PT-BR `.cue` | the tool check named what was missing (`cmake ninja clang`) with the apt, dnf and pacman lines; after `apt install cmake ninja-build clang libsdl3-dev` (clang 19, CMake 3.31.6, Ninja 1.12.1, SDL 3.2.10, which brought `pkg-config`) the build used the system's SDL and **failed in `cmake/game_lists.cmake`**: a script run with `cmake -P` starts from CMake 3.x's old policies, and `if(... IN_LIST ...)` needs CMP0057 (every earlier build had CMake 4, which has no old behaviours left). Fixed: the script declares the project's minimum (3.24). The rerun built and installed (20 s, most of it compiled by the first try); the game folder identical to the Mac's; the installed `pux-game` (SDL 3.2.10 from Debian) played a visible race whole on GNOME on Xorg, with sound (212 s, 59-60 fps; SDL 3.2 names its sound stream "SDL Application", 3.4 the program) |
 | Debian trixie in Docker, nothing but the packages above | `./install.sh` with clang and SDL built from source | the whole install; the installed `pux-game` played a 1:30 Delivery Express to its results under Xvfb |
 | the same, with GCC 14 | | compiles (after `__cdecl` and two clang builtins were made portable) but crashes at start in the chunk reader (`CcChunkReadStream::ChunksLeft`), with or without strict aliasing, lifetime DSE and null-pointer-check deletion; open |
 | Wine in Docker | `pux-install.exe` from the `.cue`, then `pux-game.exe` on that folder | the same folder as the Mac's, byte for byte; a race |
