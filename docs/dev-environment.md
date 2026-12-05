@@ -52,6 +52,15 @@ The session is the user's admin account, elevated (setup in
 [vm-ground-truth.md](vm-ground-truth.md#network)). Source goes over as a
 `git archive` (the Windows 11 laptop has no GitHub login), unpacked there with `tar.exe`.
 
+The Windows 11 arm64 test VM (VMware Fusion on the Mac, `<arm64win11-ip>`) the same way:
+`WIN_HOST=<arm64win11-ip> tools/vm/win.sh '...'`, the same key (added to its
+`administrators_authorized_keys` 2026-12-05, beside one key that was there); its SSH shell is
+**cmd**, not PowerShell: run PowerShell through a script file (`powershell -File`, as
+`tools/native/run-race.ps1`), since cmd splits an inline `-Command` at its `|` characters.
+A game started from an SSH session has no desktop there (only Mesa's llvmpipe, which fails
+under the x64 emulator): a visible run goes through a one-off scheduled task in the user's
+session (`schtasks /create ... /it /ru <user>`, `/run`, then `/delete`).
+
 ### SSH to the Linux test VMs: `tools/vm/lin.sh`
 
 ```bash

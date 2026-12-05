@@ -123,6 +123,7 @@ so the check is that the session runs whole and draws right, not equal numbers.
 | Linux x86_64, the AppImage (2026-12-05) | Debian 13 in a VMware VM on the Windows 11 laptop (VMware SVGA3D, OpenGL 4.3; PipeWire): hidden, and visible on Wayland, XWayland and Xorg | each whole, 192-214 s, 59-60 fps visible ([install.md](install.md#a-test-package-for-linux-the-appimage-86)) |
 | Linux x86_64, built by `install.sh` with Debian's SDL 3.2.10, clang 19, CMake 3.31 (2026-12-05) | the same VM, visible on Xorg | whole, 212 s (after the `cmake -P` policy fix: [install.md](install.md#checked-2026-12-04-2026-12-05)) |
 | Linux arm64, built by `install.sh` (Debian 13, SDL 3.2.10, clang 19; 2026-12-05) | Debian 13 arm64 in VMware Fusion on the Mac (SVGA3D, OpenGL 4.3): hidden, and visible on GNOME Wayland with sound | whole; see the note below on the visible run's frame rate |
+| Windows x64 under emulation on Windows 11 arm64, built by `install.cmd` (2026-12-05) | a VMware Fusion VM on the Mac (SVGA3D, OpenGL 4.3), visible in the desktop session with sound | whole, 200 s, 56-62 fps; from SSH only llvmpipe, which fails under the emulator ([install.md](install.md#checked-2026-12-04-2026-12-05)) |
 
 Network play across platforms (8.2.7): the Mac's `pux-game` hosting
 (`tools/native/net-host-remote.txt`), a Docker container's joining 10 s later
