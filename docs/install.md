@@ -62,7 +62,7 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
 On macOS, `PUX_WINDOWED=1 ./install.sh <copy> <out>` makes an app that opens in a window
 (the original's `-windowed`, set in the app's `LSEnvironment`); without it the app opens
 fullscreen, as the original. `GTGL_SCALE=<n>` with it sets the window's size, n times
-640 x 480 (default 2 where it fits; the user plays at 1: 2x looks aliased, TODO 8.11).
+640 x 480 (default 2 where it fits; the user plays at 1: 2x looks aliased: [improvements.md](improvements.md) 11.3).
 
 `pux-game` run with no folder looks for `game` beside itself (in the app bundle,
 `Contents/Resources/game`), and shows a message box when it is not there. Settings and
