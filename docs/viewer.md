@@ -29,6 +29,36 @@ rendering without a person at the screen. `PUX_VIEWER_FLAGS` toggles options for
 it with the key letters, e.g. `PUX_VIEWER_FLAGS=n` (AI points on). Screenshots are game content: keep them
 out of the repo.
 
+## Linux and Windows (8.6, 2026-12-05)
+
+The same CMake target builds on Linux and Windows (`docs/native-builds.md`: the system's or
+the bundled SDL3, clang; on Windows llvm-mingw). The viewer loads OpenGL through SDL
+(`gl.cpp`), so nothing in it is per system. Two fixes were needed:
+
+- **Windows:** `pux-viewer.exe` (and `pux-drive.exe`) needed `libc++.dll` and
+  `libunwind.dll`: they were not linked `-static` as the game and the other tools are, so
+  Wine refused to start them ("Library libc++.dll ... not found", exit 53). Now `-static`
+  and the UTF-8 manifest (`src/win/pux.rc`; paths with the disc's Swedish names) on
+  Windows, as `pux-install`; they import only Windows' own DLLs.
+- **Linux (Mesa):** the viewer crashed on exit (segfault, after writing its `--shot`): the
+  HUD's GL objects were deleted after `SDL_GL_DestroyContext` (the `unique_ptr` outlived
+  the context). macOS's OpenGL let it pass; Mesa did not. The HUD is now released with
+  the scene, before the context (`main.cpp`; the same in `pux-drive`).
+
+Checked with `--shot` and the default camera (the whole town from above), Country and
+Downtown (Downtown has 13 textures with Swedish letters in their names):
+
+| System | OpenGL | Country | Downtown |
+|---|---|---|---|
+| macOS arm64 (the Mac, reference) | 4.1 Metal, Apple M3 Max | 14,302 triangles drawn | 13,936, no texture warnings |
+| Linux arm64 and amd64 (Docker, Xvfb) | 4.5 Mesa llvmpipe | 14,302 | |
+| Windows x64 under Wine (Docker, Xvfb) | 4.5 Mesa llvmpipe | 14,302 | |
+| Windows 11 x64 on the Windows 11 laptop, built there by its llvm-mingw, run over SSH | 3.3 NVIDIA 621.47, RTX 3060 Laptop | 14,302 | 13,936, no texture warnings, the same picture as the Mac's |
+| Debian 13 amd64 in the Windows 11 laptop's VM, built with Debian's SDL3, GNOME on Wayland, from the deb's `/opt/pickup-express/game` | 4.3 Mesa SVGA3D | 14,302, exit 0 | 13,936, exit 0, no texture warnings |
+
+The viewer takes a game folder made by `pux-install` as well as the disc's tree. On
+Windows it is a console program (its output in the terminal), unlike the game.
+
 ## Controls
 
 | Key | Action |

@@ -309,6 +309,7 @@ int main(int argc, char** argv) {
     }
     car_gpu.reset();
     town_gpu.reset();
+    hud.reset();  // its GL objects while the context is still there (as the viewer, 8.6)
     SDL_GL_DestroyContext(ctx);
     SDL_DestroyWindow(win);
     SDL_Quit();

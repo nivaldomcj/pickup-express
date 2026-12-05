@@ -175,13 +175,19 @@ target_link_libraries(pux-engine-check PRIVATE pux_engine)
 add_executable(pux-formats-check tests/formats_check.cpp)
 target_link_libraries(pux-formats-check PRIVATE pux_formats)
 
-# Town viewer (milestone 1): SDL3 + OpenGL 3.3 core
+# Town viewer (milestone 1): SDL3 + OpenGL 3.3 core. On Windows (8.6) a console
+# program like the other tools: the C++ runtime linked in (-static, no libc++ or
+# libunwind DLL) and the UTF-8 manifest (the disc's Swedish file names).
 add_executable(pux-viewer
   src/viewer/main.cpp
   src/viewer/gl.cpp
   src/viewer/scene_gpu.cpp
-  src/viewer/hud.cpp)
+  src/viewer/hud.cpp
+  ${PUX_WIN_RC})
 target_link_libraries(pux-viewer PRIVATE pux_engine pux_formats SDL3::SDL3)
+if(WIN32)
+  target_link_options(pux-viewer PRIVATE -static)
+endif()
 
 # Drive a car around a town (milestone 3): the viewer's renderer, src/cc, the
 # ported vehicle code and scheduler
@@ -189,8 +195,12 @@ add_executable(pux-drive
   src/drive/main.cpp
   src/viewer/gl.cpp
   src/viewer/scene_gpu.cpp
-  src/viewer/hud.cpp)
+  src/viewer/hud.cpp
+  ${PUX_WIN_RC})
 target_link_libraries(pux-drive PRIVATE pux_vehicle pux_engine pux_formats SDL3::SDL3)
+if(WIN32)
+  target_link_options(pux-drive PRIVATE -static)
+endif()
 
 # The game's renderer device (src/render, docs/stack-research.md "Decisions for
 # milestone 4"): gtModern's OpenGL drawing as a native GtDevice on SDL3,

@@ -383,7 +383,11 @@ int main(int argc, char** argv) {
             SDL_SetWindowTitle(win, title);
         }
     }
+    // Every GL object goes while the context is still there: Mesa crashed in the
+    // HUD's glDelete* calls after SDL_GL_DestroyContext (Debian VM, 8.6); macOS's
+    // OpenGL let it pass.
     scene.reset();
+    hud.reset();
     SDL_GL_DestroyContext(ctx);
     SDL_DestroyWindow(win);
     SDL_Quit();
