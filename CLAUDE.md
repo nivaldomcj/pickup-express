@@ -39,9 +39,10 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
 - `.wine/`: a Wine prefix with a game copy, from the early milestones (git-ignored, never
   commit; deleted 2026-12-05: Windows tests run in Docker or on the VMs)
 - `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
-- `captures/`: run outputs (git-ignored). Since the 2026-12-05 cleanup only `pxrec/` (the
-  original's recordings on XP) and `winbuild/` remain; other `captures/...` paths in the docs
-  are records of past runs, not files to look for
+- `captures/`: run outputs and the original's recordings on XP (`captures/pxrec/`),
+  git-ignored. Other
+  `captures/...` paths in the docs are records of past runs, not files to look for
+- `analysis/`: the decompiler output (git-ignored, never commit)
 
 Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 

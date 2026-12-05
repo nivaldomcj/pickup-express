@@ -122,7 +122,7 @@ clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](gtmodern.md#build).
   Add new names to the file whenever a function is identified. Functions whose role is only half
   known keep their `FUN_` name.
 - **REA + Ghidra** for decompiling: `open_binary` → `decompile_all` into
-  `analysis/<binary>/functions/<addr>.c` (git-ignored, never commit), then
+  `analysis/<binary>/functions/<addr>.c` (git-ignored), then
   `close_binary`. Ghidra misses functions reached only through vtables (in
   `gtDirect3D.dll` it found 37), so read those with objdump.
 - **objdump** for everything address-exact: `i686-w64-mingw32-objdump -d -M intel
@@ -229,12 +229,15 @@ CMake) are unaffected: the antivirus only objects to the Windows programs.
 ## Local files outside git, and the 2026-12-05 cleanup
 
 Git-ignored and kept: `originals/` (the user's game ZIPs), `extracted/` (the disc trees),
-`.vm/` (SSH keys and pinned host keys), `dist/` (packages and the user's macOS app),
-`analysis/`, and the build trees the scripts write to: `build/` (development),
-`build-release/` (`install.sh`), `build-universal/` (the dmg), and `build-cc/`,
-`build-gtmodern/`, `build-pickup/`, `build-pxgame/` and `build-pxrec/` (the 32-bit
-Windows programs' scripts). Of `captures/` only `pxrec/` (the original's recordings, the
-replays' ground truth) and `winbuild/` remain.
+`.vm/` (SSH keys and pinned host keys), `dist/` (packages and the user's macOS app), and
+the build trees the scripts write to: `build/` (development), `build-release/`
+(`install.sh`), `build-universal/` (the dmg), and `build-cc/`, `build-gtmodern/`,
+`build-pickup/`, `build-pxgame/` and `build-pxrec/` (the 32-bit Windows programs'
+scripts). Of `captures/` only `pxrec/` (the original's recordings, the replays' ground
+truth) and `winbuild/` remain.
+
+**`analysis/` and `captures/` stay local** (git-ignored): both come from the game (the
+decompiler output; the original's recordings, the replays' ground truth).
 
 Deleted on 2026-12-05 at the user's request (about 4.5 GB): the per-step build trees of
 milestones 4-7 (`build-<area>`, `build-pxgame-<step>`, `build-dbg`), clangd's `.cache`,
