@@ -32,7 +32,7 @@ The player's install (`install.sh`, `install.cmd`) builds the same tree:
 [install.md](install.md). No Python is needed to build: the list of pending callees comes
 from `cmake/game_lists.cmake` (the same file `tools/re/game_lists.py` writes). GCC compiles
 the tree but its `pux-game` crashes at start ([install.md](install.md#checked-2026-12-04)),
-so the Linux builds use clang.
+so the Linux builds use clang; fixing it is optional, [improvements.md](improvements.md) 11.5.
 
 ## Running without a screen
 
