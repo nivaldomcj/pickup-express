@@ -58,3 +58,10 @@ data) and `portuguese.lang` added, run hidden with `tools/native/express-end.txt
 So the port's code plays their data. What it lacks for a player who has only one of those
 discs is the PT-BR program's data area (0x43b000-0x44e000), which the port copies at start
 (`exe::load`) and whose addresses it uses throughout.
+
+## Decision (2026-12-05)
+
+Two ways were put to the user: their discs' data on the port's (PT-BR) engine, with the
+port's data area rebuilt from their program by an address map; or a faithful port of each
+release's own program. The user wants the faithful ports, and later: 8.4 left the
+milestones and became [improvements.md](improvements.md) 11.6.
