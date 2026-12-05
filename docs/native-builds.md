@@ -132,8 +132,12 @@ through its own NAT (the host sees the client at `127.0.0.1`, the client the hos
 |---|---|---|
 | Linux arm64 | the relay on the Mac (`pux-relay 19951`, code `XPLAT`) | every datagram both ways (7,022 to the client, plus 5 server list answers; 5,676 from it); the server list showed "Host: 10.89.0.1"; the same bonus on both screens |
 | Windows x64 under Wine | `PUX_CONNECT=host.docker.internal` | every datagram both ways (7,007 and 5 answers to the client; 5,647 of its 5,648 at the host, the last its leave, sent 2 ms after the host's script had quit); the same bonus on both screens |
+| Windows x64 on the Windows 11 laptop (2026-12-05, 8.6.3), built by `install.cmd`, hidden, started over SSH | **the server list's LAN broadcast** (no `PUX_CONNECT`): the Windows 11 laptop's `0x21` reached the Mac from `<laptop-ip>` through the real Ethernet adapter, not VMware's VMnet1/VMnet8 | every datagram both ways while both ran (7,104 to the Windows 11 laptop, all received; 5,742 from it, plus the first 5 broadcasts); the Windows 11 laptop's leave and its later broadcasts were sent after the host had closed its socket (clocks lined up on the first broadcast). Four in the lobby (two humans, two computer drivers), the same results on both screens. Windows' first `gethostbyaddr` of the Mac took about 3.6 s (the answer came at 0.08 s, the name at 3.7 s), so the list still said "Servidor não disponível" at frame 450 (the original makes the same call; inferred cause) |
 
-Captures in `captures/m8/` and `captures/linux1/` (git-ignored).
+Captures in `captures/m8/` (the Windows 11 laptop: `captures/m8/laptop-net1/`) and `captures/linux1/` (git-ignored).
 
-Not run yet: Windows on a real Windows machine (Wine is not Windows), and a Linux
-desktop with a real GPU and sound.
+Windows on a real Windows machine ran on 2026-12-05 (the row above: the Windows 11 laptop's link threads,
+on Windows' own stacks, worked). Not run yet: a Linux desktop with a real GPU and sound, and
+the Windows 11 laptop hosting: VMware's NAT service (`vmnat`) holds UDP 19900 there for the forward to
+XP VM1 even with the VMs off, so a game on the Windows 11 laptop cannot bind the host's port while that
+forward exists ([vm-ground-truth.md](vm-ground-truth.md#network)).
