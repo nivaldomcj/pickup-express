@@ -162,6 +162,38 @@ std::vector<IconImage> exe_icons(const std::vector<uint8_t>& pe_bytes) {
     return out;
 }
 
+std::vector<uint8_t> exe_icon_file(const std::vector<uint8_t>& pe_bytes) {
+    Pe pe(pe_bytes);
+    size_t at = 0, size = 0;
+    if (!pe.data(kRtGroupIcon, 0, at, size) || size < 6) return {};
+    const std::vector<uint8_t> group(pe_bytes.begin() + long(at), pe_bytes.begin() + long(at + size));
+    View g{group};
+    // GRPICONDIR (6 bytes) + 14-byte GRPICONDIRENTRYs (the last field the RT_ICON
+    // id) -> ICONDIR + 16-byte ICONDIRENTRYs (the last field the file offset).
+    std::vector<std::pair<size_t, size_t>> images;
+    std::vector<uint8_t> entries;
+    const uint32_t count = g.u16(4);
+    for (uint32_t k = 0; k < count && 6 + 14 * size_t(k + 1) <= size; ++k) {
+        const size_t e = 6 + 14 * size_t(k);
+        size_t ia = 0, in = 0;
+        if (!pe.data(kRtIcon, g.u16(e + 12), ia, in)) continue;
+        entries.insert(entries.end(), group.begin() + long(e), group.begin() + long(e + 8));  // size, colours, planes, bits
+        for (int s = 0; s < 32; s += 8) entries.push_back(uint8_t(in >> s));                   // bytes in the image
+        entries.insert(entries.end(), 4, 0);                                                    // offset: below
+        images.push_back({ia, in});
+    }
+    if (images.empty()) return {};
+    std::vector<uint8_t> ico = {0, 0, 1, 0, uint8_t(images.size()), uint8_t(images.size() >> 8)};
+    size_t offset = 6 + entries.size();
+    for (size_t k = 0; k < images.size(); ++k) {
+        for (int s = 0; s < 4; ++s) entries[16 * k + 12 + size_t(s)] = uint8_t(offset >> (8 * s));
+        offset += images[k].second;
+    }
+    ico.insert(ico.end(), entries.begin(), entries.end());
+    for (const auto& [ia, in] : images) ico.insert(ico.end(), pe_bytes.begin() + long(ia), pe_bytes.begin() + long(ia + in));
+    return ico;
+}
+
 std::vector<uint8_t> png_of(const IconImage& im) {
     std::vector<uint8_t> raw;  // filter byte 0 (None) per row
     for (int y = 0; y < im.h; ++y) {

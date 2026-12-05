@@ -304,7 +304,7 @@ start from the player's copy (`src/formats/exe_icon`: group 104, 48 x 48 and 32 
 the game is in the repository. GNOME on Wayland takes icons only from desktop entries:
 `pux-install` writes the same icon as `pux-icon.png` into the game folder, and
 `install.sh`'s entry names it (`Icon=`) and the window (`StartupWMClass=pux.pickupexpress`);
-on macOS `install.sh` makes it the app's `AppIcon.icns` (`sips`). Checked on the Debian VM:
+on macOS `install.sh` makes it the app's `AppIcon.icns` (`sips`). On Windows the window's icon showed in Alt+Tab and the taskbar's thumbnail, but the taskbar button and Explorer take the `.exe`'s own (found on the Windows 11 laptop 2026-12-05): `pux-install` also writes `pux-icon.ico`, Pickup.exe's icon group byte for byte (`exe_icon_file`), and `install.ps1` links it into `pux-game.exe` (CMake `PUX_GAME_ICON`, a generated `.rc`), on the player's machine; the shortcut follows the `.exe`. Checked on the Debian VM:
 X11's `_NET_WM_ICON` 48 x 48 and the class; GNOME's overview and dash on Wayland show the
 parcel.
 

@@ -140,6 +140,16 @@ endif()
 
 # The game itself, natively (src/game_main): pux-game <game folder>
 add_executable(pux-game src/game_main/main.cpp ${PUX_WIN_RC})
+# Windows: the game's own icon for pux-game.exe (Explorer, the taskbar, its
+# shortcut), from the player's copy: PUX_GAME_ICON=<an .ico>, pux-install's
+# pux-icon.ico (install.ps1 sets it after making the game folder). Never a file
+# of the repository.
+set(PUX_GAME_ICON "" CACHE FILEPATH "Windows: an .ico linked into pux-game.exe (the game's, from the player's copy)")
+if(WIN32 AND PUX_GAME_ICON)
+  file(TO_CMAKE_PATH "${PUX_GAME_ICON}" pux_icon)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/pux-game-icon.rc "1 ICON \"${pux_icon}\"\n")
+  target_sources(pux-game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/pux-game-icon.rc)
+endif()
 set_target_properties(pux-game PROPERTIES WIN32_EXECUTABLE ON)  # Windows: no console window (SDL_main)
 target_link_libraries(pux-game PRIVATE pux_game pux_render_gl)
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)

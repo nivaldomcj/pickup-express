@@ -118,6 +118,15 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
 & (Join-Path $Build 'pux-install.exe') $Copy (Join-Path $Out 'game')
 if ($LASTEXITCODE) { Die 'your copy could not be read (above)' }
+# The game's own icon for pux-game.exe (Explorer, the taskbar, the shortcut):
+# pux-install's copy of Pickup.exe's, linked in here; kept in the build folder.
+$ico = Join-Path $Out 'game\pux-icon.ico'
+if (Test-Path -LiteralPath $ico) {
+    Copy-Item -LiteralPath $ico -Destination (Join-Path $Build 'pux-icon.ico') -Force
+    $code = Invoke-Logged $cmake @('-S', (To-CMake $Root), '-B', (To-CMake $Build), "-DPUX_GAME_ICON=$(To-CMake (Join-Path $Build 'pux-icon.ico'))")
+    if (-not $code) { $code = Invoke-Logged $cmake @('--build', $Build, '--target', 'pux-game') }
+    if ($code) { Die "the game's icon could not be linked into pux-game.exe (all of it in $Log)" }
+}
 foreach ($p in 'pux-game.exe', 'pux-relay.exe') {
     Copy-Item -LiteralPath (Join-Path $Build $p) -Destination $Out
     & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p)

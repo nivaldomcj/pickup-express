@@ -616,12 +616,17 @@ int main(int argc, char** argv) {
     if (!v->supported) fail(std::string(v->name) + ": not supported yet; the port plays the Brazilian release's data");
     // The game's icon for a desktop entry (install.sh's on Linux): from the
     // copy's Pickup.exe, beside the game's files; not needed to play.
+    // Also as an .ico (the original images, byte for byte) for a Windows build's
+    // own icon resource (install.ps1 links it into pux-game.exe).
     try {
-        const std::vector<pux::IconImage> icons = pux::exe_icons(pux::read_file(out.root / "Pickup.exe"));
+        const std::vector<uint8_t> exe = pux::read_file(out.root / "Pickup.exe");
+        const std::vector<pux::IconImage> icons = pux::exe_icons(exe);
         if (!icons.empty()) {
             const std::vector<uint8_t> png = pux::png_of(icons.front());
             std::ofstream(out.root / "pux-icon.png", std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
         }
+        const std::vector<uint8_t> ico = pux::exe_icon_file(exe);
+        if (!ico.empty()) std::ofstream(out.root / "pux-icon.ico", std::ios::binary).write(reinterpret_cast<const char*>(ico.data()), std::streamsize(ico.size()));
     } catch (const std::exception&) {
     }
     g_made.clear();

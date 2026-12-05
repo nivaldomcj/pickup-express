@@ -20,6 +20,11 @@ struct IconImage {
 // skipped: an empty list, never an exception.
 std::vector<IconImage> exe_icons(const std::vector<uint8_t>& pe);
 
+// The PE file's first icon group as an .ico file, the images byte for byte
+// (for a Windows build's own icon resource, linked in on the player's machine);
+// empty when there is none.
+std::vector<uint8_t> exe_icon_file(const std::vector<uint8_t>& pe);
+
 // An image as a PNG file (8-bit RGBA; the data in stored deflate blocks: no
 // compression, no zlib).
 std::vector<uint8_t> png_of(const IconImage& image);
