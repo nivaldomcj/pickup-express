@@ -79,6 +79,7 @@ for now):
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]   # Linux x86_64 (needs Docker)
+./build.sh --target=dmg --source=<your copy> [--output=<folder>]        # macOS (Apple silicon and Intel), made on a Mac
 build.cmd --target=windows --source=<your copy> [--output=<folder>]     # a folder and a zip, made on Windows
 ```
 

@@ -19,6 +19,8 @@
 # Nothing of the game is in this repository; your copy is only read.
 #
 # PUX_BUILD_DIR: where to build (default: build-release in the repository).
+# PUX_NO_MUSIC=1: no CD music (pux-install --no-music). PUX_UNIVERSAL=1 (macOS):
+# the programs for arm64 and x86_64 in one. build.sh uses both for the dmg (8.10).
 # docs/install.md has the details.
 set -eu
 
@@ -77,6 +79,7 @@ if [ "$OS" = Linux ] && have pkg-config && pkg-config --exists sdl3; then
 fi
 ARCH_OPT=""
 if [ "$OS" = Darwin ]; then ARCH_OPT="-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"; fi
+if [ "$OS" = Darwin ] && [ "${PUX_UNIVERSAL:-}" = 1 ]; then ARCH_OPT="$ARCH_OPT -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"; fi
 
 # ---- build ----
 mkdir -p "$BUILD"
@@ -100,7 +103,10 @@ case "$OS" in
     GAME="$OUT/game"
     ;;
 esac
-"$BUILD/pux-install" "$COPY" "$GAME" || { rm -rf "${APP:-$GAME}"; die "your copy could not be read (above)"; }
+NO_MUSIC=""
+[ "${PUX_NO_MUSIC:-}" = 1 ] && NO_MUSIC=--no-music
+# shellcheck disable=SC2086 # no word when empty
+"$BUILD/pux-install" $NO_MUSIC "$COPY" "$GAME" || { rm -rf "${APP:-$GAME}"; die "your copy could not be read (above)"; }
 
 case "$OS" in
   Darwin)

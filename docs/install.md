@@ -79,6 +79,7 @@ in another format ([improvements.md](improvements.md) 11.4).
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker
+./build.sh --target=dmg --source=<your copy> [--output=<folder>]           # macOS
 build.cmd --target=windows --source=<your copy> [--output=<folder>]        # Windows 10 or 11, 64-bit
 ```
 
@@ -86,8 +87,8 @@ build.cmd --target=windows --source=<your copy> [--output=<folder>]        # Win
 `.iso`, the CD's folder or an installed copy); `--output` defaults to the current folder;
 `--target` is matched in any case (`AppImage`). Each package is made on a system of its
 kind (the user's design, 2026-12-05): `build.sh` refuses `windows` and `build.cmd`
-`appimage`, each naming the other. Targets so far: `appimage`, `windows`. To come, in the
-user's order: `dmg`, `deb`, `rpm`. `PUX_WINDOWED=1` (and
+`appimage` and `dmg`, each naming the other. Targets so far: `appimage`, `windows`, `dmg`.
+To come, in the user's order: `deb`, `rpm`. `PUX_WINDOWED=1` (and
 `GTGL_SCALE=<n>`) before `./build.sh` makes the package open in a window unless told
 otherwise, as `install.sh`'s macOS app.
 
@@ -160,6 +161,45 @@ with no folder given: a hidden race (`express-end.txt` and a Print Screen at fra
 whole in 196 s, 59-60 fps on the NVIDIA's OpenGL 4.6, drawn right; the screenshot in the
 settings folder, the game folder left as it was. The exe's resources: the game's icon group
 (48 x 48, 32 x 32, 16 x 16).
+
+### macOS: a disk image (8.10.4)
+
+`tools/dmg/build.sh <your copy> <output folder>` (what `build.sh --target=dmg` runs, on
+macOS) makes `PickUp_Express-macOS.dmg`:
+
+- `install.sh` with `PUX_NO_MUSIC=1 PUX_UNIVERSAL=1`, built in `build-universal`: the app
+  with the game inside (`Contents/Resources/game`, no CD music), its program **universal**
+  (arm64 and x86_64, macOS 11 on), so it plays on Apple-silicon and Intel Macs. `pux-relay`
+  (universal too) goes inside the app, `Contents/MacOS/pux-relay`; beside the app, a link to
+  `/Applications` to drag it onto.
+- signed **ad hoc** (no Apple Developer ID), then checked (`codesign --verify --deep
+  --strict`).
+- an **APFS** image, compressed with LZFSE (`hdiutil -format ULFO`). Not HFS+: HFS+ stores
+  file names decomposed (NFD), and the 13 game names with Swedish letters, sealed by the
+  signature as `pux-install` wrote them (precomposed, NFC), no longer matched: the app in
+  the first (HFS+) image failed its check with "a sealed resource is missing or invalid".
+  macOS 11 reads APFS images.
+
+The player on the other Mac opens the dmg and drags PickUp Express to Applications. The
+first time they open it, macOS refuses it, because it is not signed by a known developer
+(Gatekeeper: `spctl` says "rejected" for the ad-hoc signature). Once is enough:
+
+- macOS 15 and later: open it, answer **Done** to "Apple could not verify …", then
+  System Settings → Privacy & Security → **Open Anyway** (below Security), and confirm.
+- macOS 14 and earlier: Control-click (right-click) the app → **Open** → **Open**.
+- or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/PickUp Express.app"`.
+
+(Apple's usual steps for an app from an unidentified developer, not tried here with a
+downloaded copy. A notarized app would avoid them; that needs a paid Apple Developer ID.)
+
+Checked (2026-12-05) on the Mac (M3 Max, macOS 27.2.1), from the PT-BR `.cue`: the dmg in 29 s
+(9 s again with the build tree), **62 MB** (the game's 149.4 MB; the HFS+ one was 55 MB).
+Mounted read-only: the app's signature checked, both programs `x86_64 arm64` with
+`minos 11.0`, 996 files in `game/` (the game's 994 and its icons), no `Music/`, the Swedish
+names precomposed. From the mounted image, the app's program with no folder given: a hidden
+race (`express-end.txt` and a Print Screen at frame 4000) whole natively (arm64, 158 s)
+and under Rosetta (`arch -x86_64`, 201 s), no GL errors, drawn right (the fence of a
+Swedish-named texture, `stängsel01.gti`, among it); each screenshot in its settings folder.
 
 ### Before: the AppImage of our programs (8.6.1, 2026-12-04)
 
