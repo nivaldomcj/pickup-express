@@ -1,6 +1,6 @@
-# The other releases: PUE1 (Swedish) and PUE2 (English/Swedish) (milestone 8.4)
+# The other releases: PUE1 (Swedish) and PUE2 (English/Swedish) (improvement 11.6)
 
-The port is the Brazilian release's `Pickup.exe` (2002-10-15). Milestone 8.4 asks what it
+The port is the Brazilian release's `Pickup.exe` (2002-10-15). Improvement 11.6 asks what it
 takes for players of the other two releases to play: **PUE1**, the Swedish disc
 (`PickUp.exe`, 2000-04-06), and **PUE2**, the English/Swedish disc (`Pickup2.exe`,
 2001-10-24). Their data is compared in [disc-inventory.md](disc-inventory.md); this page

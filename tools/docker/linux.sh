@@ -1,5 +1,5 @@
 #!/bin/sh
-# The native programs on Linux, in Docker (milestone 8.2.3): built with
+# The native programs on Linux, in Docker (milestone 8.1.3): built with
 # clang and Debian's SDL3, run without a screen (Xvfb and Mesa's software
 # OpenGL). The build lives in a Docker volume per architecture
 # (pux-linux-<arch>); the sources are copied in from the repo (mounted

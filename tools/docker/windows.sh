@@ -1,5 +1,5 @@
 #!/bin/sh
-# The native programs for Windows x64, cross-built in Docker (milestone 8.2.5):
+# The native programs for Windows x64, cross-built in Docker (milestone 8.1.5):
 # llvm-mingw, SDL3 from its pinned source (PUX_BUNDLED_SDL), everything linked
 # statically. The build stays in the Docker volume pux-windows-x64: the Mac's
 # antivirus blocks reading Windows binaries on its disk (docs/dev-environment.md).

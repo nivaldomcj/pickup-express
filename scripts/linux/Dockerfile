@@ -1,4 +1,4 @@
-# The Linux packages' build environment (milestones 8.6, 8.10): Ubuntu 22.04
+# The Linux packages' build environment (milestones 8.3, 8.4): Ubuntu 22.04
 # (glibc 2.35, so the AppImage runs on distributions from 2022 on), clang 19
 # from apt.llvm.org, CMake 4.5.1, the development files SDL3 needs to be built
 # with X11, Wayland, ALSA, PulseAudio and PipeWire (it loads them at run time),
@@ -28,6 +28,6 @@ RUN cd /tmp \
     && cd /opt && ./appimagetool --appimage-extract >/dev/null && mv squashfs-root appimagetool.d && rm appimagetool
 # (an AppImage's "AI" magic at ELF byte 8 stops emulators such as Docker's
 # Rosetta from running it: zeroed, and the tool unpacked.)
-# rpmbuild, for the rpm (8.10.5); a layer of its own, after the others.
+# rpmbuild, for the rpm (8.4.5); a layer of its own, after the others.
 RUN apt-get update && apt-get install -y --no-install-recommends rpm && rm -rf /var/lib/apt/lists/*
 ENV CC=clang-19 CXX=clang++-19

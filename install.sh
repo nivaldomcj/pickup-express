@@ -20,7 +20,7 @@
 #
 # PUX_BUILD_DIR: where to build (default: build-release in the repository).
 # PUX_NO_MUSIC=1: no CD music (pux-install --no-music). PUX_UNIVERSAL=1 (macOS):
-# the programs for arm64 and x86_64 in one. build.sh uses both for the dmg (8.10).
+# the programs for arm64 and x86_64 in one. build.sh uses both for the dmg (8.4).
 # docs/install.md has the details.
 set -eu
 

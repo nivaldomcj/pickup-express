@@ -1,4 +1,4 @@
-// pux-install <the player's copy> <game folder> (milestone 8.5): the game
+// pux-install <the player's copy> <game folder> (milestone 8.2): the game
 // folder pux-game reads, made from the player's own copy of the game. The
 // install script (install.sh, install.ps1) builds our programs and runs this.
 //

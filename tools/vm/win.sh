@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run a PowerShell command line on the Windows 11 laptop itself over OpenSSH (8.6.3).
+# Run a PowerShell command line on the Windows 11 laptop itself over OpenSSH (8.3.3).
 #   tools/vm/win.sh 'Get-ChildItem D:\PickupExpressTest'
 #   tools/vm/win.sh put <local files...> <remote dir or path, e.g. D:/PickupExpressTest/>
 #   tools/vm/win.sh get <remote path, e.g. D:/x/install.log> <local dir>

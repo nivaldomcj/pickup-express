@@ -11,7 +11,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [sound.md](sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
 | [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
-| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (8.4) |
+| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (11.6) |
 | [improvements.md](improvements.md) | After the port: the improvements that would change the game's behaviour (more resolutions, widescreen, a sharper large window) and the optional work (music in the packages, a GCC build), kept out of the milestones |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
 | [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
@@ -44,8 +44,8 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [vehicle.md](vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
 | [drive.md](drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
 | [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
-| [install.md](install.md) | The one-command install (8.5): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest; `build.sh` / `build.cmd`, packages that carry the game (8.10: the Linux AppImage, deb and rpm, the Windows folder and zip, the macOS dmg); what was checked |
-| [native-builds.md](native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.2): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
+| [install.md](install.md) | The one-command install (8.2): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest; `build.sh` / `build.cmd`, packages that carry the game (8.4: the Linux AppImage, deb and rpm, the Windows folder and zip, the macOS dmg); what was checked |
+| [native-builds.md](native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.1): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
 | [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
 
 ## Repo layout

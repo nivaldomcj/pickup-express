@@ -1,5 +1,5 @@
 <#
-A scripted pux-game run on Windows, for the test machines (8.6), the counterpart of
+A scripted pux-game run on Windows, for the test machines (8.3), the counterpart of
 the shell lines used on Linux and macOS: the game with its own settings folder, the
 input script, frames saved as PPM, its log; waits for it, then prints the exit code,
 the time, the renderer's GL line and the frame rates (GTGL_LOG).

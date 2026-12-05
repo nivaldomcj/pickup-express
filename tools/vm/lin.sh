@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run a shell command line on a Linux test VM over SSH (8.6.4).
+# Run a shell command line on a Linux test VM over SSH (8.3.4).
 #   tools/vm/lin.sh <vm> '<command>'
 #   tools/vm/lin.sh <vm> put <local files...> <remote dir or path>
 #   tools/vm/lin.sh <vm> get <remote path> <local dir>

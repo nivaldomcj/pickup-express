@@ -74,7 +74,7 @@ Every frame starts with `PXR1` and a type letter.
 by address and port. A client flow that joins another code leaves its old game. A flow not
 heard from for 60 s is forgotten, and a host with all its clients. The relay logs
 registrations, new clients and what it forgets. Its rules (`Relay::frame`) are apart from the
-UDP loop, so a WebSocket front for the web build (8.3) can feed them too.
+UDP loop, so a WebSocket front for the web build (11.7) can feed them too.
 
 ## Checked (net16, 2026-12-04)
 

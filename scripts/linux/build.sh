@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Linux packages that carry the game (milestones 8.10.2, 8.10.5), built in
+# The Linux packages that carry the game (milestones 8.4.2, 8.4.5), built in
 # Docker on Ubuntu 22.04 (scripts/linux/Dockerfile; pack.sh inside): our
 # programs with SDL3 and the C++ runtime linked in, so they run on
 # distributions from 2022 on (glibc 2.35), and the game folder pux-install

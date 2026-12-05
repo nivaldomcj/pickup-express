@@ -1,6 +1,6 @@
 // The network section of the platform layer (src/game/sys.h) for the native
 // game (milestone 7.5): Winsock 1.1 over BSD sockets (over Winsock 2 in the
-// native Windows build, 8.2.5), the links' threads over pthreads, critical sections over recursive mutexes, UuidCreate over the
+// native Windows build, 8.1.5), the links' threads over pthreads, critical sections over recursive mutexes, UuidCreate over the
 // system's random source. Our standalone exe calls the real Winsock (sys.h,
 // 7.4); the substitution build the original's import slots.
 //
@@ -72,7 +72,7 @@ namespace pux::game::sys {
 
 namespace {
 
-// ---- the host's sockets: BSD, or Winsock 2 natively on Windows (8.2.5) ----
+// ---- the host's sockets: BSD, or Winsock 2 natively on Windows (8.1.5) ----
 //
 // On Windows every socket is non-blocking (FIONBIO at its creation): a read
 // waits in poll first, as everywhere, and then never blocks, as MSG_DONTWAIT
@@ -445,7 +445,7 @@ struct Thread {
     void* param;
     bool used, joined, closed, done;
     std::atomic<bool> killed;
-    char* stack;  // in the arena (8.2.3), the slot's for good
+    char* stack;  // in the arena (8.1.3), the slot's for good
 };
 // A link thread's stack: inside the arena, as the game thread's
 // (src/cc/native/stack.cpp), for the pointers the links keep to their stack

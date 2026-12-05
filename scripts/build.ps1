@@ -1,5 +1,5 @@
 <#
-PickUp Express packages that carry the game (milestone 8.10), made on Windows
+PickUp Express packages that carry the game (milestone 8.4), made on Windows
 from your own copy (Windows 10 or 11, 64-bit):
 
     build.cmd --target=windows --source=<your copy> [--output=<folder>]

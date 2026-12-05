@@ -1,4 +1,4 @@
-# The Linux build and run environment of the native programs (milestone 8.2.3):
+# The Linux build and run environment of the native programs (milestone 8.1.3):
 # clang, CMake, Ninja and SDL3 from Debian, plus Xvfb and Mesa's software
 # OpenGL (llvmpipe) so pux-game runs without a screen. tools/docker/linux.sh.
 FROM debian:trixie-slim

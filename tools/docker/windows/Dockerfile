@@ -1,4 +1,4 @@
-# The Windows x64 build of the native programs (milestone 8.2.5): llvm-mingw
+# The Windows x64 build of the native programs (milestone 8.1.5): llvm-mingw
 # (clang, lld, libc++, the UCRT and winpthreads) cross-compiling from Linux,
 # with CMake and Ninja; SDL3 comes from its pinned source (PUX_BUNDLED_SDL).
 # Built files stay in a Docker volume: the Mac's antivirus blocks reading

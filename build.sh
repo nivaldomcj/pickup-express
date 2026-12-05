@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packages that carry the game (milestone 8.10), made from your own copy:
+# Packages that carry the game (milestone 8.4), made from your own copy:
 #
 #   ./build.sh --target=<target> --source=<your copy> [--output=<folder>]
 #

@@ -277,14 +277,14 @@ path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 
 → six downs → Iniciar (850) starts the race at about frame 950; the whole path is
 `tools/native/race2.txt`.
 
-### The mouse pointer, the window's name and icon (2026-12-05, 8.6.4)
+### The mouse pointer, the window's name and icon (2026-12-05, 8.3.4)
 
 **The pointer.** The original opens its mouse with `DISCL_EXCLUSIVE | DISCL_FOREGROUND`
 (`input.h` `dimouse_open_0x410610`), so Windows hides the pointer while the game holds the
 acquired mouse with the focus, and the game gets the mouse's motion with no screen edge
 (the menus add it up into their own pointer, `menu.h` `kMouseX`, and clamp it; moving the
 mouse leaves the attract demo). Natively the pointer stayed visible over the game (found
-on the Debian VM, 8.6.4): the emulated mouse ignored the cooperative level and nothing
+on the Debian VM, 8.3.4): the emulated mouse ignored the cooperative level and nothing
 asked SDL for the mouse. Now the emulated mouse keeps the level (`sys.cpp`
 `dev_set_cooperative`, `sys::mouse_exclusive`), and `pux-game` hides the pointer while the
 mouse is acquired exclusively and the window has the focus (decided by the user
@@ -331,7 +331,7 @@ Start each from the default settings file unless noted (natively
 saves records or unlocks leaves the user's file alone.
 
 **Screenshots** (Print Screen, `input.h` `screenshot`, 0x41f565) go to `ScreenShots/` in
-the same folder since 2026-12-05 (8.10.1), not into the game folder as the original's: the
+the same folder since 2026-12-05 (8.4.1), not into the game folder as the original's: the
 game folder may be read-only (inside an AppImage or another package). `ScreenShots` was the
 only thing the game wrote into its own folder (its settings were already elsewhere): `crt::base_dir` sends game paths under it to
 `crt::user_dir` (the settings folder), for opening files and for making the folder.

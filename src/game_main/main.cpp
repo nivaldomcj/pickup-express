@@ -5,7 +5,7 @@
 // of the game (the disc tree or an installed copy): its assets, and its
 // Pickup.exe as a data file for the strings and tables (src/game/exe.h).
 // Without one, the folder "game" beside the program (in a macOS app bundle,
-// Contents/Resources/game), where the install script puts it (8.5).
+// Contents/Resources/game), where the install script puts it (8.2).
 // Milestone 4: silent and single-player (docs/stack-research.md).
 //
 // This file only provides what Windows provided: the window, the events (as
@@ -299,7 +299,7 @@ void destroy_window(void*) {
 // - fullscreen, taken: the mouse is the game's, its motion with no screen edge.
 //   SDL's relative mode, except on X11: there it grabs the pointer, and GNOME's
 //   overview and Alt+Tab cannot open while another program holds a grab
-//   (8.6.4). On X11 the pointer is hidden and brought back to the window's
+//   (8.3.4). On X11 the pointer is hidden and brought back to the window's
 //   centre when it strays (motion events); SDL reports no motion for its warps.
 // - windowed, hidden: only hidden while it is over the window, free to leave it
 //   (the user, 2026-12-05: a held pointer in a window gets in the way). SDL
@@ -544,7 +544,7 @@ int main(int argc, char** argv) {
     if (!pref || !*pref) pref = SDL_GetPrefPath("pux", "PickupExpress");
     g_settings_dir = pref ? pref : ".";
     if (!g_settings_dir.empty() && g_settings_dir.back() == '/') g_settings_dir.pop_back();
-    crt::user_dir = g_settings_dir.c_str();  // screenshots too (8.10.1)
+    crt::user_dir = g_settings_dir.c_str();  // screenshots too (8.4.1)
 
     if (const char* s = std::getenv("PUX_HIDDEN")) g_hidden = s[0] == '1';
     pux::render::set_hidden(g_hidden);

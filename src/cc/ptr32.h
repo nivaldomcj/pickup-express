@@ -41,7 +41,7 @@ void free(void* p);
 // the caller calls a method on it, as the original does on some objects that
 // test this for 0 (GtDevice::Release from the game's shutdown): without it the
 // compiler may take the call as proof that the word is not 0 and drop the
-// test, and the method gets the arena's base for this (8.2.5: the Windows
+// test, and the method gets the arena's base for this (8.1.5: the Windows
 // build crashed so at its first start-up).
 template <class T>
 inline T* decode(unsigned off) {

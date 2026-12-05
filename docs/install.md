@@ -1,4 +1,4 @@
-# Installing the game from your own copy (milestone 8.5)
+# Installing the game from your own copy (milestone 8.2)
 
 One command builds our programs from this repository and makes a playable game from the
 player's own copy of PickUp Express. Nothing of the game is in the repository, and the copy
@@ -12,7 +12,7 @@ install.cmd <your copy> <output folder>           # Windows 10 or 11, 64-bit
 
 Today the port plays the **Brazilian release** (Gugu Games, 2002). The other discs (the
 Swedish PickUp Express, PickUp Express 2) are recognised and refused with a message; they
-are milestone 8.4.
+are improvement 11.6.
 
 ## Your copy
 
@@ -69,7 +69,7 @@ fullscreen, as the original. `GTGL_SCALE=<n>` with it sets the window's size, n 
 records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the
 game has no console window; started from a console it writes its log there.
 
-## Packages that carry the game: `build.sh` (8.10)
+## Packages that carry the game: `build.sh` (8.4)
 
 Decided by the user 2026-12-05: for a tester, a package made from one's own copy that
 **carries the game** and plays on another computer as it is (double-click and play; no copy
@@ -99,16 +99,16 @@ packages: `Dockerfile`, `build.sh` outside, `pack.sh` inside, `AppRun`, `icon.py
 otherwise, as `install.sh`'s macOS app.
 
 Inside a package the game folder is read-only: the game writes only its settings and its
-screenshots, both in the user's folder (screenshots since 8.10.1,
+screenshots, both in the user's folder (screenshots since 8.4.1,
 [game-port.md](game-port.md)). `pux-install --no-music` makes the game folder without the
 CD music.
 
-**The first tester (2026-12-05, 8.6.2, the user's report):** a friend played the
+**The first tester (2026-12-05, 8.3.2, the user's report):** a friend played the
 AppImage that carries the game on his own machine, **Linux Mint** with the **Cinnamon**
 desktop, with no problem; everything worked as intended, and he was impressed by its
 fidelity to the original.
 
-### The AppImage (8.10.2)
+### The AppImage (8.4.2)
 
 `scripts/linux/build.sh appimage <your copy> <output folder>` (what `build.sh --target=appimage`
 runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
@@ -144,7 +144,7 @@ a Print Screen at frame 4000) whole in 192 s, the settings and `ScreenShots/imag
 (the race, drawn right) in `~/.local/share/pux/PickupExpress`; a visible `-windowed` start
 on the desktop ran its 90 s (not seen: the VM's VNC did not answer).
 
-### Linux: deb and rpm (8.10.5)
+### Linux: deb and rpm (8.4.5)
 
 `scripts/linux/build.sh deb|rpm <your copy> <output folder>` (what `build.sh --target=deb`
 and `--target=rpm` run) uses the AppImage's Docker build, the same programs (glibc 2.35 at
@@ -198,7 +198,7 @@ it, so the copy failed and the fallback (`icon.py`) was used. Found on the VM (`
 the installed icon); fixed by copying from the game's new place. All three now carry the
 game's 48 x 48 icon (the rpm's has the same SHA-256 as `game/pux-icon.png`).
 
-### Windows: a folder and a zip (8.10.3)
+### Windows: a folder and a zip (8.4.3)
 
 `build.cmd` runs `scripts/build.ps1` (whatever the PowerShell script policy, as `install.cmd`).
 It lays out `<output>\PickUp Express` with `scripts/install.ps1 -NoMusic -NoShortcut`: the same
@@ -219,7 +219,7 @@ equals `Encoding.UTF8`, so an unzipper read the names' UTF-8 bytes in the DOS co
 names as they are and the others in UTF-8 with the flag.
 
 Checked (2026-12-05) on the Windows 11 laptop over SSH, from the PT-BR `.cue`: the package
-in 30 s (the build tree there from 8.6.3), the zip **50.4 MB** (998 files: the game's 994,
+in 30 s (the build tree there from 8.3.3), the zip **50.4 MB** (998 files: the game's 994,
 its icons, the two programs). Unzipped by Windows' `tar.exe`: the same 998 files, names and
 SHA-256, `/` in every name, `å` read as `å`. From the unzipped folder, `PickUpExpress.exe`
 with no folder given: a hidden race (`express-end.txt` and a Print Screen at frame 4000)
@@ -227,7 +227,7 @@ whole in 196 s, 59-60 fps on the NVIDIA's OpenGL 4.6, drawn right; the screensho
 settings folder, the game folder left as it was. The exe's resources: the game's icon group
 (48 x 48, 32 x 32, 16 x 16).
 
-### macOS: a disk image (8.10.4)
+### macOS: a disk image (8.4.4)
 
 `scripts/dmg/build.sh <your copy> <output folder>` (what `build.sh --target=dmg` runs, on
 macOS) makes `PickUp_Express-macOS.dmg`:
@@ -266,7 +266,7 @@ race (`express-end.txt` and a Print Screen at frame 4000) whole natively (arm64,
 and under Rosetta (`arch -x86_64`, 201 s), no GL errors, drawn right (the fence of a
 Swedish-named texture, `stängsel01.gti`, among it); each screenshot in its settings folder.
 
-### Before: the AppImage of our programs (8.6.1, 2026-12-04)
+### Before: the AppImage of our programs (8.3.1, 2026-12-04)
 
 The first test package had no game file in it: `pux-game`, `pux-install`, `pux-relay` and
 an icon drawn by `scripts/linux/icon.py` (still the fallback when a copy has no icon),
@@ -290,7 +290,7 @@ FUSE in a container): **Fedora 45** with the PT-BR `.cue` (the game folder and t
 tracks) and **Ubuntu 24.04** with `track1.iso` (no music, said so); on both, the message
 before the install and a 1:30 Delivery Express to its results.
 
-Checked on a real x86_64 Linux (2026-12-05, 8.6.4): **Debian 13** (glibc 2.41) in a VMware
+Checked on a real x86_64 Linux (2026-12-05, 8.3.4): **Debian 13** (glibc 2.41) in a VMware
 VM on the Windows 11 laptop, GNOME, the VM's 3D driver (VMware SVGA3D, OpenGL 4.3, Mesa 25.0.7), PipeWire,
 with the AppImage as it is (mounted through FUSE: `fusermount3`, nothing installed first):
 
@@ -345,11 +345,11 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
 | Where | What | Result |
 |---|---|---|
 | the Mac (arm64) | `./install.sh` from the PT-BR `.cue` | built in 37 s (SDL included), `PickUp Express.app` of 452 MB (the music is 300 MB of it); the app's game, run hidden, found its folder and played the CD music in the menu |
-| Debian 13 **arm64** in VMware Fusion on the Mac (2026-12-05, 8.6.4), nothing installed for building | `./install.sh` from the PT-BR `.cue` (no AppImage for arm64) | the same tool message (Make was there, so only `cmake clang` missing); after `apt install cmake ninja-build clang libsdl3-dev` (clang 19, CMake 3.31.6, SDL 3.2.10) the whole build and install in **10 s** from an empty build folder (4 Apple-silicon cores); the game folder identical to the Mac's, `pux-icon.png` too. A hidden race whole (191 s, 60 fps; VMware SVGA3D, OpenGL 4.3); a visible one on GNOME Wayland whole, its sound stream named "PickUp Express" in PipeWire |
-| Debian 13 on a VM (2026-12-05, 8.6.4), nothing installed for building | `./install.sh` from the PT-BR `.cue` | the tool check named what was missing (`cmake ninja clang`) with the apt, dnf and pacman lines; after `apt install cmake ninja-build clang libsdl3-dev` (clang 19, CMake 3.31.6, Ninja 1.12.1, SDL 3.2.10, which brought `pkg-config`) the build used the system's SDL and **failed in `cmake/game_lists.cmake`**: a script run with `cmake -P` starts from CMake 3.x's old policies, and `if(... IN_LIST ...)` needs CMP0057 (every earlier build had CMake 4, which has no old behaviours left). Fixed: the script declares the project's minimum (3.24). The rerun built and installed (20 s, most of it compiled by the first try); the game folder identical to the Mac's; the installed `pux-game` (SDL 3.2.10 from Debian) played a visible race whole on GNOME on Xorg, with sound (212 s, 59-60 fps; SDL 3.2 names its sound stream "SDL Application", 3.4 the program) |
+| Debian 13 **arm64** in VMware Fusion on the Mac (2026-12-05, 8.3.4), nothing installed for building | `./install.sh` from the PT-BR `.cue` (no AppImage for arm64) | the same tool message (Make was there, so only `cmake clang` missing); after `apt install cmake ninja-build clang libsdl3-dev` (clang 19, CMake 3.31.6, SDL 3.2.10) the whole build and install in **10 s** from an empty build folder (4 Apple-silicon cores); the game folder identical to the Mac's, `pux-icon.png` too. A hidden race whole (191 s, 60 fps; VMware SVGA3D, OpenGL 4.3); a visible one on GNOME Wayland whole, its sound stream named "PickUp Express" in PipeWire |
+| Debian 13 on a VM (2026-12-05, 8.3.4), nothing installed for building | `./install.sh` from the PT-BR `.cue` | the tool check named what was missing (`cmake ninja clang`) with the apt, dnf and pacman lines; after `apt install cmake ninja-build clang libsdl3-dev` (clang 19, CMake 3.31.6, Ninja 1.12.1, SDL 3.2.10, which brought `pkg-config`) the build used the system's SDL and **failed in `cmake/game_lists.cmake`**: a script run with `cmake -P` starts from CMake 3.x's old policies, and `if(... IN_LIST ...)` needs CMP0057 (every earlier build had CMake 4, which has no old behaviours left). Fixed: the script declares the project's minimum (3.24). The rerun built and installed (20 s, most of it compiled by the first try); the game folder identical to the Mac's; the installed `pux-game` (SDL 3.2.10 from Debian) played a visible race whole on GNOME on Xorg, with sound (212 s, 59-60 fps; SDL 3.2 names its sound stream "SDL Application", 3.4 the program) |
 | Debian trixie in Docker, nothing but the packages above | `./install.sh` with clang and SDL built from source | the whole install; the installed `pux-game` played a 1:30 Delivery Express to its results under Xvfb |
 | the same, with GCC 14 | | compiles (after `__cdecl` and two clang builtins were made portable) but crashes at start in the chunk reader (`CcChunkReadStream::ChunksLeft`), with or without strict aliasing, lifetime DSE and null-pointer-check deletion; open |
 | Wine in Docker | `pux-install.exe` from the `.cue`, then `pux-game.exe` on that folder | the same folder as the Mac's, byte for byte; a race |
-| the laptop's Windows 11 Pro (build 26300, x64, en-GB), over SSH (2026-12-05, 8.6.3) | `install.cmd` from the PT-BR `.cue`, Windows PowerShell 5.1 | the first run downloaded and checked the three tools, then CMake failed: `install.ps1` gave it the compiler paths with backslashes, and CMake writes the resource compiler's path as it is into a generated file, where `\P` is an escape (fixed: forward slashes). After the fix the whole install in 1 min 29 s with the tools in place, SDL built from source (`build-tools\` 861 MB unpacked, the build 204 MB, the output 450 MB); its game folder identical to the Mac's, all 1000 files, names and contents. The installed `pux-game.exe`, hidden, played `express-end.txt` whole in 195 s, drawing right, on the NVIDIA RTX 3060's OpenGL 4.6, even from the SSH session |
-| Windows 11 Pro **arm64** (build 26100) in VMware Fusion on the Mac, over SSH (2026-12-05, 8.6.4) | `install.cmd` from the PT-BR `.cue`: the x64 tools and the x64 game under Windows' x64 emulation | the whole install first time, **5 min 21 s** with the downloads; the game folder identical to the others (1000 files and `pux-icon.png`). Started from the SSH session the game crashed: VMware's OpenGL (`vm3dgl`) cannot reach the SVGA device without a desktop and falls back to Mesa's llvmpipe, x64 under emulation, whose 256-bit (AVX) code stopped on an illegal instruction (0xC000001D), and at 128 bits (`LP_NATIVE_VECTOR_WIDTH=128`) on a fail-fast (0xC0000409) with no message of ours. Started in the user's desktop session (a scheduled task, `tools/native/run-race.ps1 -Visible`) it played the whole session with sound on VMware's SVGA3D OpenGL 4.3, 56-62 fps, drawn right |
+| the laptop's Windows 11 Pro (build 26300, x64, en-GB), over SSH (2026-12-05, 8.3.3) | `install.cmd` from the PT-BR `.cue`, Windows PowerShell 5.1 | the first run downloaded and checked the three tools, then CMake failed: `install.ps1` gave it the compiler paths with backslashes, and CMake writes the resource compiler's path as it is into a generated file, where `\P` is an escape (fixed: forward slashes). After the fix the whole install in 1 min 29 s with the tools in place, SDL built from source (`build-tools\` 861 MB unpacked, the build 204 MB, the output 450 MB); its game folder identical to the Mac's, all 1000 files, names and contents. The installed `pux-game.exe`, hidden, played `express-end.txt` whole in 195 s, drawing right, on the NVIDIA RTX 3060's OpenGL 4.6, even from the SSH session |
+| Windows 11 Pro **arm64** (build 26100) in VMware Fusion on the Mac, over SSH (2026-12-05, 8.3.4) | `install.cmd` from the PT-BR `.cue`: the x64 tools and the x64 game under Windows' x64 emulation | the whole install first time, **5 min 21 s** with the downloads; the game folder identical to the others (1000 files and `pux-icon.png`). Started from the SSH session the game crashed: VMware's OpenGL (`vm3dgl`) cannot reach the SVGA device without a desktop and falls back to Mesa's llvmpipe, x64 under emulation, whose 256-bit (AVX) code stopped on an illegal instruction (0xC000001D), and at 128 bits (`LP_NATIVE_VECTOR_WIDTH=128`) on a fail-fast (0xC0000409) with no message of ours. Started in the user's desktop session (a scheduled task, `tools/native/run-race.ps1 -Visible`) it played the whole session with sound on VMware's SVGA3D OpenGL 4.3, 56-62 fps, drawn right |
 | the same, played by the user (2026-12-05) | the shortcut `PickUp Express`, fullscreen, with sound | the user's first play of the port: the sound effects and the CD music right, no distortion; smooth, no tearing; Alt+Tab works (better than the original's). The car's shadow shows artefacts, as in the original (not looked into) |

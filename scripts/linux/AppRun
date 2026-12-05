@@ -1,5 +1,5 @@
 #!/bin/sh
-# The AppImage's launcher (milestone 8.10.2): the game is inside the AppImage,
+# The AppImage's launcher (milestone 8.4.2): the game is inside the AppImage,
 # made by build.sh --target=appimage from the player's own copy (no CD music
 # for now).
 #

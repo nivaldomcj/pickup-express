@@ -1,4 +1,4 @@
-# Native builds: macOS, Linux, Windows (milestone 8.2)
+# Native builds: macOS, Linux, Windows (milestone 8.1)
 
 The native programs (`pux-game`, `pux-relay`, the viewer and the checks) build from one
 CMake tree for macOS (arm64, x86_64, or both in one universal binary), Linux (arm64,
@@ -18,7 +18,7 @@ the XP VMs (our `Pickup.exe`, `Cc.dll`, `pxgame.dll`, `pxrec`) are another matte
 
 `PUX_BUNDLED_SDL=ON` downloads SDL 3.4.22's source release (pinned by its SHA-256 in
 `CMakeLists.txt`) and links it in statically, so a program needs no SDL installed: the
-universal macOS build (Homebrew's SDL is arm64 only), Windows, and the packages of 8.5.
+universal macOS build (Homebrew's SDL is arm64 only), Windows, and the packages of 8.2.
 
 On Linux, `-a amd64` runs emulated on an arm64 Mac (Docker Desktop's Rosetta) and takes
 about as long as arm64: 2.5 minutes for the whole build.
@@ -125,7 +125,7 @@ so the check is that the session runs whole and draws right, not equal numbers.
 | Linux arm64, built by `install.sh` (Debian 13, SDL 3.2.10, clang 19; 2026-12-05) | Debian 13 arm64 in VMware Fusion on the Mac (SVGA3D, OpenGL 4.3): hidden, and visible on GNOME Wayland with sound | whole; see the note below on the visible run's frame rate |
 | Windows x64 under emulation on Windows 11 arm64, built by `install.cmd` (2026-12-05) | a VMware Fusion VM on the Mac (SVGA3D, OpenGL 4.3), visible in the desktop session with sound | whole, 200 s, 56-62 fps; from SSH only llvmpipe, which fails under the emulator ([install.md](install.md#checked-2026-12-04-2026-12-05)) |
 
-Network play across platforms (8.2.7): the Mac's `pux-game` hosting
+Network play across platforms (8.1.7): the Mac's `pux-game` hosting
 (`tools/native/net-host-remote.txt`), a Docker container's joining 10 s later
 (`net-client-remote.txt`): the server list, the lobby, chat, Pronto, the race, Bonus,
 Resultados and the client leaving. Docker Desktop passes the container's UDP to the Mac
@@ -136,7 +136,7 @@ through its own NAT (the host sees the client at `127.0.0.1`, the client the hos
 |---|---|---|
 | Linux arm64 | the relay on the Mac (`pux-relay 19951`, code `XPLAT`) | every datagram both ways (7,022 to the client, plus 5 server list answers; 5,676 from it); the server list showed "Host: 10.89.0.1"; the same bonus on both screens |
 | Windows x64 under Wine | `PUX_CONNECT=host.docker.internal` | every datagram both ways (7,007 and 5 answers to the client; 5,647 of its 5,648 at the host, the last its leave, sent 2 ms after the host's script had quit); the same bonus on both screens |
-| Windows x64 on the Windows 11 laptop (2026-12-05, 8.6.3), built by `install.cmd`, hidden, started over SSH | **the server list's LAN broadcast** (no `PUX_CONNECT`): the Windows 11 laptop's `0x21` reached the Mac from `<laptop-ip>` through the real Ethernet adapter, not VMware's VMnet1/VMnet8 | every datagram both ways while both ran (7,104 to the Windows 11 laptop, all received; 5,742 from it, plus the first 5 broadcasts); the Windows 11 laptop's leave and its later broadcasts were sent after the host had closed its socket (clocks lined up on the first broadcast). Four in the lobby (two humans, two computer drivers), the same results on both screens. Windows' first `gethostbyaddr` of the Mac took about 3.6 s (the answer came at 0.08 s, the name at 3.7 s), so the list still said "Servidor não disponível" at frame 450 (the original makes the same call; inferred cause) |
+| Windows x64 on the Windows 11 laptop (2026-12-05, 8.3.3), built by `install.cmd`, hidden, started over SSH | **the server list's LAN broadcast** (no `PUX_CONNECT`): the Windows 11 laptop's `0x21` reached the Mac from `<laptop-ip>` through the real Ethernet adapter, not VMware's VMnet1/VMnet8 | every datagram both ways while both ran (7,104 to the Windows 11 laptop, all received; 5,742 from it, plus the first 5 broadcasts); the Windows 11 laptop's leave and its later broadcasts were sent after the host had closed its socket (clocks lined up on the first broadcast). Four in the lobby (two humans, two computer drivers), the same results on both screens. Windows' first `gethostbyaddr` of the Mac took about 3.6 s (the answer came at 0.08 s, the name at 3.7 s), so the list still said "Servidor não disponível" at frame 450 (the original makes the same call; inferred cause) |
 
 Captures in `captures/m8/` (the Windows 11 laptop: `captures/m8/laptop-net1/`) and `captures/linux1/` (git-ignored).
 

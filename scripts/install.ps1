@@ -19,7 +19,7 @@ Nothing of the game is in this repository; your copy is only read.
 
 PUX_BUILD_DIR: where to build (default: build-release in the repository).
 -NoMusic: no CD music (pux-install --no-music); -NoShortcut: no shortcut (its
-target is an absolute path). build.ps1 uses both for a package (8.10).
+target is an absolute path). build.ps1 uses both for a package (8.4).
 docs/install.md has the details.
 #>
 param(

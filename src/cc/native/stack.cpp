@@ -1,4 +1,4 @@
-// The game's stack inside the arena (milestone 8.2.3). The original's code
+// The game's stack inside the arena (milestone 8.1.3). The original's code
 // keeps pointers to its stack objects in its own (a list on the stack handed
 // to the scene, a message built in a local), and natively those pointers are
 // 32-bit offsets from the arena's base (ptr32.h). On macOS arm64 the stacks
