@@ -31,6 +31,7 @@ Name=PickUp Express
 Comment=The PickUp Express port (needs your own copy of the game)
 Exec=AppRun
 Icon=pickup-express
+StartupWMClass=pux.pickupexpress
 Categories=Game;
 Terminal=false
 DESKTOP

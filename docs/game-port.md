@@ -276,6 +276,38 @@ path Um Jogador (150) → Delivery Express (300) → Corrida Express (450 down, 
 → six downs → Iniciar (850) starts the race at about frame 950; the whole path is
 `tools/native/race2.txt`.
 
+### The mouse pointer, the window's name and icon (2026-12-05, 8.6.4)
+
+**The pointer.** The original opens its mouse with `DISCL_EXCLUSIVE | DISCL_FOREGROUND`
+(`input.h` `dimouse_open_0x410610`), so Windows hides the pointer while the game holds the
+acquired mouse with the focus, and the game gets the mouse's motion with no screen edge
+(the menus add it up into their own pointer, `menu.h` `kMouseX`, and clamp it; moving the
+mouse leaves the attract demo). Natively the pointer stayed visible over the game (found
+on the Debian VM, 8.6.4): the emulated mouse ignored the cooperative level and nothing
+asked SDL for the mouse. Now the emulated mouse keeps the level (`sys.cpp`
+`dev_set_cooperative`, `sys::mouse_exclusive`), and `pux-game` holds the pointer while the
+mouse is acquired exclusively and the window has the focus (decided by the user
+2026-12-05: as the original, in fullscreen and `-windowed` alike):
+
+| Display system | How |
+|---|---|
+| Windows, macOS, Wayland | SDL's relative mode: the pointer hidden, motion with no edge |
+| X11 | the pointer hidden and warped back to the window's centre when it strays, **no grab**: SDL's relative mode grabs the pointer on X11, and GNOME's overview and Alt+Tab need a grab of their own (a test program's `XGrabPointer` on the root window got `AlreadyGrabbed` with relative mode, `GrabSuccess` without) |
+
+Losing the focus gives the pointer back (Alt+Tab, another window), as Windows does.
+
+**The name and icon.** `SDL_SetAppMetadata("PickUp Express", -, "pux.pickupexpress")`:
+the sound stream's name (SDL 3.2 called it "SDL Application"), Wayland's app id and X11's
+`WM_CLASS` (the macOS bundle's id too). The window's icon is `Pickup.exe`'s own, read at
+start from the player's copy (`src/formats/exe_icon`: group 104, 48 x 48 and 32 x 32 in
+256 colours, 16 x 16 in 16; Windows DIB icons decoded with their AND mask), so nothing of
+the game is in the repository. GNOME on Wayland takes icons only from desktop entries:
+`pux-install` writes the same icon as `pux-icon.png` into the game folder, and
+`install.sh`'s entry names it (`Icon=`) and the window (`StartupWMClass=pux.pickupexpress`);
+on macOS `install.sh` makes it the app's `AppIcon.icns` (`sips`). Checked on the Debian VM:
+X11's `_NET_WM_ICON` 48 x 48 and the class; GNOME's overview and dash on Wayland show the
+parcel.
+
 ## Single-player features run natively (2026-11-30)
 
 Each single-player feature was run in `build/pux-game` with a script under

@@ -333,6 +333,10 @@ void input_joystick_axis(u32 axis, int32_t value);
 void input_joystick_button(u32 button, bool down);
 void input_focus(bool focused);
 u32 dik_from_hid(u32 usage);  // 0: no DirectInput key
+// The game holds the mouse as the original's exclusive DirectInput mouse
+// (acquired, DISCL_EXCLUSIVE): Windows hides the pointer then, the native
+// program too (SDL's relative mouse mode).
+bool mouse_exclusive();
 #endif
 
 }  // namespace pux::game::sys

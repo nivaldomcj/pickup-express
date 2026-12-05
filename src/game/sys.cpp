@@ -208,6 +208,7 @@ struct Device {
     u32 vtable;  // +0x00: the word of kDevVtable
     Kind kind;
     bool created, acquired, overflow;
+    u32 coop;                    // SetCooperativeLevel's DISCL_* flags
     u32 buffer;                  // DIPROP_BUFFERSIZE (0: not buffered)
     int32_t lo, hi, dead, sat;  // DIPROP_RANGE, DIPROP_DEADZONE, DIPROP_SATURATION
     std::deque<Record> queue;
@@ -216,9 +217,9 @@ struct DirectInput {
     u32 vtable;  // +0x00: the word of kDiVtable
 };
 
-Device g_keyboard{0, kKeyboard, false, false, false, 0, 0, 0, 0, 0, {}};
-Device g_mouse{0, kMouse, false, false, false, 0, 0, 0, 0, 0, {}};
-Device g_joystick{0, kJoystick, false, false, false, 0, 0, 0, 0, 0, {}};
+Device g_keyboard{0, kKeyboard, false, false, false, 0, 0, 0, 0, 0, 0, {}};
+Device g_mouse{0, kMouse, false, false, false, 0, 0, 0, 0, 0, 0, {}};
+Device g_joystick{0, kJoystick, false, false, false, 0, 0, 0, 0, 0, 0, {}};
 DirectInput g_di{0};
 u32 g_seq = 0;
 bool g_focused = true, g_joystick_attached = false;
@@ -241,7 +242,7 @@ Hr PUX_STDCALL di_create_device(void*, const void* guid, u32* out, void*) {
                                                                    : nullptr;
     if (!d) return kNotRegistered;
     d->vtable = pux::cc::ptr_bits(const_cast<void**>(kDevVtable));
-    d->created = true, d->acquired = false, d->overflow = false;
+    d->created = true, d->acquired = false, d->overflow = false, d->coop = 0;
     d->buffer = 0, d->lo = 0, d->hi = 0xffff, d->dead = 0, d->sat = 10000;
     d->queue.clear();
     *out = pux::cc::ptr_bits(d);
@@ -352,7 +353,12 @@ Hr PUX_STDCALL dev_data(void* self, u32 cb, void* rgdod, u32* inout, u32 flags) 
     return over ? kFalse : kOk;
 }
 Hr PUX_STDCALL dev_set_format(void*, const void*) { return kOk; }
-Hr PUX_STDCALL dev_set_cooperative(void*, void*, u32) { return kOk; }
+// Kept for the native program: an acquired DISCL_EXCLUSIVE mouse is one
+// Windows hides the pointer for (mouse_exclusive).
+Hr PUX_STDCALL dev_set_cooperative(void* self, void*, u32 flags) {
+    device(self)->coop = flags;
+    return kOk;
+}
 Hr PUX_STDCALL dev_create_effect(void*, const void*, const void*, u32*, void*) { return kNotImpl; }
 Hr PUX_STDCALL dev_poll(void* self) {
     Device* d = device(self);
@@ -453,6 +459,10 @@ void input_focus(bool focused) {
     for (dinput::Device* d : {&dinput::g_keyboard, &dinput::g_mouse, &dinput::g_joystick}) d->acquired = false, d->queue.clear();
 }
 u32 dik_from_hid(u32 usage) { return usage < sizeof dinput::kDikFromHid ? dinput::kDikFromHid[usage] : 0; }
+bool mouse_exclusive() {
+    const dinput::Device& m = dinput::g_mouse;
+    return m.created && m.acquired && (m.coop & 1);  // DISCL_EXCLUSIVE
+}
 
 }  // namespace pux::game::sys
 #endif

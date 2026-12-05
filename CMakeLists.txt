@@ -48,7 +48,8 @@ add_library(pux_formats STATIC
   src/formats/gti.cpp
   src/formats/ccf.cpp
   src/formats/fnt.cpp
-  src/formats/files.cpp)
+  src/formats/files.cpp
+  src/formats/exe_icon.cpp)
 target_include_directories(pux_formats PUBLIC src)
 
 # Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine-scene.md
@@ -132,6 +133,7 @@ endif()
 
 # The game folder from the player's copy (src/install, 8.5): pux-install <copy> <game folder>
 add_executable(pux-install src/install/main.cpp ${PUX_WIN_RC})
+target_link_libraries(pux-install PRIVATE pux_formats)
 if(WIN32)
   target_link_options(pux-install PRIVATE -static)
 endif()

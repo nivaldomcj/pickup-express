@@ -61,6 +61,8 @@
 #include "game/game.h"
 #include "game/sys.h"
 #include "cc/native/platform.h"
+#include "formats/exe_icon.h"
+#include "formats/files.h"
 #include "render/gtgl.h"
 
 namespace {
@@ -228,6 +230,35 @@ void post_chars(const char* utf8) {
     }
 }
 
+// The window's icon: Pickup.exe's own (src/formats/exe_icon.h), the largest
+// image with the others as alternates. The Windows taskbar, the macOS Dock and
+// X11 show it; GNOME on Wayland takes a desktop entry's (install.sh's, from
+// pux-install's pux-icon.png).
+void set_icon() {
+    std::vector<pux::IconImage> icons;
+    try {
+        icons = pux::exe_icons(pux::read_file(std::string(crt::game_dir) + "/Pickup.exe"));
+    } catch (const std::exception&) {
+        return;
+    }
+    SDL_Surface* first = nullptr;
+    for (const pux::IconImage& im : icons) {
+        SDL_Surface* s = SDL_CreateSurface(im.w, im.h, SDL_PIXELFORMAT_RGBA32);
+        if (!s) continue;
+        for (int y = 0; y < im.h; ++y)
+            std::memcpy(static_cast<u8*>(s->pixels) + size_t(y) * size_t(s->pitch), &im.rgba[size_t(y) * size_t(im.w) * 4], size_t(im.w) * 4);
+        if (!first) {
+            first = s;
+            continue;
+        }
+        SDL_AddSurfaceAlternateImage(first, s);
+        SDL_DestroySurface(s);
+    }
+    if (!first) return;
+    SDL_SetWindowIcon(g_window, first);
+    SDL_DestroySurface(first);
+}
+
 void* create_window(const char* title, int w, int h) {
     pux::render::gl_window_attributes();
     g_window = SDL_CreateWindow(title, w, h, SDL_WINDOW_OPENGL | (g_hidden ? SDL_WINDOW_HIDDEN : 0));
@@ -235,6 +266,7 @@ void* create_window(const char* title, int w, int h) {
         std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         return nullptr;
     }
+    if (!g_hidden) set_icon();
     pux::render::register_gl_device(g_window);
     g_wnd = sys::arena_handle();
     // The window starts active, as a newly shown Windows window does.
@@ -258,6 +290,38 @@ void show_window(void*, int cmd) {
 void destroy_window(void*) {
     if (g_window) SDL_DestroyWindow(g_window);
     g_window = nullptr;
+}
+
+// The pointer: hidden, and the mouse the game's, while the game holds its
+// exclusive mouse with the focus, as Windows does for the original's
+// DISCL_EXCLUSIVE DirectInput mouse. SDL's relative mode, except on X11: there
+// it grabs the pointer, and GNOME's overview and Alt+Tab cannot open while
+// another program holds a grab (8.6.4). On X11 the pointer is hidden and
+// brought back to the window's centre when it strays (motion events), so the
+// motion never stops at the screen's edge; SDL reports no motion for its warps.
+bool g_x11 = false, g_pointer_held = false;
+void hold_pointer(bool hold) {
+    if (hold == g_pointer_held) return;
+    g_pointer_held = hold;
+    if (!g_x11) {
+        SDL_SetWindowRelativeMouseMode(g_window, hold);
+        return;
+    }
+    if (hold) {
+        int w = 0, h = 0;
+        SDL_GetWindowSize(g_window, &w, &h);
+        SDL_WarpMouseInWindow(g_window, float(w) / 2, float(h) / 2);
+        SDL_HideCursor();
+    } else {
+        SDL_ShowCursor();
+    }
+}
+void recentre_pointer(float x, float y) {
+    if (!g_x11 || !g_pointer_held) return;
+    int w = 0, h = 0;
+    SDL_GetWindowSize(g_window, &w, &h);
+    if (std::fabs(x - float(w) / 2) > float(w) / 4 || std::fabs(y - float(h) / 2) > float(h) / 4)
+        SDL_WarpMouseInWindow(g_window, float(w) / 2, float(h) / 2);
 }
 
 void events() {
@@ -294,6 +358,7 @@ void events() {
             break;
         case SDL_EVENT_MOUSE_MOTION:
             sys::input_mouse_motion(int32_t(e.motion.xrel), int32_t(e.motion.yrel));
+            recentre_pointer(e.motion.x, e.motion.y);
             break;
         case SDL_EVENT_MOUSE_WHEEL:
             sys::input_mouse_wheel(int32_t(e.wheel.y * 120));
@@ -321,6 +386,7 @@ void events() {
             break;
         }
     }
+    if (g_window && !g_hidden) hold_pointer(sys::mouse_exclusive() && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS));
 }
 
 // The script's `<frame> win`: a test aid of this runner, not of the game. In a
@@ -420,6 +486,10 @@ extern "C" __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long whic
 #endif
 
 int main(int argc, char** argv) {
+    // The name the desktop shows for the window and the sound stream; the id
+    // is the macOS bundle's and the Linux desktop entries' StartupWMClass
+    // (Wayland's app id, X11's WM_CLASS).
+    SDL_SetAppMetadata("PickUp Express", nullptr, "pux.pickupexpress");
 #if defined(_WIN32)
     // Started from a console: the logs go there (a GUI program has none of its
     // own). Not when the output goes somewhere already (redirected, Wine).
@@ -475,6 +545,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
+    if (const char* v = SDL_GetCurrentVideoDriver()) g_x11 = std::strcmp(v, "x11") == 0;
     bool sound = !g_hidden;
     if (const char* s = std::getenv("PUX_SOUND")) sound = s[0] == '1';
     if (sound) open_audio();

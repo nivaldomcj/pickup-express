@@ -55,8 +55,8 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
 
 | System | Output |
 |---|---|
-| macOS | `PickUp Express.app` (the game in `Contents/Resources/game`, signed ad hoc) and `pux-relay` |
-| Linux | `pux-game`, `game/`, `pux-relay` and `pickup-express.desktop` (copy it to `~/.local/share/applications` for a menu entry) |
+| macOS | `PickUp Express.app` (the game in `Contents/Resources/game`, the game's icon as `AppIcon.icns`, signed ad hoc) and `pux-relay` |
+| Linux | `pux-game`, `game/`, `pux-relay` and `pickup-express.desktop` (copy it to `~/.local/share/applications` for a menu entry; its icon is `game/pux-icon.png`, the game's own from `Pickup.exe`, written by `pux-install`) |
 | Windows | `pux-game.exe`, `game\`, `pux-relay.exe` and a shortcut `PickUp Express` |
 
 `pux-game` run with no folder looks for `game` beside itself (in the app bundle,

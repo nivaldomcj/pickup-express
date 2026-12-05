@@ -32,6 +32,9 @@
 #include <string>
 #include <vector>
 
+#include "formats/exe_icon.h"
+#include "formats/files.h"
+
 namespace fs = std::filesystem;
 
 namespace {
@@ -611,6 +614,16 @@ int main(int argc, char** argv) {
         if (*out.exe_sha == k.sha256) v = &k;
     if (!v) fail("this Pickup.exe is not one the port knows (SHA-256 " + *out.exe_sha + ")");
     if (!v->supported) fail(std::string(v->name) + ": not supported yet; the port plays the Brazilian release's data");
+    // The game's icon for a desktop entry (install.sh's on Linux): from the
+    // copy's Pickup.exe, beside the game's files; not needed to play.
+    try {
+        const std::vector<pux::IconImage> icons = pux::exe_icons(pux::read_file(out.root / "Pickup.exe"));
+        if (!icons.empty()) {
+            const std::vector<uint8_t> png = pux::png_of(icons.front());
+            std::ofstream(out.root / "pux-icon.png", std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+        }
+    } catch (const std::exception&) {
+    }
     g_made.clear();
     std::printf("%s: %llu files of the game, %.1f MB, in %s\n", v->name, static_cast<unsigned long long>(out.files), double(out.bytes) / 1e6,
                 text(out.root).c_str());

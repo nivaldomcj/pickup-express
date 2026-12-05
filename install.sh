@@ -114,6 +114,7 @@ case "$OS" in
   <key>CFBundleDisplayName</key><string>PickUp Express</string>
   <key>CFBundleIdentifier</key><string>pux.pickupexpress</string>
   <key>CFBundleExecutable</key><string>pux-game</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -123,6 +124,8 @@ case "$OS" in
 </dict>
 </plist>
 PLIST
+    # The game's own icon (pux-install's, from the copy's Pickup.exe) for Finder and the Dock.
+    [ -f "$GAME/pux-icon.png" ] && sips -s format icns "$GAME/pux-icon.png" --out "$APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
     codesign --force --sign - "$APP" >/dev/null 2>&1 || true  # an ad-hoc signature, for Apple silicon
     cp "$BUILD/pux-relay" "$OUT/pux-relay"
     say "Done: open \"$APP\""
@@ -136,6 +139,8 @@ Type=Application
 Name=PickUp Express
 Exec="$OUT/pux-game"
 Path=$OUT
+Icon=$OUT/game/pux-icon.png
+StartupWMClass=pux.pickupexpress
 Categories=Game;
 Terminal=false
 DESKTOP
