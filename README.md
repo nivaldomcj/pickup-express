@@ -79,6 +79,7 @@ for now):
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]   # Linux x86_64 (needs Docker)
+build.cmd --target=windows --source=<your copy> [--output=<folder>]     # a folder and a zip, made on Windows
 ```
 
 ## Build for development

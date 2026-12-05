@@ -78,13 +78,16 @@ programs only. No CD music in it for now: the WAVs are 300 MB, and the music may
 in another format ([improvements.md](improvements.md) 11.4).
 
 ```sh
-./build.sh --target=appimage --source=<your copy> [--output=<folder>]
+./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker
+build.cmd --target=windows --source=<your copy> [--output=<folder>]        # Windows 10 or 11, 64-bit
 ```
 
 `--source` takes what `pux-install` takes (a `.cue` with its `.bin`, a CloneCD `.ccd`, an
 `.iso`, the CD's folder or an installed copy); `--output` defaults to the current folder;
-`--target` is matched in any case (`AppImage`). Targets so far: `appimage`. To come, in the
-user's order: `windows` (a folder and a zip), `dmg`, `deb`, `rpm`. `PUX_WINDOWED=1` (and
+`--target` is matched in any case (`AppImage`). Each package is made on a system of its
+kind (the user's design, 2026-12-05): `build.sh` refuses `windows` and `build.cmd`
+`appimage`, each naming the other. Targets so far: `appimage`, `windows`. To come, in the
+user's order: `dmg`, `deb`, `rpm`. `PUX_WINDOWED=1` (and
 `GTGL_SCALE=<n>`) before `./build.sh` makes the package open in a window unless told
 otherwise, as `install.sh`'s macOS app.
 
@@ -128,6 +131,35 @@ SVGA3D), the AppImage as it is through FUSE: `--help`; a hidden race (`express-e
 a Print Screen at frame 4000) whole in 192 s, the settings and `ScreenShots/image000.tga`
 (the race, drawn right) in `~/.local/share/pux/PickupExpress`; a visible `-windowed` start
 on the desktop ran its 90 s (not seen: the VM's VNC did not answer).
+
+### Windows: a folder and a zip (8.10.3)
+
+`build.cmd` runs `build.ps1` (whatever the PowerShell script policy, as `install.cmd`).
+It lays out `<output>\PickUp Express` with `install.ps1 -NoMusic -NoShortcut`: the same
+build and tools as the install (llvm-mingw, CMake and Ninja downloaded once into
+`build-tools\`), `PickUpExpress.exe` with the game's icon linked in, `pux-relay.exe` and
+`game\`, but no CD music and no shortcut (a shortcut holds an absolute path). Then it zips
+the folder into `<output>\PickUp_Express-windows-x64.zip`, the folder inside. The player
+on the other computer unzips it and runs `PickUpExpress.exe`, which finds `game\` beside
+itself. `build.ps1` stops when the folder exists already; the zip is replaced.
+
+**The zip is made entry by entry** (`ZipArchive.CreateEntryFromFile`). The first try,
+`ZipFile.CreateFromDirectory` under Windows PowerShell 5.1 (.NET Framework), wrote names
+with `\` (`PickUp Express\PickUpExpress.exe`), and, given a `UTF8Encoding` without the BOM,
+did not set the UTF-8 flag (bit 11) on the 13 names with Swedish letters
+(`Towns/Downtown/textures/väggmur01.gti` and others): .NET sets it only when the encoding
+equals `Encoding.UTF8`, so an unzipper read the names' UTF-8 bytes in the DOS code page
+(`väggmur01` came out as `vÃ¤ggmur01`). With no encoding given, `ZipArchive` writes ASCII
+names as they are and the others in UTF-8 with the flag.
+
+Checked (2026-12-05) on the Windows 11 laptop over SSH, from the PT-BR `.cue`: the package
+in 30 s (the build tree there from 8.6.3), the zip **50.4 MB** (998 files: the game's 994,
+its icons, the two programs). Unzipped by Windows' `tar.exe`: the same 998 files, names and
+SHA-256, `/` in every name, `å` read as `å`. From the unzipped folder, `PickUpExpress.exe`
+with no folder given: a hidden race (`express-end.txt` and a Print Screen at frame 4000)
+whole in 196 s, 59-60 fps on the NVIDIA's OpenGL 4.6, drawn right; the screenshot in the
+settings folder, the game folder left as it was. The exe's resources: the game's icon group
+(48 x 48, 32 x 32, 16 x 16).
 
 ### Before: the AppImage of our programs (8.6.1, 2026-12-04)
 

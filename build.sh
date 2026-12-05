@@ -4,7 +4,7 @@
 #   ./build.sh --target=<target> --source=<your copy> [--output=<folder>]
 #
 #   --target   appimage: Linux x86_64, built in Docker (tools/appimage/build.sh)
-#              (to come: windows, dmg, deb, rpm)
+#              (windows: build.cmd, on Windows; to come: dmg, deb, rpm)
 #   --source   your copy: a .cue with its .bin, a CloneCD .ccd with its .img,
 #              an .iso, or the CD's folder (a mounted CD, an installed copy)
 #   --output   where the package goes (default: the current folder)
@@ -32,6 +32,7 @@ case "$OUTPUT" in "~/"*) OUTPUT=$HOME/${OUTPUT#"~/"} ;; esac
 ROOT=$(cd "$(dirname "$0")" && pwd)
 case "$TARGET" in
   appimage) exec "$ROOT/tools/appimage/build.sh" "$SOURCE" "$OUTPUT" ;;
-  windows|dmg|deb|rpm) echo "build.sh: --target=$TARGET is not made yet (milestone 8.10)" >&2; exit 2 ;;
+  windows) echo "build.sh: --target=windows is made on Windows: build.cmd --target=windows --source=<your copy>" >&2; exit 2 ;;
+  dmg|deb|rpm) echo "build.sh: --target=$TARGET is not made yet (milestone 8.10)" >&2; exit 2 ;;
   *) echo "build.sh: unknown target \"$TARGET\" (appimage)" >&2; exit 2 ;;
 esac
