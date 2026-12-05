@@ -14,6 +14,7 @@ shared folders such as `~/.agents/skills`.
 | Ghidra | Homebrew formula, 12.2 | needs Java ≥ 25; Homebrew openjdk 27 |
 | `reverse-engineer-anything` skill | `<profile>/skills/` of each agent profile | moved out of `~/.agents/skills`, where setup put it |
 | VNC MCP (`vnc`) | user scope in the agent profile | `@hrrrsn/mcp-vnc` 1.0.2, globally installed with npm; entry point is `dist/index.js` (not `dist/server.js`, which only defines a class and exits); env `VNC_HOST=<laptop-ip>`, `VNC_PORT=5901`, `VNC_PASSWORD` |
+| VNC MCPs for the 8.6 test VMs (`vnc-win11arm`, `vnc-debarm`) | user scope in the agent profile (added 2026-12-05) | the same package; VMware Fusion's own VNC server on **this Mac**, not in the guest: `VNC_HOST=127.0.0.1`, ports 5959 (Windows 11 arm64, guest <arm64win11-ip>) and 5960 (Debian 13 arm64, guest <arm64debian-ip>); the servers offer no authentication (RFB security type 1), so the password is unused. Windows 11 does not answer ping (its firewall's default); SSH port 22 is open on both guests |
 | Project skills | `.agents/skills` + `.claude/skills` symlinks (git-ignored) | restore with `npx skills experimental_install -a claude-code` from `skills-lock.json` |
 
 A new MCP or skill needs an agent session restart to show up.
