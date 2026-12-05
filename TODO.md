@@ -287,7 +287,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 
 - [~] Milestone 8 — Native builds and release (the last milestone)
   Renumbered 2026-12-05 (the user): 8.3 (web build) and 8.4 (the other releases) moved to
-  section 11, the rest in order of work. Commit messages and "was" notes keep the old numbers:
+  section 11, the rest in order of work; then the pre-public scrub (8.5) to section 12. Commit messages and "was" notes keep the old numbers:
 
   | Old | New | | Old | New |
   |---|---|---|---|---|
@@ -295,7 +295,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   | 8.5 | 8.2 one-script install | | 8.9 | 8.7 gtModern scaling (optional) |
   | 8.6 | 8.3 test machines, first tester | | 8.1 | 8.8 the final goal |
   | 8.10 | 8.4 packages that carry the game | | 8.3 | 11.7 web build |
-  | 8.7 | 8.5 pre-public scrub | | 8.4 | 11.6 the other releases |
+  | 8.7 | 12.1 pre-public scrub | | 8.4 | 11.6 the other releases |
   - [x] 8.1 Remove Windows shims; native builds for macOS (arm64/x64), Linux, Windows (open: a run on a real Windows machine)
     - [x] 8.1.1 Platform layer so a `CC_PORTABLE` build links (native: src/cc/native, milestone 4; what wasm32 needs moves to 11.7): the Win32 imports behind `CC_IMPORT` (plugin loader `GtEnumDevices`/`GtOpenDevice`, `MessageBoxA`, `OutputDebugStringA`), the C library (`sprintf`, `vsprintf`, `fopen`… on wasm32)
     - [x] 8.1.2 Portable compile check: `src/cc/portable-check.sh` (wasm32 by default): all 33 sources compile — bc47ca6
@@ -324,7 +324,6 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 8.4.3 --target=windows (folder + zip; the .exe with the game's icon): build.cmd/build.ps1 on Windows (the Mac's antivirus rules out building it here), install.ps1 -NoMusic -NoShortcut, the zip entry by entry ('/' names, UTF-8 flag for the 13 Swedish names) — fd75720. The Windows 11 laptop: D:\PickupExpressTest\pkg\PickUp_Express-windows-x64.zip 50.4 MB, 998 files; unzipped by tar.exe identical; a hidden race from it 196 s, 59-60 fps, screenshot in the settings folder, icon group in the exe
     - [x] 8.4.4 --target=dmg: tools/dmg/build.sh (install.sh PUX_NO_MUSIC=1 PUX_UNIVERSAL=1 in build-universal; pux-relay in the bundle; ad-hoc signed; APFS image, as HFS+ broke the signature on the Swedish names) — 8857118. dist/PickUp_Express-macOS.dmg 64,540,720 bytes (62 MB), sha256 45ced5d97e79f8b5…; races from the mounted image arm64 158 s and Rosetta x86_64 201 s. Gatekeeper rejects ad hoc: the friend needs Open Anyway once (a Developer ID + notarization would avoid it: the user's call)
     - [x] 8.4.5 --target=deb, --target=rpm: scripts/linux (one Docker build for appimage/deb/rpm; build.sh outside, pack.sh inside; volume pux-linux-packages) — 714239c. /opt/pickup-express + /usr/bin links + menu entry + icon. dist/pickup-express_1.0-202612051852_amd64.deb 29.5 MB, pickup-express-1.0-202612051852.x86_64.rpm 28.8 MB. Containers: Ubuntu 22.04, Debian 13 (deb), Fedora 45 (rpm): install + race from /usr/bin 193-197 s, screenshot in ~/.local/share. x64debian (2026-12-05): apt install + upgrade, desktop-file-validate, race 192 s, gtk-launch -> main menu; found and fixed the icon bug (fallback icon in all three Linux packages: game/ moved before the copy) — f512732. Menu not seen (VNC timeout). (Helpers moved to scripts/ first, user's choice: 5670a02)
-  - [ ] 8.5 Pre-public scrub: history audit (personal data, game files, secrets), then create the public repo
   - [ ] 8.6 (optional) Viewer: Windows/Linux builds (from milestone 1)
   - [ ] 8.7 (optional) gtModern with display scaling >100%: `__COMPAT_LAYER=HighDpiAware` in the launchers; an NVIDIA GPU run (from milestone 2)
   - [ ] 8.8 The final goal (2026-11-29): public repo; the player clones it, has their own ISO/CD/copy, runs one script (`.sh`, or `.exe`/`.ps1` on Windows) with that copy and an output folder, and gets a playable game for their platform (our programs built, the needed files copied from their copy: assets, and Pickup.exe only as a data file)
@@ -355,3 +354,6 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 
 - Notes
   - XP without POSReady updates has no TLS 1.2, so IE can't reach most HTTPS sites. Tools are downloaded on the Mac and served to XP over HTTP (`python3 -m http.server 8000 --bind <mac-ip>`, `c:\tools\get.vbs`) or copied with `tools/vm/xp.sh put`. Details: `docs/dev-environment.md`
+
+- [ ] 12 For later / not planned (2026-12-05, the user): work kept in view, with no time set
+  - [ ] 12.1 Pre-public scrub: history audit (personal data, game files, secrets), then create the public repo. The user's plan (2026-12-05): a new public repository whose history agents rewrite, leaving out what must not be public (personal data, machine details, game-derived material: analysis/, captures/pxrec). (Was 8.5, before that 8.7; moved 2026-12-05.) The final goal (8.8) needs it
