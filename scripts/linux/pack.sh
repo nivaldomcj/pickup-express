@@ -38,8 +38,9 @@ Categories=Game;
 Terminal=false
 DESKTOP
 }
-# The game's icon (pux-install wrote it from the copy's Pickup.exe), else ours; into $1.
-icon() { cp /work/game/pux-icon.png "$1" 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py "$1"; }
+# The game's icon (pux-install wrote it from the copy's Pickup.exe, 48 x 48)
+# from the game folder $1, else ours (drawn, 256 x 256); into $2.
+icon() { cp "$1/pux-icon.png" "$2" 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py "$2"; }
 DESCRIPTION="The port of PickUp Express (UDS, 2000; Brazilian release Gugu Games, 2002) to
 today's systems, with the game's files from its builder's own copy (no CD music)."
 
@@ -57,7 +58,7 @@ if [ "$TARGET" = appimage ]; then
   DEFAULTS=$DEFAULTS awk '$0 == "# PUX_DEFAULTS" { if (ENVIRON["DEFAULTS"] != "") print ENVIRON["DEFAULTS"]; next } { print }' \
     /work/src/scripts/linux/AppRun > $A/AppRun
   chmod +x $A/AppRun
-  icon $A/pickup-express.png
+  icon $A/game $A/pickup-express.png
   desktop AppRun > $A/pickup-express.desktop
   F=/out/PickUp_Express-x86_64.AppImage
   ARCH=x86_64 /opt/appimagetool.d/AppRun --no-appstream --runtime-file /opt/runtime-x86_64 $A $F 2>&1 | tail -2
@@ -79,7 +80,7 @@ strip $P/PickUpExpress $P/pux-relay
 mv /work/game $P/game
 ln -s ../../opt/pickup-express/PickUpExpress $R/usr/bin/PickUpExpress  # relative, as rpmbuild asks
 ln -s ../../opt/pickup-express/pux-relay $R/usr/bin/pux-relay
-icon $R/usr/share/icons/hicolor/48x48/apps/pickup-express.png
+icon $P/game $R/usr/share/icons/hicolor/48x48/apps/pickup-express.png
 ENV=
 [ -n "$WINDOWED" ] && ENV="PUX_WINDOWED=1 "
 [ -n "$SCALE" ] && ENV="${ENV}GTGL_SCALE=$SCALE "

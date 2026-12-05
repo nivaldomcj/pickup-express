@@ -178,7 +178,20 @@ added: **Ubuntu 22.04** and **Debian 13** (`apt install ./….deb`) and **Fedora
 entry in place, the 996 files; then `PickUpExpress` from `/usr/bin` with no folder, a
 hidden race (`express-end.txt` and a Print Screen at frame 4000) whole in 193-197 s on
 llvmpipe, drawn right, and the screenshot in `~/.local/share/pux/PickupExpress/ScreenShots`.
-Not yet on a desktop: the menu entry and its icon in GNOME (the Debian VM was off).
+
+On **Debian 13** in the Windows 11 laptop's VM (GNOME, VMware SVGA3D), the deb installed with `sudo apt
+install ./….deb`: the triggers of `hicolor-icon-theme`, `gnome-menus` and
+`desktop-file-utils` ran, `desktop-file-validate` passed the menu entry, a newer build
+replaced the first as an upgrade, and a hidden race from `PickUpExpress` was whole in
+192 s. `gtk-launch pickup-express` (the menu entry's command, as the desktop runs it)
+started the game, which showed the main menu, drawn right. The menu itself was not looked
+at: the VM's VNC did not answer.
+
+The first deb and rpm (and that day's AppImage) had our drawn 256 x 256 icon instead of
+the game's: `pack.sh` moved `game/` into the package before copying `pux-icon.png` out of
+it, so the copy failed and the fallback (`icon.py`) was used. Found on the VM (`file` on
+the installed icon); fixed by copying from the game's new place. All three now carry the
+game's 48 x 48 icon (the rpm's has the same SHA-256 as `game/pux-icon.png`).
 
 ### Windows: a folder and a zip (8.10.3)
 
