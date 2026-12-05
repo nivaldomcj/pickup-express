@@ -128,9 +128,12 @@ PLIST_ENV
 </plist>
 PLIST
     # PUX_WINDOWED=1 ./install.sh ...: the app opens in a window (the original's
-    # -windowed; a double-clicked app gets no options, its LSEnvironment does).
+    # -windowed; a double-clicked app gets no options, its LSEnvironment does);
+    # GTGL_SCALE=<n> with it: the window n times the game's 640 x 480.
     ENVXML=""
-    [ "${PUX_WINDOWED:-}" = 1 ] && ENVXML="  <key>LSEnvironment</key><dict><key>PUX_WINDOWED</key><string>1</string></dict>"
+    [ "${PUX_WINDOWED:-}" = 1 ] && ENVXML="<key>PUX_WINDOWED</key><string>1</string>"
+    case "${GTGL_SCALE:-}" in [1-9]) ENVXML="$ENVXML<key>GTGL_SCALE</key><string>$GTGL_SCALE</string>" ;; esac
+    [ -n "$ENVXML" ] && ENVXML="  <key>LSEnvironment</key><dict>$ENVXML</dict>"
     awk -v env="$ENVXML" '$0 == "PLIST_ENV" { if (env != "") print env; next } { print }' "$APP/Contents/Info.plist" > "$APP/Contents/Info.plist.tmp" \
       && mv "$APP/Contents/Info.plist.tmp" "$APP/Contents/Info.plist"
     # The game's own icon (pux-install's, from the copy's Pickup.exe) for Finder and the Dock.
