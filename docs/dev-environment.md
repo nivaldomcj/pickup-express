@@ -52,6 +52,23 @@ The session is the user's admin account, elevated (setup in
 [vm-ground-truth.md](vm-ground-truth.md#network)). Source goes over as a
 `git archive` (the Windows 11 laptop has no GitHub login), unpacked there with `tar.exe`.
 
+### SSH to the Linux test VMs: `tools/vm/lin.sh`
+
+```bash
+tools/vm/lin.sh x64debian 'uname -a'                        # Debian 13 amd64 on the Windows 11 laptop (<x64debian-ip>)
+tools/vm/lin.sh arm64debian put file PickupExpressTest/     # Debian 13 arm64 on the Mac (<arm64debian-ip>)
+tools/vm/lin.sh x64debian get PickupExpressTest/run1/out.txt .
+```
+
+The same key as the Windows 11 laptop's (`.vm/test_ed25519`, put in each VM's `~/.ssh/authorized_keys`
+with one password login through `.vm/askpass-testvm`, git-ignored); host keys pinned in
+`.vm/known_hosts`. The account is `<user>`, in the `sudo` group; `sudo`
+asks for the password, which `.vm/askpass-testvm` prints (`sudo -S`). Test files go in
+`~/PickupExpressTest`. A program started over SSH reaches the logged-in GNOME session's
+display: `XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0` (GTK, as zenity,
+connects to `wayland-0` on its own: an SDL message box from an SSH-started game shows on
+the VM's desktop and waits for a click).
+
 ### VNC
 
 Through the `vnc-laptop-vm-x86winxp-<n>` MCPs (screenshot, click, key, type). See the typing quirks in
