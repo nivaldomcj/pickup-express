@@ -13,7 +13,8 @@ The script builds our programs from this repository. The first time it downloads
 the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB to
 download, 860 MB unpacked, each checked against its SHA-256), and SDL3's source during the build. Then it makes
 the game folder from your copy (pux-install) and lays out <output folder>:
-pux-game.exe (the game), game\, pux-relay.exe and a shortcut "PickUp Express".
+PickUpExpress.exe (the game: our pux-game.exe, named apart from the original's
+Pickup.exe in game\), game\, pux-relay.exe and a shortcut "PickUp Express".
 Nothing of the game is in this repository; your copy is only read.
 
 PUX_BUILD_DIR: where to build (default: build-release in the repository).
@@ -127,13 +128,15 @@ if (Test-Path -LiteralPath $ico) {
     if (-not $code) { $code = Invoke-Logged $cmake @('--build', $Build, '--target', 'pux-game') }
     if ($code) { Die "the game's icon could not be linked into pux-game.exe (all of it in $Log)" }
 }
-foreach ($p in 'pux-game.exe', 'pux-relay.exe') {
-    Copy-Item -LiteralPath (Join-Path $Build $p) -Destination $Out
-    & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p)
+# The game as PickUpExpress.exe: a name of its own, apart from the original's
+# Pickup.exe in game\ (Task Manager, the firewall's prompt and the taskbar show it).
+foreach ($p in @(@('pux-game.exe', 'PickUpExpress.exe'), @('pux-relay.exe', 'pux-relay.exe'))) {
+    Copy-Item -LiteralPath (Join-Path $Build $p[0]) -Destination (Join-Path $Out $p[1])
+    & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p[1])
 }
 $shell = New-Object -ComObject WScript.Shell
 $lnk = $shell.CreateShortcut((Join-Path $Out 'PickUp Express.lnk'))
-$lnk.TargetPath = Join-Path $Out 'pux-game.exe'
+$lnk.TargetPath = Join-Path $Out 'PickUpExpress.exe'
 $lnk.WorkingDirectory = $Out
 $lnk.Save()
-Write-Host "Done: run $Out\pux-game.exe (or the shortcut ""PickUp Express"" there)"
+Write-Host "Done: run $Out\PickUpExpress.exe (or the shortcut ""PickUp Express"" there)"
