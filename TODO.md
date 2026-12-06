@@ -319,11 +319,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [x] 8.7 (optional) gtModern with display scaling >100%: `__COMPAT_LAYER=HighDpiAware` in the test package's gtModern .bat files; the plugin logs a "DPI:" line (window awareness, DPI, monitor size). The Windows 11 laptop at 125% on the RTX 3060 (2026-12-06; NVIDIA chosen by Windows' per-app graphics setting, which OpenGL follows): unaware 1536x864 before, per-monitor-aware 1920x1080 with it; windowed x2 1280x960 instead of x1; 165 fps, GL 4.6, no errors (docs/gtmodern.md round 3) — d00b0b1
 
 - [ ] 9 Open research (low priority)
-  - [ ] 9.1 Championship winner's name
+  - [ ] 9.1 Championship winner's name — 2026-12-06: the winner not found yet
   - [ ] 9.2 MobyGames "official extras" (Celica, Land Cruiser, Up-N-Downtown add-on)
   - [ ] 9.3 The fan sites, via Wayback
   - [ ] 9.4 Sibling game "Movie Express" (same engine?)
-  - [ ] 9.5 Soundtrack composer
+  - [x] 9.5 Soundtrack composer — dcb51ec: Christian Björklund, UDS's lead musician 1997-2003, all music and sfx (his own portfolio, qaw.se). docs/audio.md
   - [x] 9.6 Verify `toyota` cheat on SV/PUE2 executables — 91ce3a0: in both (handler PUE1 0x413fa0, PUE2 0x413a30) it unlocks every vehicle type, not the towns (`norrkoping` does); 11 words in all, among them `prototype` (the hidden bus; PT-BR's TURISMO reuses its flag) and `atlantis` (hidden towns, but no town is ever hidden). docs/cheats.md
 
 - [x] 10 Checks left from earlier milestones (noted 2026-12-03) — done 2026-12-06, last b272581
