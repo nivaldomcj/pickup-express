@@ -1,6 +1,6 @@
 """Compare the three game executables: PE sections, and where the strings the
 port reads from the PT-BR Pickup.exe (exe::str addresses in src/) are in the
-others. Usage: python3 -I tools/re/variant_strings.py <repo> (improvements 13.2 and 13.3)"""
+others. Usage: python3 -I tools/re/variant_strings.py <repo> (improvements 10.4 and 10.5)"""
 import os, re, struct, sys, time
 
 repo = sys.argv[1]

@@ -16,7 +16,7 @@
 // forgotten, a host with its clients.
 //
 // The rules live in Relay::frame, apart from the UDP loop in main, so another
-// front (a WebSocket one for the web build, 13.5) can feed the same rules.
+// front (a WebSocket one for the web build, 10.7) can feed the same rules.
 #if defined(_WIN32)
 #include <winsock2.h>
 #include <ws2tcpip.h>

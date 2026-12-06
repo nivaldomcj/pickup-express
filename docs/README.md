@@ -11,8 +11,8 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [sound.md](sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
 | [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
-| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (13.2, 13.3) |
-| [improvements.md](improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 13: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
+| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (10.4, 10.5) |
+| [improvements.md](improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 10: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
 | [versioning.md](versioning.md) | How versions are numbered (2026-12-06): SemVer release tags, MAJOR 0 faithful to the original (`v0.1.0` the faithful port), 1 the behaviour changes, 2+ each a break; builds named by `git describe`; the network protocol and settings file versions |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
 | [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |

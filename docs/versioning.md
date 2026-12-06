@@ -1,6 +1,6 @@
 # Versioning (decided 2026-12-06)
 
-The user's decision, from Claude's proposal. Work starts with improvement 13.1
+The user's decision, from Claude's proposal. Work starts with improvement 10.3
 ([improvements.md](improvements.md)). Before that, only the tag `v0.1.0` exists.
 
 ## Releases: Semantic Versioning
@@ -21,14 +21,14 @@ comes first (widescreen, the arrow by road, controllers, …). Within a MAJOR:
 
 | Part | Goes up when | Example |
 |---|---|---|
-| MINOR | something new; plays with, and reads the files of, every release of the same MAJOR | in 0.x, the other releases' faithful ports (13.2, 13.3); in 1.x, controllers (11.25) |
+| MINOR | something new; plays with, and reads the files of, every release of the same MAJOR | in 0.x, the other releases' faithful ports (10.4, 10.5); in 1.x, controllers (11.25) |
 | PATCH | fixes only | a crash fixed |
 
-**What fits in 0.x** (faithful, nothing the player sees changes; ROADMAP section 13, with when to tag a new MINOR): the faithful ports of PUE1
-and PUE2 (13.2, 13.3), the web build (13.5; it can't reach the original on a LAN, a browser has
-no UDP, but plays as the original), the idiomatic C++ and the code format (13.7, 13.6, as
-long as the behaviour stays the same), the music in the packages (13.8), the GCC build
-(13.9), no `Pickup.exe` in the installed game (13.4). The mobile touch controls (11.11)
+**What fits in 0.x** (faithful, nothing the player sees changes; ROADMAP section 10, with when to tag a new MINOR): the faithful ports of PUE1
+and PUE2 (10.4, 10.5), the web build (10.7; it can't reach the original on a LAN, a browser has
+no UDP, but plays as the original), the idiomatic C++ and the code format (10.9, 10.8, as
+long as the behaviour stays the same), the music in the packages (10.10), the GCC build
+(10.11), no `Pickup.exe` in the installed game (10.6). The mobile touch controls (11.11)
 add something on screen, but only where the original had no way to play: either way,
 decided when it ships. Everything else in section 11 is 1.x or later. The user's
 working order (2026-12-06, an order of work, not reserved numbers): PUE1, PUE2, the web
@@ -55,7 +55,7 @@ Where it goes:
   the build's time as the release (`scripts/linux/build.sh`, `pack.sh`), and the macOS app
   says `1.0` / `1` (`install.sh`'s `Info.plist`). They would take the tag's numbers and,
   between tags, the commit count.
-- **The web build** (13.5): the same name on the page, so a cached old page is easy to
+- **The web build** (10.7): the same name on the page, so a cached old page is easy to
   spot.
 
 Not chosen as the version: a date (it says nothing about compatibility, and `DDMMYYYY`

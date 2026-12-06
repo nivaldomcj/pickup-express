@@ -104,7 +104,7 @@ though one lost ping in a lobby can time a player out, as in the original.
    session against the Mac ([native-builds.md](native-builds.md)); the install script and
    the packages that carry the game ([install.md](install.md)). Done 2026-12-06; the
    public release waits for the history scrub (ROADMAP 12.1). The other releases (PUE1, PUE2) and the web build left this milestone on 2026-12-05:
-   [improvements.md](improvements.md) 13.2, 13.3 and 13.5.
+   [improvements.md](improvements.md) 10.4, 10.5 and 10.7.
 
 ## Final goal (2026-11-29; the last milestone's deliverable)
 

@@ -567,7 +567,7 @@ bool has_exe(const fs::path& dir) {
 
 int main(int argc, char** argv) {
     // --no-music: no CD music in the game folder (the packages that carry the
-    // game, build.sh: no music for now, docs/improvements.md 13.8).
+    // game, build.sh: no music for now, docs/improvements.md 10.10).
     const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
     if (no_music) ++argv, --argc;
     if (argc != 3) {
