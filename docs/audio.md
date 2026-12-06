@@ -43,4 +43,23 @@ music.
 Result: PUE1 shipped 6 songs, PUE2 reused the first 5, and the Brazilian release
 used all 6. Best sources: the PUE2 rip for 02–06, and PT-BR or SV for 07.
 
-Composer/artist: not yet identified (no credits found on the discs so far).
+## Composer
+
+**Christian Björklund**, UDS's lead musician and sound designer from 1997 to 2003, wrote
+all the music and the sound effects (checked 2026-12-06). The discs carry no credits; the
+sources are his own pages:
+
+- his portfolio, <https://qaw.se/games.html>: "Pickup Express / All music and sfx / Type:
+  Car racing / Platform: PC / Developer: UDS / Publisher Addgames / Year: 2000";
+- his CV, <https://qaw.se/cv.html>: "1997 - 2003 / Unique Development Studios (UDS),
+  Norrköping / Lead Musician / Sound designer"; the same credit for other UDS games of the
+  time (Ignition, Mall Maniacs, Airfix Dogfighter, Hot Wheels Micro Racers, Sno-Cross);
+- Wikidata Q11881949 (the game) gives him as composer (P86 → Q123036421), without a
+  reference;
+- the YouTube upload "PickUp Express Soundtrack - Docks"
+  (<https://www.youtube.com/watch?v=BaeVBrdx12g>) credits him, as seen in a search
+  snippet only.
+
+His credit names PUE1 (2000). PUE2 and the PT-BR release reuse PUE1's songs (above), so
+the music is his on all three discs (inferred from that reuse; no source names PUE2).
+MobyGames' credits page refuses automated requests and was not read.
