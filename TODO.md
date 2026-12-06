@@ -320,9 +320,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 
 - [ ] 9 Open research (low priority)
   - [ ] 9.1 Championship winner's name — 2026-12-06: the winner not found yet
-  - [ ] 9.2 MobyGames "official extras" (Celica, Land Cruiser, Up-N-Downtown add-on)
-  - [ ] 9.3 The fan sites, via Wayback
-  - [ ] 9.4 Sibling game "Movie Express" (same engine?)
+  - [x] 9.2 MobyGames "official extras" (Celica, Land Cruiser, Up-N-Downtown add-on) — 3700d8e: all three were PUE1 add-ons (two cars and the Up'nDowntown map).
+  - [x] 9.3 The fan sites, via Wayback — 3700d8e: their cheat lists agree with the Swedish words in the code (docs/cheats.md).
+  - [x] 9.4 Sibling game "Movie Express" (same engine?) — 3700d8e: PUE2 re-skinned, about 2001, with the same five songs; the engine very likely the same, not opened.
   - [x] 9.5 Soundtrack composer — dcb51ec: Christian Björklund, UDS's lead musician 1997-2003, all music and sfx (his own portfolio, qaw.se). docs/audio.md
   - [x] 9.6 Verify `toyota` cheat on SV/PUE2 executables — 91ce3a0: in both (handler PUE1 0x413fa0, PUE2 0x413a30) it unlocks every vehicle type, not the towns (`norrkoping` does); 11 words in all, among them `prototype` (the hidden bus; PT-BR's TURISMO reuses its flag) and `atlantis` (hidden towns, but no town is ever hidden). docs/cheats.md
 
