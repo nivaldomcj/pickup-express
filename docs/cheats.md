@@ -73,7 +73,7 @@ Checked in the code on 2026-12-06 (Ghidra through REA): both Swedish-made progra
 the same handler, PUE1 `PickUp.exe` at `0x413fa0` and PUE2 `Pickup2.exe` at `0x413a30`,
 built like the PT-BR one (`WM_CHAR`, the last 32 characters, case ignored, a message for
 3 s). Neither has a PT-BR word, and the PT-BR program has none of theirs. They share
-11 words; where (or whether) they were published is not known. `toyota` unlocks the cars only;
+11 words. How they first came out is not known. `toyota` unlocks the cars only;
 `norrkoping` does the towns.
 
 | Word | Effect | Message |
