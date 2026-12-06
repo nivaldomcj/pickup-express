@@ -14,6 +14,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (10.4, 10.5) |
 | [improvements.md](improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 10: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
 | [versioning.md](versioning.md) | How versions are numbered (2026-12-06): SemVer release tags, MAJOR 0 faithful to the original (`v0.1.0` the faithful port), 1 the behaviour changes, 2+ each a break; builds named by `git describe`; the network protocol and settings file versions |
+| [distribution.md](distribution.md) | What goes public and what never does (code, docs, a web version; never the game's files), and how a player gets the game (2026-12-06) |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
 | [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
 | [game-install-and-first-run.md](game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |

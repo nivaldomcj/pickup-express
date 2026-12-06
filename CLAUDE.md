@@ -16,7 +16,8 @@ start and finish: `[~]` in progress, `[x]` done with the commit hash.
 **Every finding also goes into `docs/`** (the board only tracks steps): VM setup →
 `docs/vm-ground-truth.md`, game behaviour → `docs/game-install-and-first-run.md`
 or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
-`docs/README.md`.
+`docs/README.md`. Research about the release, its companies and its people, and
+anything machine-specific, goes to `private/` instead (see Rules).
 
 ## Layout
 
@@ -43,6 +44,10 @@ or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
   git-ignored. Other
   `captures/...` paths in the docs are records of past runs, not files to look for
 - `analysis/`: the decompiler output (git-ignored, never commit)
+- `private/`: a local-only git repository of its own (git-ignored here, never pushed): the
+  research about the release, its companies and people, the full machine setup, and the
+  pre-public scrub's tools (`private/scrub/`). See `private/README.md`
+- `CLAUDE.local.md` (git-ignored): machine-specific instructions (test machines, MCP servers)
 
 Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 
@@ -51,9 +56,15 @@ Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 - **Never commit game files** (exe/dll/assets/audio/ISOs) or anything derived
   from them. Same distribution model as `../skifree`: our code only, and the
   player supplies the disc.
-- **Private-first repo**: the GitHub repo is private. Personal or private data
-  is allowed while private, but flag it in docs as "scrub before public". The
-  history gets audited and cleaned before any public release.
+- **Public-safe**: this repository is meant to go public (private until there is a web
+  version; its history was curated for that on 2026-12-06, ROADMAP 12.1). Never commit
+  personal data of other people (names of private individuals, contacts), machine
+  identifiers (LAN addresses, accounts, keys, host-key fingerprints, agent profile names),
+  the research about the release, its companies and people, or the game-derived
+  `analysis/` and `captures/`. Those go to `private/`, `.vm/config` or `CLAUDE.local.md`;
+  public docs never link into `private/`. Write machines generically ("the Windows 11
+  laptop", "the XP VM", `<laptop-ip>`). Before a push, `python3 -I
+  private/scrub/audit.py tree .` must report no hits.
 - Commits follow **Conventional Commits** (skill `conventional-commits`).
   Commit or push only when asked.
 - Docs: plain, concrete English; tables for inventories; cite sources (URLs,
@@ -65,11 +76,12 @@ Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
 - RE: REA MCP (`rea`, user scope in the agent profiles) with
   Ghidra 12.2 from Homebrew (`GHIDRA_INSTALL_DIR=/opt/homebrew/opt/ghidra/libexec`,
   JDK from `/opt/homebrew/opt/openjdk`), plus REA's `reverse-engineer-anything` skill.
-- Ground truth: Windows XP VM in VMware on a separate x86 Windows 11 laptop.
+- Ground truth: Windows XP VMs in VMware on a separate x86 Windows 11 laptop.
   Reachable over the built-in VMware VNC (VNC MCP `@hrrrsn/mcp-vnc`) and SSH
-  through VMware NAT port forwarding (`tools/vm/xp.sh`, state in `.vm/`). The
-  Mac's own XP VM is emulated and too slow for this. Details and gotchas:
-  `docs/vm-ground-truth.md`, `docs/dev-environment.md`.
+  through VMware NAT port forwarding (`tools/vm/xp.sh`; keys, pinned host keys and the
+  machines' addresses in `.vm/`, git-ignored). The Mac's own XP VM is emulated and too
+  slow for this. Details and gotchas: `docs/vm-ground-truth.md`,
+  `docs/dev-environment.md`; the MCP server names in `CLAUDE.local.md`.
 - VM work goes **one step at a time**: check the VM state first, report each
   step's result, and wait for the user's OK before changes they haven't
   approved. Never install or copy game files into the VM before the user has

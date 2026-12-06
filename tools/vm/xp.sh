@@ -7,11 +7,13 @@
 # State lives in <repo>/.vm/ (git-ignored):
 #   askpass      script that prints the VM account password (chmod 700)
 #   known_hosts  pinned host key of the VM's Bitvise SSH Server
+#   config       XP_HOST (the VMware host's address), XP_USER, optional XP_PORT
 # Settings can be overridden with XP_HOST / XP_PORT / XP_USER.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 state="$repo/.vm"
-host="${XP_HOST:-<laptop-ip>}" port="${XP_PORT:-2222}" user="${XP_USER:-<user>}"
+[ -f "$state/config" ] && . "$state/config"   # the machines' addresses and accounts (git-ignored)
+host="${XP_HOST:?set XP_HOST in .vm/config}" port="${XP_PORT:-2222}" user="${XP_USER:?set XP_USER in .vm/config}"
 
 [ -x "$state/askpass" ] || { echo "missing $state/askpass (prints the VM password)" >&2; exit 2; }
 mkdir -p /tmp/pux-ssh && chmod 700 /tmp/pux-ssh   # ControlPath must stay < 104 bytes

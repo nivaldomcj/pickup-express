@@ -7,12 +7,14 @@
 # State lives in <repo>/.vm/ (git-ignored):
 #   test_ed25519  the Mac's key, listed in the Windows 11 laptop's administrators_authorized_keys
 #   known_hosts   pinned host key of the Windows 11 laptop's OpenSSH server
+#   config        WIN_HOST, WIN_USER
 # The session is the user's admin account, elevated, with PowerShell 5.1 as its shell
 # (docs/vm-ground-truth.md). Settings can be overridden with WIN_HOST / WIN_USER.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 state="$repo/.vm"
-host="${WIN_HOST:-<laptop-ip>}" user="${WIN_USER:-<user>}"
+[ -f "$state/config" ] && . "$state/config"   # the machines' addresses and accounts (git-ignored)
+host="${WIN_HOST:?set WIN_HOST in .vm/config}" user="${WIN_USER:?set WIN_USER in .vm/config}"
 
 [ -r "$state/test_ed25519" ] || { echo "missing $state/test_ed25519" >&2; exit 2; }
 mkdir -p /tmp/pux-ssh && chmod 700 /tmp/pux-ssh   # ControlPath must stay < 104 bytes
