@@ -11,18 +11,25 @@
 __pycache__/
 *.pyc
 
-# XP VM access state (ssh known_hosts, askpass with the VM password) — local only
+# Access state for the test machines (ssh known_hosts, keys) — local only
 /.vm/
 
 # Agent skills — installed locally from skills-lock.json, not vendored
 .agents/
 .claude/skills/
 
-# Raw traces from the XP VM (API Monitor, Process Monitor) — large, local paths
+# Run outputs and the original's recordings on XP (captures/pxrec, the replays'
+# ground truth) — derived from the game, local only
 /captures/
 
-# Decompiler output (derived from the game binaries) — never commit
+# Decompiler output (derived from the game binaries) — local only, never commit
 /analysis/
+
+# Private material (research, machine setup, the scrub's tools): a local-only git
+# repository of its own, never pushed (private/README.md)
+/private/
+# Machine-specific agent instructions (test machines, MCP servers)
+/CLAUDE.local.md
 
 # CMake build trees
 /build/
