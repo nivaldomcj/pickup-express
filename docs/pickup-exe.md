@@ -1269,7 +1269,7 @@ can run.
 
 ## Open questions
 
-- **AI and package nondeterminism** ([replay.md](replay.md), TODO 4.12 / 4.13): the
+- **AI and package nondeterminism** ([replay.md](replay.md), ROADMAP 4.12 / 4.13): the
   think methods' outputs, and the original's package spawning, differ between recording
   and replay after identical physics. Leads from the port: the car's slot 4 `0x435ee0`
   calls `rand()` once per frame whenever its crash sound is not playing, which ties the

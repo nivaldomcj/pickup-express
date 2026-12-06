@@ -11,7 +11,7 @@ incremental drop-in replacement of `gt*.dll` → `Cc.dll` → `Pickup.exe`).
 Steps are numbered as a ladder (4, 4.4, 4.4.5, 4.4.5.1), never with letters; commits
 before 2026-11-28 used letters (4d5 = 4.4.5).
 
-Progress board: `TODO.md` (committed since 2026-12-05; the repo is private). Keep it updated as tasks
+Progress board: `ROADMAP.md`. Keep it updated as tasks
 start and finish: `[~]` in progress, `[x]` done with the commit hash.
 **Every finding also goes into `docs/`** (the board only tracks steps): VM setup →
 `docs/vm-ground-truth.md`, game behaviour → `docs/game-install-and-first-run.md`

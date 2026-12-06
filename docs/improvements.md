@@ -1,19 +1,19 @@
 # Improvements and refactors after the port
 
 Two lists, both after the port and all optional (some may never be done), numbered as in
-`TODO.md`. Until they are done the port is the original: the menus are unchanged, and new
+`ROADMAP.md`. Until they are done the port is the original: the menus are unchanged, and new
 abilities come only as environment variables (`PUX_CONNECT`, `PUX_RELAY`, `PUX_WINDOWED`
 and the others in [game-port.md](game-port.md)). The versions they ship as are in
 [versioning.md](versioning.md); the faithful port, before any of them, is the git tag
 **`v0.1.0`**.
 
-## Faithful releases, 0.x (TODO section 13)
+## Faithful releases, 0.x (ROADMAP section 13)
 
 Work that keeps the game faithful to and compatible with the original: it plays as the
 original, reads and writes its files, and plays it on a LAN (the web build excepted: a
 browser has no UDP). Moved out of section 11 on 2026-12-06 (the user); the old numbers:
 13.1 was 11.26, 13.2 and 13.3 were 11.6, 13.4 11.10, 13.5 11.7, 13.6 11.9, 13.7 11.8,
-13.8 11.4, 13.9 11.5. When to tag a new MINOR: TODO section 13.
+13.8 11.4, 13.9 11.5. When to tag a new MINOR: ROADMAP section 13.
 
 | # | Item | What is there today |
 |---|---|---|
@@ -28,7 +28,7 @@ browser has no UDP). Moved out of section 11 on 2026-12-06 (the user); the old n
 | 13.10 | **A crash log with the build's version** (the user, 2026-12-06, from Claude's suggestions): on a crash, a log file with the build (13.1), the stack and the game log's last lines, and a message saying where it is; nothing new for the player until then, so 0.x | `gtModern` writes one on Windows ([gtmodern.md](gtmodern.md)); the port none |
 | 13.11 | **Sound when the window loses focus** (the user, 2026-12-06, from Claude's suggestions): a faithfulness fix (0.x, a PATCH). First confirm on the XP VM (Alt+Tab during a race, the effects and the music), then make the port do the same: effects silent without the focus, the music on | The original creates its sound buffers without `DSBCAPS_GLOBALFOCUS` (0x8000) or `DSBCAPS_STICKYFOCUS` (0x4000): 2D `0xe2`, 3D `0x600b2` (`src/game/sound.h`, the buffer load). By DirectSound's rules, its effects go silent while another window has the focus; the CD music plays through MCI and is not affected. The port's mixer ([sound.md](sound.md), `src/game/sys_sound.cpp`) has no focus handling, so it most likely keeps playing (not yet checked) |
 
-## Behaviour changes, from 1.0.0 (TODO section 11)
+## Behaviour changes, from 1.0.0 (ROADMAP section 11)
 
 Decided 2026-12-05: anything that would make the port behave differently from the original
 game is listed here, not done in the port's milestones. From 1.0.0 (the user, 2026-12-06)
@@ -51,7 +51,7 @@ original game.
 | 11.19 | **The game's language as a setting** (the user, 2026-12-06): English as the fallback; the game starts in the language chosen, which is also asked as the first step of the player selection and saved | The game reads the disc's `.lang` (PT-BR: `portuguese.lang` only; PUE2 has `english.lang` and `swedish.lang`, [variants.md](variants.md)). The game's text is never made public ([distribution.md](distribution.md#distribution-plan-decided-2026-12-06)), so English and any other language would be our own translation |
 | 11.20 | **Settings that persist** (the user, 2026-12-06) | The original saves `PickupExpress.cfg` in the user's folder (`config_save_0x40eae0`, [src/game/settings.cpp](../src/game/settings.cpp)) at exit and from the menus; which settings are lost between runs is to be found first. The port's own options (`PUX_WINDOWED`, `GTGL_SCALE`, `PUX_RELAY`, …) are environment variables and never saved |
 | 11.21 | **Fullscreen or windowed as a setting** (the user, 2026-12-06; the native builds only, not the web build) | Alt+Enter toggles (`0x414090`), and `PUX_WINDOWED` / `GTGL_SCALE` choose at start ([game-port.md](game-port.md)) |
-| 11.22 | **The shadow glitches fixed** (the user, 2026-12-06; details to come from the user) | Car-shadow artefacts seen on the Windows 11 laptop, also in the original, not looked into (TODO 10.1) |
+| 11.22 | **The shadow glitches fixed** (the user, 2026-12-06; details to come from the user) | Car-shadow artefacts seen on the Windows 11 laptop, also in the original, not looked into (ROADMAP 10.1) |
 | 11.23 | **A score server** (the user, 2026-12-06): with the player's consent the game sends the name and the score by itself; no accounts; maybe the country from the IP address, and nothing else kept; maybe an ID made at install or on the first visit to the web page. To be kept simple, and thought through (privacy, cheated scores) | In 2003 the player sent the championship's result by hand: the game opened an obfuscated URL on gugugames.com.br (`0x42051b`), and the site kept a ranking. It could run beside the new relay (11.16) |
 | 11.24 | **Names longer than 6 letters** (the user, 2026-12-06: "Nivald") | The name entry stops at 6 characters (`game_name_entry_0x424840`, [src/game/startup.cpp](../src/game/startup.cpp)). The fields the name is copied into are to be checked first: the settings, the network messages (the original on the same LAN expects them), the result's 16 bytes |
 | 11.25 | **Controllers and W/A/S/D** (the user, 2026-12-06): gamepads and joysticks for driving and for the menus (sticks to steer, triggers for throttle and brake, buttons for the menu choices), and W/A/S/D as well as the arrow keys | SDL gamepads feed the original's DirectInput joystick (`src/game_main/main.cpp`, `sys::input_joystick_*` in [src/game/sys.cpp](../src/game/sys.cpp)): six axes and the buttons, handled as the original does (`0x41fa70`), which steers with the joystick only when the setting says so (menu item 36, settings `+0x30`); not tried with a real controller. The keys: Up or A throttle, Down or Z brake, Left / Right steer ([drive.md](drive.md)), so W/A/S/D means moving the throttle off A; letters typed during a race also press their keys (`COPA`'s P pauses, [cheats.md](cheats.md)) |

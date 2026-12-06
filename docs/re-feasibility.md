@@ -103,7 +103,7 @@ though one lost ping in a lobby can time a player out, as in the original.
    x86_64) and Windows x64 done 2026-12-04, each playing a whole race and a network
    session against the Mac ([native-builds.md](native-builds.md)); the install script and
    the packages that carry the game ([install.md](install.md)). Done 2026-12-06; the
-   public release waits for the history scrub (TODO 12.1). The other releases (PUE1, PUE2) and the web build left this milestone on 2026-12-05:
+   public release waits for the history scrub (ROADMAP 12.1). The other releases (PUE1, PUE2) and the web build left this milestone on 2026-12-05:
    [improvements.md](improvements.md) 13.2, 13.3 and 13.5.
 
 ## Final goal (2026-11-29; the last milestone's deliverable)
@@ -112,7 +112,7 @@ though one lost ping in a lobby can time a player out, as in the original.
 take the player's own copy and an output folder and build a playable game, checked on
 macOS, Debian (amd64, arm64) and Windows 11 (x64, arm64) ([install.md](install.md)); the
 packages of `build.sh` / `build.cmd` carry the game to other computers. The public
-repository waits for the history scrub (TODO 12.1, for later).
+repository waits for the history scrub (ROADMAP 12.1, for later).
 
 The repository is public (our code only). A player clones it, has their own copy of the
 game (ISO, CD or a folder), and runs one script that takes that copy and an output folder

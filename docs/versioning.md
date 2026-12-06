@@ -24,7 +24,7 @@ comes first (widescreen, the arrow by road, controllers, …). Within a MAJOR:
 | MINOR | something new; plays with, and reads the files of, every release of the same MAJOR | in 0.x, the other releases' faithful ports (13.2, 13.3); in 1.x, controllers (11.25) |
 | PATCH | fixes only | a crash fixed |
 
-**What fits in 0.x** (faithful, nothing the player sees changes; TODO section 13, with when to tag a new MINOR): the faithful ports of PUE1
+**What fits in 0.x** (faithful, nothing the player sees changes; ROADMAP section 13, with when to tag a new MINOR): the faithful ports of PUE1
 and PUE2 (13.2, 13.3), the web build (13.5; it can't reach the original on a LAN, a browser has
 no UDP, but plays as the original), the idiomatic C++ and the code format (13.7, 13.6, as
 long as the behaviour stays the same), the music in the packages (13.8), the GCC build
@@ -34,7 +34,7 @@ decided when it ships. Everything else in section 11 is 1.x or later. The user's
 working order (2026-12-06, an order of work, not reserved numbers): PUE1, PUE2, the web
 build, the idiomatic C++ and code format, then the behaviour changes from `1.0.0`.
 
-**The public release** (TODO 12.1) is not tied to a number; it can be any `0.x`.
+**The public release** (ROADMAP 12.1) is not tied to a number; it can be any `0.x`.
 
 | Tag | What |
 |---|---|
