@@ -90,7 +90,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 12.1.2 The tracked tree public-clean: docs, ROADMAP, code and tool comments generalized; `docs/distribution.md` (the distribution plan); a public `CLAUDE.md`, the machine-specific part in a git-ignored `CLAUDE.local.md` — 8a96981
     - [x] 12.1.3 The curate tool (`private/scrub/`): rebuilds every commit without the private paths, with text and section rules, mapped hashes and message overrides, signed again — in `private/` (not in this repository): 289 of 296 commits kept, the head equal to the development head, every commit signed and verified
     - [x] 12.1.4 Commit messages: stale step numbers and machine details rewritten (agents draft, the user reviews): 57 messages changed, approved by the user 2026-12-06
-    - [ ] 12.1.5 The audit at zero over every blob, message and path; the curated head equal to the development head minus the dropped paths
+    - [x] 12.1.5 The audit at zero over every blob, message and path; the curated head equal to the development head minus the dropped paths: the signed build of 3d884bf passes `private/scrub/check.py` (audit, head, hash references, 291 signatures, authors and dates); run again on the last commit before the push
     - [ ] 12.1.6 The development history archived (bundle + LFS objects), restore checked
     - [ ] 12.1.7 `nivaldomcj/pickup-express` created (private) and pushed; the working copy swapped at the same path
     - [ ] 12.1.8 The development repository deleted (the user); `private/` backed up; agent notes updated
