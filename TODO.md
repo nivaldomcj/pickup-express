@@ -318,7 +318,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [x] 8.6 (optional) Viewer: Windows/Linux builds (from milestone 1) — built and checked 2026-12-05 (docs/viewer.md): Linux arm64/amd64 and Windows x64 in Docker, the Windows 11 laptop (NVIDIA), the Debian VM (Wayland); fixes: -static + UTF-8 manifest on Windows (no libc++/libunwind DLLs), the HUD released before the GL context (Mesa crashed on exit); the same in pux-drive
   - [x] 8.7 (optional) gtModern with display scaling >100%: `__COMPAT_LAYER=HighDpiAware` in the test package's gtModern .bat files; the plugin logs a "DPI:" line (window awareness, DPI, monitor size). The Windows 11 laptop at 125% on the RTX 3060 (2026-12-06; NVIDIA chosen by Windows' per-app graphics setting, which OpenGL follows): unaware 1536x864 before, per-monitor-aware 1920x1080 with it; windowed x2 1280x960 instead of x1; 165 fps, GL 4.6, no errors (docs/gtmodern.md round 3) — d00b0b1
 
-- [x] 9 Open research (low priority) — done 2026-12-06, last dcb51ec (9.1, the championship winner's name, removed by the user: not findable)
+- [x] 9 Open research (low priority) — done 2026-12-06, last 3700d8e (9.1, the championship winner's name, removed by the user: not findable)
   - [x] 9.2 MobyGames "official extras" (Celica, Land Cruiser, Up-N-Downtown add-on) — 3700d8e: all three were PUE1 add-ons (two cars and the Up'nDowntown map).
   - [x] 9.3 The fan sites, via Wayback — 3700d8e: their cheat lists agree with the Swedish words in the code (docs/cheats.md).
   - [x] 9.4 Sibling game "Movie Express" (same engine?) — 3700d8e: PUE2 re-skinned, about 2001, with the same five songs; the engine very likely the same, not opened.
