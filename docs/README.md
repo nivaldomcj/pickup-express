@@ -13,6 +13,7 @@ release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 | [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
 | [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (11.6) |
 | [improvements.md](improvements.md) | After the port: the improvements that would change the game's behaviour (more resolutions, widescreen, a sharper large window) and the optional work (music in the packages, a GCC build), kept out of the milestones |
+| [versioning.md](versioning.md) | How versions are numbered (2026-12-06): SemVer release tags (`v0.1.0` the faithful port), builds named by `git describe`, the network protocol and settings file versions |
 | [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
 | [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
 | [game-install-and-first-run.md](game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
