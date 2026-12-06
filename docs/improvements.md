@@ -7,6 +7,11 @@ all optional, and some may never be done. Until then the port is the original: t
 unchanged, and new abilities come only as environment variables (`PUX_CONNECT`,
 `PUX_RELAY`, `PUX_WINDOWED` and the others in [game-port.md](game-port.md)).
 
+**Not backwards compatible** (the user, 2026-12-06): these changes need not keep the
+original's behaviour, its files or LAN play against the original game. The faithful port,
+before any of them, is the git tag **`v0.1.0`**: it plays as the original, reads and writes
+the original's files, and plays the original on a LAN.
+
 | # | Improvement | What is there today |
 |---|---|---|
 | 11.1 | **More resolutions in Configurações**: let the player pick others than the original's (the display's modes, or common ones) | The original offers three: 320 x 240, 640 x 480 and 800 x 600. The table is at `0x43d8a8` in `Pickup.exe` (three `int` pairs), shown as `%dx%d` (`0x442fb0`) by the resolution item, `src/game/menu.cpp` case 35, its index 0-2 kept in the settings (`config_get_24_0x40f330`) |
@@ -33,3 +38,4 @@ unchanged, and new abilities come only as environment variables (`PUX_CONNECT`,
 | 11.22 | **The shadow glitches fixed** (the user, 2026-12-06; details to come from the user) | Car-shadow artefacts seen on the Windows 11 laptop, also in the original, not looked into (TODO 10.1) |
 | 11.23 | **A score server** (the user, 2026-12-06): with the player's consent the game sends the name and the score by itself; no accounts; maybe the country from the IP address, and nothing else kept; maybe an ID made at install or on the first visit to the web page. To be kept simple, and thought through (privacy, cheated scores) | In 2003 the player sent the championship's result by hand: the game opened an obfuscated URL on gugugames.com.br (`0x42051b`), and the site kept a ranking. It could run beside the new relay (11.16) |
 | 11.24 | **Names longer than 6 letters** (the user, 2026-12-06: "Nivald") | The name entry stops at 6 characters (`game_name_entry_0x424840`, [src/game/startup.cpp](../src/game/startup.cpp)). The fields the name is copied into are to be checked first: the settings, the network messages (the original on the same LAN expects them), the result's 16 bytes |
+| 11.25 | **Controllers and W/A/S/D** (the user, 2026-12-06): gamepads and joysticks for driving and for the menus (sticks to steer, triggers for throttle and brake, buttons for the menu choices), and W/A/S/D as well as the arrow keys | SDL gamepads feed the original's DirectInput joystick (`src/game_main/main.cpp`, `sys::input_joystick_*` in [src/game/sys.cpp](../src/game/sys.cpp)): six axes and the buttons, handled as the original does (`0x41fa70`), which steers with the joystick only when the setting says so (menu item 36, settings `+0x30`); not tried with a real controller. The keys: Up or A throttle, Down or Z brake, Left / Right steer ([drive.md](drive.md)), so W/A/S/D means moving the throttle off A; letters typed during a race also press their keys (`COPA`'s P pauses, [cheats.md](cheats.md)) |
