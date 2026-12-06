@@ -66,7 +66,40 @@ Family, Success" for each car, and timing notes from the clock ("DeltaTime = 0,
 DeltaCounter = …", whose number the original never passes: it prints stack leftovers;
 "More then 1 second, overrun, compensating..."). There is no command line: the console only shows.
 
-## Other versions
+## Other versions: PUE1 (SV) and PUE2 (EN/SV)
 
-- Cheatbook lists `toyota` (unlock all cars and towns) for the international release.
-  Not checked against the SV/PUE2 executables yet.
+Cheatbook lists `toyota` ("unlock all cars and towns") for the international release.
+Checked in the code on 2026-12-06 (Ghidra through REA): both Swedish-made programs have
+the same handler, PUE1 `PickUp.exe` at `0x413fa0` and PUE2 `Pickup2.exe` at `0x413a30`,
+built like the PT-BR one (`WM_CHAR`, the last 32 characters, case ignored, a message for
+3 s). Neither has a PT-BR word, and the PT-BR program has none of theirs. They share
+11 words; where (or whether) they were published is not known. `toyota` unlocks the cars only;
+`norrkoping` does the towns.
+
+| Word | Effect | Message |
+|---|---|---|
+| `toyota` | every loaded vehicle type unlocked in the settings ("Vehicle: %s" for each) | "All Vehicles Unlocked" |
+| `norrkoping` | every loaded town unlocked ("Town: %s" for each); UDS was in Norrköping | "All Towns Unlocked" |
+| `champion` | the championship levels Easy, Medium, Hard | "All Championships Unlocked" |
+| `globalfun` | the game modes Express, Stuntrace, Hotgoods (Delivery, Formula, Thunder) | "All Gamemodes Unlocked" |
+| `statoil` | the followed car's fuel set to 100 (despite the message, one car); not in Formula Express | "Free fuel for everyone!" |
+| `aftonbladet` | the followed car's mini-map turned on (car +0x160, what the Aftonbladet package gives in Delivery Express); not in Formula Express | "Map Aquired" |
+| `grandtheftauto` | toggles the aerial view (game +0x129e PUE1 / +0x1296 PUE2, the flag PT-BR's `FILME` toggles) | "Grand Theft Auto Camera" / "Normal Camear" (sic) |
+| `prototype` | hidden vehicles selectable: the ones whose `.vcfg` flag (byte 0x24) is set, on both discs only `buss\buss.vcfg` | "All hidden cars available" |
+| `atlantis` | hidden towns selectable; but no town is ever hidden (below), so it changes nothing | "All hidden towns available" |
+| `showpoints`, `showlines` | as in PT-BR (above) | as in PT-BR |
+
+`toyota` walks the vehicle-type list, the bus included, but the car choice still skips
+a hidden vehicle until `prototype` is typed (PT-BR's check: `src/game/menu.cpp`, the
+vehicle choice, `+0x12c2`). Statoil (the Swedish fuel chain that sold PUE1, the role
+Shell had in Brazil), Aftonbladet (a newspaper; its package gives the map) and Toyota
+were the sponsors.
+
+**What the PT-BR release kept.** Its game object has the same flags 0x18 bytes further
+on (PUE2 `+0x12a8..+0x12ab` = PT-BR `+0x12c0..+0x12c3`): `TURISMO` sets the old
+`prototype` flag (`+0x12c2`, the bus), and `FILME` toggles the `grandtheftauto` view under
+a new name. Nothing in PT-BR sets the `atlantis` flag (`+0x12c3`), and nothing in any of the
+three sets a town's hidden byte (town `+0x144`): the town constructor zeroes it
+(PUE1 `0x42c2c4`, PUE2 `0x42c048`, PT-BR `0x42d1fb`) and the `.tcfg` reader skips it
+([formats/tcfg.md](formats/tcfg.md)). The menus test it anyway, so the "hidden town"
+was planned but never used.
