@@ -5,6 +5,11 @@
 // uneven frame sequence with a pause, a frame over 1 s and one over 5 s.
 // Every task's runs and floats must agree. (The ported code itself is checked
 // against the original inside the game: docs/game-port.md, "Substitution".)
+//
+//   pux-game-clock-check <game folder>
+//
+// The folder (the disc tree or an installed copy) gives its Pickup.exe, read
+// for the strings the clock logs (exe::load), as pux-game reads it.
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -12,6 +17,7 @@
 
 #include "engine/scheduler.h"
 #include "game/clock.h"
+#include "game/exe.h"
 
 using namespace pux::game;
 
@@ -44,7 +50,11 @@ struct EngineTask : pux::engine::Task {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 2) return std::fprintf(stderr, "usage: %s <game folder>\n", argv[0]), 2;
+    const std::string exe_path = std::string(argv[1]) + "/Pickup.exe";
+    if (!exe::load(exe_path.c_str()))
+        return std::fprintf(stderr, "%s: missing, or not the PT-BR Pickup.exe\n", exe_path.c_str()), 2;
     sys::qpc_hook = fake_qpc;
     sys::qpf_hook = fake_qpf;
     u8* g = new u8[0x1700]();
