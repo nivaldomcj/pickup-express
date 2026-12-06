@@ -87,8 +87,8 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 - [ ] 12 For later / not planned (2026-12-05, the user): work kept in view, with no time set
   - [~] 12.1 Pre-public scrub (user 2026-12-05; plan 2026-12-06): one repository, `pickup-express` (private until there is a web version), with a curated copy of the development history: every commit kept and re-signed, minus personal data, machine details, the research about the release and its companies, and game-derived material (decompiler output, recordings); old step numbers in commit messages renamed, cited commit hashes mapped. The private material moves to a git-ignored local repository (`private/`). (Was 8.5, before that 8.7; moved 2026-12-05.) It is the last part of the final goal: the public repository
     - [x] 12.1.1 `private/` (local-only git repository) for the private material; `analysis/` and `captures/` git-ignored again, the recordings' LFS rule gone — 6500d6d
-    - [ ] 12.1.2 The tracked tree public-clean: docs, ROADMAP, code and tool comments generalized; `docs/distribution.md` (the distribution plan); a public `CLAUDE.md`, the machine-specific part in a git-ignored `CLAUDE.local.md`
-    - [ ] 12.1.3 The curate tool (`private/scrub/`): rebuilds every commit without the private paths, with text and section rules, mapped hashes and message overrides, signed again
+    - [x] 12.1.2 The tracked tree public-clean: docs, ROADMAP, code and tool comments generalized; `docs/distribution.md` (the distribution plan); a public `CLAUDE.md`, the machine-specific part in a git-ignored `CLAUDE.local.md` — 8a96981
+    - [~] 12.1.3 The curate tool (`private/scrub/`): rebuilds every commit without the private paths, with text and section rules, mapped hashes and message overrides, signed again
     - [ ] 12.1.4 Commit messages: stale step numbers and machine details rewritten (agents draft, the user reviews)
     - [ ] 12.1.5 The audit at zero over every blob, message and path; the curated head equal to the development head minus the dropped paths
     - [ ] 12.1.6 The development history archived (bundle + LFS objects), restore checked
