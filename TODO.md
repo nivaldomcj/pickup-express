@@ -324,7 +324,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [ ] 9.3 The fan sites, via Wayback
   - [ ] 9.4 Sibling game "Movie Express" (same engine?)
   - [ ] 9.5 Soundtrack composer
-  - [ ] 9.6 Verify `toyota` cheat on SV/PUE2 executables
+  - [x] 9.6 Verify `toyota` cheat on SV/PUE2 executables — 91ce3a0: in both (handler PUE1 0x413fa0, PUE2 0x413a30) it unlocks every vehicle type, not the towns (`norrkoping` does); 11 words in all, among them `prototype` (the hidden bus; PT-BR's TURISMO reuses its flag) and `atlantis` (hidden towns, but no town is ever hidden). docs/cheats.md
 
 - [x] 10 Checks left from earlier milestones (noted 2026-12-03) — done 2026-12-06, last b272581
   - [x] 10.1 Listen to the native sound and CD music — 2026-12-05: the user played the install.cmd build on the Windows 11 laptop with sound: effects and music right, no distortion, smooth, no tearing, Alt+Tab better than the original; car-shadow artefacts as in the original (not looked into). (Was: checked only by measurement; 3D fade/pan/Doppler follow DirectSound's docs; music volume linear, 6.8 inferred)
