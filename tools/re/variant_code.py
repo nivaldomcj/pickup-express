@@ -1,7 +1,7 @@
 """How much of the PT-BR Pickup.exe's code is in the other two executables:
 each PT-BR function (starts from analysis/pickup-exe/functions, sizes to the
 next start), with call/jump offsets (E8/E9 rel32) and values that look like
-image addresses masked, searched in the other .text. Usage: python3 -I tools/re/variant_code.py <repo> (improvement 11.6)"""
+image addresses masked, searched in the other .text. Usage: python3 -I tools/re/variant_code.py <repo> (improvements 13.2 and 13.3)"""
 import os, re, struct, sys
 
 repo = sys.argv[1]

@@ -4,7 +4,7 @@
 # programs with SDL3 and the C++ runtime linked in, so they run on
 # distributions from 2022 on (glibc 2.35), and the game folder pux-install
 # makes from the player's copy, without the CD music for now
-# (docs/improvements.md 11.4). x86_64. Called by build.sh --target=<target>.
+# (docs/improvements.md 13.8). x86_64. Called by build.sh --target=<target>.
 #
 #   scripts/linux/build.sh appimage|deb|rpm <your copy> <output folder>
 #

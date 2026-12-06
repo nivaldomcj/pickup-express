@@ -13,7 +13,7 @@ from your own copy (Windows 10 or 11, 64-bit):
 --output   where the folder and the zip go (default: the current folder)
 
 The package holds our programs and the game's files from your copy, without
-the CD music for now (docs/improvements.md 11.4), and plays on another
+the CD music for now (docs/improvements.md 13.8), and plays on another
 computer as it is: unzip it and run PickUpExpress.exe. The build is
 install.ps1's (its tools, downloaded once into build-tools\). docs/install.md
 has the details.

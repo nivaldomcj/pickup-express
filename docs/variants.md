@@ -1,6 +1,6 @@
-# The other releases: PUE1 (Swedish) and PUE2 (English/Swedish) (improvement 11.6)
+# The other releases: PUE1 (Swedish) and PUE2 (English/Swedish) (improvements 13.2 and 13.3)
 
-The port is the Brazilian release's `Pickup.exe` (2002-10-15). Improvement 11.6 asks what it
+The port is the Brazilian release's `Pickup.exe` (2002-10-15). Improvements 13.2 and 13.3 ask what it
 takes for players of the other two releases to play: **PUE1**, the Swedish disc
 (`PickUp.exe`, 2000-04-06), and **PUE2**, the English/Swedish disc (`Pickup2.exe`,
 2001-10-24). Their data is compared in [disc-inventory.md](disc-inventory.md); this page
@@ -64,4 +64,4 @@ discs is the PT-BR program's data area (0x43b000-0x44e000), which the port copie
 Two ways were put to the user: their discs' data on the port's (PT-BR) engine, with the
 port's data area rebuilt from their program by an address map; or a faithful port of each
 release's own program. The user wants the faithful ports, and later: 8.4 left the
-milestones and became [improvements.md](improvements.md) 11.6.
+milestones and became [improvements.md](improvements.md) 13.2, 13.3.

@@ -12,7 +12,7 @@ install.cmd <your copy> <output folder>           # Windows 10 or 11, 64-bit
 
 Today the port plays the **Brazilian release** (Gugu Games, 2002). The other discs (the
 Swedish PickUp Express, PickUp Express 2) are recognised and refused with a message; they
-are improvement 11.6.
+are improvements 13.2 and 13.3.
 
 ## Your copy
 
@@ -75,7 +75,7 @@ Decided by the user 2026-12-05: for a tester, a package made from one's own copy
 **carries the game** and plays on another computer as it is (double-click and play; no copy
 of the game is needed there). This changes the 2026-12-04 decision of a package with our
 programs only. No CD music in it for now: the WAVs are 300 MB, and the music may come later
-in another format ([improvements.md](improvements.md) 11.4).
+in another format ([improvements.md](improvements.md) 13.8).
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker

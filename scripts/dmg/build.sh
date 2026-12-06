@@ -2,7 +2,7 @@
 # The macOS disk image that carries the game (milestone 8.4.4): PickUp
 # Express.app, universal (arm64 and x86_64, macOS 11 on), laid out by
 # install.sh with the game inside and without the CD music for now
-# (docs/improvements.md 11.4); pux-relay inside the app
+# (docs/improvements.md 13.8); pux-relay inside the app
 # (Contents/MacOS/pux-relay) and a link to /Applications beside it, to drag
 # the app onto. Called by build.sh --target=dmg, on macOS.
 #
