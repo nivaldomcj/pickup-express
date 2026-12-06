@@ -8,7 +8,7 @@ behaves in Wine, and the end goal is a native port). Interface: [renderer-plugin
 
 Status (2026-11-26): builds, matches the original plugin's ABI slot for slot, and
 **runs the game on Windows XP** (the ground-truth VM, VMware's OpenGL driver) and on
-**Windows 11 with a real GPU** (Intel UHD, 165 Hz): menus, races, pause, Alt+Enter,
+**Windows 11 with a real GPU** (Intel UHD, 165 Hz; the NVIDIA RTX 3060 and display scaling at 125% on 2026-12-06, [round 3](#round-3-display-scaling-and-the-nvidia-gpu-2026-12-06)): menus, races, pause, Alt+Enter,
 quitting, fullscreen and windowed. The main menu is pixel-identical to `gtDirect3D` on
 XP and differs in 34 pixels by 1 level on the Intel GPU (see
 [Windows XP VM](#windows-xp-vm-ground-truth) and
@@ -261,13 +261,13 @@ disc tree without the DirectX redistributable and installer, plus `gtModern.dll`
 `printkey.exe`, numbered batch files and a README. Nothing is installed; the game
 writes only its settings file `%LOCALAPPDATA%\PickupExpress.cfg` outside the folder.
 
-Round 2 batch files (each waits for the game to close and keeps that run's log in
+Batch files (round 3; each waits for the game to close and keeps that run's log in
 `results\`):
 
 | Batch file | What it does |
 |---|---|
-| `1 gtModern fullscreen.bat` | crash log on, frame dumps at frames 1, 60, 300, 900, 1500, 3000, 6000 |
-| `2 gtModern windowed.bat` | `-windowed` |
+| `1 gtModern fullscreen.bat` | `__COMPAT_LAYER=HighDpiAware` (round 3), crash log on, frame dumps at frames 1, 60, 300, 900, 1500, 3000, 6000 |
+| `2 gtModern windowed.bat` | `-windowed`, `HighDpiAware` (round 3) |
 | `3 gtDirect3D windowed.bat` | the original renderer in a window, to see whether the first key press is lost with it too |
 | `4 collect results.bat` | `results.zip` with `results\` and `game\ScreenShots\` (Windows' built-in `tar`) |
 
@@ -314,12 +314,44 @@ Laptop GPU (Optimus); the game ran on the Intel GPU ("Intel(R) UHD Graphics", Op
 so Windows gives it a 1536×864 virtual desktop and stretches its window: windowed mode
 chose ×1 (×2 = 1280×960 does not fit 864 lines) and is shown at about 800×600; the
 fullscreen picture is drawn at 1536×864 and stretched to 1920×1080 by the compositor.
-Correct but softer than it could be. Untested fix without registry changes: start the
+Correct but softer than it could be. The fix, without registry changes: start the
 game with `set __COMPAT_LAYER=HighDpiAware` (the per-launch form of the "high DPI
 scaling override" compatibility setting), so the window is created DPI-aware and the
 plugin scales to the real resolution itself. (The plugin can't change it: the game
 creates its window before loading the plugin, and a window's DPI awareness is fixed
-when it is created.)
+when it is created.) Tested in round 3, below.
+
+### Round 3: display scaling and the NVIDIA GPU (2026-12-06)
+
+Milestone step 8.7. The test package's gtModern batch files now set
+`__COMPAT_LAYER=HighDpiAware`, and the plugin logs a `DPI:` line when it creates its
+context: the window's DPI awareness (`GetWindowDpiAwarenessContext`, looked up at run
+time because it only exists from Windows 10 1607, so the plugin still loads on XP),
+the DPI the process sees (`GetDeviceCaps(LOGPIXELSX)`) and the monitor size.
+
+The Windows 11 laptop at 125% (120 DPI, 1920×1080, 165 Hz), with the NVIDIA GPU chosen for
+this `Pickup.exe` in Windows' per-app graphics setting (`HKCU\Software\Microsoft\DirectX\UserGpuPreferences`,
+`GpuPreference=2;`, the same as Settings > System > Display > Graphics > High
+performance). Each run started in the desktop session by a scheduled task, 25 s on the
+main menu, then closed:
+
+| Run | `DPI:` line | Window |
+|---|---|---|
+| fullscreen, as before | unaware, 96 DPI, monitor 1536×864 | over the 1536×864 virtual desktop, stretched by Windows |
+| fullscreen, `HighDpiAware` | per-monitor-aware, 120 DPI, monitor 1920×1080 | over the real 1920×1080 |
+| `-windowed`, as before | unaware, 96 DPI, monitor 1536×864 | 640×480 client (×1), shown at about 800×600 |
+| `-windowed`, `HighDpiAware` | per-monitor-aware, 120 DPI, monitor 1920×1080 | 1280×960 client (×2) |
+
+- Every run: "NVIDIA GeForce RTX 3060 Laptop GPU/PCIe/SSE2, 4.6.0 NVIDIA 621.47",
+  165 fps with vsync, no GL error, the window in the foreground. So Windows' per-app
+  GPU choice applies to this OpenGL program too; round 1 had run on the Intel GPU.
+- On Windows 11 the compatibility layer makes the window **per-monitor** aware, not
+  just system-aware (as reported by `GetAwarenessFromDpiAwarenessContext`). The plugin
+  only reads the monitor at `SetMode`, so a window dragged to a monitor with another
+  scale keeps its size (not tried: one monitor).
+- For a player who starts `Pickup.exe` without the batch files, the same is
+  Properties > Compatibility > Change high DPI settings > "Override high DPI scaling
+  behavior", scaled by "Application" (a registry entry Windows writes).
 
 ## Wine on macOS (Apple Silicon)
 
@@ -398,10 +430,8 @@ built on Linux.
 
 ## Open
 
-- Display scaling above 100%: try `__COMPAT_LAYER=HighDpiAware` (see Round 2 results).
 - A race frame can't be compared pixel by pixel (opponents and start positions are
   random); compared by eye only.
-- An NVIDIA run (the laptop's RTX 3060 was not used: Windows picked the Intel GPU).
 - The Wine/Rosetta crash above: not pursued (a Wine/Rosetta matter, and the end goal
   is a native port).
 - `CreateTexture` (`$Internal` textures): written from the D3D code, never seen called.

@@ -31,8 +31,11 @@ crlf > "$STAGE/1 gtModern fullscreen.bat" <<'EOF'
 @echo off
 rem gtModern, fullscreen (borderless window, no display mode change). Waits for
 rem the game to close, then keeps its log in results\.
+rem __COMPAT_LAYER=HighDpiAware: with display scaling above 100% the game's
+rem window sees the real pixels instead of being stretched by Windows (8.7).
 cd /d "%~dp0game"
 mkdir "%~dp0results" 2>nul
+set __COMPAT_LAYER=HighDpiAware
 set GTMODERN_CRASHLOG=1
 set GTMODERN_SHOT=1,60,300,900,1500,3000,6000
 start "" /wait Pickup.exe -driver gtModern
@@ -41,9 +44,10 @@ move /y gtModern-*.tga "%~dp0results\" >nul 2>nul
 EOF
 crlf > "$STAGE/2 gtModern windowed.bat" <<'EOF'
 @echo off
-rem gtModern in a window (x2 when it fits the screen).
+rem gtModern in a window (x2 when it fits the screen), DPI-aware as in 1.
 cd /d "%~dp0game"
 mkdir "%~dp0results" 2>nul
+set __COMPAT_LAYER=HighDpiAware
 set GTMODERN_CRASHLOG=1
 start "" /wait Pickup.exe -driver gtModern -windowed
 copy /y gtModern.log "%~dp0results\2-windowed.log" >nul
@@ -65,7 +69,7 @@ if exist results.zip (echo results.zip written) else (echo nothing to collect ye
 pause
 EOF
 crlf > "$STAGE/README.txt" <<'EOF'
-PickUp Express with gtModern.dll - test on a real Windows GPU (round 2)
+PickUp Express with gtModern.dll - test on a real Windows GPU (round 3)
 =======================================================================
 
 Nothing is installed. The game runs from this folder. Unzip anywhere
@@ -79,23 +83,28 @@ There is no music: the game plays it from the CD's audio tracks.
 Quit the game each time with Finalizar Game > Sair (or Alt+F4); each .bat
 waits for the game to close and saves that run's log in results\.
 
+Round 3 is about display scaling above 100% and the NVIDIA GPU. The gtModern
+.bat files start the game with __COMPAT_LAYER=HighDpiAware, so Windows no
+longer stretches a 96 DPI picture: the log says "DPI: window system-aware" and
+the real monitor size. On a laptop with two GPUs, choose the NVIDIA one for
+game\Pickup.exe first (Settings > System > Display > Graphics > Add desktop
+app > High performance); the log's "GL:" line names the GPU used.
+
 1 gtModern fullscreen.bat
-    a. At the start, before touching anything: does the first key press work now?
-    b. Watch the loading screen ("Aguarde o game ...") and the start of a race
-       (Um Jogador > Delivery Express > Corrida Express > Iniciar): any flicker,
-       black frames, or a picture with only a bar/text? Say when exactly.
-    c. Play a little, Esc for the pause menu, quit.
+    a. Does the picture fill the screen, sharp (pixels crisp, as at 100%
+       scaling), not soft as if stretched?
+    b. Play a race (Um Jogador > Delivery Express > Corrida Express >
+       Iniciar), Esc for the pause menu, quit.
 2 gtModern windowed.bat
-    Same a, b and a race start, in a window.
+    Is the window larger than in round 2 (x2: 1280x960 on a 1080p screen,
+    not about 800x600) and sharp? Alt+Enter to fullscreen and back.
 3 gtDirect3D windowed.bat
-    The original renderer in a window: is the first key press lost there too?
-    If it fails to start, just note it.
+    The original renderer, unchanged, for comparison (Windows stretches it).
 4 collect results.bat
     Makes results.zip here. Copy it to the Mac (build-gtmodern/nivaldo/ is fine).
 
-Changes since round 1: the window takes the keyboard focus at start; a frame
-the game draws over the previous one keeps that previous picture (as the
-original DirectDraw renderer does); no 60 fps cap on a 165 Hz screen.
+Changes since round 2: the gtModern .bat files start the game DPI-aware; the
+log reports the window's DPI awareness and the monitor size.
 EOF
 rm -f "$OUT/$NAME.zip"
 (cd "$OUT/package" && zip -qr -X "../$NAME.zip" "$NAME")

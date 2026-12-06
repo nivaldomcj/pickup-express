@@ -55,6 +55,8 @@ WIN_IMPORT void* WINAPI AddVectoredExceptionHandler(unsigned long first, void* h
 WIN_IMPORT BOOL WINAPI QueryPerformanceCounter(int64_t*);
 WIN_IMPORT BOOL WINAPI QueryPerformanceFrequency(int64_t*);
 WIN_IMPORT void WINAPI Sleep(DWORD ms);
+WIN_IMPORT HMODULE WINAPI GetModuleHandleA(const char*);
+WIN_IMPORT FARPROC WINAPI GetProcAddress(HMODULE, const char*);
 // user32
 WIN_IMPORT HDC WINAPI GetDC(HWND);
 WIN_IMPORT int WINAPI ReleaseDC(HWND, HDC);
@@ -75,7 +77,7 @@ WIN_IMPORT BOOL WINAPI SetPixelFormat(HDC, int, const PIXELFORMATDESCRIPTOR*);
 WIN_IMPORT int WINAPI GetPixelFormat(HDC);
 WIN_IMPORT BOOL WINAPI SwapBuffers(HDC);
 WIN_IMPORT int WINAPI GetDeviceCaps(HDC, int);
-enum { VREFRESH = 116 };
+enum { LOGPIXELSX = 88, VREFRESH = 116 };
 // opengl32: WGL
 WIN_IMPORT HGLRC WINAPI wglCreateContext(HDC);
 WIN_IMPORT BOOL WINAPI wglDeleteContext(HGLRC);

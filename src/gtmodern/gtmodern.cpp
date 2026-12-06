@@ -108,6 +108,7 @@ class GlDevice : public GtDevice {
  private:
   bool CreateContext();
   void PlaceWindow(bool fullscreen);
+  void LogDpi();
   void SetupViewport();
   void ImageRect(int cw, int ch, int* x, int* y, int* w, int* h) const;
   void Upscale();
@@ -339,12 +340,39 @@ bool GlDevice::CreateContext() {
   refresh_ = GetDeviceCaps(dc_, VREFRESH);
   if (refresh_ <= 1) refresh_ = 60;  // 0/1 = "hardware default"
   Log("display: %d Hz\n", refresh_);
+  LogDpi();
   int64_t freq = 0;
   QueryPerformanceFrequency(&freq);
   tick_ = freq > 0 ? 1.0 / (double)freq : 0.0;
   e = getenv("GTMODERN_HIRES");
   hires_ = e && e[0] == '1';
   return true;
+}
+
+// Display scaling (8.7). Pickup.exe is not DPI-aware: at 125% Windows gives
+// its window a virtual 96 DPI desktop (1536x864 for 1920x1080) and stretches
+// the result. Started with __COMPAT_LAYER=HighDpiAware the window is
+// system-aware and sees the real pixels. The window was created before the
+// plugin loaded, and its awareness can't change after that, so this only
+// reports it. The awareness functions are Windows 10 1607 and later (looked up,
+// so the plugin still loads on XP); the monitor size works everywhere.
+void GlDevice::LogDpi() {
+  MONITORINFO mi = {};
+  mi.cbSize = sizeof(mi);
+  GetMonitorInfoA(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &mi);
+  const char* aware = "unknown (before Windows 10 1607)";
+  typedef void*(WINAPI * ContextFn)(HWND);
+  typedef int(WINAPI * AwarenessFn)(void*);
+  const HMODULE user32 = GetModuleHandleA("user32.dll");
+  auto context = (ContextFn)GetProcAddress(user32, "GetWindowDpiAwarenessContext");
+  auto awareness = (AwarenessFn)GetProcAddress(user32, "GetAwarenessFromDpiAwarenessContext");
+  if (context && awareness) {
+    static const char* const names[] = {"unaware", "system-aware", "per-monitor-aware"};
+    const int a = awareness(context(window_));
+    aware = a >= 0 && a <= 2 ? names[a] : "invalid";
+  }
+  Log("DPI: window %s, %d DPI seen, monitor %ldx%ld\n", aware, GetDeviceCaps(dc_, LOGPIXELSX),
+      mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top);
 }
 
 // Windowed: client area = mode size x GTMODERN_SCALE (default 2). Fullscreen:
