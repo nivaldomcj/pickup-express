@@ -15,7 +15,7 @@ endif()
 
 # SDL3: the system's (Homebrew, a Linux distribution), or with
 # PUX_BUNDLED_SDL=ON built from its pinned source release and linked in
-# statically (milestone 8.2.4): one SDL version on every platform, a universal
+# statically (milestone 8.1.4): one SDL version on every platform, a universal
 # macOS build, Windows, and packages that need no SDL installed. Before our
 # warning options, which are not SDL's.
 option(PUX_BUNDLED_SDL "build SDL3 from its pinned source release, statically" OFF)
@@ -76,7 +76,7 @@ target_compile_definitions(pux_cc PUBLIC CC_PORTABLE)
 # No RTTI on either side: the classes' vtables come from src/cc.
 # The headers' layout checks use offsetof on classes with vtables, deliberately.
 target_compile_options(pux_cc PUBLIC -fno-rtti -Wno-invalid-offsetof -Wno-deprecated-copy-with-user-provided-copy PRIVATE -w -fno-exceptions -fno-math-errno -ffp-contract=off)
-# Windows (8.2.5): the programs load low and at a fixed address, so the
+# Windows (8.1.5): the programs load low and at a fixed address, so the
 # stacks Windows gives their threads lie within the arena's 4 GB window above
 # the image (src/cc/native/arena.cpp); the main thread's stack is 8 MB, as on
 # macOS and Linux (Windows' default is 1 MB); linked statically (no libc++ DLL).
@@ -131,7 +131,7 @@ if(WIN32)
   target_link_options(pux-relay PRIVATE -static)
 endif()
 
-# The game folder from the player's copy (src/install, 8.5): pux-install <copy> <game folder>
+# The game folder from the player's copy (src/install, 8.2.2): pux-install <copy> <game folder>
 add_executable(pux-install src/install/main.cpp ${PUX_WIN_RC})
 target_link_libraries(pux-install PRIVATE pux_formats)
 if(WIN32)

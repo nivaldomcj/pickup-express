@@ -6,13 +6,15 @@ driving game by Unique Development Studios (Sweden), known in Brazil as
 runs natively on macOS, Linux and Windows, with LAN and internet multiplayer,
 built by reverse engineering the original binaries.
 
-**Status (2026-12-04):** the whole game is ported and runs natively on macOS (arm64)
-from your own disc: the menus, the three modes and the championship, the AI, sound, the
+**Status (2026-12-06):** the whole game is ported and runs natively on macOS, Linux
+and Windows from your own disc: the menus, the three modes and the championship, the AI, sound, the
 CD music, and multiplayer. Multiplayer speaks the original's LAN protocol, so the port
 and the original game play together on a LAN. Over the Internet the port plays
 through a small relay. The port is checked against the original by recording the original
-on Windows XP and replaying its inputs through our code. Linux and Windows builds, other
-disc versions and a one-script install come next (milestone 8: `docs/re-feasibility.md`).
+on Windows XP and replaying its inputs through our code. Milestone 8, done 2026-12-06,
+added Linux and Windows builds, a one-script install from your own copy and packages
+that carry the game ([docs/install.md](docs/install.md)). The other disc versions and
+a web build are optional work for later (`docs/improvements.md`).
 
 ## ⚠️ No copyrighted game files here
 

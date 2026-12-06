@@ -1,6 +1,6 @@
 # src/game/pending/all.def from every src/game/pending/<area>.def, as
 # tools/re/game_lists.py writes it (the native build's part of that script),
-# so a build needs no Python (8.5: the install script on a player's machine).
+# so a build needs no Python (8.2: the install script on a player's machine).
 # Exact duplicate names are commented: one declaration per name, the first
 # area's.
 #
@@ -8,7 +8,7 @@
 #
 # The project's minimum, for the policies: a script run with -P starts from
 # CMake 3.x's old defaults otherwise (IN_LIST needs CMP0057; CMake 4 has no
-# old behaviours left, so only a 3.x showed it: Debian 13's 3.31, 8.6.4).
+# old behaviours left, so only a 3.x showed it: Debian 13's 3.31, 8.3.4).
 cmake_minimum_required(VERSION 3.24)
 if(NOT ROOT)
   get_filename_component(ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
