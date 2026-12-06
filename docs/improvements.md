@@ -7,10 +7,12 @@ all optional, and some may never be done. Until then the port is the original: t
 unchanged, and new abilities come only as environment variables (`PUX_CONNECT`,
 `PUX_RELAY`, `PUX_WINDOWED` and the others in [game-port.md](game-port.md)).
 
-**Not backwards compatible** (the user, 2026-12-06): these changes need not keep the
-original's behaviour, its files or LAN play against the original game. The faithful port,
-before any of them, is the git tag **`v0.1.0`**: it plays as the original, reads and writes
-the original's files, and plays the original on a LAN.
+**Faithful in 0.x, not from 1.0.0** (the user, 2026-12-06; [versioning.md](versioning.md)):
+the items that keep the game as the original (the other releases' ports, the web build, the
+code rewrite and format, the packaging items) ship as `0.x` releases; the first behaviour
+change ships as `1.0.0`, and from there the changes need not keep the original's behaviour,
+its files or LAN play against the original game. The faithful port, before any of them, is
+the git tag **`v0.1.0`**.
 
 | # | Improvement | What is there today |
 |---|---|---|
@@ -39,4 +41,4 @@ the original's files, and plays the original on a LAN.
 | 11.23 | **A score server** (the user, 2026-12-06): with the player's consent the game sends the name and the score by itself; no accounts; maybe the country from the IP address, and nothing else kept; maybe an ID made at install or on the first visit to the web page. To be kept simple, and thought through (privacy, cheated scores) | In 2003 the player sent the championship's result by hand: the game opened an obfuscated URL on gugugames.com.br (`0x42051b`), and the site kept a ranking. It could run beside the new relay (11.16) |
 | 11.24 | **Names longer than 6 letters** (the user, 2026-12-06: "Nivald") | The name entry stops at 6 characters (`game_name_entry_0x424840`, [src/game/startup.cpp](../src/game/startup.cpp)). The fields the name is copied into are to be checked first: the settings, the network messages (the original on the same LAN expects them), the result's 16 bytes |
 | 11.25 | **Controllers and W/A/S/D** (the user, 2026-12-06): gamepads and joysticks for driving and for the menus (sticks to steer, triggers for throttle and brake, buttons for the menu choices), and W/A/S/D as well as the arrow keys | SDL gamepads feed the original's DirectInput joystick (`src/game_main/main.cpp`, `sys::input_joystick_*` in [src/game/sys.cpp](../src/game/sys.cpp)): six axes and the buttons, handled as the original does (`0x41fa70`), which steers with the joystick only when the setting says so (menu item 36, settings `+0x30`); not tried with a real controller. The keys: Up or A throttle, Down or Z brake, Left / Right steer ([drive.md](drive.md)), so W/A/S/D means moving the throttle off A; letters typed during a race also press their keys (`COPA`'s P pauses, [cheats.md](cheats.md)) |
-| 11.26 | **Versioning** (the user, 2026-12-06; [versioning.md](versioning.md)): releases as SemVer tags; every build named by `git describe --tags`, shown on the main menu and first in the log, and used by the packages; a network protocol version checked on join (before the relay's public rooms, 11.16); a new settings magic when 11.20 changes the file | One tag, `v0.1.0` (the faithful port). The packages' version is fixed: deb and rpm `1.0` with the build's time as the release (`scripts/linux/build.sh`, `pack.sh`), the macOS app `1.0` (`install.sh`). The original's network messages carry no version; its settings file starts with the magic `PCF3` |
+| 11.26 | **Versioning** (the user, 2026-12-06; [versioning.md](versioning.md)): releases as SemVer tags, MAJOR 0 faithful and compatible with the original, 1 the behaviour changes, 2 and later each a break; every build named by `git describe --tags`, first in the log (on the main menu from 1.0.0), and used by the packages; a network protocol version checked on join (before the relay's public rooms, 11.16); a new settings magic when 11.20 changes the file | One tag, `v0.1.0` (the faithful port). The packages' version is fixed: deb and rpm `1.0` with the build's time as the release (`scripts/linux/build.sh`, `pack.sh`), the macOS app `1.0` (`install.sh`). The original's network messages carry no version; its settings file starts with the magic `PCF3` |

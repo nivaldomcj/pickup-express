@@ -6,20 +6,39 @@ The user's decision, from Claude's proposal. Work starts with improvement 11.26
 ## Releases: Semantic Versioning
 
 A release is an annotated git tag `vMAJOR.MINOR.PATCH`, as [semver.org](https://semver.org).
-For this game the numbers mean:
+Numbers are given in the order releases ship, never reserved for a feature ahead of time.
+
+**What the MAJOR number means** (the user, 2026-12-06):
+
+| MAJOR | Every release in it |
+|---|---|
+| **0** | is still **faithful** to the original game (plays as it does) and still **compatible** with it (reads and writes its files, plays it on a LAN) |
+| **1** | no longer aims to be 100 % faithful: from `1.0.0` the game changes (section 11's behaviour changes). Releases of 1.x play with each other |
+| **2, 3, …** | each a break with the MAJOR before: a `2.x` cannot play with a `1.x`, or its saved settings are not read by it |
+
+So `1.0.0` is the first release with a change that the original does not have, whichever
+comes first (widescreen, the arrow by road, controllers, …). Within a MAJOR:
 
 | Part | Goes up when | Example |
 |---|---|---|
-| MAJOR | players on different versions can no longer play together, or saved settings stop loading | a new network protocol for the relay's rooms (11.16) |
-| MINOR | something new, still able to play with and read what the same MAJOR made | the direction arrow by road (11.12), controllers (11.25) |
+| MINOR | something new; plays with, and reads the files of, every release of the same MAJOR | in 0.x, the other releases' faithful ports (11.6); in 1.x, controllers (11.25) |
 | PATCH | fixes only | a crash fixed |
 
-While the version is `0.x`, SemVer allows any change in any release. **`1.0.0` is the public
-release** (TODO 12.1).
+**What fits in 0.x** (faithful, nothing the player sees changes): the faithful ports of PUE1
+and PUE2 (11.6), the web build (11.7; it can't reach the original on a LAN, a browser has
+no UDP, but plays as the original), the idiomatic C++ and the code format (11.8, 11.9, as
+long as the behaviour stays the same), the music in the packages (11.4), the GCC build
+(11.5), no `Pickup.exe` in the installed game (11.10). The mobile touch controls (11.11)
+add something on screen, but only where the original had no way to play: either way,
+decided when it ships. Everything else in section 11 is 1.x or later. The user's
+working order (2026-12-06, an order of work, not reserved numbers): PUE1, PUE2, the web
+build, the idiomatic C++ and code format, then the behaviour changes from `1.0.0`.
+
+**The public release** (TODO 12.1) is not tied to a number; it can be any `0.x`.
 
 | Tag | What |
 |---|---|
-| `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06, `8622854`). The improvements after it are not backwards compatible ([improvements.md](improvements.md)) |
+| `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06, `8622854`) |
 
 ## Builds: `git describe`
 
@@ -30,7 +49,8 @@ names its build.
 
 Where it goes:
 
-- **The game:** shown small on the main menu and written as the log's first line.
+- **The game:** written as the log's first line; from `1.0.0` also shown small on the
+  main menu (the original's menu has none, so 0.x keeps it out).
 - **The packages:** today their version is fixed: the Linux deb and rpm say `1.0` with
   the build's time as the release (`scripts/linux/build.sh`, `pack.sh`), and the macOS app
   says `1.0` / `1` (`install.sh`'s `Info.plist`). They would take the tag's numbers and,
@@ -50,7 +70,7 @@ Beside the release, two plain integers, raised only when their format changes:
   [network-protocol.md](network-protocol.md) shows). Once the relay lists public rooms
   (11.16), players will run different builds. A join then carries the protocol version,
   and a mismatch gets a clear "update your game" message instead of a broken session.
-  This is what a MAJOR bump means for players.
+  It goes up at every MAJOR from 2 on; 0.x speaks the original's protocol unchanged.
 - **The settings file version.** The original's `PickupExpress.cfg` starts with the
   magic `PCF3` (checked by the loader; `src/game/settings.cpp`), most likely format 3
   (inferred). The next format, when 11.20 changes what is saved, gets a new magic (`PCF4`,
