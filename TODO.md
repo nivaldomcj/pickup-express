@@ -326,9 +326,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [ ] 9.5 Soundtrack composer
   - [ ] 9.6 Verify `toyota` cheat on SV/PUE2 executables
 
-- [ ] 10 Checks left from earlier milestones (noted 2026-12-03)
+- [x] 10 Checks left from earlier milestones (noted 2026-12-03) — done 2026-12-06, last b272581
   - [x] 10.1 Listen to the native sound and CD music — 2026-12-05: the user played the install.cmd build on the Windows 11 laptop with sound: effects and music right, no distortion, smooth, no tearing, Alt+Tab better than the original; car-shadow artefacts as in the original (not looked into). (Was: checked only by measurement; 3D fade/pan/Doppler follow DirectSound's docs; music volume linear, 6.8 inferred)
-  - [ ] 10.2 `pux-game-clock-check` crashes (segfault in the game's clock log, clock.h:105 -> sys::log at sys.cpp:47: the test does not load the exe's strings); seen 2026-12-02, before the sound work
+  - [x] 10.2 `pux-game-clock-check` crashes — b272581: it now takes the game folder and loads its Pickup.exe (exe::load), as pux-game does; 57 of 57 lines agree. (Was: segfault in the game's clock log, clock.h:105 -> sys::log at sys.cpp:47: the test did not load the exe's strings; seen 2026-12-02)
 
 
 ---
@@ -344,7 +344,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [ ] 11.8 Idiomatic C++ for the game code (user 2026-12-06). Today: no C or asm files; the 89 inline asm sites (x87 for bit-exact results, naked stubs for the original's calling conventions) are all under PUX_SUBST / !CC_PORTABLE, none in the native builds; the C look is the raw 32-bit object layout (~4,300 `at<T>`, ~2,000 `ptr<T>`, `vcall` by slot) that lets one source run inside the original. Steps, after tagging the faithful port: (1) typed views over the raw objects, all three builds kept; (2) real classes for the native build only, checked by the native replays (ends the substitution checks); (3) drop the 32-bit builds and with them the asm. → docs/improvements.md
   - [ ] 11.9 Readable code format (user 2026-12-06, coming from Java/Python/TypeScript), a root `.clang-format`: braces on the same line everywhere (`Attach`), always braces (`InsertBraces`), namespaces indented (`NamespaceIndentation: All`), 4 spaces, 120 columns; clear names in new and touched code. One format-only commit, in `.git-blame-ignore-revs`, before 11.8's first step. Today: no .clang-format, no clang-format installed; ~1,844 lines would wrap. Microsoft and Microsoft+K&R styles rejected. → docs/improvements.md
   - [ ] 11.10 No `Pickup.exe` in the installed game (user 2026-12-06, 12.2): pux-install writes the exe's .rdata/.data (0x43b000-0x44e000, `src/game/exe.h`) to a data file in `game/` and the game loads that; the web page reads the same sections from the dropped disc image. Never transcribed into our sources. → docs/improvements.md
-  - [ ] 11.11 Touch controls for phones in the web version (user 2026-12-06, 12.2; needs 11.7). → docs/improvements.md
+  - [ ] 11.11 Mobile controls in the web version (user 2026-12-06, 12.2; needs 11.7): on-screen touch controls (steering, throttle, brake, the menu keys), shown only when the page runs in a mobile browser (phone or tablet: a touch screen with no fine pointer, e.g. `matchMedia("(pointer: coarse)")`); desktop browsers keep the keyboard and gamepads, unchanged. → docs/improvements.md
 
 - Notes
   - XP without POSReady updates has no TLS 1.2, so IE can't reach most HTTPS sites. Tools are downloaded on the Mac and served to XP over HTTP (`python3 -m http.server 8000 --bind <mac-ip>`, `c:\tools\get.vbs`) or copied with `tools/vm/xp.sh put`. Details: `docs/dev-environment.md`
