@@ -9,10 +9,21 @@
 # <disc> is the player's disc tree: its Pickup.exe gives the import slots our
 # calls into Cc.dll and msvcrt.dll go through (tools/re/exe_imports.py), so
 # they reach the same slots as the original's (and pxrec's hooks on them).
+# The exe also says which release's game code to build (10.4.2), by its PE time
+# stamp: PT-BR src/game, PUE1 (Swedish, PickUp.exe) src/pue1; the DLL refuses
+# to patch any other program.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
-EXE=$(cd "$1" && pwd)/Pickup.exe
+EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 -iname pickup.exe | head -1)
+[ -n "$EXE" ] || { echo "$0: no Pickup.exe in $1" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+STAMP=$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print("%08x" % struct.unpack_from("<I", d, struct.unpack_from("<I", d, 0x3c)[0] + 8)[0])' "$EXE")
+case $STAMP in
+  3dac4dcb) GAME=src/game ;;
+  38ec94f9) GAME=src/pue1 ;;
+  *) echo "$0: $EXE is no release this port knows (PE time stamp $STAMP)" >&2; exit 2 ;;
+esac
+[ -d "$ROOT/$GAME" ] || { echo "$0: $EXE is PUE1's; its game code ($GAME) is not there yet (ROADMAP 10.4.4)" >&2; exit 2; }
 SRC=$ROOT/src/pxgame
 OUT=${OUT:-$ROOT/build-pxgame}
 LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
@@ -26,9 +37,10 @@ for def in "$SRC"/*.def; do
 done
 CFLAGS="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20 /arch:IA32
   /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4 /DPUX_SUBST
-  /clang:-Wno-invalid-offsetof /clang:-Wno-deprecated-copy-with-user-provided-copy -I$ROOT/src -I$ROOT/src/cc"
+  /clang:-Wno-invalid-offsetof /clang:-Wno-deprecated-copy-with-user-provided-copy -I$ROOT/src -I$ROOT/src/cc
+  /DPUX_EXE_STAMP=0x$STAMP"
 OBJS=""
-for f in "$SRC/pxgame.cpp" "$ROOT"/src/game/*.cpp; do
+for f in "$SRC/pxgame.cpp" "$ROOT/$GAME"/*.cpp; do
   o="$OUT/$(basename "$f" .cpp).obj"
   # shellcheck disable=SC2086
   "$LLVM/clang-cl" $CFLAGS /c "/Fo$o" -- "$f"

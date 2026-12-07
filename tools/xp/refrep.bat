@@ -12,7 +12,15 @@ rem PXDSLOG=1: the DirectSound calls too, kept as <name>-ds-orig[-game].log and
 rem <name>-ds-ours.log (docs/game/sound.md).
 rem Our exe plays the CD music through real MCI here (PUX_CD=real), as the original,
 rem so its MCI and mixer calls compare (docs/game/cd-music.md).
+rem REL=sv: PUE1, the Swedish release (10.4): the original in C:\PickupRecSv, with its own
+rem scripts, recordings and ref.cfg there, and its settings file C:\Pickup.cfg (PUE1 keeps it
+rem there, docs/original/pue1-exe.md).
+rem It has no standalone exe of ours (10.4), so only the original replays.
+set RDIR=C:\PickupRec
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
+if /i "%REL%"=="sv" set RDIR=C:\PickupRecSv
+if /i "%REL%"=="sv" set CFG=C:\Pickup.cfg
+if /i "%REL%"=="sv" set ORIGONLY=1
 set PXGAME=%REPGAME%
 set TAG=
 if not "%REPGAME%"=="" set TAG=-game
@@ -22,14 +30,14 @@ set PXLIVE=
 set PXSCRIPT=
 :next
 if "%1"=="" goto :eof
-set PXREC=replay:C:\PickupRec\%1.pxr
+set PXREC=replay:%RDIR%\%1.pxr
 if "%OURSONLY%"=="1" goto ours
-copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
-cd /d C:\PickupRec
+copy /y %RDIR%\ref.cfg "%CFG%" >nul
+cd /d %RDIR%
 if exist pxds.log del pxds.log
 start "" /wait Pickup.exe -driver gtDirect3D
-copy /y pxrec.log C:\PickupRec\%1-orig%TAG%.log >nul
-if exist pxds.log copy /y pxds.log C:\PickupRec\%1-ds-orig%TAG%.log >nul
+copy /y pxrec.log %RDIR%\%1-orig%TAG%.log >nul
+if exist pxds.log copy /y pxds.log %RDIR%\%1-ds-orig%TAG%.log >nul
 if "%ORIGONLY%"=="1" goto skipours
 :ours
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul

@@ -38,6 +38,11 @@ extern "C" __declspec(naked) void frame_tick_0x419980() {
         jmp frame_tick_impl
     }
 }
+// The PE time stamp of the program this DLL's addresses are for (build.sh passes it).
+#ifndef PUX_EXE_STAMP
+#define PUX_EXE_STAMP 0x3dac4dcb  // PT-BR Pickup.exe, 2002-10-15
+#endif
+
 namespace {
 
 struct Entry {
@@ -108,6 +113,19 @@ void jump(u32 from, void* to) {
 extern "C" {
 __declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(const char*)) {
     int n = 0;
+    // Built for one release's program (src/pxgame/build.sh sets PUX_EXE_STAMP from the
+    // disc's exe, 10.4.2): in another its addresses would patch the wrong code.
+    {
+        const u8* image = reinterpret_cast<const u8*>(0x400000);
+        const u32 stamp = *reinterpret_cast<const u32*>(image + *reinterpret_cast<const u32*>(image + 0x3c) + 8);
+        if (stamp != PUX_EXE_STAMP) {
+            char line[120];
+            wsprintfA(line, "PXGAME: pxgame.dll is for the program stamped %08x, this one is %08x: nothing substituted\r\n",
+                      u32(PUX_EXE_STAMP), stamp);
+            log(line);
+            return 0;
+        }
+    }
     struct Table {
         const Entry* first;
         unsigned n;

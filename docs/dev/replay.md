@@ -28,6 +28,24 @@ With `PXREC` set it then patches, in memory only:
 | the AI think methods (vftables `0x43d650`, `0x43d6cc`, `0x43d6f8`, `0x43d76c`, slot 4) | vftable, naked thunks | the caller's stack dword the method reads by mistake (below); written back in a replay |
 
 The vftable addresses are those of the PT-BR `Pickup.exe` (sha256 `d62ca4f0…`).
+**Two releases (10.4.2, 2026-12-07):** pxrec also knows PUE1's `PickUp.exe` (the Swedish
+release). It tells them apart by the PE header's time stamp (PT-BR `3dac4dcb`, PUE1
+`38ec94f9`) and takes each one's import slots, vftables, the tick's QPC return, the game
+pointer, the gear table and the game object's moved fields from a table (`kReleases` in
+`src/pxrec/pxrec.cpp`; PUE1's values and how they were found:
+[pue1-exe.md](../original/pue1-exe.md#what-pxrec-needs-1042)). Any other program gets
+"unknown program" in `pxrec.log` and nothing hooked. Our own exe keeps PT-BR's values.
+On the VM, PUE1 lives in `C:\PickupRecSv`. `refrec.bat` and `refrep.bat` take `REL=sv` for it:
+its scripts, recordings and `ref.cfg` there, its settings file `C:\Pickup.cfg`, and replays
+of the original only (PUE1 has no standalone exe of ours).
+Checked on VM1 on 2026-12-07 with PT-BR `race7.pxr`. The new pxrec logs `release: PT-BR` and
+replays exactly as the one before it, with the original alone and with all 555 functions
+substituted by the new `pxgame.dll`: 16,848 of 16,848 steps, 206,106 forces, 16,848
+controls and 5,632 `rand` values the same, and the same callers. The other lines differ
+only as between any two replays: the first frame's sound-buffer status (fed back from the
+recording) and the PXDBG lines' heap addresses. The logs from before and after are in
+`captures/pxrec/logs/before-10.4.2/` and `after-10.4.2/` (local). The earlier DLLs stay on the VM as
+`C:\PickupRec\DINPUT-pre1042.dll` and `pxgame-pre1042.dll`.
 
 Only calls from the game's main thread are recorded or replayed; other threads get the
 real values, so a sound thread reading the clock cannot shift the order. Clock reads inside a network link's

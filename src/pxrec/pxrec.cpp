@@ -47,6 +47,8 @@
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
 //
+// The originals: the PT-BR Pickup.exe and PUE1's PickUp.exe (10.4.2), each with its own
+// addresses (kReleases, picked by the PE time stamp); any other is left alone.
 // Our own Pickup.exe (src/pickup) works too: it exports pux_pxrec, where its car
 // vtable is, which pxrec hooks instead of the original's 0x43dbb0, and (version 2,
 // 7.4) its network links' vtables; its imports are hooked by name (Winsock, which
@@ -114,6 +116,62 @@ THINK_THUNK(2)
 THINK_THUNK(3)
 
 namespace {
+
+// ---- the release (10.4.2) ------------------------------------------------------------------
+// The original programs pxrec knows, told apart by the time stamp in the PE header: where
+// each keeps what pxrec hooks, and the game object's fields that moved between them
+// (docs/original/pue1-exe.md, "What pxrec needs"). Every other field pxrec reads (the car,
+// its control block +0x104..+0x133, the players, the level, the bodies) and every object's
+// size are the same in both. Our own exe (src/pickup) is PT-BR's, its hooks by name and
+// pux_pxrec.
+struct Release {
+    const char* name;
+    u32 stamp;
+    // import slots: DirectSoundCreate (dsound #1), PeekMessageA, mciSendCommandA, the mixer's
+    // GetControlDetailsA, GetLineControlsA, GetLineInfoA, SetControlDetails
+    u32 ds_create, peek, mci, mixer_get, mixer_controls, mixer_line, mixer_set;
+    // WSOCK32 by ordinal: bind, setsockopt, socket, WSAStartup, sendto, closesocket,
+    // recvfrom, inet_ntoa, inet_addr, gethostbyname, gethostbyaddr
+    u32 winsock[11];
+    u32 links[4];   // vftables: UdpHost, UdpClient, IpxHost, IpxClient
+    u32 ai[4];      // vftables: ThunderRaceAI, DemoAI, DeliveryAI, FormulaAI
+    u32 package;    // PackageBody's vftable (objects of 0x120 bytes)
+    u32 vehicle;    // Vehicle's vftable (0x1250 bytes; slot 2 the update)
+    u32 msg_free;   // a network message: free its payload and clear it
+    u32 alloc;      // the exe's operator new
+    u32 tick_qpc;   // the frame tick's QueryPerformanceCounter call returns here
+    u32 game;       // the global holding the game object
+    u32 gears;      // the gear table (16 bytes)
+    // the game object's fields that moved: the game's +0x1228 (logged with PXDBG), the
+    // player list +0x1230, +0x12b0, the local player +0x12dc, +0x12e0 (PT-BR's offsets)
+    u32 g_1228, g_players, g_12b0, g_me, g_12e0;
+};
+const Release kReleases[] = {
+    {"PT-BR (Pickup.exe, 2002-10-15)", 0x3dac4dcb,
+     0x43d2a4, 0x43d414, 0x43d424, 0x43d428, 0x43d42c, 0x43d430, 0x43d434,
+     {0x43d440, 0x43d444, 0x43d44c, 0x43d450, 0x43d454, 0x43d458, 0x43d45c, 0x43d460, 0x43d464, 0x43d468, 0x43d46c},
+     {0x43d4ec, 0x43d504, 0x43d4a0, 0x43d4b8}, {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c}, 0x43da68, 0x43dbb0,
+     0x401010, 0x43c9b6, 0x41cec4, 0x44db60, 0x443a20,
+     0x1228, 0x1230, 0x12b0, 0x12dc, 0x12e0},
+    {"PUE1, Swedish (PickUp.exe, 2000-04-06)", 0x38ec94f9,
+     0x43c2a0, 0x43c3fc, 0x43c418, 0x43c408, 0x43c410, 0x43c414, 0x43c40c,
+     {0x43c424, 0x43c428, 0x43c430, 0x43c434, 0x43c438, 0x43c43c, 0x43c440, 0x43c444, 0x43c448, 0x43c44c, 0x43c450},
+     {0x43c4cc, 0x43c4e4, 0x43c480, 0x43c498}, {0x43c630, 0x43c6ac, 0x43c6d8, 0x43c74c}, 0x43ca40, 0x43cb84,
+     0x401010, 0x43b956, 0x41c7a4, 0x442a54, 0x442560,
+     0x1220, 0x1228, 0x12a0, 0x12d0, 0x12d4},
+};
+const Release* g_rel = &kReleases[0];
+u32 exe_stamp() {
+    const u8* image = reinterpret_cast<const u8*>(0x400000);
+    return *reinterpret_cast<const u32*>(image + *reinterpret_cast<const u32*>(image + 0x3c) + 8);
+}
+// The original in this process; nullptr for one pxrec does not know.
+const Release* find_release() {
+    const u32 t = exe_stamp();
+    for (const Release& r : kReleases)
+        if (r.stamp == t) return &r;
+    return nullptr;
+}
 
 // ---- files ---------------------------------------------------------------------
 
@@ -596,7 +654,7 @@ HRESULT WINAPI hook_ds_create(const void* guid, void** out, void* outer) {
     return r;
 }
 void patch_dsound() {
-    void** slot = reinterpret_cast<void**>(0x43d2a4);
+    void** slot = reinterpret_cast<void**>(g_rel->ds_create);
     u32 old;
     VirtualProtect(slot, 4, 0x04, &old);
     real_ds_create = reinterpret_cast<DsCreate>(*slot);
@@ -733,11 +791,11 @@ void* swap_slot(u32 address, void* hook) {
     return real;
 }
 void patch_winmm() {
-    real_mci = reinterpret_cast<MciSend>(swap_slot(0x43d424, reinterpret_cast<void*>(&hook_mci)));
-    real_mixer_get = reinterpret_cast<MixerCall>(swap_slot(0x43d428, reinterpret_cast<void*>(&hook_mixer_get)));
-    real_mixer_controls = reinterpret_cast<MixerCall>(swap_slot(0x43d42c, reinterpret_cast<void*>(&hook_mixer_controls)));
-    real_mixer_line = reinterpret_cast<MixerCall>(swap_slot(0x43d430, reinterpret_cast<void*>(&hook_mixer_line)));
-    real_mixer_set = reinterpret_cast<MixerCall>(swap_slot(0x43d434, reinterpret_cast<void*>(&hook_mixer_set)));
+    real_mci = reinterpret_cast<MciSend>(swap_slot(g_rel->mci, reinterpret_cast<void*>(&hook_mci)));
+    real_mixer_get = reinterpret_cast<MixerCall>(swap_slot(g_rel->mixer_get, reinterpret_cast<void*>(&hook_mixer_get)));
+    real_mixer_controls = reinterpret_cast<MixerCall>(swap_slot(g_rel->mixer_controls, reinterpret_cast<void*>(&hook_mixer_controls)));
+    real_mixer_line = reinterpret_cast<MixerCall>(swap_slot(g_rel->mixer_line, reinterpret_cast<void*>(&hook_mixer_line)));
+    real_mixer_set = reinterpret_cast<MixerCall>(swap_slot(g_rel->mixer_set, reinterpret_cast<void*>(&hook_mixer_set)));
 }
 
 // Our own Pickup.exe (src/pickup) exports pux_pxrec: where it keeps what pxrec hooks in
@@ -755,6 +813,7 @@ const PuxExe* our_exe() {
     const PuxExe* p = reinterpret_cast<const PuxExe*>(GetProcAddress(GetModuleHandleA(nullptr), "pux_pxrec"));
     return p && (p->version == 1 || p->version == 2) ? p : nullptr;
 }
+
 
 // ---- the network (7.2) --------------------------------------------------------------------
 // The original's four network links (docs/game/network-protocol.md): UdpHost (game +0x10b0,
@@ -860,11 +919,11 @@ u32 __fastcall hook_link_recv(void* self, void* edx, u8* msg) {
             // operator new (0x43c9b6). Our exe's own (pux_pxrec version 2).
             const PuxExe* ours = our_exe();
             if (ours) ours->msg_free(msg);
-            else reinterpret_cast<void(__fastcall*)(u8*)>(0x401010)(msg);
+            else reinterpret_cast<void(__fastcall*)(u8*)>(g_rel->msg_free)(msg);
             u8* data = nullptr;
             const u32 n = h->size - sizeof m;
             if (n) {
-                data = static_cast<u8*>(ours ? ours->alloc(n) : reinterpret_cast<void*(__cdecl*)(u32)>(0x43c9b6)(n));
+                data = static_cast<u8*>(ours ? ours->alloc(n) : reinterpret_cast<void*(__cdecl*)(u32)>(g_rel->alloc)(n));
                 __builtin_memcpy(data, payload(h) + sizeof m, n);
             }
             *reinterpret_cast<u32*>(msg) = m.type;
@@ -1086,8 +1145,8 @@ void net_hook(F& real, u32 slot, const char* name, void* hook) {
 }
 // Our exe (version 2): its own link vtables; without them (version 1) nothing is patched.
 void patch_net(bool winsock) {
-    static void** vt[4] = {reinterpret_cast<void**>(0x43d4ec), reinterpret_cast<void**>(0x43d504), reinterpret_cast<void**>(0x43d4a0),
-                           reinterpret_cast<void**>(0x43d4b8)};
+    void** vt[4];
+    for (int k = 0; k < 4; ++k) vt[k] = reinterpret_cast<void**>(g_rel->links[k]);
     if (const PuxExe* ours = our_exe()) {
         if (ours->version < 2) return;
         for (int k = 0; k < 4; ++k) vt[k] = const_cast<void**>(ours->links[k]);
@@ -1105,17 +1164,17 @@ void patch_net(bool winsock) {
     }
     if (!winsock) return;
     QueryPerformanceFrequency(&g_net_freq);
-    net_hook(real_bind, 0x43d440, "bind", reinterpret_cast<void*>(&hook_bind));
-    net_hook(real_setsockopt, 0x43d444, "setsockopt", reinterpret_cast<void*>(&hook_setsockopt));
-    net_hook(real_socket, 0x43d44c, "socket", reinterpret_cast<void*>(&hook_socket));
-    net_hook(real_wsastartup, 0x43d450, "WSAStartup", reinterpret_cast<void*>(&hook_wsastartup));
-    net_hook(real_sendto, 0x43d454, "sendto", reinterpret_cast<void*>(&hook_sendto));
-    net_hook(real_closesocket, 0x43d458, "closesocket", reinterpret_cast<void*>(&hook_closesocket));
-    net_hook(real_recvfrom, 0x43d45c, "recvfrom", reinterpret_cast<void*>(&hook_recvfrom));
-    net_hook(real_inet_ntoa, 0x43d460, "inet_ntoa", reinterpret_cast<void*>(&hook_inet_ntoa));
-    net_hook(real_inet_addr, 0x43d464, "inet_addr", reinterpret_cast<void*>(&hook_inet_addr));
-    net_hook(real_gethostbyname, 0x43d468, "gethostbyname", reinterpret_cast<void*>(&hook_gethostbyname));
-    net_hook(real_gethostbyaddr, 0x43d46c, "gethostbyaddr", reinterpret_cast<void*>(&hook_gethostbyaddr));
+    net_hook(real_bind, g_rel->winsock[0], "bind", reinterpret_cast<void*>(&hook_bind));
+    net_hook(real_setsockopt, g_rel->winsock[1], "setsockopt", reinterpret_cast<void*>(&hook_setsockopt));
+    net_hook(real_socket, g_rel->winsock[2], "socket", reinterpret_cast<void*>(&hook_socket));
+    net_hook(real_wsastartup, g_rel->winsock[3], "WSAStartup", reinterpret_cast<void*>(&hook_wsastartup));
+    net_hook(real_sendto, g_rel->winsock[4], "sendto", reinterpret_cast<void*>(&hook_sendto));
+    net_hook(real_closesocket, g_rel->winsock[5], "closesocket", reinterpret_cast<void*>(&hook_closesocket));
+    net_hook(real_recvfrom, g_rel->winsock[6], "recvfrom", reinterpret_cast<void*>(&hook_recvfrom));
+    net_hook(real_inet_ntoa, g_rel->winsock[7], "inet_ntoa", reinterpret_cast<void*>(&hook_inet_ntoa));
+    net_hook(real_inet_addr, g_rel->winsock[8], "inet_addr", reinterpret_cast<void*>(&hook_inet_addr));
+    net_hook(real_gethostbyname, g_rel->winsock[9], "gethostbyname", reinterpret_cast<void*>(&hook_gethostbyname));
+    net_hook(real_gethostbyaddr, g_rel->winsock[10], "gethostbyaddr", reinterpret_cast<void*>(&hook_gethostbyaddr));
 }
 
 // ---- typed characters (7.2.3) --------------------------------------------------------------
@@ -1238,15 +1297,15 @@ void check_clock_caller(const char* what, u32 caller, u32 was) {
     log(line);
 }
 // PXFRAMES=1 (the original only): at each frame's clock tick (the QPC call that
-// returns to 0x41cec4), the physics steps and rand calls so far and the game's
-// (0x44db60) frame delta +0x10e8, package timer +0x1140 and race clock +0x1110 (low
+// returns to 0x41cec4 in PT-BR), the physics steps and rand calls so far and the game's
+// (0x44db60 in PT-BR) frame delta +0x10e8, package timer +0x1140 and race clock +0x1110 (low
 // words, as left by the previous frame): a recording's and a replay's logs side by side.
 bool g_frames;
 u32 g_rand_total;
 void log_frame() {
     if (g_ours_clock < 0) g_ours_clock = callers_differ_by_build();
     if (g_ours_clock) return;
-    const u32 g = *reinterpret_cast<const u32*>(0x44db60);
+    const u32 g = *reinterpret_cast<const u32*>(g_rel->game);
     char line[160];
     wsprintfA(line, "f %u: steps %u rands %u dt %d next %d clock %d\r\n", ++g_frame_count, g_steps_total, g_rand_total,
               g ? *reinterpret_cast<const int*>(g + 0x10e8) : 0, g ? *reinterpret_cast<const int*>(g + 0x1140) : 0,
@@ -1265,7 +1324,7 @@ BOOL hook_qpc_impl(i64* v, u32 caller) {
         __builtin_memcpy(v, payload(h), 8);
         if (h->size >= 12) check_clock_caller("qpc", caller, *reinterpret_cast<const u32*>(payload(h) + 8));
     }
-    if (g_frames && caller == 0x41cec4) log_frame();
+    if (g_frames && caller == g_rel->tick_qpc) log_frame();
     return r;
 }
 BOOL WINAPI hook_qpc(i64* v) {
@@ -1727,7 +1786,7 @@ void mem(u8 tag, u32 addr, u32 size) {
 }
 u32 object_size(u32 o) {  // by vftable: car, animated prop, the third body class
     const u32 vft = rd(o);
-    return vft == 0x43dbb0 ? 0x1250 : vft == 0x43da68 ? 0x120 : 0x100;
+    return vft == g_rel->vehicle ? 0x1250 : vft == g_rel->package ? 0x120 : 0x100;
 }
 void snap_rooms(u32 car) {
     g_snap_rooms_done = true;
@@ -1749,7 +1808,7 @@ void snap_rooms(u32 car) {
         ++n;
     }
     record(R_ROOMS, 0, n, pairs, 8 * n);
-    mem(MT_GEARS, 0x443a20, 0x10);
+    mem(MT_GEARS, g_rel->gears, 0x10);
     wsprintfA(line, "snapshot: %u rooms\r\n", n);
     log(line);
 }
@@ -1762,7 +1821,7 @@ void snap_blocks(u32 car, bool post) {
         for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
             if (o != car && readable(o, 0x68) && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
     mem(MT_DRIVER | p, driver, 0x90);  // through +0x84 (docs/game/vehicle.md)
-    if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + 0x12b0, 4), mem(MT_GAME | p, game + 0x12e0, 4);
+    if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + g_rel->g_12b0, 4), mem(MT_GAME | p, game + g_rel->g_12e0, 4);
     if (post) return;
     if (level) {
         mem(MT_LEVEL, level + 0x140, 4);
@@ -1791,6 +1850,7 @@ void snap_blocks(u32 car, bool post) {
 // (hold_win): 10,000, the best (corrected 2026-12-02; before, a standing car won only
 // while its odometer stayed 0). Formula Express (2): the player's laps (+0x5c) = the
 // race's (+0x1178). The game's own code then ends the race. Players: +0x1230, next +0x4.
+// (PT-BR's offsets; PUE1's local player and player list are 0xc and 0x8 earlier: g_rel.)
 u32 g_win_car;  // the car whose fuel burnt is held at 0 (Delivery Express), or 0
 void hold_win(u32 car) {
     if (!g_win_car) return;
@@ -1804,7 +1864,7 @@ void hold_win(u32 car) {
 void apply_win(u32 car) {
     g_win_pending = false;
     const u32 g = rd(car + 0x10);
-    const u32 me = g ? rd(g + 0x12dc) : 0;
+    const u32 me = g ? rd(g + g_rel->g_me) : 0;
     if (!me || rd(g + 0x294) != 3) return log("win: not in a race\r\n");
     char line[100];
     const u32 mode = rd(g + 0x2a0);
@@ -1812,7 +1872,7 @@ void apply_win(u32 car) {
         i64& clock = *reinterpret_cast<i64*>(g + 0x1110);
         if (clock <= 100000) return;
         int best = 0;
-        for (u32 p = rd(g + 0x1230), k = 0; p && k < 16; p = rd(p + 4), ++k)
+        for (u32 p = rd(g + g_rel->g_players), k = 0; p && k < 16; p = rd(p + 4), ++k)
             if (p != me && int(rd(p + 0x48)) > best) best = int(rd(p + 0x48));
         *reinterpret_cast<int*>(me + 0x48) = best + 1000;
         clock = 100000;
@@ -1861,7 +1921,7 @@ void hook_vupdate_impl(void* self, void* edx) {
         log(line);
         const u32 gm = rd(car + 0x10);
         wsprintfA(line, "  game: 1170 %08x 1174 %08x 2a4 %08x 116c %08x 1228 %08x\r\n", rd(gm + 0x1170), rd(gm + 0x1174), rd(gm + 0x2a4),
-                  rd(gm + 0x116c), rd(gm + 0x1228));
+                  rd(gm + 0x116c), rd(gm + g_rel->g_1228));
         log(line);
         // the town's bodies (car +0x60 -> +0x188, next +0x58): position +0xc0, +0xf8
         const u32 level = rd(car + 0x60);
@@ -2057,6 +2117,20 @@ void setup_rec() {
     if (!len || len >= sizeof spec) return;
     open_files(spec);
     if (g_mode == M_OFF) return;
+    // Which original (10.4.2): an unknown one is left alone, its fixed addresses unknown.
+    if (!our_exe()) {
+        const Release* r = find_release();
+        char line[160];
+        if (!r) {
+            wsprintfA(line, "unknown program (PE time stamp %08x): nothing hooked\r\n", exe_stamp());
+            log(line);
+            g_mode = M_OFF;
+            return;
+        }
+        g_rel = r;
+        wsprintfA(line, "release: %s\r\n", r->name);
+        log(line);
+    }
     real_qpc = reinterpret_cast<decltype(real_qpc)>(patch_import("kernel32.dll", "QueryPerformanceCounter", reinterpret_cast<void*>(&hook_qpc)));
     real_qpf = reinterpret_cast<decltype(real_qpf)>(patch_import("kernel32.dll", "QueryPerformanceFrequency", reinterpret_cast<void*>(&hook_qpf)));
     real_tick = reinterpret_cast<decltype(real_tick)>(patch_import("kernel32.dll", "GetTickCount", reinterpret_cast<void*>(&hook_tick)));
@@ -2067,12 +2141,12 @@ void setup_rec() {
     real_force = reinterpret_cast<decltype(real_force)>(patch_import("Cc.dll", "?ApplyForce@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_force)));
     real_impulse = reinterpret_cast<decltype(real_impulse)>(patch_import("Cc.dll", "?ApplyImpulse@CcRigidBody@@QAEXAAVCcCoord3d@@0H@Z", reinterpret_cast<void*>(&hook_impulse)));
     real_static = reinterpret_cast<decltype(real_static)>(patch_import("Cc.dll", "?StaticCollision@CcRigidBody@@QAEXAAVCcCoord3d@@0M@Z", reinterpret_cast<void*>(&hook_static)));
-    // The original imports DirectSoundCreate by ordinal (its slot 0x43d2a4); our exe by
+    // The original imports DirectSoundCreate by ordinal (PT-BR's slot 0x43d2a4); our exe by
     // name (5.3): the same hooks, so its sound status replays and logs as the original's.
     if (!our_exe()) patch_dsound(), patch_winmm();
     else real_ds_create = reinterpret_cast<DsCreate>(patch_import("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(&hook_ds_create)));
     // Typed characters (7.2.3): the original's PeekMessageA slot, our exe's by name.
-    if (!our_exe()) real_peek = reinterpret_cast<PeekMsg>(swap_slot(0x43d414, reinterpret_cast<void*>(&hook_peek)));
+    if (!our_exe()) real_peek = reinterpret_cast<PeekMsg>(swap_slot(g_rel->peek, reinterpret_cast<void*>(&hook_peek)));
     else real_peek = reinterpret_cast<PeekMsg>(patch_import("user32.dll", "PeekMessageA", reinterpret_cast<void*>(&hook_peek)));
     if (our_exe()) {  // our exe's WINMM by name (6.4): the same hooks as the original's slots
         real_mci = reinterpret_cast<MciSend>(patch_import("winmm.dll", "mciSendCommandA", reinterpret_cast<void*>(&hook_mci)));
@@ -2148,14 +2222,13 @@ void setup_rec() {
     if (!ours) {
         static void* const thunks[4] = {reinterpret_cast<void*>(&think_thunk_0), reinterpret_cast<void*>(&think_thunk_1),
                                         reinterpret_cast<void*>(&think_thunk_2), reinterpret_cast<void*>(&think_thunk_3)};
-        static const u32 vtables[4] = {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c};
-        for (int k = 0; k < 4; ++k) patch_slot(reinterpret_cast<void**>(vtables[k]), 4, thunks[k], &g_real_think[k]);
+        for (int k = 0; k < 4; ++k) patch_slot(reinterpret_cast<void**>(g_rel->ai[k]), 4, thunks[k], &g_real_think[k]);
     } else {
         log(ours->version >= 2 ? "our own Pickup.exe (pux_pxrec 2): its car and link vtables; no AI stack thunks\r\n"
                                 : "our own Pickup.exe (pux_pxrec): its car vtable; no AI stack thunks\r\n");
     }
     void* vu = nullptr;
-    patch_slot(ours ? const_cast<void**>(ours->vehicle) : reinterpret_cast<void**>(0x43dbb0), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);
+    patch_slot(ours ? const_cast<void**>(ours->vehicle) : reinterpret_cast<void**>(g_rel->vehicle), 2, reinterpret_cast<void*>(&hook_vupdate), &vu);
     real_vupdate = reinterpret_cast<decltype(real_vupdate)>(vu);
     char line[200];
     wsprintfA(line, "forces patched: %d %d %d\r\n", real_force != nullptr, real_impulse != nullptr, real_static != nullptr);

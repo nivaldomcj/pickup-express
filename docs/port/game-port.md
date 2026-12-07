@@ -120,7 +120,16 @@ recordings until the AI's own nondeterminism (first difference at step 7,546 in 
 Express, 10,629 in Thunder Race, decisions, not roundings). Left open: the car's +0x130 on
 its very first update (ours `0xfaddf800`, the original's `0xfffffe00`; written back).
 
-The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`): the
+Since 10.4.2 (2026-12-07) `src/pxgame/build.sh <disc>` reads the disc's exe (any case,
+`PickUp.exe` too) and builds the game code of its release (PT-BR `src/game`, PUE1
+`src/pue1`, ROADMAP 10.4.4). The exe's PE time stamp goes into the DLL as `PUX_EXE_STAMP`,
+and `pxgame_install` substitutes nothing in a program with another stamp, logging why. The
+same `src/cc/ptr32.h` fix let it build again: from 2026-12-04, its `#include <type_traits>`
+(for GCC) had stopped every freestanding 32-bit build (`pxgame.dll`, our `Pickup.exe`). It
+now carries two small traits of its own.
+
+The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`; `XPDIR=`
+sends it to another folder on the VM, `C:\PickupRecSv` for PUE1): the
 antivirus on the Mac blocks reading the built Windows programs, and the
 container cannot reach the VM, so the files leave it as hex text and
 `c:\tools\b64dec.vbs` decodes them on the VM

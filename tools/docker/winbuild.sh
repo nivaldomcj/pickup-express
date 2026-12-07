@@ -14,6 +14,9 @@
 #     check    build pxgame and pickup, upload nothing (link check)
 #     cdcurve  tools/xp/cdcurve/build.sh -> C:\tools\cdcurve.exe (the CD volume curve, 6.8)
 #
+# XPDIR=<folder> sends pxgame and pxrec there instead of C:\PickupRec: C:\PickupRecSv for
+# PUE1, the Swedish release (10.4; give its disc, and pxgame builds its game code).
+#
 # Needs Docker running. The sources are copied into the container (the repo is
 # mounted read-only); the disc is mounted read-only; the VM credentials come
 # from .vm/ as for tools/vm/xp.sh.
@@ -24,7 +27,7 @@ DISC=$(cd "$1" && pwd); shift
 docker build -q -t pux-winbuild "$ROOT/tools/docker" >/dev/null
 XFER=$ROOT/captures/winbuild
 rm -rf "$XFER" && mkdir -p "$XFER"
-docker run --rm -v "$ROOT":/repo:ro -v "$DISC":/disc:ro -v "$XFER":/xfer pux-winbuild bash -c '
+docker run --rm -v "$ROOT":/repo:ro -v "$DISC":/disc:ro -v "$XFER":/xfer -e XPDIR="${XPDIR:-C:\\PickupRec}" pux-winbuild bash -c '
 set -eu
 rsync -a --exclude "/build*/" --exclude /extracted --exclude /captures --exclude /originals --exclude /audio \
       --exclude /.wine --exclude /analysis --exclude /.git /repo/ /work/
@@ -32,8 +35,8 @@ cd /work
 put() { od -An -v -tx1 "$1" | tr -d " \n" | fold -w 128 > "/xfer/$(basename "$1").b64" && echo "$2" > "/xfer/$(basename "$1").dest"; }
 for what in "$@"; do
   case "$what" in
-    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "C:\\PickupRec" ;;
-    pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "C:\\PickupRec" ;;
+    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "$XPDIR" ;;
+    pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "$XPDIR" ;;
     pickup) src/pickup/build.sh /disc | tail -1; cp build-pickup/Pickup.map /xfer/; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
     cc)     src/cc/build.sh /disc | tail -1; put build-cc/Cc.dll "C:\\PickupAll" ;;
     check)  OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; src/pickup/build.sh /disc | tail -1 ;;
