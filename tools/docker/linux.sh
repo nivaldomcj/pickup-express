@@ -25,12 +25,13 @@ VOL="pux-linux-$ARCH:/work"
 what=$1; shift
 case "$what" in
   build)
-    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" "$IMAGE" bash -c '
+    # The build's name from here: the container's copy has no .git.
+    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" -e VERSION="$(sh "$ROOT/scripts/version.sh")" "$IMAGE" bash -c '
 set -eu
 mkdir -p /work/src && cd /repo
 tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals \
     --exclude=./audio --exclude=./.wine --exclude=./analysis --exclude=./.git -cf - . | tar -xf - -C /work/src
-cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
+cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DPUX_VERSION=$VERSION" >/dev/null
 ninja -C /work/build | grep -E "error|FAILED" || true
 ninja -C /work/build | tail -1'
     ;;

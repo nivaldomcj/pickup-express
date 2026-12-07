@@ -1,7 +1,8 @@
 # Versioning (decided 2026-12-06)
 
-The user's decision, from Claude's proposal. Work starts with improvement 10.3
-([improvements.md](improvements.md)). Before that, only the tag `v0.1.0` exists.
+The user's decision, from Claude's proposal. Built in improvement 10.3
+([improvements.md](improvements.md), 2026-12-07): the builds' names and the packages'
+versions; the two internal numbers below wait for 11.16 and 11.20.
 
 ## Releases: Semantic Versioning
 
@@ -38,7 +39,7 @@ build, the idiomatic C++ and code format, then the behaviour changes from `1.0.0
 
 | Tag | What |
 |---|---|
-| `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06; moved the same day from `8622854` to the commit that writes this line, so it has the versioning docs and the roadmap) |
+| `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06; moved the same day from `8622854` to the commit that writes this line, so it has the versioning docs and the roadmap; signed) |
 
 ## Builds: `git describe`
 
@@ -47,14 +48,38 @@ later, `v0.2.0-14-gabc1234` (`abc1234` the commit); with uncommitted changes, ad
 `--dirty`. The tag gives the order, and the hash gives the exact code. Then a bug report
 names its build.
 
+**How a build gets it** (10.3): `cmake/version.cmake` runs at every build and writes the
+name into the build folder (`version/pux_version.h`, `version/pux-version.txt`), only
+when it changed, so a new commit rebuilds one small file (`src/version/version.cpp`,
+`pux::version()`). The name comes from the first of these that answers:
+
+1. `-DPUX_VERSION=<name>`: the Docker builds copy the tree without `.git`, so the host
+   passes its name (`tools/docker/linux.sh`, `windows.sh`, `scripts/linux/build.sh`);
+2. `git describe --tags --match 'v[0-9]*' --dirty --always` in a clone (a clone without
+   the tags, a shallow one, gets the commit's hash alone);
+3. `.git-archival.txt`, which `git archive` fills in (`export-subst` in `.gitattributes`):
+   a ZIP of the repository from GitHub names its commit too;
+4. `unknown`.
+
+`scripts/version.sh` gives the same name to the shell scripts, and the packages' forms of
+it.
+
 Where it goes:
 
-- **The game:** written as the log's first line; from `1.0.0` also shown small on the
-  main menu (the original's menu has none, so 0.x keeps it out).
-- **The packages:** today their version is fixed: the Linux deb and rpm say `1.0` with
-  the build's time as the release (`scripts/linux/build.sh`, `pack.sh`), and the macOS app
-  says `1.0` / `1` (`install.sh`'s `Info.plist`). They would take the tag's numbers and,
-  between tags, the commit count.
+- **The programs:** `pux-game` writes `PickUp Express v0.1.0-14-gabc1234` as its log's
+  first line (stderr); `pux-relay` names it in its first line; `pux-game --version`,
+  `pux-relay --version` and `pux-install --version` print it. From `1.0.0` also shown
+  small on the main menu (the original's menu has none, so 0.x keeps it out).
+- **The packages** (until 10.3 fixed at `1.0`, with the build's time as the release):
+
+  | Package | Tagged build | 14 commits later, uncommitted changes |
+  |---|---|---|
+  | deb (`pack.sh`) | `0.1.0` | `0.1.0+14.gabc1234.dirty` (dpkg sorts `+` after the tag) |
+  | rpm (`pack.sh`) | `0.1.0`, release 1 | `0.1.0^14.gabc1234.dirty` (rpm 4.15+ sorts `^` after the tag) |
+  | macOS app (`install.sh`) | `0.1.0` (`0.1.0`) | `0.1.0` (`0.1.0-14-gabc1234-dirty`): Finder's Get Info shows both |
+
+  A build without a tag is `0.0.0` with its name after it. A deb or rpm from before 10.3
+  (`1.0-…`) sorts above these: remove it before installing a newer one.
 - **The web build** (10.7): the same name on the page, so a cached old page is easy to
   spot.
 
@@ -70,7 +95,10 @@ Beside the release, two plain integers, raised only when their format changes:
   [network-protocol.md](network-protocol.md) shows). Once the relay lists public rooms
   (11.16), players will run different builds. A join then carries the protocol version,
   and a mismatch gets a clear "update your game" message instead of a broken session.
-  It goes up at every MAJOR from 2 on; 0.x speaks the original's protocol unchanged.
+  It goes up at every MAJOR from 2 on; 0.x speaks the original's protocol unchanged, so
+  the number can live only in our relay's frames, which already start with `PXR1`
+  ([relay.md](relay.md)): the relay's protocol, version 1. The check and its message
+  come with 11.16 (the user, 2026-12-07), which needs a screen to show it on.
 - **The settings file version.** The original's `PickupExpress.cfg` starts with the
   magic `PCF3` (checked by the loader; `src/game/settings.cpp`), most likely format 3
   (inferred). The next format, when 11.20 changes what is saved, gets a new magic (`PCF4`,

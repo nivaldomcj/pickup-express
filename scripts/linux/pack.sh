@@ -6,14 +6,14 @@
 # /repo: the repository (read-only); /source: the copy's folder (read-only);
 # /work: the build volume. Environment: TARGET, NAME (the copy's file in
 # /source; empty for the folder itself), WINDOWED (1 or empty), SCALE (1-9 or
-# empty), RELEASE (the release number), OWNER (uid:gid for the package file).
+# empty), VERSION (the build's name, scripts/version.sh), OWNER (uid:gid for the package file).
 set -euo pipefail
 
 # ---- our programs ----
 mkdir -p /work/src && cd /repo
 tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals --exclude=./audio \
     --exclude=./.wine --exclude=./analysis --exclude=./.git --exclude=./dist -cf - . | tar -xf - -C /work/src
-cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPUX_BUNDLED_SDL=ON \
+cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPUX_BUNDLED_SDL=ON "-DPUX_VERSION=$VERSION" \
       "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc" >/dev/null
 ninja -C /work/build pux-game pux-install pux-relay | tail -1
 # (Ubuntu 22.04's objdump warns about clang 19's DWARF 5 in the unstripped programs.)
@@ -88,7 +88,7 @@ desktop "${ENV:+env $ENV}/opt/pickup-express/PickUpExpress" > $R/usr/share/appli
 chmod -R u=rwX,go=rX $R
 
 if [ "$TARGET" = deb ]; then
-  V=1.0-$RELEASE
+  V=$(PUX_VERSION=$VERSION sh /work/src/scripts/version.sh deb)
   mkdir -p $R/DEBIAN
   cat > $R/DEBIAN/control <<CONTROL
 Package: pickup-express
@@ -110,8 +110,8 @@ else
   rm -rf $T && mkdir -p $T/SPECS
   cat > $T/SPECS/pickup-express.spec <<SPEC
 Name: pickup-express
-Version: 1.0
-Release: $RELEASE
+Version: $(PUX_VERSION=$VERSION sh /work/src/scripts/version.sh rpm)
+Release: 1
 Summary: PickUp Express, with the game
 License: MIT and Proprietary
 BuildArch: x86_64

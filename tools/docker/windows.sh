@@ -21,12 +21,13 @@ VOL="pux-windows-x64:/work"
 what=$1
 case "$what" in
   build)
-    docker run --rm -v "$ROOT":/repo:ro -v "$VOL" pux-windows bash -c '
+    # The build's name from here: the container's copy has no .git.
+    docker run --rm -v "$ROOT":/repo:ro -v "$VOL" -e VERSION="$(sh "$ROOT/scripts/version.sh")" pux-windows bash -c '
 set -eu
 mkdir -p /work/src && cd /repo
 tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals \
     --exclude=./audio --exclude=./.wine --exclude=./analysis --exclude=./.git -cf - . | tar -xf - -C /work/src
-cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPUX_BUNDLED_SDL=ON \
+cmake -S /work/src -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPUX_BUNDLED_SDL=ON "-DPUX_VERSION=$VERSION" \
       -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-clang -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ \
       -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 ninja -C /work/build -k 0 | grep -E "error|FAILED" | head -40 || true

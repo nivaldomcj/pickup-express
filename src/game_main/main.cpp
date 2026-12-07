@@ -65,6 +65,7 @@
 #include "formats/exe_icon.h"
 #include "formats/files.h"
 #include "render/gtgl.h"
+#include "version/version.h"
 
 namespace {
 
@@ -513,6 +514,12 @@ int main(int argc, char** argv) {
         std::freopen("CONOUT$", "w", stderr);
     }
 #endif
+    // The build first (docs/versioning.md), so a log names the build it came from.
+    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
+        std::printf("PickUp Express %s\n", pux::version());
+        return 0;
+    }
+    std::fprintf(stderr, "PickUp Express %s\n", pux::version());
     // The game folder: the first argument, else "game" beside the program.
     int first_option = 2;
     static std::string dir;

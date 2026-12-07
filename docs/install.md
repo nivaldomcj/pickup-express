@@ -159,15 +159,17 @@ for both:
 | `/usr/share/applications/pickup-express.desktop` | the menu entry (`StartupWMClass=pux.pickupexpress`); with `PUX_WINDOWED=1` at build time its `Exec` sets it with `env` |
 | `/usr/share/icons/hicolor/48x48/apps/pickup-express.png` | the game's icon |
 
-- **deb:** `pickup-express_1.0-<release>_amd64.deb`, made by `dpkg-deb --root-owner-group
+- **deb:** `pickup-express_<version>_amd64.deb`, made by `dpkg-deb --root-owner-group
   -Zxz`. `Depends: libc6 (>= 2.35)`, `Recommends: libgl1` (SDL loads OpenGL and the rest at
   run time); section `games`; the maintainer a placeholder (`pickup-express@localhost`).
-- **rpm:** `pickup-express-1.0-<release>.x86_64.rpm`, made by `rpmbuild` (Ubuntu's `rpm`
+- **rpm:** `pickup-express-<version>-1.x86_64.rpm`, made by `rpmbuild` (Ubuntu's `rpm`
   package, added to the image), its requirements found by rpm itself (`libc.so.6` up to
   `GLIBC_2.35`, `libm.so.6`, the loader); no debug package, no `brp` post-processing, no
   build-id links; xz payload; `License: MIT and Proprietary` (our code, the game).
-- Version 1.0; the release is the build's UTC time (`202612051852`), so a newer package
-  replaces an older one.
+- The version is the build's name (10.3, [versioning.md](versioning.md)): `0.1.0` on the
+  tag, `0.1.0+14.gabc1234` (deb) or `0.1.0^14.gabc1234` (rpm) 14 commits later, so a newer
+  package replaces an older one. Until 10.3 it was `1.0` with the build's time as the
+  release, which sorts above these: remove such a package first.
 
 The player installs it with the system's tool (`sudo apt install ./pickup-express_….deb`,
 `sudo dnf install ./pickup-express-….rpm`, or a double-click into the software center) and

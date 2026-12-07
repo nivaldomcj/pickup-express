@@ -34,6 +34,7 @@
 
 #include "formats/exe_icon.h"
 #include "formats/files.h"
+#include "version/version.h"
 
 namespace fs = std::filesystem;
 
@@ -566,6 +567,10 @@ bool has_exe(const fs::path& dir) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
+        std::printf("pux-install %s\n", pux::version());
+        return 0;
+    }
     // --no-music: no CD music in the game folder (the packages that carry the
     // game, build.sh: no music for now, docs/improvements.md 10.10).
     const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
@@ -573,6 +578,7 @@ int main(int argc, char** argv) {
     if (argc != 3) {
         std::fprintf(stderr,
                      "usage: pux-install [--no-music] <your copy of the game> <game folder>\n"
+                     "       pux-install --version\n"
                      "  your copy: the disc's folder (a mounted CD) or an installed copy, or a disc image\n"
                      "  (.cue with its .bin, CloneCD .ccd with its .img, or .iso), or a folder holding one image\n");
         return 2;

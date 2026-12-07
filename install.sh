@@ -125,8 +125,8 @@ case "$OS" in
   <key>CFBundleIconFile</key><string>AppIcon</string>
 PLIST_ENV
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>PLIST_BUILD</string>
+  <key>CFBundleShortVersionString</key><string>PLIST_VERSION</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
@@ -140,7 +140,12 @@ PLIST
     [ "${PUX_WINDOWED:-}" = 1 ] && ENVXML="<key>PUX_WINDOWED</key><string>1</string>"
     case "${GTGL_SCALE:-}" in [1-9]) ENVXML="$ENVXML<key>GTGL_SCALE</key><string>$GTGL_SCALE</string>" ;; esac
     [ -n "$ENVXML" ] && ENVXML="  <key>LSEnvironment</key><dict>$ENVXML</dict>"
-    awk -v env="$ENVXML" '$0 == "PLIST_ENV" { if (env != "") print env; next } { print }' "$APP/Contents/Info.plist" > "$APP/Contents/Info.plist.tmp" \
+    # The version: the tag's numbers (0.1.0), and the build's name after them in
+    # Finder's Get Info (0.1.0-14-gabc1234; docs/versioning.md).
+    NAME=$(cat "$BUILD/version/pux-version.txt")
+    VERSION=$(PUX_VERSION=$NAME sh "$ROOT/scripts/version.sh" plain)
+    awk -v env="$ENVXML" -v version="$VERSION" -v build="${NAME#v}" '$0 == "PLIST_ENV" { if (env != "") print env; next }
+      { sub(/PLIST_VERSION/, version); sub(/PLIST_BUILD/, build); print }' "$APP/Contents/Info.plist" > "$APP/Contents/Info.plist.tmp" \
       && mv "$APP/Contents/Info.plist.tmp" "$APP/Contents/Info.plist"
     # The game's own icon (pux-install's, from the copy's Pickup.exe) for Finder and the Dock.
     [ -f "$GAME/pux-icon.png" ] && sips -s format icns "$GAME/pux-icon.png" --out "$APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true

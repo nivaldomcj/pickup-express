@@ -1,2 +1,4 @@
 # install.cmd keeps CRLF line ends (cmd.exe)
 *.cmd text eol=crlf
+# a ZIP from GitHub gets the build name in it (cmake/version.cmake)
+.git-archival.txt export-subst

@@ -43,6 +43,22 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
 endif()
 
+# The build's name (10.3, docs/versioning.md): `git describe --tags --dirty`,
+# made again at every build into the build folder (cmake/version.cmake; only
+# rewritten when it changes). A build without the repository's .git (the Docker
+# builds) is given it: -DPUX_VERSION=<scripts/version.sh's name>.
+set(PUX_VERSION "" CACHE STRING "the build's name, when the source has no .git (scripts/version.sh)")
+set(PUX_VERSION_DIR ${CMAKE_CURRENT_BINARY_DIR}/version)
+set(PUX_VERSION_ARGS -DROOT=${CMAKE_SOURCE_DIR} -DOUT=${PUX_VERSION_DIR} -DPUX_VERSION=${PUX_VERSION}
+                     -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake)
+execute_process(COMMAND ${CMAKE_COMMAND} ${PUX_VERSION_ARGS})
+add_custom_target(pux_version_name COMMAND ${CMAKE_COMMAND} ${PUX_VERSION_ARGS}
+                  BYPRODUCTS ${PUX_VERSION_DIR}/pux_version.h ${PUX_VERSION_DIR}/pux-version.txt
+                  COMMENT "the build's name" VERBATIM)
+add_library(pux_version STATIC src/version/version.cpp)
+target_include_directories(pux_version PUBLIC src PRIVATE ${PUX_VERSION_DIR})
+add_dependencies(pux_version pux_version_name)
+
 # Asset formats (.gti images, .ccf scenes, .fnt fonts): docs/formats/
 add_library(pux_formats STATIC
   src/formats/gti.cpp
@@ -126,6 +142,7 @@ add_dependencies(pux_game pux_game_lists)
 execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake)
 # The relay for network play over the Internet (src/relay, 7.8): pux-relay [port]
 add_executable(pux-relay src/relay/main.cpp ${PUX_WIN_RC})
+target_link_libraries(pux-relay PRIVATE pux_version)
 if(WIN32)
   target_link_libraries(pux-relay PRIVATE ws2_32)
   target_link_options(pux-relay PRIVATE -static)
@@ -133,7 +150,7 @@ endif()
 
 # The game folder from the player's copy (src/install, 8.2.2): pux-install <copy> <game folder>
 add_executable(pux-install src/install/main.cpp ${PUX_WIN_RC})
-target_link_libraries(pux-install PRIVATE pux_formats)
+target_link_libraries(pux-install PRIVATE pux_formats pux_version)
 if(WIN32)
   target_link_options(pux-install PRIVATE -static)
 endif()
@@ -151,7 +168,7 @@ if(WIN32 AND PUX_GAME_ICON)
   target_sources(pux-game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/pux-game-icon.rc)
 endif()
 set_target_properties(pux-game PROPERTIES WIN32_EXECUTABLE ON)  # Windows: no console window (SDL_main)
-target_link_libraries(pux-game PRIVATE pux_game pux_render_gl)
+target_link_libraries(pux-game PRIVATE pux_game pux_render_gl pux_version)
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 # The native CD music emulation on synthetic tracks (src/game/sys_cd.cpp)
 add_executable(pux-game-cd-check tests/game_cd_check.cpp)

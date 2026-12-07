@@ -30,10 +30,9 @@ WINDOWED=
 [ "${PUX_WINDOWED:-}" = 1 ] && WINDOWED=1
 SCALE=
 case "${GTGL_SCALE:-}" in [1-9]) SCALE=$GTGL_SCALE ;; esac
-# The packages' version: 1.0, and the build's time as the release, so a
-# newer package replaces an older one.
-RELEASE=$(date -u +%Y%m%d%H%M)
+# The build's name (scripts/version.sh): the container's copy has no .git.
+VERSION=$(sh "$ROOT/scripts/version.sh")
 docker build -q --platform linux/amd64 -t pux-linux-packages "$ROOT/scripts/linux" >/dev/null
 docker run --rm --platform linux/amd64 -v "$ROOT":/repo:ro -v "$SRC":/source:ro -v "$OUT":/out -v pux-linux-packages:/work \
-    -e TARGET="$1" -e NAME="$NAME" -e WINDOWED="$WINDOWED" -e SCALE="$SCALE" -e RELEASE="$RELEASE" \
+    -e TARGET="$1" -e NAME="$NAME" -e WINDOWED="$WINDOWED" -e SCALE="$SCALE" -e VERSION="$VERSION" \
     -e OWNER="$(id -u):$(id -g)" pux-linux-packages bash /repo/scripts/linux/pack.sh

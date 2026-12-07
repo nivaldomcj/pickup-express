@@ -41,6 +41,8 @@
 #include <string>
 #include <vector>
 
+#include "version/version.h"
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -249,9 +251,13 @@ void udp_send(const Flow& to, const Bytes& frame, void* ctx) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
+        std::printf("pux-relay %s\n", pux::version());
+        return 0;
+    }
     unsigned long port = kDefaultPort;
     if (argc > 2 || (argc == 2 && (port = std::strtoul(argv[1], nullptr, 10), port == 0 || port > 0xffff))) {
-        std::fprintf(stderr, "usage: pux-relay [port]   (UDP, default %u)\n", kDefaultPort);
+        std::fprintf(stderr, "usage: pux-relay [port]   (UDP, default %u)\n       pux-relay --version\n", kDefaultPort);
         return 2;
     }
 #if defined(_WIN32)
@@ -269,7 +275,7 @@ int main(int argc, char** argv) {
         std::perror("pux-relay: bind");
         return 1;
     }
-    log("pux-relay on UDP port %lu", port);
+    log("pux-relay %s on UDP port %lu", pux::version(), port);
     Relay relay(&udp_send, &s);
     auto swept = Clock::now();
     std::vector<uint8_t> buf(0x10000);

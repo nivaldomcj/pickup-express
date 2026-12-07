@@ -15,6 +15,7 @@ Public hosting of a relay belongs to milestone 8; in 7.8 it runs on the Mac.
 
 ```
 pux-relay [port]                      the relay (UDP, default 19950), on a reachable machine
+pux-relay --version                   the build's name (docs/versioning.md)
 PUX_RELAY=<relay>[:port]              a host: Multiplayer -> Iniciar servidor, as on a LAN
   PUX_RELAY_CODE=<code>               (optional) the code it asks for; else the relay picks six characters
 PUX_RELAY=<relay>[:port]              a client: Multiplayer -> Conectar servidor, as on a LAN;
@@ -55,7 +56,9 @@ and from our exe's (`src/game/sys_winsock.cpp`).
 
 ### The frames
 
-Every frame starts with `PXR1` and a type letter.
+Every frame starts with `PXR1` and a type letter. The `1` is the relay protocol's version
+([versioning.md](versioning.md)): a new frame layout gets a new number, and the "update
+your game" check for a mismatch comes with the relay's public rooms (11.16).
 
 | Type | Direction | After the type |
 |---|---|---|
