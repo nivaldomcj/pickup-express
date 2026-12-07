@@ -165,7 +165,7 @@ for both:
 - **rpm:** `pickup-express-<version>-1.x86_64.rpm`, made by `rpmbuild` (Ubuntu's `rpm`
   package, added to the image), its requirements found by rpm itself (`libc.so.6` up to
   `GLIBC_2.35`, `libm.so.6`, the loader); no debug package, no `brp` post-processing, no
-  build-id links; xz payload; `License: MIT and Proprietary` (our code, the game).
+  build-id links; xz payload; `License: GPL-3.0-or-later and Proprietary` (our code, the game).
 - The version is the build's name (10.3, [versioning.md](../project/versioning.md)): `0.1.0` on the
   tag, `0.1.0+14.gabc1234` (deb) or `0.1.0^14.gabc1234` (rpm) 14 commits later, so a newer
   package replaces an older one. Until 10.3 it was `1.0` with the build's time as the

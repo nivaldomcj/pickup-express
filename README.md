@@ -151,6 +151,15 @@ or anything extracted from them.
 
 ## License
 
-The original code, tools and documentation written for this project are
-released under the [MIT License](LICENSE). That license grants **no rights to
-PickUp Express itself**.
+Copyright (c) 2026 Nivaldo. The original code, tools and documentation written for this
+project are released under the [GNU General Public License v3.0 or later](LICENSE)
+(GPL-3.0-or-later). That license grants **no rights to PickUp Express itself**.
+
+> This program is free software: you can redistribute it and/or modify it under the terms
+> of the GNU General Public License as published by the Free Software Foundation, either
+> version 3 of the License, or (at your option) any later version. This program is
+> distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+> the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+> General Public License for more details.
+
+`src/cc/ptrig.h` follows Sun's fdlibm and keeps its notice (free use, the notice kept).

@@ -113,7 +113,7 @@ Name: pickup-express
 Version: $(PUX_VERSION=$VERSION sh /work/src/scripts/version.sh rpm)
 Release: 1
 Summary: PickUp Express, with the game
-License: MIT and Proprietary
+License: GPL-3.0-or-later and Proprietary
 BuildArch: x86_64
 AutoProv: no
 %global debug_package %{nil}
