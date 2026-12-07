@@ -25,6 +25,19 @@ The data tracks are raw 2352-byte sectors, which 7-Zip can't open directly.
 | PUE2 | `PUE2` | 186623 |
 | PT-BR | `PICKUP_EXPRESS` | 89993 |
 
+For development, a disc goes the same way (Python 3, 7-Zip; ffmpeg for the audio rip;
+`extracted/` and `audio/` are git-ignored). The player's install does none of this:
+`pux-install` reads the image itself ([install.md](../port/install.md)).
+
+```bash
+unzip originals/Pickup-Express_Win_PT-BR_CD.zip -d extracted/Pickup-Express_Win_PT-BR_CD
+python3 tools/bin2iso.py extracted/Pickup-Express_Win_PT-BR_CD/PICKUP_EXPRESS.BIN \
+                         extracted/Pickup-Express_Win_PT-BR_CD/track1.iso
+7z x -oextracted/Pickup-Express_Win_PT-BR_CD/disc extracted/Pickup-Express_Win_PT-BR_CD/track1.iso
+python3 tools/rip.py extracted/Pickup-Express_Win_PT-BR_CD/PICKUP_EXPRESS.CUE \
+                     audio/Pickup-Express_Win_PT-BR_CD
+```
+
 ## Disc layout
 
 Full inventory and release-by-release differences: [disc-inventory.md](disc-inventory.md).
