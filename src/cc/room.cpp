@@ -1,5 +1,5 @@
 // Cc.dll's CcRoom, CcWorld and CcListVertex (room.h), following the
-// original code (docs/cc-replacement.md, "Step 4.4.5.1"). Addresses below
+// original code (docs/port/cc-replacement.md, "Step 4.4.5.1"). Addresses below
 // are the original Cc.dll's.
 #include "room.h"
 

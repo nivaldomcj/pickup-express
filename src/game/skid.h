@@ -1,4 +1,4 @@
-// Skid marks (docs/pickup-exe.md "Skid marks (visual)"): Pickup.exe
+// Skid marks (docs/game/pickup-exe.md "Skid marks (visual)"): Pickup.exe
 // 0x431ce0..0x432350, ported from the assembly. Visual only: they paint
 // texture layers with the level's CcProjector and keep no game state.
 //

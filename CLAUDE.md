@@ -5,7 +5,7 @@
 Reverse engineering of PickUp Express (UDS, 2000; Brazilian Gugu Games release
 2002) and a faithful multiplatform port. Main target: the **PT-BR disc**
 (`Pickup.exe` built 2002-10-15, PUE2 engine). Plan and milestones:
-`docs/re-feasibility.md`. Stack: `docs/stack-research.md` (C++20 + SDL3,
+`docs/project/re-feasibility.md`. Stack: `docs/project/stack-research.md` (C++20 + SDL3,
 incremental drop-in replacement of `gt*.dll` → `Cc.dll` → `Pickup.exe`).
 
 Steps are numbered as a ladder (4, 4.4, 4.4.5, 4.4.5.1), never with letters; files
@@ -15,9 +15,10 @@ curated history renamed them, ROADMAP 12.1).
 Progress board: `ROADMAP.md`. Keep it updated as tasks
 start and finish: `[~]` in progress, `[x]` done with the commit hash.
 **Every finding also goes into `docs/`** (the board only tracks steps): VM setup →
-`docs/vm-ground-truth.md`, game behaviour → `docs/game-install-and-first-run.md`
-or a new topic doc, Mac tooling → `docs/dev-environment.md`; add new docs to
-`docs/README.md`. Research about the release, its companies and its people, and
+`docs/dev/vm-ground-truth.md`, game behaviour → `docs/original/game-install-and-first-run.md`
+or a new topic doc, Mac tooling → `docs/dev/dev-environment.md`; add new docs to
+`docs/README.md`, in the folder of its subject (`project/`, `original/`, `engine/`,
+`game/`, `formats/`, `port/`, `dev/`). Research about the release, its companies and its people, and
 anything machine-specific, goes to `private/` instead (see Rules).
 
 ## Layout
@@ -29,18 +30,18 @@ anything machine-specific, goes to `private/` instead (see Rules).
 - `tools/`: our scripts (Python 3 standard library only); the reference for formats
 - `install.sh`/`.cmd`, `build.sh`/`.cmd` (root): what a player types; their helpers in
   `scripts/` (`install.ps1`, `build.ps1`, `linux/`: AppImage, deb, rpm in Docker; `dmg/`).
-  See `docs/install.md`
+  See `docs/port/install.md`
 - `src/formats/`, `src/engine/`, `src/viewer/`, `tests/`: the C++20 port (CMake + Ninja, SDL3,
   OpenGL 3.3); build into `build/` (git-ignored). Programs take the disc path;
-  never bundle or commit game data or screenshots of it. See `docs/viewer.md`
+  never bundle or commit game data or screenshots of it. See `docs/port/viewer.md`
 - `src/gtmodern/`: `gtModern.dll`, our renderer plugin for the original game
-  (32-bit MSVC ABI, `src/gtmodern/build.sh` → `build-gtmodern/`). See `docs/gtmodern.md`
+  (32-bit MSVC ABI, `src/gtmodern/build.sh` → `build-gtmodern/`). See `docs/port/gtmodern.md`
 - `src/cc/`: our `Cc.dll` for the original game, forwarding what isn't implemented yet to
   the original renamed `CcOrig.dll` (`src/cc/build.sh <disc>` → `build-cc/`). See
-  `docs/cc-replacement.md`
+  `docs/port/cc-replacement.md`
 - `.wine/`: a Wine prefix with a game copy, from the early milestones (git-ignored, never
   commit; deleted 2026-12-05: Windows tests run in Docker or on the VMs)
-- `docs/`: research notes; `docs/sources/` holds the XP tools' download manifest
+- `docs/`: research notes, a folder per subject (index: `docs/README.md`); `docs/sources/` holds the XP tools' download manifest
 - `captures/`: run outputs and the original's recordings on XP (`captures/pxrec/`),
   git-ignored. Other
   `captures/...` paths in the docs are records of past runs, not files to look for
@@ -81,8 +82,8 @@ Disc file tree for analysis: `extracted/Pickup-Express_Win_PT-BR_CD/disc/`.
   Reachable over the built-in VMware VNC (VNC MCP `@hrrrsn/mcp-vnc`) and SSH
   through VMware NAT port forwarding (`tools/vm/xp.sh`; keys, pinned host keys and the
   machines' addresses in `.vm/`, git-ignored). The Mac's own XP VM is emulated and too
-  slow for this. Details and gotchas: `docs/vm-ground-truth.md`,
-  `docs/dev-environment.md`; the MCP server names in `CLAUDE.local.md`.
+  slow for this. Details and gotchas: `docs/dev/vm-ground-truth.md`,
+  `docs/dev/dev-environment.md`; the MCP server names in `CLAUDE.local.md`.
 - VM work goes **one step at a time**: check the VM state first, report each
   step's result, and wait for the user's OK before changes they haven't
   approved. Never install or copy game files into the VM before the user has

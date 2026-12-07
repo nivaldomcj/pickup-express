@@ -1,5 +1,5 @@
 // Cc.dll's GtFont (gttexture.h), following the original's code (addresses
-// below; docs/cc-replacement.md, "Step 4.6.3"; docs/engine-cc.md, "Textures and
+// below; docs/port/cc-replacement.md, "Step 4.6.3"; docs/engine/engine-cc.md, "Textures and
 // fonts").
 #include "ccmath_impl.h"
 #include "gttexture.h"

@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after polylist.inc. PhPoint, PhEdge, PhPoly, PhMesh,
-// PhWorld and the two CreatePhysMesh (docs/cc-replacement.md, "PhMesh and
+// PhWorld and the two CreatePhysMesh (docs/port/cc-replacement.md, "PhMesh and
 // PhWorld").
 //
 // These objects live on the msvcrt heap. Here both DLLs' imports of msvcrt's

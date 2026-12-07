@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after rooms.inc. The clipping chain (docs/cc-replacement.md,
+// Included by ccdiff.cpp after rooms.inc. The clipping chain (docs/port/cc-replacement.md,
 // "Step 4.5.1"): CcPolyVertex, CcPolyProcess, CcDistClip, CcClippingRect,
 // CcScreenClip, CcClipWnd, CcPolyCounter, CcRectBuilder, and the leftovers
 // CcCameraStat, CcCallback, PhPhysEntity::operator=, in the mesh test's arena.

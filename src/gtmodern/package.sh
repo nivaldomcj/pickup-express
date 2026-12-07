@@ -8,7 +8,7 @@
 # <disc> is the player's own disc tree (e.g. extracted/<zip>/disc). Output:
 # build-gtmodern/PickupExpress-gtModern-test.zip (git-ignored: it contains
 # game files; never commit or share it). Needs build-gtmodern/gtModern.dll
-# (build.sh) and mingw-w64 for printkey.exe (tools/xp). See docs/gtmodern.md.
+# (build.sh) and mingw-w64 for printkey.exe (tools/xp). See docs/port/gtmodern.md.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

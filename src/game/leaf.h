@@ -1,4 +1,4 @@
-// Leaf helpers of Pickup.exe (docs/pickup-exe.md, "Suggested porting order"
+// Leaf helpers of Pickup.exe (docs/game/pickup-exe.md, "Suggested porting order"
 // step 1), ported from the assembly: the game object's requests, list walks,
 // rankings and content lookups (0x41c460-0x41cb60), the town's list helpers
 // (0x42ded0-0x42e250), the marker accessors (0x431540-0x4315d0) and the

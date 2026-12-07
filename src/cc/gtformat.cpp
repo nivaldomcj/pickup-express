@@ -1,6 +1,6 @@
 // Cc.dll's pixel formats, GtConvert, GtVertex and the small Gt value classes
 // (gt.h, clip.h), following the original's code (addresses below;
-// docs/cc-replacement.md, "Step 4.6.1"; docs/engine-cc.md, "Pixel formats").
+// docs/port/cc-replacement.md, "Step 4.6.1"; docs/engine/engine-cc.md, "Pixel formats").
 #include "gt.h"
 #include "x87mem.h"
 

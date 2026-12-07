@@ -1,5 +1,5 @@
-// The game logic of Pickup.exe, ported from its assembly (docs/game-port.md, docs/pickup-exe.md,
-// docs/stack-research.md "Decisions for milestone 4").
+// The game logic of Pickup.exe, ported from its assembly (docs/port/game-port.md, docs/game/pickup-exe.md,
+// docs/project/stack-research.md "Decisions for milestone 4").
 //
 // One source, three builds:
 //   PUX_SUBST   32-bit Windows, built into pxgame.dll and loaded inside the
@@ -13,7 +13,7 @@
 //               branches (our objects, vtables and functions) with the x87
 //               arithmetic of the substitution build, Win32, DirectInput,
 //               msvcrt and Cc.dll through import libraries
-//               (docs/pickup-standalone.md).
+//               (docs/port/pickup-standalone.md).
 //
 // Game objects keep the original's 32-bit layout as raw bytes, accessed by
 // offset (at<T>), with pointers as 32-bit words (ptr<T>, set_ptr: Ptr32 bits)

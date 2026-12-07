@@ -1,5 +1,5 @@
 // pux-game-cd-check: the native CD music emulation (src/game/sys_cd.cpp) driven
-// as the game drives it (docs/cd-music.md, "Calls logged and replayed"), on
+// as the game drives it (docs/game/cd-music.md, "Calls logged and replayed"), on
 // synthetic track files written to a temporary folder (no game data, no audio
 // device): MCI's open, TMSF, status (tracks, lengths with the last track one
 // frame short, position, mode), play from / to, stop and resume from the

@@ -1,5 +1,5 @@
 // Cc.dll's CcMaterial, CcVertex, CcPolygon, CcMappingCoords and CcMesh
-// (mesh.h), following the original code (docs/cc-replacement.md, "Step
+// (mesh.h), following the original code (docs/port/cc-replacement.md, "Step
 // 4d3"). Addresses below are the original Cc.dll's. Floats are moved as
 // dwords; arithmetic in 80-bit long double with the original's grouping.
 #include "mesh.h"

@@ -1,4 +1,4 @@
-// The menus of Pickup.exe (docs/pickup-exe.md, "Menus"), ported from the
+// The menus of Pickup.exe (docs/game/pickup-exe.md, "Menus"), ported from the
 // assembly: the Menu / MenuItem classes (0x4298b0..0x42a744), the server-list
 // entry (0x429750, 0x4297f0), the building of every menu (0x425330), the
 // game's menu action handler (0x4204b0, menu.cpp) and the loading-progress

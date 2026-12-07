@@ -1,6 +1,6 @@
 // Cc.dll's mesh classes: CcMaterial, CcVertex, CcPolygon, CcMappingCoords and
 // CcMesh, layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.4.3"). Definitions in mesh.cpp.
+// (docs/port/cc-replacement.md, "Step 4.4.3"). Definitions in mesh.cpp.
 //
 // A mesh is built in "build state" (+0x108 set): vertices and polygons are
 // appended to linked lists (+0x120 / +0x11c, tails at +0x128 / +0x124);

@@ -1,4 +1,4 @@
-// The CD music of our standalone Pickup.exe (milestone 6.7; docs/cd-music.md
+// The CD music of our standalone Pickup.exe (milestone 6.7; docs/game/cd-music.md
 // "Our Windows exe"): sys::'s MCI and mixer calls go to one of
 //   - the emulation over the track files (src/game/cd_emulation.cpp), played
 //     through a waveOut stream of its own (the game's DirectSound untouched,

@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after gtformat.inc. The GtImage core
-// (docs/cc-replacement.md, "Step 4.6.2.1").
+// (docs/port/cc-replacement.md, "Step 4.6.2.1").
 //
 // Each case builds its images in the arena through the original's
 // constructor and Create (the same for both runs): a random format (P4 is

@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), race2: race1 plus the way out. Main menu -> Um Jogador -> Delivery Express
+# pxrec input script (docs/dev/replay.md), race2: race1 plus the way out. Main menu -> Um Jogador -> Delivery Express
 # -> Corrida Express -> Iniciar (the saved setup), then drive: throttle (Up) for
 # about 22 s with a left and a right turn, then brake (Down). Frames are keyboard
 # polls, about 36 per second on the XP VM with gtDirect3D.

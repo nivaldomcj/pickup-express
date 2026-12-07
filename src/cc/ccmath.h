@@ -1,5 +1,5 @@
 // Cc.dll's maths classes: layouts and exported members, as the original
-// exports them (docs/cc-replacement.md, "Maths classes"). The member
+// exports them (docs/port/cc-replacement.md, "Maths classes"). The member
 // declarations produce the original mangled names; their definitions in
 // ccmath.cpp follow the original x87 code (ccmath_impl.h).
 //

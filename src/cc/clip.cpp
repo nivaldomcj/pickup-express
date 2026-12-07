@@ -1,5 +1,5 @@
 // Cc.dll's clipping chain (clip.h), following the original's code
-// (addresses below; docs/cc-replacement.md, "Step 4.5.1").
+// (addresses below; docs/port/cc-replacement.md, "Step 4.5.1").
 #include "clip.h"
 
 #include "ccmath_impl.h"

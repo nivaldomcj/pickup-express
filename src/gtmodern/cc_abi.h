@@ -3,7 +3,7 @@
 // Our declarations must produce exactly the mangled names Cc.dll exports and
 // exactly its vtable layouts, because the plugin subclasses GtDevice and
 // GtTexture and Cc.dll / Pickup.exe call through those vtables. Sources:
-// docs/renderer-plugin.md (49-slot GtDevice table) and docs/engine-cc.md.
+// docs/engine/renderer-plugin.md (49-slot GtDevice table) and docs/engine/engine-cc.md.
 // Checked at build time by static_asserts below and after linking by
 // tools/re/gtmodern_check.py (vtable slots against Cc.dll's own vftable).
 //
@@ -30,7 +30,7 @@ enum GT_FMT {
   GT_FMT_ARGB8888 = 8,  // little-endian dword 0xAARRGGBB = bytes B, G, R, A
 };
 
-// Blend modes (Begin, Fill). docs/renderer-plugin.md "Blend mode".
+// Blend modes (Begin, Fill). docs/engine/renderer-plugin.md "Blend mode".
 enum GT_ALPHA {
   GT_ALPHA_OPAQUE = 0,
   GT_ALPHA_SCREEN = 1,    // INVDESTCOLOR, ONE

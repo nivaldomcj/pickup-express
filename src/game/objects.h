@@ -17,7 +17,7 @@
 
 namespace pux::game {
 
-struct Game;  // the main game object (raw; docs/engine-timing.md)
+struct Game;  // the main game object (raw; docs/engine/engine-timing.md)
 
 namespace task {
 constexpr unsigned kNext = 0x14, kPrev = 0x18, kType = 0x1c, kRemove = 0x20, kPeriod = 0x28, kStart = 0x30, kNextRun = 0x38,

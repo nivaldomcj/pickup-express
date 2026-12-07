@@ -1,7 +1,7 @@
 // Cc.dll's polygon paints: the baked colours of a polygon's corners (.ccf
 // chunk 0xF090), which CcObjPolygon::Render copies into the device vertices
 // through PaintPoly (rgb) or PaintPolyA (rgba). Layouts and exported members
-// as the original (docs/cc-replacement.md, "Step 4.5.3"; docs/engine-scene.md,
+// as the original (docs/port/cc-replacement.md, "Step 4.5.3"; docs/engine/engine-scene.md,
 // "Lights"). Definitions in polypaint.cpp.
 #pragma once
 

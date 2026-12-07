@@ -1,5 +1,5 @@
 #!/bin/sh
-# The build's name for the shell scripts (docs/versioning.md, ROADMAP 10.3), as
+# The build's name for the shell scripts (docs/project/versioning.md, ROADMAP 10.3), as
 # cmake/version.cmake makes it: PUX_VERSION when set, else `git describe --tags
 # --dirty` in a clone, else .git-archival.txt (a ZIP from GitHub), else "unknown".
 #

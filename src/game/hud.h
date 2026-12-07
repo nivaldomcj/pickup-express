@@ -1,5 +1,5 @@
 // The in-race overlay (HUD) of Pickup.exe, ported from the assembly
-// (docs/pickup-exe.md, "Frame rendering, HUD & frontend screens"): the
+// (docs/game/pickup-exe.md, "Frame rendering, HUD & frontend screens"): the
 // town's overlay 0x42e5f0 (mini-map with the packages, drop and fuel points
 // and the cars' arrows; the message box) and its helpers, drawn after the
 // scene (the gauges are the car's slot 4, vehicle.h) through the

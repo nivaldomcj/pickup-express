@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after objpoly.inc. The render list (docs/cc-replacement.md,
+// Included by ccdiff.cpp after objpoly.inc. The render list (docs/port/cc-replacement.md,
 // "Step 4.5.4.2"): CcRenderList, CcLinkSort, CcAffectingLight, CcAffectingProjector
 // with their pools, and the render functions of CcObject and CcRoom.
 //

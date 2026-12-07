@@ -1,5 +1,5 @@
 // Segment tests against a scene's BSPs, as Cc.dll's PhLine does
-// (docs/engine-scene.md, "BSP"; PhLine::GetBspCollision 0x10034d40,
+// (docs/engine/engine-scene.md, "BSP"; PhLine::GetBspCollision 0x10034d40,
 // PhLine::TraceBspNode 0x10035380).
 #pragma once
 

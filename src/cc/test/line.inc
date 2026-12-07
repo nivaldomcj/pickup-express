@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp. PhLine (docs/cc-replacement.md, "Step 3.3") on a real
+// Included by ccdiff.cpp. PhLine (docs/port/cc-replacement.md, "Step 3.3") on a real
 // town: the original Cc.dll loads the scene the way Pickup.exe does
 // (CcRoom::LoadScene on a CcWorld, no renderer: a GtTextureGroup without search
 // paths, so no texture is loaded), and every variant queries that same scene.

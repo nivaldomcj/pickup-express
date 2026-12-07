@@ -1,7 +1,7 @@
 // The IPX links of Pickup.exe (0x401240..0x402d10; milestone 7.3), ported
 // from the assembly: IpxHost (vtable 0x43d4a0, 0xfc bytes, base NetHost
 // 0x43d478) and IpxClient (vtable 0x43d4b8, 0x90 bytes, base NetClient
-// 0x43d4d4). The same protocol as the UDP links (docs/network-protocol.md)
+// 0x43d4d4). The same protocol as the UDP links (docs/game/network-protocol.md)
 // over socket(AF_IPX, SOCK_DGRAM, NSPROTO_IPX) with 14-byte sockaddr_ipx
 // addresses (family 6, 4 bytes of network, 6 of node, the socket number in
 // network order).

@@ -2,7 +2,7 @@
 // near plane, then projection), CcClippingRect (screen rectangle),
 // CcRectBuilder (bounding box of what reaches it) and CcPolyCounter, with the
 // vertex they pass, CcPolyVertex; layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.5.1"; docs/engine-scene.md, "Clipping").
+// (docs/port/cc-replacement.md, "Step 4.5.1"; docs/engine/engine-scene.md, "Clipping").
 // Definitions in clip.cpp. Also the step's leftovers: CcCameraStat,
 // CcCallback, PhPhysEntity::operator=.
 //
@@ -23,7 +23,7 @@ class CcClippingShape;
 class CcObjVertex;
 
 // The camera fields the chain reads (CcCamera is step 4.5.7; offsets in
-// docs/engine-scene.md, "Class layouts").
+// docs/engine/engine-scene.md, "Class layouts").
 namespace pux::cc::cam {
 enum : unsigned {
     kFocal = 0x900,         // focal length, pixels
@@ -169,7 +169,7 @@ protected:
 // their 2D edge lines and camera-space planes), clipped against edge by edge
 // and, unless no_plane, against a plane in (sx, sy, rhw). Every class here
 // comes from a fixed pool with no bounds check (shape.cpp). Nothing in the
-// game builds one (docs/engine-scene.md, "Clipping").
+// game builds one (docs/engine/engine-scene.md, "Clipping").
 class CcCSVertex {  // a welded corner (0x10)
 public:
     CcCSVertex();                    // next = 0

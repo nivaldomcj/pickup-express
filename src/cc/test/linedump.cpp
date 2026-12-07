@@ -1,6 +1,6 @@
 // linedump: PhLine::GetBspCollision of the Cc.dll in the current folder on a
 // list of segments, the reference for tests/cc_native_check.cpp
-// (docs/cc-replacement.md, "64-bit native build"). Run in the game's folder,
+// (docs/port/cc-replacement.md, "64-bit native build"). Run in the game's folder,
 // where the Cc.dll is the original:
 //
 //   linedump <scene path> <segments file> <results file> [pc24|pc53|pc64]

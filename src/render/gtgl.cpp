@@ -22,7 +22,7 @@
 // GTGL_HIRES=1, GTGL_FILTER=nearest|linear, GTGL_TEXTURES=32, GTGL_VSYNC=0,
 // GTGL_FPS=n, GTGL_LOG=1 (log to stderr), GTGL_TRACE=n, GTGL_SHOT=30,200
 // (gtgl-NNNN.tga in the current directory). As gtModern's GTMODERN_* ones
-// (docs/gtmodern.md, "Options").
+// (docs/port/gtmodern.md, "Options").
 #include "render/gtgl.h"
 
 #include <SDL3/SDL_timer.h>

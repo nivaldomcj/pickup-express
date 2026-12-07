@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after renderlist.inc. CcProjector and CcLensFlare
-// (docs/cc-replacement.md, "Step 4.5.5.1").
+// (docs/port/cc-replacement.md, "Step 4.5.5.1").
 //
 // Each case builds what the function reads in the arena (operator new /
 // delete, _strdup and free of both DLLs go there): fake rooms and worlds

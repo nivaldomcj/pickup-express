@@ -2,7 +2,7 @@
 // force at the call (24-, 53- or 64-bit). Written at process exit to the file
 // named by the CC_PROBE environment variable; nothing is written without it.
 // Tells which functions the game uses and at which FPU precision it runs
-// (docs/cc-replacement.md, "Probe").
+// (docs/port/cc-replacement.md, "Probe").
 #pragma once
 
 #define CC_PROBE_LIST(X)                                                                                           \

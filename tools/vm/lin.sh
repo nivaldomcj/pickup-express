@@ -6,7 +6,7 @@
 # <vm>: x64debian (Debian 13 amd64 on the Windows 11 laptop, bridged) or arm64debian (Debian 13
 # arm64 in VMware Fusion on the Mac). Key auth with .vm/test_ed25519 (the Mac's key
 # for the test machines); host keys pinned in .vm/known_hosts; .vm/config sets
-# LIN_X64DEBIAN_HOST, LIN_ARM64DEBIAN_HOST and LIN_USER. docs/dev-environment.md.
+# LIN_X64DEBIAN_HOST, LIN_ARM64DEBIAN_HOST and LIN_USER. docs/dev/dev-environment.md.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 state="$repo/.vm"

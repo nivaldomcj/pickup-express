@@ -1,4 +1,4 @@
-// The car's collisions (docs/vehicle.md): Pickup.exe 0x438480 (against the
+// The car's collisions (docs/game/vehicle.md): Pickup.exe 0x438480 (against the
 // other dynamic objects, then the world), 0x438940 (vftable slot +0x40, the
 // world contact response) and 0x438e10 (slot +0x44, on-collide). Included by
 // vehicle_impl.h, which declares vehicle_collide, vehicle_contact and

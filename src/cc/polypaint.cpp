@@ -1,5 +1,5 @@
 // Cc.dll's polygon paints (polypaint.h), following the original's code
-// (addresses below; docs/cc-replacement.md, "Step 4.5.3").
+// (addresses below; docs/port/cc-replacement.md, "Step 4.5.3").
 #include "polypaint.h"
 
 #include "ccmath_impl.h"

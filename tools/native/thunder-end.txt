@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): a
 # Thunder Race run to its end (needs the mode unlocked: tools/pucfg.py --unlock ...
 # "Gamemode: Stuntrace" "Gamemode: Hotgoods", or thunder1.txt's GUGUGAMES). Um Jogador ->
 # Thunder Race -> Iniciar with the setup as saved (Tempo 01:00: each driver's bomb time);

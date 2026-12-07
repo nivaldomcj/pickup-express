@@ -1,6 +1,6 @@
 /*
  * cdcurve: measure how the CD line's volume control changes the CD music's
- * loudness on this machine (milestone 6.8, docs/cd-music.md "The CD volume
+ * loudness on this machine (milestone 6.8, docs/game/cd-music.md "The CD volume
  * curve"), by recording the sound card's own output while MCI plays the disc.
  *
  *   cdcurve list                      mixer 0: its lines, their controls, the

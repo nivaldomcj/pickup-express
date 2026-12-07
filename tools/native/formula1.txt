@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md):
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md):
 # Um Jogador -> Formula Express (needs the mode unlocked: tools/pucfg.py --unlock ...
 # "Gamemode: Stuntrace" "Gamemode: Hotgoods" in the native settings folder, or
 # thunder1.txt's GUGUGAMES) -> the setup as saved -> Iniciar; about 25 s of throttle

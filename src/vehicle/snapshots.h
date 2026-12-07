@@ -1,6 +1,6 @@
 // Vehicle snapshots recorded in the original game by pxrec (PXSNAP;
-// docs/replay.md), grouped by update: the car before and after, and the
-// blocks around it (docs/vehicle.md, "What offline verification has to
+// docs/dev/replay.md), grouped by update: the car before and after, and the
+// blocks around it (docs/game/vehicle.md, "What offline verification has to
 // capture"). The data comes from the game: read it from the player's own
 // recordings, never ship it.
 #pragma once

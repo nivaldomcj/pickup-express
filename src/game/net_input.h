@@ -2,7 +2,7 @@
 // assembly: every message a link hands the game (its slot 0) handled by type
 // (jump table 0x41e634, byte index 0x41e654 for the types 0x15..0x36; every
 // other type, 0x35 included, is dropped). Called four times a frame, once per
-// link (src/game/frame.h). docs/network-protocol.md, "Link events in the game
+// link (src/game/frame.h). docs/game/network-protocol.md, "Link events in the game
 // (0x41e030)". No floating point.
 //
 // The payload of each message is not freed here: the link's next slot 0 call

@@ -1,4 +1,4 @@
-// The game modes (docs/pickup-exe.md, "Game modes"; inventory step 8): enter,
+// The game modes (docs/game/pickup-exe.md, "Game modes"; inventory step 8): enter,
 // leave and per-frame of modes 1-4, ported from the assembly. Their render
 // functions are presentation (another area). Leaving modes 3 and 4 (0x406910,
 // 0x4052f0) is in modes.h; Delivery Express's new package 0x406600 in
@@ -28,7 +28,7 @@
 // the car's room and the one before.
 //
 // The AI think methods (Driver slot 4, float frame time) read the dword
-// above their argument (docs/replay.md, "The AI's stray stack read"): in the
+// above their argument (docs/dev/replay.md, "The AI's stray stack read"): in the
 // original the frame functions' saved EDI, which is the EDI they were
 // entered with (the main loop's, through the tick 0x419980). ai_think hands
 // it over: in the substitution build the AI is the original's, called with
@@ -111,7 +111,7 @@ inline void race_over(Game* g) {
 // The EDI the mode frame functions were entered with (see above): the main
 // loop's. Substitution build: kept by the entry thunks (the tick's and each
 // mode frame's, src/pxgame); natively a value the AI port replaces with an
-// explicit input (4 in every recorded call, docs/replay.md).
+// explicit input (4 in every recorded call, docs/dev/replay.md).
 u32 mode_frame_edi();
 // Driver slot 4 (think) with the frame time (+0x10f4), as the mode frame
 // functions call it, the stray dword above the argument being

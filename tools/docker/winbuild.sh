@@ -4,7 +4,7 @@
 # which the antivirus came to block too): the antivirus on
 # this Mac blocks reading the built files themselves, and the container cannot
 # reach the VM (the Mac's firewall). The text is copied to the VM over SSH and
-# decoded there by c:\tools\b64dec.vbs. docs/dev-environment.md has the details.
+# decoded there by c:\tools\b64dec.vbs. docs/dev/dev-environment.md has the details.
 #
 #   tools/docker/winbuild.sh <disc> <what...>
 #     pxgame   src/pxgame/build.sh  -> C:\PickupRec\pxgame.dll

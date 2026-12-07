@@ -1,5 +1,5 @@
 // The players and their cars' spawning, ported from the assembly
-// (docs/pickup-exe.md, "Players & spawning"): the Player and HumanPlayer
+// (docs/game/pickup-exe.md, "Players & spawning"): the Player and HumanPlayer
 // classes (0x42bd20-0x42c640 without the getters 0x42c180-0x42c270, another
 // area's, and the restart 0x42c470, modes.h), the game's handler of the
 // messages for no object (0x41d470: players joining, chat, a car's creation

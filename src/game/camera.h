@@ -1,4 +1,4 @@
-// The game's camera, ported from the assembly (docs/pickup-exe.md,
+// The game's camera, ported from the assembly (docs/game/pickup-exe.md,
 // "Camera"): GameCamera (a CcCamera with its own vtable; the game's +0x12ec),
 // the chase camera of a car 0x43a2b0 with its vector helpers 0x43af50-
 // 0x43b0a0, and the small helpers around it. Callees not ported yet:
@@ -7,10 +7,10 @@
 // The game's camera fields:
 //   +0x12a8 i32 camera mode (0-6, below)  +0x12ac u8 the look-back flag the
 //   camera last applied  +0x12ad u8 look back  +0x12ae u8 overhead camera
-//   +0x12b0 f32 zoom (the overhead camera's height; docs/vehicle.md)
+//   +0x12b0 f32 zoom (the overhead camera's height; docs/game/vehicle.md)
 //   +0x12b4..+0x12bc f32[3] the fixed camera's eye (mode 6)
 //   +0x12e0 the car the camera follows  +0x12ec the camera (GameCamera)
-// The car's (docs/vehicle.md): +0x10 the game, +0x4c game time and +0x50
+// The car's (docs/game/vehicle.md): +0x10 the game, +0x4c game time and +0x50
 // the frame's seconds (Task), +0xdc f32 (read by mode 1: unidentified),
 // +0xf0 the vehicle record (+0x80, +0x8c box half-extent and centre z,
 // +0x9c..+0xa4 centre-of-mass offset), +0x1190 position, +0x123c room; its
@@ -378,7 +378,7 @@ inline void game_follow_car_0x4247c0(Game* g, void* car) {
 
 // 0x4351b0 (car): the car's velocity (slot 11) along its forward axis: in
 // the car's frame through the transpose of its rotation (slot 8),
-// (v.y mt5 + mt2 v.x) + mt8 v.z, returned in ST0 (docs/pickup-exe.md had
+// (v.y mt5 + mt2 v.x) + mt8 v.z, returned in ST0 (docs/game/pickup-exe.md had
 // these two as camera matrices).
 template <class X>
 inline X car_forward_speed_0x4351b0(void* car) {

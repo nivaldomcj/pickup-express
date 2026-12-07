@@ -1,6 +1,6 @@
 // Cc.dll's CcLensEffect, CcSplineData, CcCameraData (camera.h) and
 // CcRoom::AddVisibleLights, following the original's code (addresses below;
-// docs/cc-replacement.md, "Step 4.5.7.1"; docs/engine-scene.md, "Lens flares").
+// docs/port/cc-replacement.md, "Step 4.5.7.1"; docs/engine/engine-scene.md, "Lens flares").
 #include "camera.h"
 
 #include "ccmath_impl.h"

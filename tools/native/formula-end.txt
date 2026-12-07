@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md):
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md):
 # Formula Express to its finish. Um Jogador -> Formula Express (needs the mode unlocked:
 # tools/pucfg.py --unlock ... "Gamemode: Stuntrace" "Gamemode: Hotgoods"; run with
 # PUX_SETTINGS_DIR set to a folder holding that settings file) -> Iniciar; once the race

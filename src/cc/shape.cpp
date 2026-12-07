@@ -1,6 +1,6 @@
 // Cc.dll's clipping shapes (clip.h): CcClippingShape, CcCSVertex, CcCSEdge,
 // CcCSPoint and CcShapeBuilder, following the original's code (addresses
-// below; docs/cc-replacement.md, "Step 4.5.2").
+// below; docs/port/cc-replacement.md, "Step 4.5.2").
 #include "ccmath_impl.h"
 #include "clip_impl.h"
 #include "pool.h"

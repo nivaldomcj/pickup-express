@@ -1,5 +1,5 @@
-// 0x414960, the frame render, ported from the assembly (docs/pickup-exe.md,
-// "Frame rendering, HUD & frontend screens"; docs/engine-cc.md, the frame).
+// 0x414960, the frame render, ported from the assembly (docs/game/pickup-exe.md,
+// "Frame rendering, HUD & frontend screens"; docs/engine/engine-cc.md, the frame).
 // Declared in render.h; defined here for the build's value type
 // (pux::cc::Real: long double in the substitution build, float natively).
 //
@@ -200,7 +200,7 @@ void car_box(CcCamera* cam, const PhOBB* ob) {
 // A wheel of a car (0x4160e5..0x4163e7): from the car's position (slot 6)
 // plus its rotation (slot 8) applied by column to the wheel's +0x2c, to the
 // same of +0x2c + +0x3c (the sum kept unrounded); red when the wheel's
-// byte +0x14 (ground contact, docs/vehicle.md) is set, else blue.
+// byte +0x14 (ground contact, docs/game/vehicle.md) is set, else blue.
 template <class X>
 void wheel_line(CcCamera* cam, void* w, const CcCoord3d& pos, const CcMatrixRot& rot, u32 colour) {
     const X x1 = X(at<float>(w, 0x3c)) + X(at<float>(w, 0x2c));
@@ -386,7 +386,7 @@ void countdown(Game* g) {
 //      (not in mode 4).
 //   9. The sound listener at the camera (position and rotation; the master
 //      pitch 0 when paused, which halts every voice in place, else 1:
-//      docs/sound.md), the sound device's update; Present unless
+//      docs/game/sound.md), the sound device's update; Present unless
 //      +0x27; the CD track restarted when MCI reports it stopped.
 template <class X>
 void frame_render_0x414960(Game* g) {

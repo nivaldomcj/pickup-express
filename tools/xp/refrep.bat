@@ -7,11 +7,11 @@ rem <name>-ours.log. PXDBG=1 (and PUX_LOG=1 for our exe) puts the game's log in 
 rem they name the town ("PathFinder: m_nPositions"). Start it from the desktop (the Run
 rem box), not over SSH. ORIGONLY=1 skips our exe, OURSONLY=1 the original; a second
 rem replay of the same name overwrites its logs. REPGAME=<PXGAME value> (e.g. all) replays the original with our
-rem ported functions substituted (docs/game-port.md), its log <name>-orig-game.log.
+rem ported functions substituted (docs/port/game-port.md), its log <name>-orig-game.log.
 rem PXDSLOG=1: the DirectSound calls too, kept as <name>-ds-orig[-game].log and
-rem <name>-ds-ours.log (docs/sound.md).
+rem <name>-ds-ours.log (docs/game/sound.md).
 rem Our exe plays the CD music through real MCI here (PUX_CD=real), as the original,
-rem so its MCI and mixer calls compare (docs/cd-music.md).
+rem so its MCI and mixer calls compare (docs/game/cd-music.md).
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 set PXGAME=%REPGAME%
 set TAG=

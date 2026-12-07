@@ -13,8 +13,8 @@ and the original game play together on a LAN. Over the Internet the port plays
 through a small relay. The port is checked against the original by recording the original
 on Windows XP and replaying its inputs through our code. Milestone 8, done 2026-12-06,
 added Linux and Windows builds, a one-script install from your own copy and packages
-that carry the game ([docs/install.md](docs/install.md)). The other disc versions and
-a web build are optional work for later (`docs/improvements.md`).
+that carry the game ([docs/port/install.md](docs/port/install.md)). The other disc versions and
+a web build are optional work for later (`docs/project/improvements.md`).
 
 ## ⚠️ No copyrighted game files here
 
@@ -27,7 +27,7 @@ This repository contains **only our own code and documentation**. It does
 The game is © Unique Development Studios / AddGames Advertainment (and Gugu
 Games for the Brazilian edition). To build and play, **you supply your own
 copy of the game disc**. There is currently no official download; see
-`docs/distribution.md`.
+`docs/project/distribution.md`.
 
 ## Getting the game files (required)
 
@@ -59,8 +59,8 @@ C++20 + SDL3, built with CMake and clang. The original is split into an exe,
 an engine DLL (`Cc.dll`, 1,125 exported C++ symbols) and renderer plugins
 (`gt*.dll`). The port replaces them **one piece at a time**, with
 drop-in replacements that run inside the original game, until everything is
-ours and builds natively. See `docs/stack-research.md` and
-`docs/re-feasibility.md`.
+ours and builds natively. See `docs/project/stack-research.md` and
+`docs/project/re-feasibility.md`.
 
 ## Install and play
 
@@ -74,7 +74,7 @@ install.cmd <your copy> <output folder>      # Windows 10/11 (fetches its own co
 
 You get `PickUp Express.app` on macOS, or `PickUpExpress` (`PickUpExpress.exe`) with its
 `game` folder on Linux and Windows. An image with the audio tracks also gives the CD music.
-Today the port plays the Brazilian release (Gugu Games, 2002). Details: `docs/install.md`.
+Today the port plays the Brazilian release (Gugu Games, 2002). Details: `docs/port/install.md`.
 
 A package that carries the game, to play on another computer as it is (no CD music in it
 for now):
@@ -97,7 +97,7 @@ cmake -S . -B build -G Ninja && cmake --build build
 That is macOS. Linux (arm64, x86_64), Windows x64 and a universal macOS binary build too:
 the Linux and Windows builds in Docker (`tools/docker/linux.sh build`,
 `tools/docker/windows.sh build`), with SDL3 from your system or, with
-`-DPUX_BUNDLED_SDL=ON`, built from its source and linked in (`docs/native-builds.md`).
+`-DPUX_BUNDLED_SDL=ON`, built from its source and linked in (`docs/port/native-builds.md`).
 
 The game reads everything from your disc tree; nothing is bundled. Your settings and
 records go to your user folder. For the CD music, write the audio tracks as files next to
@@ -114,30 +114,30 @@ The menus are the original's; what it could not do is an environment variable:
 | Variable | What |
 |---|---|
 | `PUX_CONNECT=<host>[:port]` | find a server by address, beyond the broadcast's reach |
-| `PUX_RELAY=<relay>[:port]` and `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay` (`./build/pux-relay` on a machine both players can reach, UDP 19950): the host gets a code, the others join with it, and no port forward is needed (`docs/relay.md`) |
+| `PUX_RELAY=<relay>[:port]` and `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay` (`./build/pux-relay` on a machine both players can reach, UDP 19950): the host gets a code, the others join with it, and no port forward is needed (`docs/port/relay.md`) |
 
-All options: `docs/game-port.md`.
+All options: `docs/port/game-port.md`.
 
 The town viewer loads a town with a free camera:
-`./build/pux-viewer extracted/Pickup-Express_Win_PT-BR_CD/disc country` (`docs/viewer.md`).
+`./build/pux-viewer extracted/Pickup-Express_Win_PT-BR_CD/disc country` (`docs/port/viewer.md`).
 
 ## Documentation
 
 | Doc | Content |
 |---|---|
 | `docs/README.md` | Index of all notes |
-| `docs/archives.md` | The discs, their layout, file formats (first look) |
-| `docs/re-feasibility.md` | Binary analysis and milestones |
-| `docs/stack-research.md` | Language and library choice |
-| `docs/cheats.md` | The 9 secret passwords |
-| `docs/vm-ground-truth.md` | The Windows XP reference VM |
-| `docs/game-install-and-first-run.md` | What the installer and the first launch do |
-| `docs/dev-environment.md` | Mac-side tooling and how the VM is driven |
-| `docs/viewer.md` | The town viewer: build, controls, how it renders |
-| `docs/game-port.md` | How the game logic is ported and checked; the native game's options |
-| `docs/replay.md` | Recording the original and replaying it through our code |
-| `docs/sound.md`, `docs/cd-music.md` | Sound and the CD music |
-| `docs/network-protocol.md`, `docs/relay.md` | Multiplayer: the original's protocol, and the relay for the Internet |
+| `docs/original/archives.md` | The discs, their layout, file formats (first look) |
+| `docs/project/re-feasibility.md` | Binary analysis and milestones |
+| `docs/project/stack-research.md` | Language and library choice |
+| `docs/original/cheats.md` | The 9 secret passwords |
+| `docs/dev/vm-ground-truth.md` | The Windows XP reference VM |
+| `docs/original/game-install-and-first-run.md` | What the installer and the first launch do |
+| `docs/dev/dev-environment.md` | Mac-side tooling and how the VM is driven |
+| `docs/port/viewer.md` | The town viewer: build, controls, how it renders |
+| `docs/port/game-port.md` | How the game logic is ported and checked; the native game's options |
+| `docs/dev/replay.md` | Recording the original and replaying it through our code |
+| `docs/game/sound.md`, `docs/game/cd-music.md` | Sound and the CD music |
+| `docs/game/network-protocol.md`, `docs/port/relay.md` | Multiplayer: the original's protocol, and the relay for the Internet |
 | `docs/formats/` | File formats (`.gti`, `.ccf`, `.tcfg`, settings file) |
 
 ## Legal note

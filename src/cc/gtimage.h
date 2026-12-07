@@ -1,6 +1,6 @@
 // Cc.dll's GtImage (an image of mip levels in one GT_FMT, with a palette),
 // and the two file readers, GtTga and GtPict; layouts and exported members as
-// the original (docs/cc-replacement.md, "Step 4.6.2"; docs/engine-cc.md,
+// the original (docs/port/cc-replacement.md, "Step 4.6.2"; docs/engine/engine-cc.md,
 // "Images", "Image files"). Definitions in gtimage.cpp (the core) and
 // gtfile.cpp (the files).
 #pragma once

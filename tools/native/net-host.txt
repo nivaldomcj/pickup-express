@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT; docs/game-port.md, docs/network-protocol.md, 7.5): the
+# pux-game input script (PUX_SCRIPT; docs/port/game-port.md, docs/game/network-protocol.md, 7.5): the
 # host of a two-game session on one machine, run with net-client.txt started about 5 s
 # later (tools/native/net-session.sh). Multiplayer -> Iniciar servidor -> Delivery
 # Express; Duração do Game one to the left (01:30); wait for the client to join and set

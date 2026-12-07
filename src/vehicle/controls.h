@@ -1,5 +1,5 @@
 // The car's controls (Pickup.exe 0x433b00..0x433db0) and the driving keys of
-// the game's input handler (0x41fa70; DirectInput key codes). docs/vehicle.md.
+// the game's input handler (0x41fa70; DirectInput key codes). docs/game/vehicle.md.
 #pragma once
 
 #include "vehicle/vehicle.h"

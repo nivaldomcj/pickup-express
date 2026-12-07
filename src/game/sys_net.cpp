@@ -23,7 +23,7 @@
 // gethostbyaddr: when the address has no name (often, on a LAN without reverse
 // DNS), the native lookup answers its dotted form instead of failing, so a
 // client can still join (decided in 7.5; the original would join with the
-// host's uninitialised address text: docs/network-protocol.md).
+// host's uninitialised address text: docs/game/network-protocol.md).
 //
 // PUX_NETLOG=1: every call into pux-net.log (the current folder), in pxrec's
 // pxnet.log format (src/pxrec), so the same tools read the native captures.

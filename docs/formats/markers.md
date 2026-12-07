@@ -4,7 +4,7 @@ A town's gameplay points are **nulls** in its `.ccf` scene whose user-data block
 (chunk `0x4210`, [ccf.md](ccf.md#0x4200-null-and-0x4300-light-blueprints)) starts with a
 4-byte magic. `Pickup.exe` reads them after loading the scene, in one loader per
 game mode (`FUN_0042d500` switches on the game mode at `game+0x2a0`,
-[../engine-timing.md](../engine-timing.md)):
+[../engine-timing.md](../engine/engine-timing.md)):
 
 | Mode | Loader | Uses |
 |---|---|---|
@@ -13,7 +13,7 @@ game mode (`FUN_0042d500` switches on the game mode at `game+0x2a0`,
 | 3 Thunder Race | `FUN_00430fb0` | `AIP0`, `SPWN`, `ANIMSF` |
 
 Tool: `python3 -I tools/ccf.py markers <file-or-dir>`. Viewer: markers on by default
-(M), AI points with N ([../viewer.md](../viewer.md)).
+(M), AI points with N ([../viewer.md](../port/viewer.md)).
 
 ## Block layout
 
@@ -76,7 +76,7 @@ look like the deliberate fix.
 - With the game flag at `game+0x12c0` set (a debug display, inferred), AI, pickup, drop and
   fuel points also get an instance of `General\pyramid.ccf` (blueprint `game+0x60`).
 - **`ANIMSF`**: objects (and nulls) whose name starts with `ANIMSF` become animated
-  props (the `FUN_0042b970` physics body of [../engine-timing.md](../engine-timing.md)).
+  props (the `FUN_0042b970` physics body of [../engine-timing.md](../engine/engine-timing.md)).
   In Formula Express each `PKP*` point instead spawns a **random package** as such a
   prop (`rand() % package count`): packages to collect on the course.
 
@@ -94,7 +94,7 @@ with the distance) when:
   otherwise "warning: angle too high from %s to: %s" (when the two names differ).
 
 The line test hits only the visible side of a surface and continues through portals
-([engine-scene.md](../engine-scene.md#bsp)); `src/engine/line_test.cpp` ports
+([engine-scene.md](../engine/engine-scene.md#bsp)); `src/engine/line_test.cpp` ports
 `PhLine::TraceBspNode` literally and `src/engine/ai_graph.cpp` builds the graph. The
 graph is then finalized by `FUN_0040e1d0` (shortest paths, presumably).
 

@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), thunder-docks: a reference of Thunder Race in
+# pxrec input script (docs/dev/replay.md), thunder-docks: a reference of Thunder Race in
 # Docks (4.11). Um Jogador -> Thunder Race -> Cenário: Right 3 time(s) from Country ->
 # Tempo: Right 3 times, to the longest (each bomb then lasts 3 minutes, so no car is lost
 # during the drive and the race cannot end before the way out) -> Iniciar. The drive:

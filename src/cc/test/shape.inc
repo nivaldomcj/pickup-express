@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after clip.inc. The clipping shapes (docs/cc-replacement.md,
+// Included by ccdiff.cpp after clip.inc. The clipping shapes (docs/port/cc-replacement.md,
 // "Step 4.5.2"): CcClippingShape, CcCSVertex, CcCSEdge, CcCSPoint and CcShapeBuilder,
 // with their pools.
 //

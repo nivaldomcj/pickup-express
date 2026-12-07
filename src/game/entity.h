@@ -1,6 +1,6 @@
 // The bases of the game's objects, ported from the assembly: Entity
 // (0x432580), Task (0x42cd90) and PhysicsBody (0x4111c0), and the physics
-// body's virtual slots (docs/pickup-exe.md, "Entities, tasks & physics
+// body's virtual slots (docs/game/pickup-exe.md, "Entities, tasks & physics
 // bodies", "Slot layout of the task family"). objects.h has the Entity and
 // Task fields.
 //

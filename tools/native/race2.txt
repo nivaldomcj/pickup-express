@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md, "The
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md, "The
 # native game runs"): tools/xp/scripts/race2.txt's path for the native game. Frames are
 # the frames the renderer presents (the main menu shows from about frame 100).
 # Main menu -> Um Jogador -> Delivery Express -> Corrida Express -> Iniciar, drive a

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build our own Pickup.exe (32-bit Windows, MSVC ABI): the standalone drop-in
-# that replaces the original's executable (docs/pickup-standalone.md). The game
+# that replaces the original's executable (docs/port/pickup-standalone.md). The game
 # logic of src/game built with PUX_STANDALONE: x87 with 80-bit long double (the
 # substitution build's arithmetic), our objects, vtables and functions only
 # (nothing of the original's code runs), Win32, DirectInput and msvcrt called

@@ -30,7 +30,7 @@ extern "C" __declspec(naked) void __cdecl pux_call_above(void* /*fn*/, void* /*o
 void ai_think(void* driver, Game* g) { pux_call_above(vslot(driver, 4), driver, at<u32>(g, gm::kFrameSeconds), mode_frame_edi()); }
 #else
 // The value the AI reads natively, until its port takes it as an input: 4,
-// as in every call recorded (docs/replay.md).
+// as in every call recorded (docs/dev/replay.md).
 u32 mode_frame_edi() { return 4; }
 
 void ai_think(void* driver, Game* g) { vcall(driver, 4, at<float>(g, gm::kFrameSeconds)); }

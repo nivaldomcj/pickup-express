@@ -1,6 +1,6 @@
 // The network links of Pickup.exe (0x401000-0x405280; milestone 7.3),
 // ported from the assembly: what the four links share. The protocol, the
-// classes and their fields: docs/network-protocol.md. The system calls go
+// classes and their fields: docs/game/network-protocol.md. The system calls go
 // through sys:: (src/game/sys.h, "network"): the original's imports in the
 // substitution build, sys_net.cpp in our exe and natively.
 //
@@ -16,11 +16,11 @@
 //   net.cpp       the native vtables and the platform functions the game calls
 //                 by name (src/game/pending/platform.def)
 //
-// Objects are the original's raw 32-bit layouts (docs/game-port.md, "Object
+// Objects are the original's raw 32-bit layouts (docs/port/game-port.md, "Object
 // model"); a link's methods are thiscall. A link's threads run our code too
 // (sys::create_thread), on their own thread: they share the link's fields
 // with the main thread under its critical sections, as the original does,
-// and nothing in them is recorded by pxrec (docs/replay.md).
+// and nothing in them is recorded by pxrec (docs/dev/replay.md).
 #pragma once
 
 #include "game/core.h"
@@ -56,7 +56,7 @@ constexpr unsigned kCliMsgs = 0x4, kCliMsgBytes = 0x8, kCliSent = 0xc, kCliSentB
 // The datagram's header: u32 type, u32 sequence or size, u8 reliable.
 constexpr unsigned kHeader = 9;
 constexpr u32 kPort = 0x4dbc;  // 19900
-// Link types (docs/network-protocol.md, "Datagram format").
+// Link types (docs/game/network-protocol.md, "Datagram format").
 constexpr u32 kDisconnect = 0x11, kAck = 0x12, kPing = 0x13, kPong = 0x14, kQuery = 0x21, kConnect = 0x22,
               kServerInfo = 0x31, kFull = 0x33, kAccepted = 0x34, kRefused = 0x35, kGame = 0x36;
 // Events handed to the game (no datagram of their own).
@@ -183,7 +183,7 @@ inline void net_packet_free_0x4011c0(void* pkt) {
 
 // ---- the vtables ----
 // The original's in the substitution build (pxrec patches their slots 0 and 1
-// to record and replay what the links hand the game: docs/replay.md); ours
+// to record and replay what the links hand the game: docs/dev/replay.md); ours
 // natively (net.cpp).
 namespace vt {
 #ifdef PUX_SUBST
@@ -210,7 +210,7 @@ inline void* const* ipxclient() { return kIpxClient; }
 #endif
 }  // namespace vt
 
-// Join by address (milestone 7.6; docs/network-protocol.md, "Join by
+// Join by address (milestone 7.6; docs/game/network-protocol.md, "Join by
 // address"): our addition, natively and in our exe, not in the substitution
 // build. PUX_CONNECT=host[:port] (the port 19900 by default) puts that server
 // in the server list as if a broadcast had found it, which the original

@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): a
 # championship to its trophy. Um Jogador -> Delivery Express -> Campeonato -> Novo ->
 # Iniciante (two races) -> Iniciar. In each race `win` (a runner aid: the player's points
 # above everyone's and 1 s left; the game's own code ends the race and ranks the player

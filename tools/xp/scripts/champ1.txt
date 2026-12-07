@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), champ1: Um Jogador -> Delivery Express -> Campeonato ->
+# pxrec input script (docs/dev/replay.md), champ1: Um Jogador -> Delivery Express -> Campeonato ->
 # Novo -> Iniciante -> Iniciar; the first race (Country) with the throttle held, until its
 # time runs out; Enter every 300 polls walks the end screens (Bonus, Resultados, the
 # championship menu) into the second race. Frames are keyboard polls (about 36 a second on

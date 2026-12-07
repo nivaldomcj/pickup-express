@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md, docs/sound.md 5.6), volume1: the effects volume
+# pxrec input script (docs/dev/replay.md, docs/game/sound.md 5.6), volume1: the effects volume
 # lowered four steps (1.0 -> 0.6) in Configuracoes, then race2 (its frames + 800): menu
 # sounds (2D) and the race's (3D) at the lowered master volume. Frames are keyboard polls.
 700  tap d0

@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): a
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): a
 # Delivery Express race run to its end. Um Jogador -> Delivery Express -> Corrida Express,
 # Duração do Game one to the left (01:30; the five times wrap), Iniciar; a few seconds of
 # driving, then the clock runs out (about frame 8000). Enter walks Bonus -> Resultados

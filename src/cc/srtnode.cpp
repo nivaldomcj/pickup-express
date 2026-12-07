@@ -1,6 +1,6 @@
 // Cc.dll's CcPosition, CcOrientation, CcPosNode, CcSrtNode, CcNamedSrtNode
 // and CcNull, exported with the original names (srtnode.h), following the
-// original code (docs/cc-replacement.md, "Step 4.3"). Addresses below are the
+// original code (docs/port/cc-replacement.md, "Step 4.3"). Addresses below are the
 // original Cc.dll's.
 //
 // Floats are moved as dwords (a signalling NaN pattern must not go through

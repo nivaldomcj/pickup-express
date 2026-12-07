@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), champ2: a championship to its trophy, with pxrec's
+# pxrec input script (docs/dev/replay.md), champ2: a championship to its trophy, with pxrec's
 # `win` (a test aid: the player's points above everyone's and 1 s left; nothing outside a
 # race). Um Jogador -> Delivery Express -> Campeonato -> Novo -> Iniciante -> Iniciar; then
 # `win` and, 150 polls later, Enter, every 300 polls: the races end won, Enter walks Bonus,
@@ -12,7 +12,7 @@
 # (their per-frame logs show it): wins scripted in the menus were kept for the next
 # race's first frame, where every car ties at the best fuel
 # efficiency and an AI car places first. pxrec now drops a win outside a race and holds
-# the player's fuel burnt at 0 after one (docs/replay.md).
+# the player's fuel burnt at 0 after one (docs/dev/replay.md).
 700  tap 1c   # Um Jogador
 850  tap 1c   # Delivery Express
 1000 tap 1c   # Campeonato

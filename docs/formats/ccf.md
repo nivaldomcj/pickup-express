@@ -216,7 +216,7 @@ Exports are game content: keep them out of the repo.
 
 ## Runtime meaning (from `Cc.dll`)
 
-Identified in [engine-scene.md](../engine-scene.md) (2026-11-26):
+Identified in [engine-scene.md](../engine/engine-scene.md) (2026-11-26):
 
 | Chunk / field | Meaning |
 |---|---|

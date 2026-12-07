@@ -5,7 +5,7 @@
     python3 -I tools/re/cc_def.py check <original Cc.dll> <our Cc.dll> [implemented.txt]
     python3 -I tools/re/cc_def.py imports <Cc.dll> <out.def>
 
-Our Cc.dll replaces the original class by class (docs/cc-replacement.md). It
+Our Cc.dll replaces the original class by class (docs/port/cc-replacement.md). It
 exports exactly the original's names with the original ordinals; every export
 our code does not implement yet is a forwarder to the original, renamed
 CcOrig.dll ("name=CcOrig.name"). implemented.txt lists the mangled names our

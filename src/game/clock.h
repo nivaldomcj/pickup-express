@@ -1,6 +1,6 @@
 // The game clock and the task scheduler: 0x41cdd0 (reset) and 0x41ceb0 (tick),
 // methods of the main game object, ported from the assembly
-// (docs/engine-timing.md). Game time counts 10 µs ticks.
+// (docs/engine/engine-timing.md). Game time counts 10 µs ticks.
 //
 // Game fields (i64 unless noted):
 //   +0x10c0 counter frequency   +0x10c8 counter at game time zero

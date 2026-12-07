@@ -1,11 +1,11 @@
-// The CD music's emulation (src/game/cd_emulation.h; docs/cd-music.md "The
+// The CD music's emulation (src/game/cd_emulation.h; docs/game/cd-music.md "The
 // emulation"): MCI's "cdaudio" device and the mixer's CD line over the music
 // folder's track files (TrackNN.wav, written from the player's image by
 // tools/cdtracks.py: the disc's samples, 16-bit stereo 44,100 Hz). Built for
 // the native game and our Windows exe (freestanding: no C++ library beyond
 // src/pickup/std, so raw arrays and a lock of each platform's own).
 //
-// What the game uses is emulated as XP's MCI answered it on the VM (docs/cd-music.md,
+// What the game uses is emulated as XP's MCI answered it on the VM (docs/game/cd-music.md,
 // "Calls logged and replayed"):
 //   - MCI_OPEN by type "cdaudio" (device 1), MCI_SET time format TMSF (10, the
 //     only one), MCI_STATUS number of tracks (the highest track file's number:

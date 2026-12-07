@@ -2,7 +2,7 @@
 // sprites, room + 0x14), CcTempSprite (a sprite that lives for one frame, in
 // the render list's list) and CcSpriteTemplate (the material a sprite draws
 // with, in its world's list, world + 0x68); layouts and exported members as
-// the original (docs/cc-replacement.md, "Step 4.5.6"; docs/engine-scene.md,
+// the original (docs/port/cc-replacement.md, "Step 4.5.6"; docs/engine/engine-scene.md,
 // "Sorting"). Definitions in sprite.cpp; CcRoom::AddVisibleSpritesToRenderList
 // is in renderlist.cpp.
 #pragma once

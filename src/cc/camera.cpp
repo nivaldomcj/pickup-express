@@ -1,5 +1,5 @@
 // Cc.dll's CcCamera (camera.h), following the original's code (addresses
-// below; docs/cc-replacement.md, "Step 4.5.7.2"; docs/engine-scene.md,
+// below; docs/port/cc-replacement.md, "Step 4.5.7.2"; docs/engine/engine-scene.md,
 // "Per-frame flow").
 #include "camera.h"
 
@@ -514,7 +514,7 @@ void link_clip(CcCamera* c, CcScreenClip* clip) {
 }
 }  // namespace
 
-// 0x1001a210 (docs/engine-scene.md, "Per-frame flow"): the backdrops, the
+// 0x1001a210 (docs/engine/engine-scene.md, "Per-frame flow"): the backdrops, the
 // portals (each a clip of its own, a recursion through its target; type 1
 // a mirror), the mirrors' glass, then the room's and world's objects,
 // custom objects and sprites, the opaque batches, the texture layers and

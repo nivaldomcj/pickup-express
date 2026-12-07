@@ -232,7 +232,7 @@ bool PUX_THISCALL ipxhost_receive_0x401500(void* h, void* msg) {
             }
             ++at<u32>(peer, net::kPeerRecvSeq);
             // A reliable packet of type 0 is counted in but never handed out,
-            // and stays queued (docs/network-protocol.md, "Quirks").
+            // and stays queued (docs/game/network-protocol.md, "Quirks").
             if (at<u32>(p, net::kPktType) == 0) {
                 p = next;
                 continue;

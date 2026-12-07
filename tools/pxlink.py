@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read pxrec's link logs (pxlink.log, PXNETLOG=1: src/pxrec, docs/replay.md).
+"""Read pxrec's link logs (pxlink.log, PXNETLOG=1: src/pxrec, docs/dev/replay.md).
 
     python3 -I tools/pxlink.py sends <recorded pxlink.log> <replay pxlink.log>
         the game's sends compared frame by frame (poll): the frames whose number of sends
@@ -9,7 +9,7 @@
 pxrec's own count ("N sends compared, M differ") compares the sends in order, so one
 send missing makes every later one differ; this pairs them within each frame instead,
 so a missing message shows as a frame, and stack leftovers as a few offsets
-(docs/network-protocol.md).
+(docs/game/network-protocol.md).
 
 A line is "<poll> L<link> <recv|send> <type> <size> <flag> <peer> = <result>: <hex>"; for
 link message 0x36 the payload is the game message (+0x8 its type). Reads the files by

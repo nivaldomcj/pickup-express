@@ -1,7 +1,7 @@
 // Portable sine, cosine, atan2 and asin in double, with the same results on every IEEE
 // platform (x86 SSE2, ARM, WebAssembly): plain double arithmetic in a fixed
 // order, nothing from the platform's libm. The native port uses them where the
-// original used the x87 fsin and fcos (docs/cc-replacement.md, "x87 vs SSE").
+// original used the x87 fsin and fcos (docs/port/cc-replacement.md, "x87 vs SSE").
 // Build with fused multiply-add contraction off (-ffp-contract=off), or the
 // results stop being the same everywhere.
 //

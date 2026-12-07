@@ -3,7 +3,7 @@
 // for one frame, from a fixed pool), CcSplineData (a cubic curve for the
 // temporary sprites), CcCameraData (the camera's render state, camera +
 // 0xf8); layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.5.7"; docs/engine-scene.md, "Per-frame
+// (docs/port/cc-replacement.md, "Step 4.5.7"; docs/engine/engine-scene.md, "Per-frame
 // flow" and "Lens flares"). Definitions in camera.cpp and lens.cpp.
 #pragma once
 

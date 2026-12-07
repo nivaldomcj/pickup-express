@@ -1,6 +1,6 @@
 // Cc.dll's vertex smoothing and painting: CcWorld::SmoothAll and
 // VertexPaint, CcRoom::ListVertices and ClearPaint, CcObject::ListVertices
-// (room.h, object.h), following the original code (docs/cc-replacement.md,
+// (room.h, object.h), following the original code (docs/port/cc-replacement.md,
 // "Step 4.4.5.2"). Addresses below are the original Cc.dll's. The lights'
 // painting itself (CcLight::PaintRoom) is still the original's.
 #include "room.h"

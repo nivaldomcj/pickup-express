@@ -1,6 +1,6 @@
 // Cc.dll's PhMesh and PhWorld (with PhPoly::Initialize and the two
 // CreatePhysMesh), following the original x87 code operation by operation
-// (docs/cc-replacement.md, "PhMesh and PhWorld"; addresses are the original
+// (docs/port/cc-replacement.md, "PhMesh and PhWorld"; addresses are the original
 // Cc.dll's). Same conventions as ph_impl.h.
 //
 // Env, besides ph_impl.h's (world_relation, new_poly_list, new_poly):

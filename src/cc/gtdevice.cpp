@@ -1,6 +1,6 @@
 // Cc.dll's GtDevice, GtOpenDevice and GtEnumDevices (gtdevice.h), following
-// the original's code (addresses below; docs/cc-replacement.md, "Step 4.6.4";
-// docs/engine-cc.md, "GtDevice base").
+// the original's code (addresses below; docs/port/cc-replacement.md, "Step 4.6.4";
+// docs/engine/engine-cc.md, "GtDevice base").
 //
 // The original hands its float arguments on with integer moves, so a value it
 // does not compute with (a raw blit's position, the window's edge in a cut

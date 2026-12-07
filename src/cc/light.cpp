@@ -1,6 +1,6 @@
 // Cc.dll's CcLight (light.h), following the original's code (addresses
-// below; docs/cc-replacement.md, "Step 4.5.5.2"; the lighting formula is in
-// docs/engine-scene.md, "Lights").
+// below; docs/port/cc-replacement.md, "Step 4.5.5.2"; the lighting formula is in
+// docs/engine/engine-scene.md, "Lights").
 #include "light.h"
 
 #include "ccmath_impl.h"

@@ -1,4 +1,4 @@
-// The CD music's emulation (milestone 6; docs/cd-music.md "The emulation"):
+// The CD music's emulation (milestone 6; docs/game/cd-music.md "The emulation"):
 // MCI's "cdaudio" device and the mixer's CD line over the music folder's
 // track files (TrackNN.wav from tools/cdtracks.py), for the native game
 // (src/game/sys_cd.cpp: SDL's mix) and our Windows exe (src/pickup/cd.cpp:

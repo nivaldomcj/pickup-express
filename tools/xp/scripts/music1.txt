@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md, docs/cd-music.md 6.3), music1: the CD music's calls.
+# pxrec input script (docs/dev/replay.md, docs/game/cd-music.md 6.3), music1: the CD music's calls.
 # Configuracoes -> Volume da Musica: Left, Left, Right (1.0 -> 0.9 -> 0.8 -> 0.9: mixer reads
 # and writes); back; Um Jogador -> Delivery Express -> Corrida Express; Enter on Carro (the
 # CD paused for the car's .avi, none on the disc: resumed from the saved position, 0x425270);

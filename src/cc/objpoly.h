@@ -2,7 +2,7 @@
 // object's vertex and polygon), CcProjectorPoly (a polygon lit by a
 // projector), CcTexLayer and CcTexLayerPoly (texture layers, decals),
 // CcTexLayerReference; layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.5.4.1"; docs/engine-scene.md, "Projectors",
+// (docs/port/cc-replacement.md, "Step 4.5.4.1"; docs/engine/engine-scene.md, "Projectors",
 // "Texture layers" and "Clipping"). Definitions in objpoly.cpp.
 //
 // CcObjPolygon::Render sends one triangle down the camera's clipping chain

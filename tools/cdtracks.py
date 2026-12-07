@@ -7,7 +7,7 @@ Writes <out folder>/TrackNN.wav (16-bit stereo 44,100 Hz, the disc's samples unc
 for every audio track, and prints each track's length as MCI reports it (mm:ss:ff,
 75 frames a second). A track spans what the original game plays with MCI (MCI_PLAY from
 track:00:00:00 to track:<length>): from its INDEX 01 to the next track's INDEX 01 (the
-next track's pregap included), the last one to the disc's end (docs/cd-music.md,
+next track's pregap included), the last one to the disc's end (docs/game/cd-music.md,
 "Track spans"). --check only prints the lengths.
 
 Inputs:

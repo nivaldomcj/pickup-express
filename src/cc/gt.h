@@ -1,6 +1,6 @@
-// Cc.dll's Gt* side (the renderer plugins' interface, docs/renderer-plugin.md
-// and docs/engine-cc.md): pixel formats, GtConvert, and the small value
-// classes. Layouts and exported members as the original (docs/cc-replacement.md,
+// Cc.dll's Gt* side (the renderer plugins' interface, docs/engine/renderer-plugin.md
+// and docs/engine/engine-cc.md): pixel formats, GtConvert, and the small value
+// classes. Layouts and exported members as the original (docs/port/cc-replacement.md,
 // "Step 4.6"). Definitions in gtformat.cpp. GtVertex is in clip.h.
 #pragma once
 
@@ -17,7 +17,7 @@ enum GT_FMT {
     GT_FMT_COUNT
 };
 
-// The blend mode (docs/engine-cc.md, "GT_ALPHA"; the names are ours).
+// The blend mode (docs/engine/engine-cc.md, "GT_ALPHA"; the names are ours).
 enum GT_ALPHA { GT_ALPHA_NONE, GT_ALPHA_SCREEN, GT_ALPHA_MULTIPLY, GT_ALPHA_BLEND };
 
 namespace pux::cc::gt {

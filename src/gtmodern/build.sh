@@ -8,7 +8,7 @@
 # WGL and OpenGL declarations are in win32.h and the import libraries are made
 # from defs/*.def. Output: build-gtmodern/gtModern.dll (+ .map).
 # With a disc path, also checks the vtable against the disc's gtDirect3D.dll
-# (tools/re/gtmodern_check.py). See docs/gtmodern.md.
+# (tools/re/gtmodern_check.py). See docs/port/gtmodern.md.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

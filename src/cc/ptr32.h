@@ -1,5 +1,5 @@
 // Pointer fields that keep the original's 32-bit layout on every target
-// (docs/stack-research.md, "Decisions for milestone 3": 32-bit pointers in an
+// (docs/project/stack-research.md, "Decisions for milestone 3": 32-bit pointers in an
 // arena).
 //
 // The classes copy the original Cc.dll's layout: 4-byte pointers at fixed

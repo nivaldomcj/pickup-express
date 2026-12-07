@@ -1,5 +1,5 @@
 // The game clock and task scheduler of Pickup.exe (FUN_0041cdd0, FUN_0041ceb0;
-// docs/engine-timing.md, "Game clock and scheduler").
+// docs/engine/engine-timing.md, "Game clock and scheduler").
 #include "engine/scheduler.h"
 
 #include <cmath>

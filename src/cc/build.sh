@@ -5,7 +5,7 @@
 #
 # <disc> is the player's own disc tree; its Cc.dll supplies the export list.
 # An export we don't implement would be forwarded to the original, renamed
-# CcOrig.dll next to ours (docs/cc-replacement.md); all 1,125 are ours now, so
+# CcOrig.dll next to ours (docs/port/cc-replacement.md); all 1,125 are ours now, so
 # only the differential test needs CcOrig.dll. Output:
 # build-cc/Cc.dll (+ .map, Cc.def, implemented.txt), build-cc/ccdiff.exe, the
 # differential test against the original, and build-cc/linedump.exe and
@@ -29,7 +29,7 @@ done
 
 # x87 only (/arch:IA32: runs on the original's minimum CPUs too), with 80-bit
 # long double: ccmath_impl.h computes in long double so the FPU's precision
-# control rounds like the original (docs/cc-replacement.md).
+# control rounds like the original (docs/port/cc-replacement.md).
 COMMON="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20
   /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4
   /clang:-Wno-deprecated-copy-with-user-provided-copy /clang:-fno-sized-deallocation /clang:-Wno-invalid-offsetof"

@@ -1,7 +1,7 @@
-// Cc.dll's GtDevice, the renderer plugins' base class (docs/renderer-plugin.md),
+// Cc.dll's GtDevice, the renderer plugins' base class (docs/engine/renderer-plugin.md),
 // and GtOpenDevice / GtEnumDevices, which load the plugins. Layout, vftable
-// and exported members as the original (docs/cc-replacement.md, "Step 4.6.4";
-// docs/engine-cc.md, "GtDevice base"). Definitions in gtdevice.cpp.
+// and exported members as the original (docs/port/cc-replacement.md, "Step 4.6.4";
+// docs/engine/engine-cc.md, "GtDevice base"). Definitions in gtdevice.cpp.
 #pragma once
 
 #include "ptr32.h"

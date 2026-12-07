@@ -1,5 +1,5 @@
 // The platform layer's game-facing functions for the native game (inventory
-// step 11; docs/stack-research.md "Decisions for milestone 4": silent and
+// step 11; docs/project/stack-research.md "Decisions for milestone 4": silent and
 // single-player). Their callers name them as listed in
 // src/game/pending/platform.def; the substitution build calls the original's
 // (or our ported ones, when substituted), the native build platform_stubs.cpp's,

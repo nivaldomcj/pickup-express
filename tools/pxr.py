@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read pxrec recordings (src/pxrec, docs/replay.md).
+"""Read pxrec recordings (src/pxrec, docs/dev/replay.md).
 
     python3 -I tools/pxr.py summary <file.pxr>      record counts, bodies, devices
     python3 -I tools/pxr.py keys <file.pxr>         keyboard events with their frame

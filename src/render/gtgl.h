@@ -1,9 +1,9 @@
 // The native renderer device of the port: a GtDevice (src/cc/gtdevice.h) that
 // draws with OpenGL into an SDL3 window, so the game draws through its own
 // path (src/cc's render lists, fonts and blits -> the device's slots), as
-// decided in docs/stack-research.md ("Decisions for milestone 4").
+// decided in docs/project/stack-research.md ("Decisions for milestone 4").
 //
-// Ported from gtModern.dll (src/gtmodern/gtmodern.cpp, docs/gtmodern.md), our
+// Ported from gtModern.dll (src/gtmodern/gtmodern.cpp, docs/port/gtmodern.md), our
 // OpenGL plugin for the original 32-bit game, which copies gtDirect3D's
 // drawing (addresses in gtmodern.cpp and gtgl.cpp are in gtDirect3D.dll).
 // Fixed-function OpenGL 1.x/2.1 (a legacy 2.1 context on macOS), the GL

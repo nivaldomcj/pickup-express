@@ -1,6 +1,6 @@
 // A loaded .ccf scene on the GPU (OpenGL 3.3): textures from the disc's
 // search paths, one vertex buffer, draw ranges per object and material, and
-// the drawing rules of the original engine (docs/engine-scene.md): backdrop
+// the drawing rules of the original engine (docs/engine/engine-scene.md): backdrop
 // first, opaque geometry, then blended triangles sorted back to front.
 #pragma once
 

@@ -1,7 +1,7 @@
 // 0x435250, the car's 100 Hz update (vftable 0x43dbb0 slot 2), ported from the
 // assembly (analysis/pickup-exe/vehicle/asm/435250.raw) operation by operation;
 // conventions in vehicle_impl.h. Ghidra's pseudocode of it is wrong in places
-// (docs/vehicle.md); the assembly was followed.
+// (docs/game/vehicle.md); the assembly was followed.
 //
 // The sections, in the original's order:
 //   1. saves the position, quaternion and R at entry (the rest snap and the room

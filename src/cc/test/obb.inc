@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after sphere.inc. PhOBB (docs/cc-replacement.md,
+// Included by ccdiff.cpp after sphere.inc. PhOBB (docs/port/cc-replacement.md,
 // "Step 3.3"): box against segment, box and moving box on random geometry, and
 // the BSP walk on the town, with the same pool precautions as sphere.inc.
 

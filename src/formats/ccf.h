@@ -32,7 +32,7 @@ struct Srt {
     }
 };
 
-// BSP (docs/engine-scene.md, "BSP"): node-stored polygon trees, built by the
+// BSP (docs/engine/engine-scene.md, "BSP"): node-stored polygon trees, built by the
 // exporter and stored in the file.
 struct BspPoly {  // 0xF0C1: one whole source triangle (CcBspNodePoly)
     Vec3 area_normal{}, normal{};  // e1 x (v2 - v0), and that normalised

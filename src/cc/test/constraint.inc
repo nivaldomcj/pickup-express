@@ -1,7 +1,7 @@
 // Included by ccdiff.cpp. CcConstraint / CcConstraintPlane: plane lists are
 // built for each variant separately (pointers differ), and compared by
 // structure: the planes in list order, each one's normal, owner, prev and
-// active_next as list indices (docs/cc-replacement.md, "Step 3.2").
+// active_next as list indices (docs/port/cc-replacement.md, "Step 3.2").
 
 static const int kMaxPlanes = 8;
 

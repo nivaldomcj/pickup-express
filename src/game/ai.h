@@ -1,4 +1,4 @@
-// The computer drivers, ported from the assembly (docs/pickup-exe.md, "AI
+// The computer drivers, ported from the assembly (docs/game/pickup-exe.md, "AI
 // drivers & path finding"): the Driver base (0x40a610-0x40ac90), its four
 // kinds ThunderRaceAI (0x40adb0-0x40ae60), DemoAI (0x40bde0-0x40bf40),
 // DeliveryAI (0x40c800-0x40cc80) and FormulaAI (0x40d5d0-0x40d660) with all
@@ -35,7 +35,7 @@
 //
 // The think methods (slot 4; thiscall, the frame time in seconds, ret 4) are
 // called once per frame by the modes' frame functions with dt = game
-// +0x10f4. docs/replay.md has them add "[esp+0x18c]", their caller's saved
+// +0x10f4. docs/dev/replay.md has them add "[esp+0x18c]", their caller's saved
 // EDI, to their timers by mistake. They do not: following the stack depth
 // through each method (the pushes, and the callees' `ret n`), every frame-
 // time read is [entry esp + 4], the argument: ThunderRaceAI 0x40b003,

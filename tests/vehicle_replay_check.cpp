@@ -1,6 +1,6 @@
 // pux-vehicle-replay-check <disc> <town .ccf relative to the disc> <vehicle folder/stem> <recording.pxr>
 //
-// A recording of the original game (pxrec; docs/replay.md) replayed in our
+// A recording of the original game (pxrec; docs/dev/replay.md) replayed in our
 // engine for the player's car: the car is built (src/vehicle/build.h) at the
 // town's spawn point that puts it where the recording starts, then before each
 // of its updates the recorded controls (VEHIN's +0x104..+0x123: throttle,

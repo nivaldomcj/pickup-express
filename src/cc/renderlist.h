@@ -1,8 +1,8 @@
 // Cc.dll's render list: CcRenderList (what a room pass draws), CcLinkSort
 // (the radix sort of the transparent polygons), CcAffectingLight and
 // CcAffectingProjector (an object's lights and projectors for the frame);
-// layouts and exported members as the original (docs/cc-replacement.md,
-// "Step 4.5.4.2"; docs/engine-scene.md, "Per-frame flow" and "Sorting").
+// layouts and exported members as the original (docs/port/cc-replacement.md,
+// "Step 4.5.4.2"; docs/engine/engine-scene.md, "Per-frame flow" and "Sorting").
 // Definitions in renderlist.cpp, with the render functions of CcObject and
 // CcRoom that fill the list.
 #pragma once

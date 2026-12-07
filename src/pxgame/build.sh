@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build pxgame.dll (32-bit Windows, MSVC ABI): the ported game code (src/game)
 # substituted into the original Pickup.exe by the pxrec dinput proxy
-# (PXGAME=all or a list of addresses; docs/game-port.md). x87 with 80-bit
+# (PXGAME=all or a list of addresses; docs/port/game-port.md). x87 with 80-bit
 # long double, as our Cc.dll, so the arithmetic is the original's.
 #
 #   src/pxgame/build.sh <disc>        -> build-pxgame/pxgame.dll

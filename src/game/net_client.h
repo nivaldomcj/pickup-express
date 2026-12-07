@@ -1,7 +1,7 @@
 // The client links of Pickup.exe (milestone 7.3), ported from the assembly:
 // NetClient's delete (0x401d80, base vtable 0x43d4d4) and UdpClient (0x88
 // bytes, vtable 0x43d504; 0x4040e0..0x405280). The protocol and the fields:
-// docs/network-protocol.md; the layouts and what the links share: net.h.
+// docs/game/network-protocol.md; the layouts and what the links share: net.h.
 //
 // The receive thread (0x404320 -> 0x404700) runs on its own thread with our
 // code, as the original's: it shares the link's fields with the main thread

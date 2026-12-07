@@ -1,7 +1,7 @@
 // The network links of Pickup.exe (milestone 7.3), ported from the assembly:
 // the host side, NetHost (base, vtable 0x43d478) and UdpHost (vtable
 // 0x43d4ec, 0xfc bytes): 0x401040, 0x4010d0, 0x401320 and 0x402e70..0x403f80.
-// The protocol, the fields and the quirks: docs/network-protocol.md; the
+// The protocol, the fields and the quirks: docs/game/network-protocol.md; the
 // layouts and the shared helpers: net.h. Slot functions are thiscall
 // (PUX_THISCALL) so they can sit in our vtables (net_host.cpp); the thread
 // procedures are stdcall (sys::ThreadProc).

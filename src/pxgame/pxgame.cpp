@@ -1,7 +1,7 @@
 // pxgame.dll: the ported game code (src/game) inside the original Pickup.exe.
 // The dinput proxy (src/pxrec) loads it when PXGAME is set and calls
 // pxgame_install, which writes a jump to our function at the entry of each
-// original function chosen (docs/game-port.md, "Substitution"). Our
+// original function chosen (docs/port/game-port.md, "Substitution"). Our
 // functions have the originals' calling conventions; methods are thiscall.
 #include "game/frame.h"
 #include "game/game.h"

@@ -1,7 +1,7 @@
 // The original's fixed pools: arrays of slots in its .bss, handed out in
 // order by a class operator new and given back by its operator delete (no
 // bounds check, no free list). Shared by the clipping shapes (shape.cpp) and
-// the render path (objpoly.cpp; docs/cc-replacement.md, "Step 4.5").
+// the render path (objpoly.cpp; docs/port/cc-replacement.md, "Step 4.5").
 #pragma once
 
 #include "ptr32.h"

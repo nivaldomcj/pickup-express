@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), express-downtown: a reference of Delivery Express in
+# pxrec input script (docs/dev/replay.md), express-downtown: a reference of Delivery Express in
 # Downtown (4.11). Um Jogador -> Delivery Express -> Corrida Express -> Cenário: Right 1
 # time(s) from Country -> Duração do Game: Right 3 times, 03:00 to 10:00 (in a heavy town the
 # polls run at about 11 a second, so a 3-minute race could end before the way out) ->

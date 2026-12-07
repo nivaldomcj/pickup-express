@@ -8,7 +8,7 @@
 
 namespace pux::gti {
 
-// GT_FMT values that occur on the discs (full table in docs/engine-cc.md)
+// GT_FMT values that occur on the discs (full table in docs/engine/engine-cc.md)
 enum class Format : uint32_t { P8 = 3, AP88 = 4, RGB888 = 7, ARGB8888 = 8 };
 
 struct Image {

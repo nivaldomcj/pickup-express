@@ -1,4 +1,4 @@
-// The sound engine, 0x408590..0x40a610 (docs/sound.md), ported from the
+// The sound engine, 0x408590..0x40a610 (docs/game/sound.md), ported from the
 // assembly: the devices (SoundDevice base 0x43d59c, SoundDevice2D 0x88 bytes
 // 0x43d5d4, SoundDevice3D 0x8c bytes 0x43d5fc), sample groups (0x14), samples
 // (0x28: one WAV in one static DirectSound buffer) and voices (0x60: the
@@ -715,7 +715,7 @@ inline void PUX_THISCALL sound_shutdown_0x40a1c0(void* d) {
 // IDirectSound or the primary buffer; else each voice updated (0x409910), then
 // freed when it has no DirectSound buffer, or, neither held nor halted,
 // GetStatus fails or no longer reports it playing (real playback time decides:
-// docs/replay.md, 4.12). The master levels' marks cleared.
+// docs/dev/replay.md, 4.12). The master levels' marks cleared.
 template <class X>
 inline bool sound_update_base_0x4088e0(void* d) {
     using namespace sound_detail;

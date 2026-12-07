@@ -1,4 +1,4 @@
-// The language file of Pickup.exe (0x411840-0x411b80; docs/pickup-exe.md,
+// The language file of Pickup.exe (0x411840-0x411b80; docs/game/pickup-exe.md,
 // "Language file & strings"), ported from the assembly.
 //
 // The string table (8 bytes): +0x0 the first entry, +0x4 a copy of a name

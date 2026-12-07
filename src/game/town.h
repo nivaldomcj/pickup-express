@@ -1,7 +1,7 @@
 // The town (Towns\<t>\<t>-<variant>: its .tcfg, scene, textures and marker
 // lists), its scene load and unload, the three marker loaders and the marker
 // classes, and the AI graph with its path finder, ported from the assembly
-// (docs/pickup-exe.md, "Town, scene & markers"; docs/formats/tcfg.md,
+// (docs/game/pickup-exe.md, "Town, scene & markers"; docs/formats/tcfg.md,
 // markers.md). Callees not ported yet: pending/town.def.
 //
 // Town (0x1f0, vtable 0x43db3c = {0x42d420 delete, 0x4116b0, 0x42e270

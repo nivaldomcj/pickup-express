@@ -1,6 +1,6 @@
 // Cc.dll's image files (gtimage.h): GtImage's .gti load and save, its file
 // helpers, GtTga and GtPict, following the original's code (addresses below;
-// docs/cc-replacement.md, "Step 4.6.2.2"; docs/engine-cc.md, "Image files").
+// docs/port/cc-replacement.md, "Step 4.6.2.2"; docs/engine/engine-cc.md, "Image files").
 #include "gtimage.h"
 
 #include "ccstream.h"

@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after rooms.inc. CcRoom::LoadScene
-// (docs/cc-replacement.md, "Step 4.4.5.3"): every .ccf file under the game
+// (docs/port/cc-replacement.md, "Step 4.4.5.3"): every .ccf file under the game
 // folder is loaded by the original's LoadScene and by ours into a fresh world
 // (the original's constructor in both runs) in a big arena, with several
 // flag sets for the small files; the two arenas are compared word by word

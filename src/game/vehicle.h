@@ -1,10 +1,10 @@
 // The vehicle as a game object (Vehicle, 0x1250 bytes, vtable 0x43dbb0, a
 // PhysicsBody): its constructor, destructor, vtable slots and helpers, over
-// the vehicle port of src/vehicle (docs/vehicle.md), which the slots call
+// the vehicle port of src/vehicle (docs/game/vehicle.md), which the slots call
 // with an Env made of the ported game code (GameEnv below).
 //
 // The car is reached by the rest of the game as a raw object, as every game
-// object (docs/game-port.md, "Object model"):
+// object (docs/port/game-port.md, "Object model"):
 //
 // - Substitution build: a pux::vehicle::Car *is* the original object, used
 //   in place (src/vehicle/vehicle.h): Cc.dll's CcRigidBody at +0x1150, the

@@ -4,7 +4,7 @@
 // usage: pux-viewer <disc-dir> [scene]
 //   scene: "country" / "downtown-stunt" / ... (Towns\<t>\<t>-<variant>.ccf,
 //   variant defaults to "express") or a path to any .ccf (cars, packages).
-// Controls: docs/viewer.md
+// Controls: docs/port/viewer.md
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 

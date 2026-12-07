@@ -6,7 +6,7 @@
 // Pickup.exe as a data file for the strings and tables (src/game/exe.h).
 // Without one, the folder "game" beside the program (in a macOS app bundle,
 // Contents/Resources/game), where the install script puts it (8.2).
-// Milestone 4: silent and single-player (docs/stack-research.md).
+// Milestone 4: silent and single-player (docs/project/stack-research.md).
 //
 // This file only provides what Windows provided: the window, the events (as
 // window messages and DirectInput input), the clock and the settings folder;
@@ -34,7 +34,7 @@
 //   PUX_SOUND=0|1      the game's sound (the emulated DirectSound, played
 //                      through SDL audio): on by default, off with PUX_HIDDEN
 //                      (scripted runs stay silent and keep the silent game's
-//                      timing: docs/sound.md). Off: "Sound - Off".
+//                      timing: docs/game/sound.md). Off: "Sound - Off".
 //   PUX_MUSIC=<folder>  the CD music's track files (TrackNN.wav, written by
 //                      tools/cdtracks.py from the player's image); default
 //                      <game folder>/Music. Played with the sound (PUX_SOUND);
@@ -514,7 +514,7 @@ int main(int argc, char** argv) {
         std::freopen("CONOUT$", "w", stderr);
     }
 #endif
-    // The build first (docs/versioning.md), so a log names the build it came from.
+    // The build first (docs/project/versioning.md), so a log names the build it came from.
     if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
         std::printf("PickUp Express %s\n", pux::version());
         return 0;

@@ -3,7 +3,7 @@
 // src/cc/test/line.inc loads Country with the original Cc.dll (a CcWorld, a
 // texture group without a device, flags 0), counts rooms and BSPs, and
 // deletes the world. Country's counts are compared with that test's
-// (docs/cc-replacement.md, "Loading a town in the test"). Then a renderer
+// (docs/port/cc-replacement.md, "Loading a town in the test"). Then a renderer
 // built into the program goes through the plugin loader, and a Fill reaches it
 // through GtDevice's slots called by MSVC offset (gtvcall.h).
 //
@@ -171,7 +171,7 @@ int check_lines(const char* name, const std::string& path, CcLoadedScene* loaded
 // third step on average), generated here and run by simdump.exe on the
 // original. The native build computes in float (CC_PORTABLE); at pc24 ccdiff
 // found the float variant bit-exact on 14 of 20 Euler and 9 of 20 Runge
-// simulations of its own, within 1.1e-5 m (docs/cc-replacement.md, step 3.1).
+// simulations of its own, within 1.1e-5 m (docs/port/cc-replacement.md, step 3.1).
 struct SimBody {
     double mass;
     float inertia[9];

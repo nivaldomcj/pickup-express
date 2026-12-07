@@ -1,5 +1,5 @@
 // Cc.dll's CcProjector and CcLensFlare (light.h), following the original's
-// code (addresses below; docs/cc-replacement.md, "Step 4.5.5.1").
+// code (addresses below; docs/port/cc-replacement.md, "Step 4.5.5.1").
 #include "light.h"
 
 #include "ccmath_impl.h"

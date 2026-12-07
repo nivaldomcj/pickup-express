@@ -1,5 +1,5 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
-# race setup's choices and the passwords typed in a race (docs/cheats.md). Um Jogador
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): the
+# race setup's choices and the passwords typed in a race (docs/original/cheats.md). Um Jogador
 # -> Delivery Express -> Corrida Express; Nome typed (backspaces, then "Nivald"),
 # Personagem two to the right, Carro two to the right, Cenário one to the right
 # (Downtown), Duração do Game one to the left (01:30), No. Jogadores one to the right

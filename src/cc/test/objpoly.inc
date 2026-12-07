@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after polypaint.inc. The per-polygon render classes
-// (docs/cc-replacement.md, "Step 4.5.4.1"): CcObjVertex, CcObjPolygon,
+// (docs/port/cc-replacement.md, "Step 4.5.4.1"): CcObjVertex, CcObjPolygon,
 // CcProjectorPoly, CcTexLayerPoly, CcTexLayer, CcTexLayerReference, with the
 // projector and texture-layer polygon pools.
 //

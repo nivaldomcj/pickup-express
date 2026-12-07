@@ -1,6 +1,6 @@
 // ccdiff: differential test of our Cc.dll against the original, on Windows
 // (the XP VM). Run it in a folder with both DLLs: the original renamed
-// CcOrig.dll and ours as Cc.dll (docs/cc-replacement.md, "Differential test").
+// CcOrig.dll and ours as Cc.dll (docs/port/cc-replacement.md, "Differential test").
 //
 //   ccdiff [iterations per function and mode] [filter] [-v]
 //

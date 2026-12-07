@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the pxrec DINPUT.dll proxy (32-bit Windows) from macOS or Linux: records
-# or replays a PickUp Express session (docs/replay.md).
+# or replays a PickUp Express session (docs/dev/replay.md).
 #
 #   src/pxrec/build.sh
 #

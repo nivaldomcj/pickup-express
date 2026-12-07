@@ -1,6 +1,6 @@
 """What one side of a network session went through, from its call log: pux-game's
 pux-net.log (PUX_NETLOG=1) or pxrec's pxnet.log (PXNETLOG=1), which share a format
-(docs/replay.md, src/game/sys_net.cpp). For each peer (address:port) it sent to or
+(docs/dev/replay.md, src/game/sys_net.cpp). For each peer (address:port) it sent to or
 heard from:
 
 - datagrams sent and received, and those the simulated Internet or PXNETDROP threw

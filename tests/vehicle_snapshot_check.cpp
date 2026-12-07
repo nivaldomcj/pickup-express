@@ -1,7 +1,7 @@
 // pux-vehicle-snapshot-check <disc> <town .ccf, relative to the disc> <recording.pxr>
 //
 // The vehicle port (src/vehicle) against snapshots of the original game
-// (pxrec PXSNAP; docs/vehicle.md, "What offline verification has to
+// (pxrec PXSNAP; docs/game/vehicle.md, "What offline verification has to
 // capture"). For each recorded update: the car is rebuilt from its bytes
 // before the update (its room through the recorded room map into the town
 // loaded natively by src/cc; its vehicle record, driver and wheels from their

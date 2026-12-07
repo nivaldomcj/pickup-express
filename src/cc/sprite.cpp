@@ -1,5 +1,5 @@
 // Cc.dll's CcSprite, CcTempSprite and CcSpriteTemplate (sprite.h), following
-// the original's code (addresses below; docs/cc-replacement.md, "Step 4.5.6").
+// the original's code (addresses below; docs/port/cc-replacement.md, "Step 4.5.6").
 #include "sprite.h"
 
 #include "ccmath_impl.h"

@@ -1,4 +1,4 @@
-// The game messages of Pickup.exe (0x40f970-0x40fcc0; docs/pickup-exe.md,
+// The game messages of Pickup.exe (0x40f970-0x40fcc0; docs/game/pickup-exe.md,
 // "Game messages"), ported from the assembly, and the player setter that
 // broadcasts one (0x42c1f0).
 //

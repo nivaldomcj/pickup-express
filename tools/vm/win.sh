@@ -9,7 +9,7 @@
 #   known_hosts   pinned host key of the Windows 11 laptop's OpenSSH server
 #   config        WIN_HOST, WIN_USER
 # The session is the user's admin account, elevated, with PowerShell 5.1 as its shell
-# (docs/vm-ground-truth.md). Settings can be overridden with WIN_HOST / WIN_USER.
+# (docs/dev/vm-ground-truth.md). Settings can be overridden with WIN_HOST / WIN_USER.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 state="$repo/.vm"

@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after streams.inc. CcPosition, CcOrientation,
-// CcPosNode, CcSrtNode, CcNamedSrtNode and CcNull (docs/cc-replacement.md,
+// CcPosNode, CcSrtNode, CcNamedSrtNode and CcNull (docs/port/cc-replacement.md,
 // "Step 4.3") and CcLight ("Step 4.5.5.2": its scenes hold lights too, and
 // its paint tests run on objects in the town), in the mesh test's arena (operator new / delete, _strdup and
 // free of both DLLs redirected there).

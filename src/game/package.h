@@ -1,4 +1,4 @@
-// Packages and delivery (docs/pickup-exe.md "Packages & delivery"): the
+// Packages and delivery (docs/game/pickup-exe.md "Packages & delivery"): the
 // pickup/drop choice of a package type (0x42aa20..0x42ad30), a new package for
 // Delivery Express (0x406600), the PackageBody class (0x42ae40..0x42b8d0) and
 // the AnimatedProp class (0x42b970..0x42bce0), ported from the assembly.

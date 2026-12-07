@@ -1,4 +1,4 @@
-// The CD music natively (milestone 6.6; docs/cd-music.md "The emulation"):
+// The CD music natively (milestone 6.6; docs/game/cd-music.md "The emulation"):
 // sys::'s MCI and mixer calls are the emulation's (src/game/cd_emulation.cpp),
 // whose music the native program's mix adds (sound_mix, sys_sound.cpp) and
 // whose notifications are posted from the game's thread (peek_message).

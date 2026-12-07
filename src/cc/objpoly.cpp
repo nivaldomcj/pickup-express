@@ -1,5 +1,5 @@
 // Cc.dll's per-polygon render classes (objpoly.h), following the original's
-// code (addresses below; docs/cc-replacement.md, "Step 4.5.4.1"). Floats are
+// code (addresses below; docs/port/cc-replacement.md, "Step 4.5.4.1"). Floats are
 // moved as dwords unless the original moves them through the x87 (fld /
 // fstp, which quietens a signalling NaN): those go through fpu().
 #include "objpoly.h"
@@ -57,7 +57,7 @@ inline bool mirrored(CcCamera* c) { return field<unsigned char>(c, 0x91c) != 0; 
 inline CcPolyProcess* chain(CcCamera* c) { return field<Ptr32<CcPolyProcess>>(c, 0x954); }
 inline void* device(CcCamera* c) { return field<Ptr32<void>>(c, 0xf8); }
 // The device's slot 16 Begin(material, zmode, primitive) and 17 End()
-// (docs/renderer-plugin.md).
+// (docs/engine/renderer-plugin.md).
 inline void begin(void* dev, void* material, int a, int b) {
     using Fn = void(__thiscall*)(void*, void*, int, int);
     (*reinterpret_cast<Fn* const*>(dev))[16](dev, material, a, b);

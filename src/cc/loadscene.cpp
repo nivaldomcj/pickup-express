@@ -1,6 +1,6 @@
 // Cc.dll's scene loader, CcRoom::LoadScene (room.h), following the original
-// code at 0x10021d20 (docs/cc-replacement.md, "Step 4.4.5.3"; the format in
-// docs/engine-scene.md). The lights, lens flares, polygon paints and
+// code at 0x10021d20 (docs/port/cc-replacement.md, "Step 4.4.5.3"; the format in
+// docs/engine/engine-scene.md). The lights, lens flares, polygon paints and
 // textures it creates are still the original's classes.
 //
 // The original keeps temporaries on its stack across chunks: one CcVertex

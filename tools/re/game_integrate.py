@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Integration helper for the game port (docs/game-port.md): every call to a
+"""Integration helper for the game port (docs/port/game-port.md): every call to a
 pending placeholder fn_0x<address> whose function another area has ported
 (as <name>_0x<address>) is renamed to it, the defining header is included,
 and the placeholder's PENDING line is dropped.

@@ -1,4 +1,4 @@
-// The arena of the 64-bit port (ptr32.h; docs/stack-research.md, "Decisions
+// The arena of the 64-bit port (ptr32.h; docs/project/stack-research.md, "Decisions
 // for milestone 3"): every pointer src/cc keeps in a Ptr32 field is a 32-bit
 // offset from arena::g_base.
 //

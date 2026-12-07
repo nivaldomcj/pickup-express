@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after gttexture.inc. The device base: GtDevice and
-// GtEnumDevices (docs/cc-replacement.md, "Step 4.6.4"). GtOpenDevice shows
+// GtEnumDevices (docs/port/cc-replacement.md, "Step 4.6.4"). GtOpenDevice shows
 // message boxes on failure and creates a real device on success: it is tested
 // in the game (step 4.6.5).
 //

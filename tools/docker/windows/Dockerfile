@@ -2,7 +2,7 @@
 # (clang, lld, libc++, the UCRT and winpthreads) cross-compiling from Linux,
 # with CMake and Ninja; SDL3 comes from its pinned source (PUX_BUNDLED_SDL).
 # Built files stay in a Docker volume: the Mac's antivirus blocks reading
-# Windows binaries on its disk (docs/dev-environment.md). tools/docker/windows.sh.
+# Windows binaries on its disk (docs/dev/dev-environment.md). tools/docker/windows.sh.
 FROM debian:trixie-slim
 ARG LLVM_MINGW=20261202
 RUN apt-get update && apt-get install -y --no-install-recommends \

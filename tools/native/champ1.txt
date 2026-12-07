@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): the
 # championship. Um Jogador -> Delivery Express -> Campeonato -> Novo -> Iniciante (two
 # races of 3:00: Country with one opponent, Downtown with two) -> Iniciar; the loading
 # screen waits for Enter. The car is left standing: the end-of-race bonus goes by fuel

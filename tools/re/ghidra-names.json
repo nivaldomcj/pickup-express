@@ -1,5 +1,5 @@
 {
- "_doc": "Our Ghidra names for unnamed functions, applied through REA set_addresses_names and kept in REA_GHIDRA_CHECKPOINT_DIR (docs/dev-environment.md). Keyed by the PT-BR binaries' sha256; meanings in docs/ (search the address).",
+ "_doc": "Our Ghidra names for unnamed functions, applied through REA set_addresses_names and kept in REA_GHIDRA_CHECKPOINT_DIR (docs/dev/dev-environment.md). Keyed by the PT-BR binaries' sha256; meanings in docs/ (search the address).",
  "Pickup.exe": {
   "sha256": "d62ca4f0d9f9c671fa4cd14e65cc665ba6a86658d6614f119d3400652ae6ae61",
   "names": {

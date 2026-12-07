@@ -2,7 +2,7 @@
 // light, used to bake the vertex colours), CcProjector (a projected texture,
 // the car shadow and the skid marks) and CcLensFlare (a light's flare and
 // star materials); layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.5.5"; docs/engine-scene.md, "Lights,
+// (docs/port/cc-replacement.md, "Step 4.5.5"; docs/engine/engine-scene.md, "Lights,
 // projectors and lens flares"). Definitions in light.cpp and projector.cpp.
 #pragma once
 

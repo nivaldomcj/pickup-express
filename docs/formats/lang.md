@@ -55,4 +55,4 @@ python3 -I tools/lang.py check <file.lang> <Pickup.exe>   # finds the exe's tabl
 ("Added Sponsor: %s") and reads `Sponsors\%s.spn`; the menu entry
 `STRING_SPONSORS` opens the URL (how: not traced). 12 files: agora, amd, beta
 (Beto Carrero), bobs, globalfun, gugu, monkey, ofuxico, panamericano, sbt, shell,
-variglog; URLs in [../archives.md](../archives.md).
+variglog; URLs in [../archives.md](../original/archives.md).

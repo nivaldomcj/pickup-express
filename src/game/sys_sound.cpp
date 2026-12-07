@@ -1,4 +1,4 @@
-// DirectSound 7 emulated for the native game (milestone 5.4; docs/sound.md
+// DirectSound 7 emulated for the native game (milestone 5.4; docs/game/sound.md
 // "5. The native backend"): the IDirectSound, its buffers (primary and
 // static secondary ones, with duplicates sharing their data), their
 // IDirectSound3DBuffer and the primary's IDirectSound3DListener, as COM-shaped
@@ -6,7 +6,7 @@
 // mixer the native program's audio thread pulls from (sound_mix; SDL in
 // src/game_main/main.cpp, which keeps this library free of SDL).
 //
-// What the game calls is implemented (docs/sound.md lists it); other slots
+// What the game calls is implemented (docs/game/sound.md lists it); other slots
 // answer E_NOTIMPL. The mixing follows DirectSound's documented model, not a
 // measurement of XP's mixer:
 //   - volume and pan in hundredths of a decibel (gain 10^(v/2000); a positive

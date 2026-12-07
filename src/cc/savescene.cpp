@@ -1,5 +1,5 @@
 // Cc.dll's scene writer, CcRoom::SaveScene (room.h), following the original
-// code at 0x10020760 and its helpers (docs/cc-replacement.md, "Step
+// code at 0x10020760 and its helpers (docs/port/cc-replacement.md, "Step
 // 4.4.5.3"). References in the file are the objects' addresses. Pickup.exe
 // does not call it (a tool's function); it writes what LoadScene reads, with
 // the original's quirks kept: textured paints are written with type 3, and a

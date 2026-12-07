@@ -21,7 +21,7 @@
 # PUX_BUILD_DIR: where to build (default: build-release in the repository).
 # PUX_NO_MUSIC=1: no CD music (pux-install --no-music). PUX_UNIVERSAL=1 (macOS):
 # the programs for arm64 and x86_64 in one. build.sh uses both for the dmg (8.4).
-# docs/install.md has the details.
+# docs/port/install.md has the details.
 set -eu
 
 usage() { sed -n '4,5p' "$0" | sed 's/^# //' >&2; exit 2; }
@@ -55,7 +55,7 @@ case "$OS" in
     CXX_OPT=""
     ;;
   Linux)
-    # clang: a GCC build compiles but does not run yet (docs/install.md)
+    # clang: a GCC build compiles but does not run yet (docs/port/install.md)
     if have clang++; then CXX_OPT="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++";
     else missing="$missing clang"; fi
     if [ -n "$missing" ]; then
@@ -141,7 +141,7 @@ PLIST
     case "${GTGL_SCALE:-}" in [1-9]) ENVXML="$ENVXML<key>GTGL_SCALE</key><string>$GTGL_SCALE</string>" ;; esac
     [ -n "$ENVXML" ] && ENVXML="  <key>LSEnvironment</key><dict>$ENVXML</dict>"
     # The version: the tag's numbers (0.1.0), and the build's name after them in
-    # Finder's Get Info (0.1.0-14-gabc1234; docs/versioning.md).
+    # Finder's Get Info (0.1.0-14-gabc1234; docs/project/versioning.md).
     NAME=$(cat "$BUILD/version/pux-version.txt")
     VERSION=$(PUX_VERSION=$NAME sh "$ROOT/scripts/version.sh" plain)
     awk -v env="$ENVXML" -v version="$VERSION" -v build="${NAME#v}" '$0 == "PLIST_ENV" { if (env != "") print env; next }

@@ -1,4 +1,4 @@
-// The frontend screens of Pickup.exe (docs/pickup-exe.md, "Frame rendering,
+// The frontend screens of Pickup.exe (docs/game/pickup-exe.md, "Frame rendering,
 // HUD & frontend screens"), ported from the assembly: the state-1 render
 // (0x417060), the state-2 screens (0x417be0) and their drawing helpers
 // (0x427fa0..0x429560). Definitions in frontend.cpp. Callees not ported yet:

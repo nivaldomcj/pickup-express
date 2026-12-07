@@ -2,7 +2,7 @@
 
 PT-BR `Pickup.exe`. Path: `%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg`
 (XP; resolved through `shfolder.dll`). Read at startup, rewritten in full on exit
-(see [api-trace-menus.md](../api-trace-menus.md)). Decoder/encoder: `tools/pucfg.py`.
+(see [api-trace-menus.md](../original/api-trace-menus.md)). Decoder/encoder: `tools/pucfg.py`.
 
 Code: object constructor `FUN_0040e5b0` (0x44 bytes), load `FUN_0040e710`, save
 `FUN_0040eae0`, add-locked-item `FUN_0040f3d0`, created from `FUN_00412490`
@@ -89,7 +89,7 @@ in code and only saved later.
 ## Locked items (64 bytes each, `char[64]`)
 
 When no valid file exists, the game creates the list below. Each string is
-content that is still **locked**; the secret passwords ([cheats.md](../cheats.md))
+content that is still **locked**; the secret passwords ([cheats.md](../original/cheats.md))
 match them one to one, and unlocking removes the string (`0x40f480`). COPA and
 GUGUGAMES also unlock "Championship: Easy" and "Gamemode: Express", which are not in
 the default list. Winning a championship unlocks by level (pickup-exe.md, state 2

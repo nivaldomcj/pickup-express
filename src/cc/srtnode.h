@@ -1,6 +1,6 @@
 // Cc.dll's transform hierarchy: CcPosition, CcOrientation, CcPosNode,
 // CcSrtNode, CcNamedSrtNode and CcNull, layouts and exported members as the
-// original (docs/cc-replacement.md, "Step 4.3"). Definitions in srtnode.cpp.
+// original (docs/port/cc-replacement.md, "Step 4.3"). Definitions in srtnode.cpp.
 //
 // The virtual functions are declared in the original's vftable order (the
 // game's own subclasses and the original's CcObject, CcLight, ... call them by

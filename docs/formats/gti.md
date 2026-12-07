@@ -31,7 +31,7 @@ engine. Two tags exist:
 
 | Offset | Type | Field |
 |---|---|---|
-| 0 | u32 | format (`GT_FMT`, table in [../engine-cc.md](../engine-cc.md#pixel-formats-gt_fmt)) |
+| 0 | u32 | format (`GT_FMT`, table in [../engine-cc.md](../engine/engine-cc.md#pixel-formats-gt_fmt)) |
 | 4 | u32 | width |
 | 8 | u32 | height |
 | 12 | u32 | palette entries (256 for `P8`/`AP88`, else 0) |
@@ -61,7 +61,7 @@ are little-endian u16); none occur on the disc.
 | `ARGB8888` only | 1 |
 
 Every texture ships **twice: palettized and true colour**, same size and mip count;
-the renderer chooses one when loading ([renderer-plugin.md](../renderer-plugin.md),
+the renderer chooses one when loading ([renderer-plugin.md](../engine/renderer-plugin.md),
 slot 47). Common sizes: 128×128 with 5 mip levels (356 files), 256×128, 128×64,
 128×128, 64×64; full-screen menu images are 640×480 (`Menu\Intro.gti` is 640×481).
 Non-power-of-two images (e.g. 62×62) exist; the plugin pads them.

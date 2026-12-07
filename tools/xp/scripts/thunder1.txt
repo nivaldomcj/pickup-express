@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), thunder1: Um Jogador -> Thunder Race (needs the mode unlocked:
+# pxrec input script (docs/dev/replay.md), thunder1: Um Jogador -> Thunder Race (needs the mode unlocked:
 # tools/pucfg.py --unlock), the setup as saved -> Iniciar; about 45 s of full throttle with
 # alternating turns; then pause, abort, back to the main menu, Finalizar Game, Sair. Frames are
 # keyboard polls, about 36 per second on the XP VM with gtDirect3D.

@@ -1,5 +1,5 @@
 // simdump: rigid-body simulations through the Cc.dll in the current folder,
-// the reference for tests/cc_native_check.cpp (docs/cc-replacement.md,
+// the reference for tests/cc_native_check.cpp (docs/port/cc-replacement.md,
 // "64-bit native build"). Run in the game's folder, where the Cc.dll is the
 // original:
 //

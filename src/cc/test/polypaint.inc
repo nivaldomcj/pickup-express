@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after shape.inc. The polygon paints (docs/cc-replacement.md,
+// Included by ccdiff.cpp after shape.inc. The polygon paints (docs/port/cc-replacement.md,
 // "Step 4.5.3"): CcPolyPaint, CcPolyPaintFlat, CcPolyPaintTri, CcPolyPaintTriF.
 //
 // Each case puts random colours (bytes, floats in and around [0, 1], now and

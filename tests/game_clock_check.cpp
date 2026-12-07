@@ -4,7 +4,7 @@
 // same frames: two fixed-step tasks (10 ms and 33 ms) and a variable one, an
 // uneven frame sequence with a pause, a frame over 1 s and one over 5 s.
 // Every task's runs and floats must agree. (The ported code itself is checked
-// against the original inside the game: docs/game-port.md, "Substitution".)
+// against the original inside the game: docs/port/game-port.md, "Substitution".)
 //
 //   pux-game-clock-check <game folder>
 //

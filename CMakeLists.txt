@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(pickup_express LANGUAGES C CXX)
 
-# Port of PickUp Express (docs/re-feasibility.md, docs/stack-research.md).
+# Port of PickUp Express (docs/project/re-feasibility.md, docs/project/stack-research.md).
 # Game data is never bundled: every program takes the path of the player's
 # own extracted disc.
 
@@ -43,7 +43,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
 endif()
 
-# The build's name (10.3, docs/versioning.md): `git describe --tags --dirty`,
+# The build's name (10.3, docs/project/versioning.md): `git describe --tags --dirty`,
 # made again at every build into the build folder (cmake/version.cmake; only
 # rewritten when it changes). A build without the repository's .git (the Docker
 # builds) is given it: -DPUX_VERSION=<scripts/version.sh's name>.
@@ -68,7 +68,7 @@ add_library(pux_formats STATIC
   src/formats/exe_icon.cpp)
 target_include_directories(pux_formats PUBLIC src)
 
-# Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine-scene.md
+# Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine/engine-scene.md
 add_library(pux_engine STATIC
   src/engine/line_test.cpp
   src/engine/scheduler.cpp
@@ -116,7 +116,7 @@ add_executable(pux-scheduler-check tests/scheduler_check.cpp)
 target_link_libraries(pux-scheduler-check PRIVATE pux_engine)
 
 # The port of Pickup.exe's vehicle code (src/vehicle: header templates on
-# src/cc, docs/vehicle.md); users compile the arithmetic without fused
+# src/cc, docs/game/vehicle.md); users compile the arithmetic without fused
 # multiply-adds, as src/cc does.
 add_library(pux_vehicle STATIC src/vehicle/snapshots.cpp src/vehicle/build.cpp)
 target_link_libraries(pux_vehicle PUBLIC pux_cc pux_formats)
@@ -126,7 +126,7 @@ target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
 add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
 
-# The game logic of Pickup.exe (src/game; docs/pickup-exe.md)
+# The game logic of Pickup.exe (src/game; docs/game/pickup-exe.md)
 file(GLOB PUX_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 add_library(pux_game STATIC ${PUX_GAME_SOURCES})
 target_include_directories(pux_game PUBLIC src)
@@ -219,7 +219,7 @@ if(WIN32)
   target_link_options(pux-drive PRIVATE -static)
 endif()
 
-# The game's renderer device (src/render, docs/stack-research.md "Decisions for
+# The game's renderer device (src/render, docs/project/stack-research.md "Decisions for
 # milestone 4"): gtModern's OpenGL drawing as a native GtDevice on SDL3,
 # registered with src/cc's plugin loader. GL functions come through SDL.
 add_library(pux_render_gl STATIC src/render/gtgl.cpp)

@@ -1,5 +1,5 @@
 // Cc.dll's maths, following the original MSVC 6 x87 code operation by
-// operation (docs/cc-replacement.md, "Maths classes"; addresses below are the
+// operation (docs/port/cc-replacement.md, "Maths classes"; addresses below are the
 // original Cc.dll's).
 //
 // X is the type of the values the original keeps on the x87 stack:
@@ -36,7 +36,7 @@ inline float F(float v) { return v; }
 // The value type of the code that is not templated (the display side: render
 // path and Gt*), and of the templates' instances in our sources: the x87's
 // 80 bits in the drop-in Cc.dll, float in the native port (CC_PORTABLE;
-// docs/cc-replacement.md, "Decision"). CC_PORTABLE builds have no x87 code.
+// docs/port/cc-replacement.md, "Decision"). CC_PORTABLE builds have no x87 code.
 #ifdef CC_PORTABLE
 using Real = float;
 #else
@@ -105,7 +105,7 @@ struct Fpu<float> {
     static float atan2(float y, float x) { return (float)ptrig::atan2(y, x); }  // portable (ptrig.h), rounded once
     // The sine and cosine kept in double, and each product with one computed in
     // double and rounded to float once, as the x87 rounds fsin's 64-bit result
-    // times a value once at 24-bit precision (docs/cc-replacement.md, "x87 vs SSE").
+    // times a value once at 24-bit precision (docs/port/cc-replacement.md, "x87 vs SSE").
     // The sine and cosine are the portable ones (ptrig.h), as in the native port.
     using Trig = double;
     static Trig sin_t(float v) { return ptrig::sin(v); }

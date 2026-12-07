@@ -1,5 +1,5 @@
 // Cc.dll's rigid-body integrator, following the original x87 code operation by
-// operation (docs/cc-replacement.md, "Step 3.1"; addresses are the original
+// operation (docs/port/cc-replacement.md, "Step 3.1"; addresses are the original
 // Cc.dll's). Same conventions as ccmath_impl.h: X is the type of values the
 // original keeps on the x87 stack, F() rounds where it stores a float, D()
 // where it stores a double (the mass).

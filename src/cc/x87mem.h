@@ -1,5 +1,5 @@
 // x87 steps whose float operand is read from memory, as the original's code
-// reads it (Cc.dll x87 build only; docs/cc-replacement.md, "Step 4.6.4").
+// reads it (Cc.dll x87 build only; docs/port/cc-replacement.md, "Step 4.6.4").
 //
 // The operand form decides NaN results. A signalling NaN read by fadd/fsub/
 // fmul from memory meets the other operand still signalling, and the x87 then

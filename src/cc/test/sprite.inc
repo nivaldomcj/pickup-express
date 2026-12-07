@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp after projector.inc. CcSprite, CcTempSprite,
 // CcSpriteTemplate and CcRoom::AddVisibleSpritesToRenderList
-// (docs/cc-replacement.md, "Step 4.5.6").
+// (docs/port/cc-replacement.md, "Step 4.5.6").
 //
 // Each case builds what the function reads in the arena: fake rooms (list of
 // sprites at +0x14) and worlds (templates +0x68, materials +0x60), sprites

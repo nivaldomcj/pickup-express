@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after objects.inc. CcRoom, CcWorld and
-// CcListVertex (docs/cc-replacement.md, "Step 4.4.5.1"), in the mesh test's
+// CcListVertex (docs/port/cc-replacement.md, "Step 4.4.5.1"), in the mesh test's
 // arena.
 //
 // Each case builds a world with the original's functions (the same in both

@@ -4,7 +4,7 @@
 // naming the address. A function leaves this list when it is ported.
 // PENDING_LOOP_EDI: called with EDI = the main loop's EDI, as the original's
 // tail jump from 0x419980 leaves it: the AI think methods read their caller's
-// saved EDI by mistake (docs/replay.md, "The AI's stray stack read").
+// saved EDI by mistake (docs/dev/replay.md, "The AI's stray stack read").
 void obj_0x42dbe0(void* o);  // ported (src/game/town.cpp: the town's scene unload); declared here for modes.h
 // PENDING_PLATFORM / PENDING_PLATFORM_BOOL (src/game/pending/platform.def):
 // the platform layer's functions. Substitution build: as PENDING (the

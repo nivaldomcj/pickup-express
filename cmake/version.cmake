@@ -1,4 +1,4 @@
-# The build's name (docs/versioning.md, ROADMAP 10.3): `git describe --tags --dirty`,
+# The build's name (docs/project/versioning.md, ROADMAP 10.3): `git describe --tags --dirty`,
 # v0.1.0 on the tag, v0.1.0-14-gabc1234 14 commits later, -dirty with uncommitted
 # changes. Written to <OUT>/pux_version.h and <OUT>/pux-version.txt, only when it
 # changed (so nothing rebuilds for nothing). Run at every build.

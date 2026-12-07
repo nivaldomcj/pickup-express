@@ -2,7 +2,7 @@
 # another computer driven by hand (over VNC): Multiplayer -> Iniciar servidor -> Delivery
 # Express, 01:30; about two minutes for the client to join and set Pronto; Iniciar; a horn;
 # Enter through Bonus and Resultados; about half a minute for the client to leave; quit.
-# The client joins by address (PUX_CONNECT, docs/network-protocol.md "Join by address").
+# The client joins by address (PUX_CONNECT, docs/game/network-protocol.md "Join by address").
 150   tap d0
 200   tap 1c    # Multiplayer
 300   tap d0

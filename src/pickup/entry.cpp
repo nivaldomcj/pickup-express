@@ -160,7 +160,7 @@ extern "C" __attribute__((noreturn)) void __cdecl WinMainCRTStartup() {
     exit(pux::game::game_main(args(), show_command()));
 }
 
-// For pxrec (src/pxrec, docs/replay.md): what it hooks in the original at fixed
+// For pxrec (src/pxrec, docs/dev/replay.md): what it hooks in the original at fixed
 // addresses, where it is in this exe: the car vtable (0x43dbb0) and, since
 // version 2 (milestone 7.4), the four network links' vtables (the original's
 // 0x43d4ec UdpHost, 0x43d504 UdpClient, 0x43d4a0 IpxHost, 0x43d4b8 IpxClient;

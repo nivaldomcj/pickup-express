@@ -1,5 +1,5 @@
 // Cc.dll's GtImage core (gtimage.h), following the original's code
-// (addresses below; docs/cc-replacement.md, "Step 4.6.2.1"; docs/engine-cc.md,
+// (addresses below; docs/port/cc-replacement.md, "Step 4.6.2.1"; docs/engine/engine-cc.md,
 // "Images").
 #include "gtimage.h"
 

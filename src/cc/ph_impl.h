@@ -1,5 +1,5 @@
 // Cc.dll's collision classes, following the original x87 code operation by
-// operation (docs/cc-replacement.md, "Step 3.3"; addresses are the original
+// operation (docs/port/cc-replacement.md, "Step 3.3"; addresses are the original
 // Cc.dll's). Same conventions as ccmath_impl.h: X is the type of the values
 // the original keeps on the x87 stack, F() rounds where it stores a float.
 //

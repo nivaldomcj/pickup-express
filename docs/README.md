@@ -4,51 +4,99 @@ Research and reverse-engineering notes on **PickUp Express** (Unique Development
 Studios, Sweden, 2000), its sequel **PickUp Express 2** (2001), and the Brazilian
 release by **Gugu Games / SBT** (2002) known as "o jogo do Gugu".
 
+Where a new doc goes: the folder whose subject it is; add it to its table here.
+
+## The project: `project/`
+
+The plan, the choices behind it, and what comes after the port: improvements, versions, what goes public.
+
 | Doc | Contents |
 |---|---|
-| [archives.md](archives.md) | The 5 source ZIPs, disc images, how they were extracted, what's on each disc |
-| [audio.md](audio.md) | CD-audio soundtrack rip and cross-disc comparison |
-| [sound.md](sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
-| [cheats.md](cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
-| [re-feasibility.md](re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
-| [variants.md](variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (10.4, 10.5) |
-| [improvements.md](improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 10: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
-| [versioning.md](versioning.md) | How versions are numbered (2026-12-06): SemVer release tags, MAJOR 0 faithful to the original (`v0.1.0` the faithful port), 1 the behaviour changes, 2+ each a break; builds named by `git describe`; the network protocol and settings file versions |
-| [distribution.md](distribution.md) | What goes public and what never does (code, docs, a web version; never the game's files), and how a player gets the game (2026-12-06) |
-| [stack-research.md](stack-research.md) | Language/library options for the port and the recommended stack |
-| [vm-ground-truth.md](vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
-| [game-install-and-first-run.md](game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
-| [api-trace-menus.md](api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
-| [api-trace-race.md](api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
-| [engine-timing.md](engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
-| [renderer-plugin.md](renderer-plugin.md) | The renderer interface, plugin side: launcher button → `gt*.dll`, `GtDevice` vtable (49 slots, names, arguments, base behaviour), batch/blend/Z states, `GtVertex` and the D3D vertex, the 5 plugins compared |
-| [engine-cc.md](engine-cc.md) | **Engine overview** (`Cc.dll`): layers, a session from startup to exit, shared conventions, where each part is documented; 115 classes by subsystem; the `Gt*` side: `GtDevice` base (blits, clip window, clipping, plugin loading), `GT_FMT`, images and `.gti`/TGA/`.pic` files, textures, fonts |
-| [cc-replacement.md](cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented; maths classes reimplemented bit-exact; differential test `ccdiff`; the game's x87 precision per renderer (24-bit under Direct3D, and under gtModern since it matches); x87 vs SSE; now all 1,125 exports ours |
-| [engine-scene.md](engine-scene.md) | `Cc.dll` scene engine: camera and render path (portals, projection, culling, sorting), world/rooms/BSP/scene graph, meshes and materials (vertex colour, alpha), lights, projectors, lens flares; class layouts; what the port needs |
-| [cd-music.md](cd-music.md) | The CD music: how the game opens, plays and loops CD tracks and which plays where; the port (MCI/mixer layer, the three functions, pxrec's MCI records), the track files, the emulation natively and in our Windows exe, the volume curve |
-| [network-protocol.md](network-protocol.md) | LAN multiplayer read from the code: the four link classes (UDP/IPX host/client), the datagram header, discovery by broadcast, joining, acks, resends, ordering and timeouts, the server info, the link events and game messages, IPX unreachable in PT-BR, quirks, what it means for the port; milestone 7's checks on the wire (net1-net15): the originals on the XP VMs, the port against them, the native game, `PUX_CONNECT`, a simulated Internet |
-| [relay.md](relay.md) | `pux-relay`, network play over the Internet (7.8): the relay client in the port's socket layer (`PUX_RELAY`, `PUX_RELAY_CODE`), virtual addresses, the frames, the relay program, the checks (the Mac and a VM with no port forward, replays exact) |
-| [disc-inventory.md](disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
-| [formats/ccf.md](formats/ccf.md) | `.ccf` scenes: `CcFf` chunks, rooms/BSP, materials, mesh/null/light blueprints and instances, portals, LOD, transforms, load flags; parser/OBJ exporter `tools/ccf.py` |
-| [formats/ccm.md](formats/ccm.md) | `.ccm` surface materials (friction, absorption): exporter input, baked into `.ccf` chunk `0x2153` |
-| [formats/fnt.md](formats/fnt.md) | `.fnt` bitmap fonts: parsing and drawing rules of `GtFont`, the PT-BR accent additions, glyph coverage |
-| [formats/gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
-| [formats/lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
-| [formats/vcfg.md](formats/vcfg.md) | `.vcfg` vehicle configs: 193-byte layout, mass, inertia, wheels, package capacity, menu ratings; PT-BR = PUE2 values |
-| [formats/tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
-| [formats/markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
-| [formats/pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
-| [gtmodern.md](gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, XP VM results, Wine (dropped) |
-| [replay.md](replay.md) | Recording and replaying sessions of the original game (`pxrec` DINPUT.dll proxy): what is recorded, the VM setup, first bit-exact replay |
-| [pickup-exe.md](pickup-exe.md) | **Inventory of `Pickup.exe`** for the port: all 620 functions (121 that Ghidra misses, found through the vtables) in 23 areas, the 47 vtables and their classes, the globals, the startup path, the state machine with enter/leave per mode, a leaves-first porting order |
-| [game-port.md](game-port.md) | Porting `Pickup.exe`'s game logic (`src/game`): one source, three builds, the object model, substitution inside the original, how to port a function, the native game |
-| [pickup-standalone.md](pickup-standalone.md) | Our own 32-bit `Pickup.exe` (`src/pickup`, `PUX_STANDALONE`): what it imports, `PickupOriginal.exe` for the original's data and dialog, the start-up, status |
-| [vehicle.md](vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
-| [drive.md](drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
-| [viewer.md](viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
-| [install.md](install.md) | The one-command install (8.2): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest; `build.sh` / `build.cmd`, packages that carry the game (8.4: the Linux AppImage, deb and rpm, the Windows folder and zip, the macOS dmg); what was checked |
-| [native-builds.md](native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.1): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
-| [dev-environment.md](dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
+| [re-feasibility.md](project/re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
+| [stack-research.md](project/stack-research.md) | Language/library options for the port and the recommended stack |
+| [improvements.md](project/improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 10: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
+| [versioning.md](project/versioning.md) | How versions are numbered (2026-12-06): SemVer release tags, MAJOR 0 faithful to the original (`v0.1.0` the faithful port), 1 the behaviour changes, 2+ each a break; builds named by `git describe`; the network protocol and settings file versions |
+| [distribution.md](project/distribution.md) | What goes public and what never does (code, docs, a web version; never the game's files), and how a player gets the game (2026-12-06) |
+
+## The original game: `original/`
+
+The releases and their discs, what the installer and the game do on Windows, the passwords.
+
+| Doc | Contents |
+|---|---|
+| [archives.md](original/archives.md) | The 5 source ZIPs, disc images, how they were extracted, what's on each disc |
+| [disc-inventory.md](original/disc-inventory.md) | Every file type on the PUE1/PUE2/PT-BR discs, what changed between releases (towns/cars renamed, de-branded Toyotas, posters, packages) |
+| [audio.md](original/audio.md) | CD-audio soundtrack rip and cross-disc comparison |
+| [cheats.md](original/cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
+| [variants.md](original/variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (10.4, 10.5) |
+| [game-install-and-first-run.md](original/game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
+| [api-trace-menus.md](original/api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
+| [api-trace-race.md](original/api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
+
+## The engine (`Cc.dll`): `engine/`
+
+The original engine read from the code: its classes, the scene and render path, timing, the renderer plugins.
+
+| Doc | Contents |
+|---|---|
+| [engine-cc.md](engine/engine-cc.md) | **Engine overview** (`Cc.dll`): layers, a session from startup to exit, shared conventions, where each part is documented; 115 classes by subsystem; the `Gt*` side: `GtDevice` base (blits, clip window, clipping, plugin loading), `GT_FMT`, images and `.gti`/TGA/`.pic` files, textures, fonts |
+| [engine-scene.md](engine/engine-scene.md) | `Cc.dll` scene engine: camera and render path (portals, projection, culling, sorting), world/rooms/BSP/scene graph, meshes and materials (vertex colour, alpha), lights, projectors, lens flares; class layouts; what the port needs |
+| [engine-timing.md](engine/engine-timing.md) | Ghidra: main loop, game clock (10 µs ticks), task scheduler, **physics at a fixed 100 Hz** |
+| [renderer-plugin.md](engine/renderer-plugin.md) | The renderer interface, plugin side: launcher button → `gt*.dll`, `GtDevice` vtable (49 slots, names, arguments, base behaviour), batch/blend/Z states, `GtVertex` and the D3D vertex, the 5 plugins compared |
+
+## The game (`Pickup.exe`): `game/`
+
+The original program read from the code: its functions, the car, sound, CD music, the network.
+
+| Doc | Contents |
+|---|---|
+| [pickup-exe.md](game/pickup-exe.md) | **Inventory of `Pickup.exe`** for the port: all 620 functions (121 that Ghidra misses, found through the vtables) in 23 areas, the 47 vtables and their classes, the globals, the startup path, the state machine with enter/leave per mode, a leaves-first porting order |
+| [vehicle.md](game/vehicle.md) | The car's 100 Hz update (`Pickup.exe` `0x435250`, collision, wheels): object fields, what it reads and writes outside the car, what offline verification has to capture |
+| [sound.md](game/sound.md) | Sound effects: the DirectSound engine (devices, samples, voices and ids, every DirectSound call, the WAV loader, 2D/3D), every use by the game, the disc's 32 WAVs, what the port needs (milestone 5) |
+| [cd-music.md](game/cd-music.md) | The CD music: how the game opens, plays and loops CD tracks and which plays where; the port (MCI/mixer layer, the three functions, pxrec's MCI records), the track files, the emulation natively and in our Windows exe, the volume curve |
+| [network-protocol.md](game/network-protocol.md) | LAN multiplayer read from the code: the four link classes (UDP/IPX host/client), the datagram header, discovery by broadcast, joining, acks, resends, ordering and timeouts, the server info, the link events and game messages, IPX unreachable in PT-BR, quirks, what it means for the port; milestone 7's checks on the wire (net1-net15): the originals on the XP VMs, the port against them, the native game, `PUX_CONNECT`, a simulated Internet |
+
+## File formats: `formats/`
+
+The disc's file formats, with the tools that read them.
+
+| Doc | Contents |
+|---|---|
+| [ccf.md](formats/ccf.md) | `.ccf` scenes: `CcFf` chunks, rooms/BSP, materials, mesh/null/light blueprints and instances, portals, LOD, transforms, load flags; parser/OBJ exporter `tools/ccf.py` |
+| [ccm.md](formats/ccm.md) | `.ccm` surface materials (friction, absorption): exporter input, baked into `.ccf` chunk `0x2153` |
+| [fnt.md](formats/fnt.md) | `.fnt` bitmap fonts: parsing and drawing rules of `GtFont`, the PT-BR accent additions, glyph coverage |
+| [gti.md](formats/gti.md) | `.gti` images: `GtIm` chunks, `Imag` layout (palette, mips), pixel byte orders, `CRC0` checksum; decoder `tools/gti.py` |
+| [lang.md](formats/lang.md) | `.lang` UI strings (key table in the exe, an original lookup bug), `.spn` sponsor links |
+| [vcfg.md](formats/vcfg.md) | `.vcfg` vehicle configs: 193-byte layout, mass, inertia, wheels, package capacity, menu ratings; PT-BR = PUE2 values |
+| [tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
+| [markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
+| [pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
+
+## The port: `port/`
+
+What we build: the game port, our `Cc.dll`, `gtModern.dll` and `Pickup.exe` for the original, the programs, the relay, the install and the packages.
+
+| Doc | Contents |
+|---|---|
+| [game-port.md](port/game-port.md) | Porting `Pickup.exe`'s game logic (`src/game`): one source, three builds, the object model, substitution inside the original, how to port a function, the native game |
+| [cc-replacement.md](port/cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented; maths classes reimplemented bit-exact; differential test `ccdiff`; the game's x87 precision per renderer (24-bit under Direct3D, and under gtModern since it matches); x87 vs SSE; now all 1,125 exports ours |
+| [gtmodern.md](port/gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, XP VM results, Wine (dropped) |
+| [pickup-standalone.md](port/pickup-standalone.md) | Our own 32-bit `Pickup.exe` (`src/pickup`, `PUX_STANDALONE`): what it imports, `PickupOriginal.exe` for the original's data and dialog, the start-up, status |
+| [viewer.md](port/viewer.md) | Town viewer (`pux-viewer`, C++20 + SDL3 + OpenGL 3.3): build, controls, rendering vs. the original, next steps |
+| [drive.md](port/drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
+| [relay.md](port/relay.md) | `pux-relay`, network play over the Internet (7.8): the relay client in the port's socket layer (`PUX_RELAY`, `PUX_RELAY_CODE`), virtual addresses, the frames, the relay program, the checks (the Mac and a VM with no port forward, replays exact) |
+| [install.md](port/install.md) | The one-command install (8.2): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest; `build.sh` / `build.cmd`, packages that carry the game (8.4: the Linux AppImage, deb and rpm, the Windows folder and zip, the macOS dmg); what was checked |
+| [native-builds.md](port/native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.1): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
+
+## Development: `dev/`
+
+The tools and test machines: the Mac, the XP VMs, recording and replaying the original.
+
+| Doc | Contents |
+|---|---|
+| [dev-environment.md](dev/dev-environment.md) | Mac-side setup: REA/Ghidra, VNC MCP, SSH helper, building XP helpers |
+| [vm-ground-truth.md](dev/vm-ground-truth.md) | The Windows XP reference VM: host, network, access, tools, audio and CD-audio fixes, snapshots |
+| [replay.md](dev/replay.md) | Recording and replaying sessions of the original game (`pxrec` DINPUT.dll proxy): what is recorded, the VM setup, first bit-exact replay |
 
 ## Repo layout
 
@@ -59,19 +107,19 @@ audio/<zip-name>/         ripped CD-audio tracks as WAV (git-ignored)
 tools/                    helper scripts (bin2iso, audio rip, audio compare)
 tools/vm/                 driving the XP VM from the Mac (SSH helper, XP scripts)
 tools/xp/                 small Win32 helpers built for the XP VM
-src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/viewer.md)
+src/formats/, src/viewer/ C++ port: format readers, town viewer (docs/port/viewer.md)
 src/engine/               engine logic ported from Cc.dll / Pickup.exe (BSP line test, AI graph)
-src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/gtmodern.md)
-src/cc/                   our Cc.dll for the original game, class by class (docs/cc-replacement.md)
-src/game/                 Pickup.exe's game logic, ported (docs/game-port.md)
-src/pickup/               our own Pickup.exe from src/game (docs/pickup-standalone.md)
+src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/port/gtmodern.md)
+src/cc/                   our Cc.dll for the original game, class by class (docs/port/cc-replacement.md)
+src/game/                 Pickup.exe's game logic, ported (docs/port/game-port.md)
+src/pickup/               our own Pickup.exe from src/game (docs/port/pickup-standalone.md)
 build-gtmodern/, build-cc/ their build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)
 tests/                    pux-formats-check (parses every .gti/.ccf of a disc), pux-engine-check
 build/                    CMake build tree (git-ignored)
 tools/re/                 static-analysis helpers (read game binaries by path, print only)
 .vm/                      VM access state: askpass, known_hosts (git-ignored)
-docs/                     these notes
+docs/                     these notes, a folder per subject (the tables above)
 docs/sources/             the XP tools' download manifest
 ```
 

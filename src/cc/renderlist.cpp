@@ -1,6 +1,6 @@
 // Cc.dll's render list (renderlist.h) and the render functions of CcObject
 // and CcRoom that fill it, following the original's code (addresses below;
-// docs/cc-replacement.md, "Step 4.5.4.2"). CcLight (step 4.5.5.2), CcProjector
+// docs/port/cc-replacement.md, "Step 4.5.4.2"). CcLight (step 4.5.5.2), CcProjector
 // (light.h) and the camera (4.5.7): their fields are read by offset here.
 #include "renderlist.h"
 

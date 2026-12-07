@@ -12,7 +12,7 @@
 // engine are ours), Pickup.exe included as a data file (its strings and
 // tables, src/game/exe.h). From an image with audio tracks, the CD music as
 // Music/TrackNN.wav (16-bit stereo 44,100 Hz, the disc's samples unchanged),
-// the spans of tools/cdtracks.py (docs/cd-music.md, "Track spans"). Only the
+// the spans of tools/cdtracks.py (docs/game/cd-music.md, "Track spans"). Only the
 // PT-BR disc is supported for now: its Pickup.exe is checked by its SHA-256.
 //
 // The image readers are the C++ counterparts of tools/cdtracks.py and
@@ -123,7 +123,7 @@ struct Sha256 {
     }
 };
 
-// The Pickup.exe builds the port reads (docs/archives.md).
+// The Pickup.exe builds the port reads (docs/original/archives.md).
 struct Version {
     const char* sha256;
     const char* name;
@@ -572,7 +572,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // --no-music: no CD music in the game folder (the packages that carry the
-    // game, build.sh: no music for now, docs/improvements.md 10.10).
+    // game, build.sh: no music for now, docs/project/improvements.md 10.10).
     const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
     if (no_music) ++argv, --argc;
     if (argc != 3) {
@@ -648,7 +648,7 @@ int main(int argc, char** argv) {
         std::printf("no CD music (--no-music)\n");
     else if (!music)
         std::printf("no CD music: a folder or an .iso has no audio tracks. For the music, give a .cue/.bin or CloneCD image\n"
-                    "of your CD, or put its tracks in %s as Track02.wav ... (docs/cd-music.md)\n",
+                    "of your CD, or put its tracks in %s as Track02.wav ... (docs/game/cd-music.md)\n",
                     text(out.root / "Music").c_str());
     return 0;
 }

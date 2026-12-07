@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after camera.inc. Pixel formats, GtConvert,
-// GtVertex and the small Gt value classes (docs/cc-replacement.md,
+// GtVertex and the small Gt value classes (docs/port/cc-replacement.md,
 // "Step 4.6.1").
 //
 // GtConvert: random source pixels in every format with a pixel size (and

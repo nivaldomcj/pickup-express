@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp after sprite.inc. CcLensEffect (with its pool),
 // CcSplineData, CcCameraData and CcRoom::AddVisibleLights
-// (docs/cc-replacement.md, "Step 4.5.7.1").
+// (docs/port/cc-replacement.md, "Step 4.5.7.1").
 //
 // Each case builds what the function reads in the arena: lights (CcLight
 // fields by offset; parentless nodes with a world transform for the camera

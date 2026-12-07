@@ -1,4 +1,4 @@
-// Input (inventory step 11; docs/pickup-exe.md "Input"), ported from the
+// Input (inventory step 11; docs/game/pickup-exe.md "Input"), ported from the
 // assembly: the input devices (0x40feb0-0x4110d0), the input events of the
 // current state (0x41e680) and the driving controls (0x41fa70).
 //

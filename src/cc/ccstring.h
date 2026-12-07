@@ -1,5 +1,5 @@
 // Cc.dll's CcString and CcName, layouts and exported members as the original
-// (docs/cc-replacement.md, "Step 4.1"). Definitions in ccstring.cpp.
+// (docs/port/cc-replacement.md, "Step 4.1"). Definitions in ccstring.cpp.
 #pragma once
 
 #include "ptr32.h"

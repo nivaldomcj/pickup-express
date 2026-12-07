@@ -2,8 +2,8 @@
 // device's list), GtTextureReference (a texture used by a group),
 // GtTextureGroup (references and search paths), GtTexturePath, and GtFont
 // (bitmap glyphs from a text file, drawn through the device). Layouts and
-// exported members as the original (docs/cc-replacement.md, "Step 4.6.3";
-// docs/engine-cc.md, "Textures and fonts"). Definitions in gttexture.cpp and
+// exported members as the original (docs/port/cc-replacement.md, "Step 4.6.3";
+// docs/engine/engine-cc.md, "Textures and fonts"). Definitions in gttexture.cpp and
 // gtfont.cpp.
 #pragma once
 

@@ -1,4 +1,4 @@
-// Included by ccdiff.cpp after lens.inc. CcCamera (docs/cc-replacement.md,
+// Included by ccdiff.cpp after lens.inc. CcCamera (docs/port/cc-replacement.md,
 // "Step 4.5.7.2"); RenderLayerPolys is tested in objpoly.inc.
 //
 // Arena cases: cameras made by the original's constructor (the same for
@@ -267,7 +267,7 @@ struct SavedLight {
 static SavedLight g_saved[1024];
 static int g_nsaved;
 static u32 g_saved_flares;
-// No disc has a mirror (docs/engine-scene.md): a third of the portals with
+// No disc has a mirror (docs/engine/engine-scene.md): a third of the portals with
 // a target room become one (type 1) for these tests.
 static unsigned char* g_mirror[512];
 static u32 g_mirror_type[512];

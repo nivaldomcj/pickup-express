@@ -1,4 +1,4 @@
-; Exports Cc.dll's GtOpenDevice looks up (docs/renderer-plugin.md)
+; Exports Cc.dll's GtOpenDevice looks up (docs/engine/renderer-plugin.md)
 LIBRARY gtModern.dll
 EXPORTS
   dllCreate

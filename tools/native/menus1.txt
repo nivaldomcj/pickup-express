@@ -1,4 +1,4 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): the
 # main menu's other screens. Recordes (Campeonato with its three levels by Right,
 # Delivery Express and Formula Express with their next town), Configurações (each item's
 # Left / Right), Ajuda (scrolled), Créditos (rolling), Patrocinadores, then Finalizar

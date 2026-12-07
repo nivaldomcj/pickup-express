@@ -39,7 +39,7 @@ void main() {
 
 // texture x vertex colour (baked paint, or the material's colour 1). Like the
 // original there is no alpha test: GT_ALPHA 0 draws opaque even when the
-// texture has alpha, GT_ALPHA 1-3 blend (docs/engine-scene.md).
+// texture has alpha, GT_ALPHA 1-3 blend (docs/engine/engine-scene.md).
 const char* kFragmentShader = R"(#version 330 core
 in vec2 v_uv;
 in vec4 v_colour;
@@ -107,7 +107,7 @@ std::string latin1_to_utf8(const std::string& s) {
     return out;
 }
 
-// The renderer's blend modes (docs/renderer-plugin.md, "Blend mode").
+// The renderer's blend modes (docs/engine/renderer-plugin.md, "Blend mode").
 void blend_func(uint8_t mode) {
     switch (mode) {
         case 1: gl::glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ONE); break;  // screen
@@ -131,7 +131,7 @@ SceneGpu::SceneGpu(const fs::path& disc_root, const fs::path& scene_path) {
     max_ = {-1e30f, -1e30f, -1e30f};
     const auto data = pux::read_file(scene_path);
     const pux::ccf::Scene scene = pux::ccf::parse(data, scene_path.filename().string());
-    // Rooms in file order; the first one becomes the world room (docs/engine-scene.md,
+    // Rooms in file order; the first one becomes the world room (docs/engine/engine-scene.md,
     // "Overview"). Objects with an unknown room go to the world.
     for (const auto& r : scene.rooms) rooms_.push_back({r.name.name, {}, {}, {}});
     if (rooms_.empty()) rooms_.push_back({"world", {}, {}, {}});
@@ -247,7 +247,7 @@ SceneGpu::SceneGpu(const fs::path& disc_root, const fs::path& scene_path) {
     gl::glBindVertexArray(0);
 }
 
-// Adds a scene's objects. Per triangle (docs/engine-scene.md, "Vertex colour
+// Adds a scene's objects. Per triangle (docs/engine/engine-scene.md, "Vertex colour
 // pipeline"): colour = the triangle's paint if it has one, else the
 // material's colour 1 (textured or not); alpha = 1 with paint, else the
 // 0x2140 float. Materials with GT_ALPHA 0 go into opaque ranges; the others
@@ -550,7 +550,7 @@ void SceneGpu::draw_blended(const std::vector<uint32_t>& candidates, const Vec3&
     gl::glDisable(GL_BLEND);
 }
 
-// CcCamera::RenderRoom (docs/engine-scene.md, "Per-frame flow"): the room, plus
+// CcCamera::RenderRoom (docs/engine/engine-scene.md, "Per-frame flow"): the room, plus
 // the world room at the top level; first the rooms behind its portals (portals
 // facing the camera, not back into this room, at most 5 levels, each clipped to
 // the portal's screen rectangle), then its opaque objects, then its blended

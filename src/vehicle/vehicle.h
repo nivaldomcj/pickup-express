@@ -1,4 +1,4 @@
-// The car of Pickup.exe (docs/vehicle.md): its state, as the port of the
+// The car of Pickup.exe (docs/game/vehicle.md): its state, as the port of the
 // vehicle code (vehicle_impl.h) sees it.
 //
 // The game's own fields keep the original's 32-bit layout in byte blocks
@@ -85,7 +85,7 @@ inline void* user(Car& c) { return &c; }
 #else
 
 struct Wheel {
-    uint8_t raw[kWheelSize] = {};  // the original's node (docs/vehicle.md, "Wheel node")
+    uint8_t raw[kWheelSize] = {};  // the original's node (docs/game/vehicle.md, "Wheel node")
     void* node = nullptr;          // +0x0c the wheel's CcSrtNode (visual), or 0
     void* skid = nullptr;          // +0x48 skid-mark object (visual), or 0
 };

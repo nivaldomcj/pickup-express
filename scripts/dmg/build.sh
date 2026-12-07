@@ -2,7 +2,7 @@
 # The macOS disk image that carries the game (milestone 8.4.4): PickUp
 # Express.app, universal (arm64 and x86_64, macOS 11 on), laid out by
 # install.sh with the game inside and without the CD music for now
-# (docs/improvements.md 10.10); pux-relay inside the app
+# (docs/project/improvements.md 10.10); pux-relay inside the app
 # (Contents/MacOS/pux-relay) and a link to /Applications beside it, to drag
 # the app onto. Called by build.sh --target=dmg, on macOS.
 #
@@ -10,7 +10,7 @@
 #
 # Out: <output folder>/PickUp_Express-macOS.dmg. The app is signed ad hoc (no
 # Apple Developer ID): on another Mac, macOS asks once before it opens it
-# (docs/install.md). PUX_WINDOWED=1 (and GTGL_SCALE=<n>): the app opens in a
+# (docs/port/install.md). PUX_WINDOWED=1 (and GTGL_SCALE=<n>): the app opens in a
 # window, as install.sh's. Built in build-universal (PUX_BUILD_DIR).
 set -eu
 [ $# -eq 2 ] || { echo "usage: $0 <your copy> <output folder>" >&2; exit 2; }

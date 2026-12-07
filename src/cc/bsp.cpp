@@ -1,5 +1,5 @@
 // Cc.dll's BSP classes (bsp.h), following the original code
-// (docs/cc-replacement.md, "Step 4.4.1"). Addresses below are the original
+// (docs/port/cc-replacement.md, "Step 4.4.1"). Addresses below are the original
 // Cc.dll's. Floats are moved as dwords; arithmetic in 80-bit long double with
 // the original's grouping and roundings (ccmath_impl.h).
 #include "bsp.h"

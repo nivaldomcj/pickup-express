@@ -1,5 +1,5 @@
 // The settings object and PickupExpress.cfg (docs/formats/pickupexpress-cfg.md),
-// ported from the assembly (docs/pickup-exe.md, "Settings, records, unlocks &
+// ported from the assembly (docs/game/pickup-exe.md, "Settings, records, unlocks &
 // cheats"): constructor 0x40e5b0, load 0x40e710, save 0x40eae0, the getters
 // and setters 0x40eff0-0x40f2f0, the locked items 0x40f3d0 / 0x40f480 and the
 // records (0x40ef70, constructor 0x40f520). The numeric getters/setters

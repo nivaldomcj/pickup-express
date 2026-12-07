@@ -15,7 +15,7 @@
   for `%s.avi` (record `+0x12` = video exists); and the model `Vehicles\%s\%s.ccf` with
   `LoadScene` flags `0x2000` (blueprints only), texture path `Vehicles\%s\Textures`.
 - The vehicle body (`FUN_00432d10`, a 100 Hz physics body,
-  [../engine-timing.md](../engine-timing.md)) reads the record through its pointer at
+  [../engine-timing.md](../engine/engine-timing.md)) reads the record through its pointer at
   `body+0xf0`, instances the model's blueprint and finds the nodes `frontcam`,
   `backcam`, `wheel0`…`wheel3` ([ccf.md](ccf.md)).
 
@@ -33,7 +33,7 @@ the values, not from a name in the binary.
 | 0x25 | f32×3 | `+0x78` | `vec_78` | e.g. (0.75, 0.5, 1.6) — not traced |
 | 0x31 | f32×3 | `+0x84` | `vec_84` | e.g. (0, 0.1, 0) — not traced |
 | 0x3d | f32×3 | `+0x90` | inertia box | `CcRigidBody::AddMassiveBlock(box, mass)` |
-| 0x49 | f32×3 | `+0x9c` | centre-of-mass offset | added (rotated) to the spawn position; the wheels' rays and the refuel distance start from it ([../vehicle.md](../vehicle.md)) |
+| 0x49 | f32×3 | `+0x9c` | centre-of-mass offset | added (rotated) to the spawn position; the wheels' rays and the refuel distance start from it ([../vehicle.md](../game/vehicle.md)) |
 | 0x55 | f32×3 | `+0xa8` | `vec_a8` | e.g. (0, 0, 0.03) — not traced |
 | 0x61 | f32 | `+0x5c` | **mass** | rigid-body mass (2000; Celica 1500; bus 5000) |
 | 0x65 | f32 | `+0x60` | `f_60` | e.g. −45 |
@@ -94,4 +94,4 @@ The untraced vectors and coefficients (`vec_78`, `vec_84`, `vec_a8`, `f_60`, `f_
 
 The record also holds values no `.vcfg` sets: the constructor (`0x432660`) puts the full
 tank, 100.0, at `+0x64`, which the car copies into its fuel (`+0x1128`). The coefficients
-`+0xb4`..`+0xd8` are named in [../vehicle.md](../vehicle.md) (from the wheels' port).
+`+0xb4`..`+0xd8` are named in [../vehicle.md](../game/vehicle.md) (from the wheels' port).

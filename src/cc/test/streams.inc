@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after strings.inc. CcChunkReadStream,
-// CcChunkWriteStream and their header records (docs/cc-replacement.md, "Step
+// CcChunkWriteStream and their header records (docs/port/cc-replacement.md, "Step
 // 4b"). Each case is a random chunk file (nested chunks of chars, shorts, ints,
 // floats and blocks; big-endian when the reader's swap flag is set, blocks big
 // enough to cross the 64 KB read steps). Both DLLs read it following the same

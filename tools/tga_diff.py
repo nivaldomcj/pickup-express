@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two TGA frames pixel by pixel (renderer checks, docs/gtmodern.md).
+"""Compare two TGA frames pixel by pixel (renderer checks, docs/port/gtmodern.md).
 
     python3 -I tools/tga_diff.py <a.tga> <b.tga> [--png diff.png] [--scale N]
 

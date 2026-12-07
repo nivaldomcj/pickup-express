@@ -1,5 +1,5 @@
-# pxrec input script (docs/replay.md), net1-host: the host side of the first two-VM
-# session (milestone 7.2, docs/network-protocol.md). Run on VM2 first, with
+# pxrec input script (docs/dev/replay.md), net1-host: the host side of the first two-VM
+# session (milestone 7.2, docs/game/network-protocol.md). Run on VM2 first, with
 # PXNETLOG=1: main menu -> Multiplayer -> Iniciar servidor -> Delivery Express, the
 # lobby open (hosting on UDP 19900) for about 150 s while VM1 looks for the server and
 # joins, then Voltar, Sim, and the way out (Finalizar Game, Sim, Sair).

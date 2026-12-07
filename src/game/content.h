@@ -1,6 +1,6 @@
 // The content lists: the scans of Towns\, Vehicles\, Sponsors\ and
 // Packages\ at start-up, and the vehicle and package types they make,
-// ported from the assembly (docs/pickup-exe.md, "Content lists" and
+// ported from the assembly (docs/game/pickup-exe.md, "Content lists" and
 // "Packages & delivery"; docs/formats/vcfg.md). Callees not ported yet:
 // pending/town.def.
 //

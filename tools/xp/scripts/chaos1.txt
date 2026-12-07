@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), chaos1: idle1's menus and way out, but the player's
+# pxrec input script (docs/dev/replay.md), chaos1: idle1's menus and way out, but the player's
 # car drives hard for about 150 s: full throttle, alternating left and right turns every
 # ~8 s (frames are keyboard polls, about 36 per second), to make it flip or get stuck and
 # restart (for PXSNAP=events).

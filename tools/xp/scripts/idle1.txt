@@ -1,4 +1,4 @@
-# pxrec input script (docs/replay.md), idle1: race2's menus (Delivery Express, Corrida Express,
+# pxrec input script (docs/dev/replay.md), idle1: race2's menus (Delivery Express, Corrida Express,
 # the saved setup: Country, two CPU opponents), then the player's car waits at the start for
 # about 150 s (frames are keyboard polls, about 36 per second) while the AI cars drive, then
 # race2's way out. For PXSNAP=events: car-car contacts, refuelling, restarts.

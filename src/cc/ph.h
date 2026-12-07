@@ -1,9 +1,9 @@
 // Cc.dll's collision classes (Ph*), layouts and exported members as the
-// original (docs/cc-replacement.md, "Step 3.3"). Definitions in ph.cpp,
+// original (docs/port/cc-replacement.md, "Step 3.3"). Definitions in ph.cpp,
 // arithmetic in ph_impl.h.
 //
 // They query the scene: rooms, their BSP trees and objects, read through the
-// views below (docs/engine-scene.md, "BSP", "Rooms"; written when the scene
+// views below (docs/engine/engine-scene.md, "BSP", "Rooms"; written when the scene
 // classes were still the original's).
 #pragma once
 
@@ -312,7 +312,7 @@ public:
 // objects), placed by a CcSRT copied from a CcSrtNode, and a list of meshes
 // (PhWorld). Built by CcObject::CreatePhysMesh / CcMesh::CreatePhysMesh and
 // PhMesh::AddPoly; all of it on the msvcrt heap (global operator new). Nothing
-// in Pickup.exe or the rest of Cc.dll calls any of it (docs/cc-replacement.md).
+// in Pickup.exe or the rest of Cc.dll calls any of it (docs/port/cc-replacement.md).
 
 namespace pux::cc {
 struct MeshPoint {  // PhPoint (0x14)

@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp. The scene classes' arithmetic (scene_impl.h and
 // the others templated on the value type) in the portable variants, against
-// its x87 instance: the oracle of decision B (docs/cc-replacement.md, "x87 vs
+// its x87 instance: the oracle of decision B (docs/port/cc-replacement.md, "x87 vs
 // SSE"). The functions around this arithmetic (walking the hierarchy, the
 // hashes) do not depend on the value type, and their x87 instance, in our
 // Cc.dll, is compared with the original by the class tests (srtnode.inc

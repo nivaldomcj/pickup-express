@@ -1,5 +1,5 @@
 // Cc.dll's rooms and worlds: CcRoom, CcWorld and CcListVertex, layouts and
-// exported members as the original (docs/cc-replacement.md, "Step
+// exported members as the original (docs/port/cc-replacement.md, "Step
 // 4.4.5.1"). Definitions in room.cpp. The loader (LoadScene, SaveScene), the
 // vertex smoothing and painting, and the render functions are still the
 // original's.

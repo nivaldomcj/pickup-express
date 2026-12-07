@@ -1,6 +1,6 @@
 // The game's frame render and each game mode's render function, ported
-// from the assembly (docs/pickup-exe.md, "Frame rendering, HUD & frontend
-// screens", "Game modes"; docs/engine-cc.md, the frame: render lists, then
+// from the assembly (docs/game/pickup-exe.md, "Frame rendering, HUD & frontend
+// screens", "Game modes"; docs/engine/engine-cc.md, the frame: render lists, then
 // the HUD). The menus and frontend screens are another area's (pending).
 // Callees not ported yet: pending/present.def.
 #pragma once
@@ -52,7 +52,7 @@ namespace render_detail {
 // no backdrop (town +0x58), or the backdrop off (+0x12ae: hidden), and the
 // device clears; otherwise the backdrop shown at the camera's world
 // position (no clear). Then the camera renders the scene with the world
-// room (docs/engine-scene.md, "Per-frame flow").
+// room (docs/engine/engine-scene.md, "Per-frame flow").
 inline void scene(Game* g, bool world) {
     u8* town = ptr<u8>(g, 0x12c8);
     if (CcSrtNode* b = ptr<CcSrtNode>(town, 0x58)) {

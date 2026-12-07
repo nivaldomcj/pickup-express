@@ -1,5 +1,5 @@
 // The game clock and task scheduler of Pickup.exe (FUN_0041cdd0 reset,
-// FUN_0041ceb0 tick; docs/engine-timing.md). Game time counts 10 µs ticks;
+// FUN_0041ceb0 tick; docs/engine/engine-timing.md). Game time counts 10 µs ticks;
 // fixed-step tasks (the physics bodies, 100 Hz) run on their own deadlines,
 // independent of the frame rate, then the variable tasks run once per frame.
 //

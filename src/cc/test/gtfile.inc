@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after gtimage.inc. The image files: GtImage's .gti
-// load and save and its file helpers, GtTga, GtPict (docs/cc-replacement.md,
+// load and save and its file helpers, GtTga, GtPict (docs/port/cc-replacement.md,
 // "Step 4.6.2.2").
 //
 // Each case writes its input file (ccdiff_img.bin) from the seed: a .gti of

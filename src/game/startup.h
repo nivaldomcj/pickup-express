@@ -1,15 +1,15 @@
 // The game's start-up, window and shutdown, ported from the assembly
-// (docs/pickup-exe.md, "Startup & window", "Startup path", "Main game
+// (docs/game/pickup-exe.md, "Startup & window", "Startup path", "Main game
 // object"): the Game constructor 0x411c40 and destructor 0x412450, its init
 // 0x412490 and shutdown 0x4134a0, the window-message handler 0x414090 with the
-// typed passwords (docs/cheats.md) and the two text-entry helpers it calls
+// typed passwords (docs/original/cheats.md) and the two text-entry helpers it calls
 // (0x424840 the player's name, 0x424940 the chat line), the message
 // pump 0x4148f0, the renderer dialog's procedure 0x42c870, the window
 // procedure 0x42c8f0 and WinMain 0x42c940. Windows calls go through sys::
 // (sys.h, "startup & window"); callees not ported yet: pending/startup.def.
 // Definitions in startup.cpp.
 //
-// The game's fields set here (the rest: docs/pickup-exe.md "Main game object"):
+// The game's fields set here (the rest: docs/game/pickup-exe.md "Main game object"):
 //   +0x00 vtable (0x43d8c4: the menu action 0x4204b0)  +0x04 the CcCallback
 //   base (0x43d8c0: the loading progress 0x420340)  +0x08 MCI device  +0x0c
 //   CD track  +0x18 (byte) CD playing  +0x1c mixer control  +0x20 (byte)
@@ -54,7 +54,7 @@ constexpr u32 kGlobalGame = 0x44db60, kHelpLines = 0x443b20, kCreditLines = 0x44
 Game* game_ctor_0x411c40(Game* g, void* instance, void* wnd, const char* cmdline);
 // 0x412450: the shutdown, then the -language and -driver strings freed.
 void game_dtor_0x412450(Game* g);
-// 0x412490: everything the game needs, in order (docs/pickup-exe.md "Startup
+// 0x412490: everything the game needs, in order (docs/game/pickup-exe.md "Startup
 // path"); false when a part fails (the renderer, the keyboard, an empty
 // content list).
 bool game_init_0x412490(Game* g);

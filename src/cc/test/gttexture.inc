@@ -1,6 +1,6 @@
 // Included by ccdiff.cpp after gtfile.inc. Textures and fonts: GtTexture,
 // GtTextureReference, GtTexturePath, GtTextureGroup, GtFont
-// (docs/cc-replacement.md, "Step 4.6.3").
+// (docs/port/cc-replacement.md, "Step 4.6.3").
 //
 // The device is the test's: an arena block whose vftable (static) logs every
 // call the code makes (the depth, blit, stretch and box calls of the fonts,

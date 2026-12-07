@@ -1,6 +1,6 @@
 // gtModern.dll: an OpenGL renderer plugin for the original PickUp Express.
 //
-// Drop-in replacement for gtDirect3D.dll (docs/renderer-plugin.md): Pickup.exe
+// Drop-in replacement for gtDirect3D.dll (docs/engine/renderer-plugin.md): Pickup.exe
 // loads it with "-driver gtModern" through Cc.dll's GtOpenDevice. Cc.dll does
 // all transform, clipping and projection; the plugin receives screen-space
 // vertices (x, y in pixels, rhw = 1/w) in batches and draws them. This first
@@ -473,7 +473,7 @@ void GlDevice::SetupViewport() {
 // level without DDSCL_FPUPRESERVE, so creating its device switches the FPU to
 // single precision, and the whole game (Cc.dll's maths and physics, Pickup.exe)
 // then computes at 24-bit precision; OpenGL leaves the Windows default, 53-bit
-// (docs/cc-replacement.md, "Probe"). GTMODERN_FPU=24 (default), 53 or 64 sets
+// (docs/port/cc-replacement.md, "Probe"). GTMODERN_FPU=24 (default), 53 or 64 sets
 // the precision bits; GTMODERN_FPU=keep leaves the control word alone.
 static void SetFpuPrecision() {
   static int pc = -1;  // precision-control bits 8-9: 0 = 24-bit, 2 = 53-bit, 3 = 64-bit

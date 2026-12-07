@@ -4,7 +4,7 @@
 # no x87 code. Objects only, nothing is linked (the platform layer does not
 # exist yet). Prints each file's errors and a summary; exit status 1 if any.
 # A 32-bit target keeps the classes' layout, which copies the original's
-# (docs/cc-replacement.md, "Portable build check").
+# (docs/port/cc-replacement.md, "Portable build check").
 #
 #   src/cc/portable-check.sh [target]     e.g. wasm32-unknown-unknown (default)
 set -u

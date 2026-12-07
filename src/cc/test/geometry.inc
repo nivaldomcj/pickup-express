@@ -1,5 +1,5 @@
 // Included by ccdiff.cpp after loadscene.inc. CcMaterial, CcVertex,
-// CcPolygon, CcMappingCoords and CcMesh (docs/cc-replacement.md, "Step
+// CcPolygon, CcMappingCoords and CcMesh (docs/port/cc-replacement.md, "Step
 // 4d3"), in the mesh test's arena.
 //
 // Meshes are made by either DLL's constructor (mixed in our DLL's run) and

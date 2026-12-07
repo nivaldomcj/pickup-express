@@ -1,6 +1,6 @@
 // pxrec: a DINPUT.dll proxy that records, or replays, everything that makes a
 // PickUp Express session non-deterministic, and logs the physics bodies'
-// states (docs/replay.md). Put DINPUT.dll beside Pickup.exe (C:\PickupRec);
+// states (docs/dev/replay.md). Put DINPUT.dll beside Pickup.exe (C:\PickupRec);
 // the game loads it before the system's, and this one forwards to the real
 // DirectInput in the system directory.
 //
@@ -8,10 +8,10 @@
 // PXREC=replay:<file>   feed <file> back, and compare the bodies' states with it
 // PXREC unset            pass everything through (and log nothing)
 // PXDBG=1                the exe's OutputDebugStringA lines (the game's log) into pxrec.log
-// PXDSLOG=1              every DirectSound, MCI and mixer call into pxds.log (docs/sound.md, cd-music.md)
+// PXDSLOG=1              every DirectSound, MCI and mixer call into pxds.log (docs/game/sound.md, cd-music.md)
 // PXNETLOG=1             every Winsock call into pxnet.log (any thread, timed) and every
 //                        message between the game and its network links into pxlink.log
-//                        (docs/network-protocol.md, docs/replay.md)
+//                        (docs/game/network-protocol.md, docs/dev/replay.md)
 // PXNETDROP=<percent>    (with PXNETLOG=1) throw away that share of the datagrams this
 //                        machine receives, chosen by a fixed generator, each logged in
 //                        pxnet.log: packet loss for the links' resends (7.2.6)
@@ -27,7 +27,7 @@
 //                        (one per game frame); '#' starts a comment
 // PXSNAP=<n>             (with record) snapshot the first n vehicle updates: the
 //                        car before and after, and what the update reads or
-//                        writes outside it (docs/vehicle.md)
+//                        writes outside it (docs/game/vehicle.md)
 // PXSNAP=events:<n>      the same for the first n updates with an event (an
 //                        object touched, refuelling, a teleport)
 // PXRESTART=<n>          (with record) the n-th vehicle update restarts its car
@@ -269,7 +269,7 @@ void patch_slot(void** vtable, int slot, void* hook, void** orig) {
 // buffer, b<n> the n-th other buffer, 3b<n> its 3D interface, l the listener),
 // the method, its arguments (floats as hex; pointers by what they point to)
 // and its result. Two runs of one recording (the original alone, and with our
-// sound engine substituted, PXGAME) must log the same lines: docs/sound.md.
+// sound engine substituted, PXGAME) must log the same lines: docs/game/sound.md.
 // Opt-in: without it no other method is hooked.
 bool g_dslog_on;
 HANDLE g_dslog = kInvalid;
@@ -757,7 +757,7 @@ const PuxExe* our_exe() {
 }
 
 // ---- the network (7.2) --------------------------------------------------------------------
-// The original's four network links (docs/network-protocol.md): UdpHost (game +0x10b0,
+// The original's four network links (docs/game/network-protocol.md): UdpHost (game +0x10b0,
 // vtable 0x43d4ec), UdpClient (+0x10b4, 0x43d504), IpxHost (+0x10b8, 0x43d4a0) and
 // IpxClient (+0x10bc, 0x43d4b8), numbered 0-3 here. Their threads talk to the sockets; the
 // game sees the network only through slot 0, the message a link hands it (the 0x14-byte
@@ -892,7 +892,7 @@ u32 __fastcall hook_link_send(void* self, void* edx, u8* msg) {
         record(R_NETSEND, u8(L), r & 0xff, g_netrec, n);
     } else if (const Header* h = next(R_NETSEND)) {
         // The bytes that differ, counted from the message's start (its 13-byte header off):
-        // messages carry stack leftovers (the player info's string tails, docs/network-protocol.md),
+        // messages carry stack leftovers (the player info's string tails, docs/game/network-protocol.md),
         // so a difference there is not the game's.
         u32 first = 0xffffffffu, count = 0;
         if (h->size == n)
@@ -1203,7 +1203,7 @@ u32 real_tick_now() { return real_tick ? real_tick() : 0; }
 // Clears the stack below the caller, so whatever this proxy's own work left there
 // (it differs between recording and replay: files written, records compared) is
 // the same, zero, in both. The game reads uninitialised locals in places
-// (docs/replay.md, "Stack dependence"), and they must see the same leftovers.
+// (docs/dev/replay.md, "Stack dependence"), and they must see the same leftovers.
 // Six frames of just under a page each (a bigger local would need __chkstk), so
 // the stack is touched page by page from the top, as Windows commits it.
 __attribute__((noinline)) void scrub_pages(int n) {
@@ -1686,15 +1686,15 @@ void __fastcall hook_static(void* self, void* edx, const float* p, const float* 
 // ---- the vehicles' controls -------------------------------------------------------------------
 // Before every vehicle update (vftable 0x43dbb0 slot 2, 0x435250; this in ECX, no
 // stack arguments) the control block +0x104..+0x133: throttle, brake, steering and
-// the fields next to them (docs/vehicle.md). A replay writes the recorded block
-// back before the update: the AI's decisions do not replay exactly (docs/replay.md,
+// the fields next to them (docs/game/vehicle.md). A replay writes the recorded block
+// back before the update: the AI's decisions do not replay exactly (docs/dev/replay.md,
 // "The AI does not replay"), so they are an input of the replay, like the keys.
 
 void(__fastcall* real_vupdate)(void*, void*);
 u32 g_vehin, g_vehin_mismatches;
 
 // ---- vehicle snapshots (PXSNAP=<n>, record mode) ---------------------------------------
-// For offline verification of the vehicle port (docs/vehicle.md, "What offline
+// For offline verification of the vehicle port (docs/game/vehicle.md, "What offline
 // verification has to capture"): around each of the first n vehicle updates, the
 // car (R_VEHPRE / R_VEHPOST, value = its address) and, as R_MEM records (value =
 // the address, device = what it is; | 0x80 after the update), everything the update
@@ -1761,7 +1761,7 @@ void snap_blocks(u32 car, bool post) {
     if (level)
         for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
             if (o != car && readable(o, 0x68) && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
-    mem(MT_DRIVER | p, driver, 0x90);  // through +0x84 (docs/vehicle.md)
+    mem(MT_DRIVER | p, driver, 0x90);  // through +0x84 (docs/game/vehicle.md)
     if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + 0x12b0, 4), mem(MT_GAME | p, game + 0x12e0, 4);
     if (post) return;
     if (level) {
@@ -1782,7 +1782,7 @@ void snap_blocks(u32 car, bool post) {
     }
 }
 
-// A script's "<frame> win" (a test aid, as pux-game's `win`, docs/game-port.md): in a
+// A script's "<frame> win" (a test aid, as pux-game's `win`, docs/port/game-port.md): in a
 // race (game +0x294 = 3), Delivery Express (+0x2a0 = 1): the local player's points
 // (+0x12dc -> +0x48) above everyone's by 1000 and 1 s left on the clock (+0x1110),
 // unless 1 s or less is left already; and, since the race's places rank fuel
@@ -1943,7 +1943,7 @@ void __fastcall hook_vupdate(void* self, void* edx) {
 // ---- zeroed allocations (PXZERO=1) --------------------------------------------------------------
 // operator new (Pickup.exe and Cc.dll) and malloc (Cc.dll) return zeroed memory, so
 // a read of memory the game never wrote gives 0 in every run instead of whatever
-// the heap held before (docs/replay.md, "Heap dependence").
+// the heap held before (docs/dev/replay.md, "Heap dependence").
 
 void*(__cdecl* real_new_exe)(u32);
 void*(__cdecl* real_new_cc)(u32);
@@ -1968,7 +1968,7 @@ void* __cdecl zero_malloc_cc(u32 n) {
 // The four AI classes' think methods (vftables 0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c,
 // slot 4; thiscall, one float argument, ret 4) add [esp+0x18c] to their timers: the
 // dword above their only argument, in the caller's frame, which holds the saved EDI
-// of the main loop, a pointer into the game object (docs/replay.md, "The AI's stray
+// of the main loop, a pointer into the game object (docs/dev/replay.md, "The AI's stray
 // stack read"). A heap address read as a float: tiny, and different in every run.
 // The thunks below record that dword and, in a replay, write the recorded value
 // back into the slot before the method runs. Naked, so the method sees the
@@ -2033,7 +2033,7 @@ void open_files(const char* spec) {
     if (f == kInvalid) return log("cannot open the recording\r\n");
     g_data_size = GetFileSize(f, nullptr);
     // At the top of the address space (MEM_TOP_DOWN), away from where the heap grows:
-    // the game's behaviour depends on heap addresses (docs/replay.md), so a replay
+    // the game's behaviour depends on heap addresses (docs/dev/replay.md), so a replay
     // must leave the heap laid out as in the recording.
     g_data = static_cast<u8*>(VirtualAlloc(nullptr, g_data_size + 16, 0x3000 | 0x100000, 0x04));
     u32 n = 0;
@@ -2169,7 +2169,7 @@ void setup_rec() {
 }
 
 // PXGAME=all | <hex address>,...: our ported game code (pxgame.dll, beside the
-// game; src/pxgame) replaces those functions of Pickup.exe (docs/game-port.md).
+// game; src/pxgame) replaces those functions of Pickup.exe (docs/port/game-port.md).
 void install_game() {
     char which[400];
     const u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);

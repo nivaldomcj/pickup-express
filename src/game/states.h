@@ -1,4 +1,4 @@
-// The state machine's glue (docs/pickup-exe.md, "The state machine,
+// The state machine's glue (docs/game/pickup-exe.md, "The state machine,
 // completed"; inventory step 9), ported from the assembly: entering, leaving
 // and running states 1 (menus), 2 (screens between races) and 3 (the race),
 // whose dispatcher is the frame tick 0x419980 (frame.h), and the screen mode

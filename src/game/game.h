@@ -1,6 +1,6 @@
 // Every header of the game port, so every inline and template definition is
 // visible wherever one is used (headers declare what they need from other
-// areas instead of including them back: docs/game-port.md).
+// areas instead of including them back: docs/port/game-port.md).
 #pragma once
 
 #include "game/ai.h"

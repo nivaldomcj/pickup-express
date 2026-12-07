@@ -1,5 +1,5 @@
-# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/game-port.md): the
-# password GUGUGAMES typed on the main menu (docs/cheats.md: unlocks Thunder Race and
+# pux-game input script (PUX_SCRIPT, src/game_main/main.cpp; docs/port/game-port.md): the
+# password GUGUGAMES typed on the main menu (docs/original/cheats.md: unlocks Thunder Race and
 # Formula Express), then Um Jogador -> Thunder Race -> the setup as saved -> Iniciar;
 # about 25 s of throttle with alternating turns; then pause, abort, back to the main
 # menu, Finalizar Game, Sair. Start from the default settings (both modes locked).

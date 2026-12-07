@@ -1,4 +1,4 @@
-// The port of Pickup.exe's vehicle code (docs/vehicle.md), following the
+// The port of Pickup.exe's vehicle code (docs/game/vehicle.md), following the
 // original's x87 assembly operation by operation, with the conventions of
 // src/cc/ccmath_impl.h and ccphys_impl.h:
 //

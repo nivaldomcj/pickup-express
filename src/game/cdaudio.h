@@ -1,4 +1,4 @@
-// CD music, 0x424fc0..0x425322 (docs/cd-music.md): the MCI "cdaudio" device
+// CD music, 0x424fc0..0x425322 (docs/game/cd-music.md): the MCI "cdaudio" device
 // opened with its time format and the mixer's CD volume control found, a
 // track played, and the track resumed after a pause. Every call goes through
 // sys:: (the exe's imports in the substitution build; natively and in our exe
