@@ -1399,6 +1399,7 @@ void* g_keyboard;  // the GUID_SysKeyboard device
 bool g_win_pending;  // a script's "win" (record mode), applied by the next vehicle update
 u32 g_win_count;     // main-thread vehicle updates so far (below)
 u32 g_win_count_at_poll;  // ... at the previous keyboard poll
+u32 g_win_last_update_poll = ~0u;  // the last keyboard poll that followed a vehicle update
 // (Replay) the count of vehicle updates at which the recording's next win (R_WIN,
 // value: that count) is applied: 0 for none.
 u32 g_win_at;
@@ -1456,12 +1457,17 @@ void load_script(const char* path) {
 // Appends this frame's scripted key events to a GetDeviceData result.
 void inject_keys(void* data, u32 elem, u32* inout, u32 room) {
     const u32 frame = g_kbd_frames++;
-    const bool racing = g_win_count != g_win_count_at_poll;  // vehicle updates since the previous poll
+    // Racing: a vehicle update within the last 64 polls. Not just since the previous poll:
+    // PUE1 polls 190-1,000 times a second against 100 physics steps, so most of its race
+    // polls follow none and a win fell on one of those (champ1, 2026-12-07); PT-BR polls
+    // about 36 times a second, one step or more before each.
+    if (g_win_count != g_win_count_at_poll) g_win_last_update_poll = frame;
     g_win_count_at_poll = g_win_count;
+    const bool racing = g_win_last_update_poll != ~0u && frame - g_win_last_update_poll <= 64;
     while (g_next_key < g_nscript && g_script[g_next_key].frame <= frame) {
         const Key& k = g_script[g_next_key];
         if (k.kind == 3) {  // win: at the next vehicle update (hook_vupdate), if racing
-            // Only while a race runs (vehicle updates since the previous poll): a win
+            // Only while a race runs (a vehicle update in the last 64 polls): a win
             // kept from the menus would land on the next race's first frame, where no
             // car has moved, all tie at the best efficiency and an AI car places first.
             if (racing) g_win_pending = true;
@@ -1926,10 +1932,23 @@ void hook_vupdate_impl(void* self, void* edx) {
         // the town's bodies (car +0x60 -> +0x188, next +0x58): position +0xc0, +0xf8
         const u32 level = rd(car + 0x60);
         for (u32 o = level ? rd(level + 0x188) : 0, k = 0; o && k < 32; o = rd(o + 0x58), ++k) {
-            const u32 t = rd(o) != rd(car) ? rd(o + 0x114) : 0;
-            const u32 tn = t ? rd(t + 0x14) : 0;
+            // The prop's type name (+0x114 -> +0x14 in PT-BR), copied a byte at a time: in PUE1
+            // that pointer is not a name, and a string running into an unreadable page crashed
+            // wsprintfA (the formula1 replay, 2026-12-07).
+            const u32 t = rd(o) != rd(car) && readable(o + 0x114, 4) ? rd(o + 0x114) : 0;
+            const u32 tn = t && readable(t + 0x14, 4) ? rd(t + 0x14) : 0;
+            char name[32] = "-";
+            for (u32 i = 0; tn && i + 1 < sizeof name && readable(tn + i, 1); ++i) {
+                const char c = *reinterpret_cast<const char*>(tn + i);
+                if (c < 0x20 || c > 0x7e) {
+                    name[i] = 0;
+                    break;
+                }
+                name[i] = c, name[i + 1] = 0;
+            }
+            if (!name[0]) name[0] = '-', name[1] = 0;
             wsprintfA(line, "  body %u: %08x %08x %08x f8 %08x type %s\r\n", k, rd(o + 0xc0), rd(o + 0xc4), rd(o + 0xc8), rd(o + 0xf8),
-                      tn && readable(tn, 1) ? reinterpret_cast<const char*>(tn) : "-");
+                      name);
             log(line);
         }
     }
