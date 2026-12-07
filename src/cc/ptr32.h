@@ -16,11 +16,23 @@
 // helpers and layout checks add it.
 #pragma once
 
-#include <type_traits>
-
 #include "ccabi.h"
 
 namespace pux::cc {
+
+// Type tests without <type_traits>: the 32-bit builds (pxgame.dll, our Pickup.exe) are
+// freestanding, with no C++ library to include (10.4.2: <type_traits> here, for GCC,
+// had stopped them building since 2026-12-04); clang and GCC both take these.
+namespace traits {
+template <class T>
+inline constexpr bool is_void = false;
+template <>
+inline constexpr bool is_void<void> = true;
+template <class A, class B>
+inline constexpr bool is_same = false;
+template <class A>
+inline constexpr bool is_same<A, A> = true;
+}  // namespace traits
 
 #if __SIZEOF_POINTER__ == 4
 
@@ -63,7 +75,7 @@ public:
     operator T*() const { return decode<T>(off_); }
     T* operator->() const { return *this; }
     template <class U = T>
-        requires(!std::is_void_v<U>)
+        requires(!traits::is_void<__remove_cv(U)>)
     U& operator*() const {
         return *static_cast<U*>(*this);
     }
@@ -180,7 +192,7 @@ constexpr unsigned vshift(unsigned off) {
         return 0;
     } else {
         using B = __remove_cv(O);
-        static_assert(!(std::is_void_v<B> || std::is_same_v<B, char> || std::is_same_v<B, unsigned char>),
+        static_assert(!(traits::is_void<B> || traits::is_same<B, char> || traits::is_same<B, unsigned char>),
                       "a raw offset into an untyped object: give the object's class");
         unsigned s = (__is_polymorphic(B) && off >= 4) ? kVptrExtra : 0;
         if (SecondVptr<B>::at && off >= SecondVptr<B>::at + 4) s += kVptrExtra;
