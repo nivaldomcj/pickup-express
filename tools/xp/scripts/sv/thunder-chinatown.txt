@@ -1,0 +1,61 @@
+# pxrec input script for PUE1 (10.4.3), thunder-chinatown: Bombrace (Thunder Race) in Chinatown.
+# En spelare -> Bombrace -> Bana: Right 2 time(s) from Suburb -> Bombtid: Right 3
+# times, 01:00 to 03:00 (the longest: no car lost during the drive) -> Starta
+# spelet; the town drive; the way out (two Escs: Bombrace has no submenu).
+# Frames are keyboard polls. PUE1 runs unthrottled: about 400-700 polls a second in the
+# menus and 110-190 in a race on the XP VM with gtDirect3D (PT-BR about 36), so the drives
+# are PT-BR's stretched 4 times. The race starts about 60 polls after Starta spelet. Record with REL=sv
+# (c:\tools\refrec.bat, from C:\PickupRecSv\ref.cfg: everything unlocked). Generated
+# 2026-12-07 from the menus mapped on VM1 (docs/dev/replay.md).
+500   tap  1c   # En spelare
+620   tap  d0
+680   tap  1c   # Bombrace
+830   tap  d0
+860   tap  d0
+890   tap  d0   # Bana
+920   tap  cd
+950   tap  cd
+980   tap  d0   # the fifth item (time, bomb time, laps)
+1010  tap  cd
+1040  tap  cd
+1070  tap  cd
+1100  tap  d0
+1130  tap  d0   # Starta spelet
+1190  tap  1c   # start
+2390  down d0   # reverse (brake, then backwards)
+2395  down cb   # with the wheel left
+3390  up   cb
+3390  up   d0
+3430  down c8   # throttle
+3590  down cb   # left
+4190  up   cb
+4390  down cd   # right
+4990  up   cd
+5190  up   c8
+5230  down d0   # reverse again
+5250  down cd   # with the wheel right
+5990  up   cd
+5990  up   d0
+6030  down c8   # throttle
+6190  down cb   # left
+6710  up   cb
+6910  down cd   # right
+7430  up   cd
+7590  up   c8
+7940  tap  01   # Esc: pause
+8000  tap  d0
+8030  tap  d0
+8060  tap  d0
+8090  tap  d0
+8140  tap  1c   # Avbryt spelomgång
+8200  tap  1c   # Ja
+8540  tap  01   # back
+8600  tap  01   # back to the main menu
+8720  tap  d0
+8750  tap  d0
+8780  tap  d0
+8810  tap  d0
+8840  tap  d0
+8900  tap  1c   # Avsluta spelet
+8960  tap  1c   # Ja
+9160  tap  1c   # Avsluta spelet (the Internetjakten screen)

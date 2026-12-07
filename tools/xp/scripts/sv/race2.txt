@@ -1,0 +1,46 @@
+# pxrec input script for PUE1 (10.4.3), race2: race1 (En spelare -> Expresstävling
+# -> En spelomgång -> Starta spelet: the saved setup, Suburb, 03:00) and its drive, then
+# the way out: pause, Avbryt spelomgång, Ja, Esc to the main menu, Avsluta spelet, Ja,
+# Avsluta spelet. The race7 of PT-BR (DirectSound status recorded).
+# Frames are keyboard polls. PUE1 runs unthrottled: about 400-700 polls a second in the
+# menus and 110-190 in a race on the XP VM with gtDirect3D (PT-BR about 36), so the drives
+# are PT-BR's stretched 4 times. The race starts about 60 polls after Starta spelet. Record with REL=sv
+# (c:\tools\refrec.bat, from C:\PickupRecSv\ref.cfg: everything unlocked). Generated
+# 2026-12-07 from the menus mapped on VM1 (docs/dev/replay.md).
+500   tap  1c   # En spelare
+620   tap  1c   # Expresstävling
+740   tap  d0
+800   tap  1c   # En spelomgång
+950   tap  d0
+980   tap  d0
+1010  tap  d0   # Bana
+1040  tap  d0   # the fifth item (time, bomb time, laps)
+1070  tap  d0
+1100  tap  d0   # Starta spelet
+1160  tap  1c   # start
+1700  down c8   # throttle
+2500  down cb   # left
+2660  up   cb
+3700  down cd   # right
+3900  up   cd
+4900  up   c8
+4900  down d0   # brake
+5500  up   d0
+5850  tap  01   # Esc: pause
+5910  tap  d0
+5940  tap  d0
+5970  tap  d0
+6000  tap  d0
+6050  tap  1c   # Avbryt spelomgång
+6110  tap  1c   # Ja
+6450  tap  01   # back
+6510  tap  01   # back
+6570  tap  01   # back to the main menu
+6690  tap  d0
+6720  tap  d0
+6750  tap  d0
+6780  tap  d0
+6810  tap  d0
+6870  tap  1c   # Avsluta spelet
+6930  tap  1c   # Ja
+7130  tap  1c   # Avsluta spelet (the Internetjakten screen)

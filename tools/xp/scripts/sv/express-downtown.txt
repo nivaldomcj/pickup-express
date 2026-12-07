@@ -1,0 +1,63 @@
+# pxrec input script for PUE1 (10.4.3), express-downtown: Delivery Express in Downtown.
+# Expresstävling -> En spelomgång -> Bana: Right 1 time(s) from Suburb -> Speltid:
+# Right 3 times, 03:00 to 10:00 (a slow town cannot end the race before the way out)
+# -> Starta spelet; the town drive (reverse with the wheel turned, throttle with
+# turns, twice); the way out.
+# Frames are keyboard polls. PUE1 runs unthrottled: about 400-700 polls a second in the
+# menus and 110-190 in a race on the XP VM with gtDirect3D (PT-BR about 36), so the drives
+# are PT-BR's stretched 4 times. The race starts about 60 polls after Starta spelet. Record with REL=sv
+# (c:\tools\refrec.bat, from C:\PickupRecSv\ref.cfg: everything unlocked). Generated
+# 2026-12-07 from the menus mapped on VM1 (docs/dev/replay.md).
+500   tap  1c   # En spelare
+620   tap  1c   # Expresstävling
+740   tap  d0
+800   tap  1c   # En spelomgång
+950   tap  d0
+980   tap  d0
+1010  tap  d0   # Bana
+1040  tap  cd
+1070  tap  d0   # the fifth item (time, bomb time, laps)
+1100  tap  cd
+1130  tap  cd
+1160  tap  cd
+1190  tap  d0
+1220  tap  d0   # Starta spelet
+1280  tap  1c   # start
+2480  down d0   # reverse (brake, then backwards)
+2485  down cb   # with the wheel left
+3480  up   cb
+3480  up   d0
+3520  down c8   # throttle
+3680  down cb   # left
+4280  up   cb
+4480  down cd   # right
+5080  up   cd
+5280  up   c8
+5320  down d0   # reverse again
+5340  down cd   # with the wheel right
+6080  up   cd
+6080  up   d0
+6120  down c8   # throttle
+6280  down cb   # left
+6800  up   cb
+7000  down cd   # right
+7520  up   cd
+7680  up   c8
+8030  tap  01   # Esc: pause
+8090  tap  d0
+8120  tap  d0
+8150  tap  d0
+8180  tap  d0
+8230  tap  1c   # Avbryt spelomgång
+8290  tap  1c   # Ja
+8630  tap  01   # back
+8690  tap  01   # back
+8750  tap  01   # back to the main menu
+8870  tap  d0
+8900  tap  d0
+8930  tap  d0
+8960  tap  d0
+8990  tap  d0
+9050  tap  1c   # Avsluta spelet
+9110  tap  1c   # Ja
+9310  tap  1c   # Avsluta spelet (the Internetjakten screen)

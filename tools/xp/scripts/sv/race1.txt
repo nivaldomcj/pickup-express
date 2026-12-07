@@ -1,0 +1,28 @@
+# pxrec input script for PUE1, the Swedish release (10.4.3; REL=sv, docs/dev/replay.md):
+# PT-BR's race1 in the Swedish menus, which have the same items in the same places: main
+# menu -> En spelare -> Expresstävling -> En spelomgång -> Starta spelet (the saved
+# setup, 03:00), then the race1 drive: throttle (Up) with a left and a right turn, then
+# brake (Down). Earlier than race1: PUE1's attract demo starts within about 35 s of the main
+# menu. As recorded on 2026-12-07 (race1.pxr): the race starts about 60 polls after
+# Starta spelet; the car drives about 16 m and the brake (held Down) reverses it back to
+# near its start. No way out: the recording is ended by closing the window.
+# Frames are keyboard polls, about 36 per second on the XP VM with gtDirect3D.
+500  tap 1c   # En spelare
+620  tap 1c   # Expresstävling
+740  tap d0
+800  tap 1c   # En spelomgång
+950  tap d0
+980  tap d0
+1010 tap d0
+1040 tap d0
+1070 tap d0
+1100 tap d0   # Starta spelet
+1160 tap 1c
+1700 down c8  # throttle
+1900 down cb  # steer left
+1940 up   cb
+2200 down cd  # steer right
+2250 up   cd
+2500 up   c8
+2500 down d0  # brake
+2650 up   d0
