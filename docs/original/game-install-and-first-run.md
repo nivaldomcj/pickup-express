@@ -98,6 +98,41 @@ drive (`D:`, VMware Tools ISO), not the game disc. After moving the game disc to
 Implication for the port: the original assumes the game CD is the **first** CD
 drive. Our version reads the rips from the user's disc instead.
 
+## PUE1, the Swedish release (VM1, 2026-12-07; ROADMAP 10.4.3)
+
+Its image (BIN/CUE, converted to CloneCD by `tools/cue2ccd.py`: [vm-ground-truth.md](../dev/vm-ground-truth.md#cd-audio-game-music))
+mounted as `D:` on VM1, beside the PT-BR install.
+
+| | PUE1 | PT-BR |
+|---|---|---|
+| Launcher | the same AddGames launcher in Swedish (Avbryt, "Spela från Hårdisken.", "Avinstallera >>"; "Är du säker på att du vill avbryta installationen?") | above |
+| Installed? | it **said installed** at once: it reads the same `HKLM\Software\Addgames\Pickup Express` key the PT-BR install wrote, so "Avinstallera" would have removed the PT-BR game. Not clicked | — |
+| What the installer copies | `setup.lst` (836 entries: `u32` length + name, `u32` length + folder, `u32` size; a zero length ends it): every file of the disc but `directx7\` (7 files) and `autorun.inf`, 228,661,463 bytes as listed (`setup.lst` lists itself at 38,806 bytes, its real size is 34,728) | 1,004 files |
+| Registry | neither program reads it (no `Reg*` imports in either exe), so a copy of those files plays as an install does | — |
+| Renderer dialog | two buttons, "Vanligt grafikkort" (gtSoftware) and "3D grafikkort med hårdvaruacceleration" (gtDirect3D), and Avbryt: no gtDirect3D2 (not on the disc) | three |
+| Settings | **`C:\Pickup.cfg`**, written at the first exit (644 bytes; 132 after the four unlock cheats, the lock list emptied), scrambled like PT-BR's | the user's folder |
+
+So on VM1 PUE1 was put in place without its installer: the files of `setup.lst` copied
+from `D:` to `C:\PickupRecSv` (xcopy excluding `\directx7\` and `autorun.inf`; 836
+files, 228,657,385 bytes, the list's total with `setup.lst` at its real size), read-only
+attributes cleared.
+
+**First run** (`PickUp.exe` in `C:\PickupRecSv`, gtDirect3D): the menus' backdrop
+appears, but **the main menu's text and picture are not drawn** with gtDirect3D on this
+VM; its items work (Enter opened En spelare, Down moved the selection, the arrows lit), and
+every other menu draws. With gtSoftware the main menu reads PICKUP EXPRESS: En spelare,
+Nätverksspel, Poänglista, Inställningar, Credits, Avsluta spelet. Not looked into (the
+recordings do not depend on it); PT-BR's gtDirect3D draws its main menu on the same VM.
+Idle on the main menu, the attract demo starts within about 35 s.
+En spelare: Expresstävling, Bombrace, Tävlingsrace (the last two locked on a new
+install), Tillbaka; Expresstävling: Mästerskap, En spelomgång, Tillbaka; the setup:
+Namn, Förare, Bilmodell, Bana, Speltid (03:00), Motståndare, Starta spelet, Tillbaka. The
+same items in the same places as PT-BR's, so PT-BR's key scripts reach a race.
+The cheats typed on the main menu showed "All Vehicles Unlocked" (`toyota`), "All
+Towns Unlocked" (`norrkoping`), "All Championships Unlocked" (`champion`) and "All
+Gamemodes Unlocked" (`globalfun`), as [cheats.md](cheats.md) has them from the code; that
+settings file is `C:\PickupRecSv\ref.cfg`, the recordings' starting point.
+
 ## Open questions
 
 - ~~Which plugins the other two renderer buttons load~~ → answered from the code in

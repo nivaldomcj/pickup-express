@@ -154,6 +154,14 @@ CRT there are no static constructors, so tables must be constant-initialised
 (`constexpr`). `SetErrorMode` keeps a crash from leaving an invisible error dialog in
 the SSH session.
 
+Run it in the game's folder (`cd /d <game> & <folder>\ccdiff.exe`, the DLLs beside
+`ccdiff.exe` load first): its scene tests read `Towns\Country\country-express.ccf` from
+the current folder. Without it they are skipped and the run ends in "FAIL" with no test
+differing (seen 2026-12-07). `tools/docker/winbuild.sh <disc> ccdiff` builds our
+`Cc.dll` and `ccdiff.exe` and sends them to `XPDIR`. On 2026-12-07 (10.4.2): against
+PT-BR's `Cc.dll`, in `C:\PickupRec`, every test bit-identical; against PUE1's, not
+([pue1-exe.md](../original/pue1-exe.md#ccdll)).
+
 ### Step 2 result (2026-11-26)
 
 `ccdiff 20000` in the XP VM (`C:\PickupProxy`): **59 of 59 exports bit-identical to

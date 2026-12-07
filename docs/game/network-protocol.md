@@ -942,6 +942,49 @@ all made on the Mac, so the original's own code faced it. Captures in `captures/
   (*inferred*; net13, with no simulator, had 1 and 258). Not the network: every link read
   matched.
 
+## PUE1, the Swedish release: a first session (net1, 10.4.3, 2026-12-07)
+
+The original PUE1 (`PickUp.exe` 2000-04-06, [pue1-exe.md](../original/pue1-exe.md)) on two XP
+VMs, `C:\PickupRecSv`, both recorded by pxrec with `PXNETLOG=1` under `gtSoftware` (the
+menus drawn) and driven live over VNC: VM2 hosts an Expresstävling lobby in Suburb (Speltid
+set down to 01:30 with Left; its two computer drivers), VM1 joins from Nätverksspel → Anslut
+spel (the server list, "Välj spelserver", shows "Player's Game", 1 player, Suburb, "Dator:
+vm-xp2", TCP/IP), chats ("hej fran vm1"), leaves with Escape, joins again, sets "Färdig för
+spel", VM2 starts; the race runs to its end; both see the results; VM1 leaves (Tillbaka, Ja),
+then VM2 (Tillbaka, Ja); both quit. Captures in `captures/pxrec/sv/net1/` (local).
+
+- **The same protocol as PT-BR's** on everything seen: UDP 19900, the client's broadcasts
+  answered by the host, link type `0x36` for game messages, the chat as game message 2 (0x54
+  bytes) from the client, received by the host at poll 7,527 and sent on to its other links
+  (the host did not draw the line; the client did).
+- **No loss:** the host sent the client's ports 6,279 datagrams and the client received
+  6,279; the client sent 6,281 (23 of them discovery broadcasts) and the host received 6,281.
+  60 reliable messages from the host and 8 from the client, all acked; the client's 4 resends
+  and 15 "duplicates" (`tools/pxnetstats.py`) fall across its two joins, whose sequences start
+  again (inferred from PT-BR's net4).
+- **Menus:** the client's lobby menu is Namn, Förare, Bilmodell, Färdig för spel, Chat,
+  Tillbaka; the host's adds Bana, Speltid, Motståndare and Starta spelet (greyed until every
+  human is ready). Escape in the client's lobby leaves at once (as PT-BR's net2); Tillbaka asks
+  "Är du säker". Leaving a lobby, either side, lands on the **main menu** (not the Nätverksspel
+  menu). The main menu starts a demo race ("Laddar demo...") when left idle.
+- **The environment bonus differed between the two screens:** both humans were named
+  "Player"; the host's Miljöbonus listed them 300 then 150, the client's 150 then 300
+  (Sarah 0 and Cecil 100 on both). If the two lists are in the same order, each game gave its
+  own car the full bonus and the other human's 150 (*not verified*: the names are the same;
+  the fuel burnt of a remote car is likely not sent). The final results (Slutresultat,
+  sorted by score) read the same on both: 540, 410, 300, 150.
+
+**Replays (as 7.2.3's check):** each side replayed alone under `gtSoftware`, the other VM idle.
+The host: 19,159 steps, 235,363 forces, 36,592 control blocks, 21,226 `rand` values and
+callers, 26,514 clock callers, 0 differing; 15 typed characters fed at their polls; 174,024
+sends in the same frames, 252 differing only in messages 4, 5, 6, 0x11 and 0x14, the ones
+whose unwritten bytes are stack leftovers in PT-BR too (`tools/pxlink.py sends`); its 82,210
+car states (0x12) and every 0xa, 0x15 and 0x16 identical. The client (its count includes the
+main menu's demo race, started while idle): 21,349 steps, 262,045 forces, 38,780 control
+blocks, 22,585 `rand` values and callers, 0 differing; 31 typed characters at their polls;
+**all 12,268 sends identical**. So pxrec records and replays a PUE1 network session as
+exactly as a PT-BR one, and this session is the reference for 10.4.7.
+
 ## Open points for the captures (7.2)
 
 - Why the number of sound buffers at a race's first sound update differs between a host's

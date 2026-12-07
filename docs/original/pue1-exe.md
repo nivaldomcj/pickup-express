@@ -15,6 +15,7 @@ static, from 2026-12-07; nothing has yet been run on the XP VMs.
 | The PT-BR ↔ PUE1 function pairs | `tools/re/variant_map.py <PT-BR exe> analysis/pickup-exe/inventory.json <PUE1 exe> analysis/pue1-exe/inventory.json . [out]` | `pue1-exe/map.json` |
 | Each pair graded by its instructions; the field offsets and image addresses that moved | `tools/re/variant_layout.py <PT-BR exe> <PUE1 exe> <map> [map] [layouts] [data map]` | `map.json` (graded), `layouts.json`, `data-map.json` |
 | `Cc.dll` export by export | `tools/re/variant_exports.py <PT-BR Cc.dll> <PUE1 Cc.dll>` | stdout |
+| `Cc.dll` function by function, by instructions and by what they do | REA `decompile_all` of PUE1's `Cc.dll`; `tools/re/variant_dll.py <PT-BR Cc.dll> analysis/cc-dll <PUE1 Cc.dll> analysis/pue1-cc-dll [--out] [--show <name>]` | `pue1-cc-dll/` (1,041 functions), `pue1-cc-dll/map.json` |
 
 `exe_inventory.py` does what the PT-BR inventory's one-off scripts did ([pickup-exe.md](../game/pickup-exe.md#how-the-inventory-was-built)):
 vtables are runs of `.text` pointers in `.rdata` starting at an address that code stores
@@ -194,7 +195,88 @@ the result can differ in the last bits. So our x87 `Cc.dll`, bit-exact to PT-BR'
 bit-exact to PUE1's in at least that function. The native build computes in IEEE `float`
 anyway ([cc-replacement.md](../port/cc-replacement.md), decision B). The substitution
 checks of the game code run on the original PUE1 with its own `Cc.dll`, so they are not
-affected. **Open (10.4.3):** `ccdiff.exe` with PUE1's `Cc.dll` as the reference, to measure
-which exports differ in results and whether any differ in logic. The sizes compared here
-run to the next export, which is unreliable where the two builds order their functions
-differently, so the counts above are an upper bound.
+affected. The sizes compared here run to the next export, which is unreliable where the two
+builds order their functions differently, so the counts above are an upper bound.
+
+**Measured on VM1 (10.4.3, 2026-12-07).** `ccdiff.exe` was built from today's sources
+(`XPDIR=C:\PickupCcSv tools/docker/winbuild.sh <SV disc> ccdiff`). First the control:
+against **PT-BR's** `Cc.dll`, run in the PT-BR game folder (its scene tests load
+`Towns\Country\country-express.ccf`), it reports "our Cc.dll matches the original bit for
+bit". Against **PUE1's** `Cc.dll`, 2,000 calls per export:
+
+| Precision | maths, physics and simulation exports (filtered run) | Most different |
+|---|---|---|
+| 24-bit (the game's, under gtDirect3D) | 75 exact, 21 differ | `CcRigidBody::StaticCollision` 269 of 2,000 calls; `Cc3Matrix::Invert`/`operator!` about 60; `EulerODE`, both `Derive`s 1; the 20 × 200-step simulations all drift (ours against PUE1's) |
+| 53-bit | 66 exact, 30 differ | `EulerODE` 1,558, `Derive` about 1,630, `StaticCollision` 1,535, `CcQuaternion::TransformToMatrix` 1,279 |
+| 64-bit | 66 exact, 30 differ | as at 53 |
+
+Most differ in a few calls of 2,000, which looks like the rounding points of `ApplyForce`
+above (inferred: not read function by function). The unfiltered run also had **every
+`CcRoom` (23) and `CcWorld` (9) test differing**, objects included. That suggests a
+different layout for those two classes. It then crashed in `CcWorld::GetRoomById` inside
+PUE1's `Cc.dll` (`c0000005` at `0x10020585`) on an object made the PT-BR way. Not looked
+into yet; the scene tests could not run either (PUE1 has no Country town, which they load).
+
+**In the game.** The original PUE1 with our `Cc.dll` in place of its own (a copy of the game
+in `C:\PickupRecSvCc`), replaying `race1.pxr`: the first force differs after **757 steps**
+(force 7,408, the last bits of two components), and from there the race goes its own way.
+18,826 of 24,130 steps, 247,919 of 296,655 forces and 17,372 of 35,268 AI controls differ,
+and 82 `rand` callers. With its own `Cc.dll` the same recording replays exactly. So PUE1's
+engine is a build of its own whose arithmetic rounds differently, and that shows in a
+replay within seconds.
+
+**Why: another compiler (2026-12-07).** The PE Rich headers record what built each file.
+PT-BR's `Cc.dll` and `Pickup.exe` have their C++ objects from Visual C++ 6.0's compiler
+build **9044** (product id 49: 21 objects in the DLL, 34 in the exe). PUE1's have them from
+build **8447** (product id 11: 21 and 33). Both use the same linker 6.0 and the same
+libraries otherwise (which service packs those builds are is not checked). `variant_dll.py`
+pairs all 1,041 functions of the two DLLs (968 by their exported names, the rest by their place
+or identical code) and compares each by its instructions, then by what it does: the fields it
+touches, its constants, its calls and its x87 arithmetic, as sets, leaving out register
+allocation, stack slots, x87 register numbers and the status-word idioms:
+
+| | Functions |
+|---|---|
+| the same instructions | 647 |
+| other instructions, the same operations | 340 |
+| other operations | 54 |
+
+The gameplay classes' 54 were read one by one. All of them are the compiler's doing:
+- `PhCollidedPolyList::GetCollision`: PT-BR's `fsubr` against PUE1's `fsub` of the same values, and `fdivr [m]` against `fld [m]; fdiv`.
+- `PhLine::TraceBspNode`, `CcMatrixRot::FromAxisRot` and `CcRoom::~CcRoom`: a normalisation, a rotation and a destructor that one compiler calls and the other inlines.
+- `PhMesh::GetCollisionList`: `PhCollidedPoly::operator new` called rather than inlined.
+- `CcChunkReadStream::ReadShort`: a word assembled from bytes against read whole.
+- `CcRoom::LoadScene`: `test dl, dl; js` against `test dl, 0x80; jne`, and a jump table that moved.
+- `CcMatrixRot::FastNormalize`: an immediate 1.0.
+- `CcObject::~CcObject`: the same list walked from its head's address.
+- `PhCollidedPolyList::GetCollisionAndBestFree`: its pools at other addresses.
+
+Not read: the rest of the 54, in strings (`CcString`, 7), images and fonts (`Gt*`), clipping,
+the camera and projectors. Two differences change results:
+- **Rounding.** 8447 spills intermediates to 32-bit floats at other points than 9044 (`ApplyForce`
+  above, `StaticCollision`'s cross products), so the last bits differ.
+- **NaN compares.** 8447 tests a float compare as `test ah, 0x40; je`, where 9044 has
+  `test ah, 0x44; jp`. They agree for every ordered compare and differ only when one side is
+  NaN.
+  The exe has the same split (2026-12-07): the players' ranking by money (PUE1 `0x41bda0`,
+  PT-BR `0x41c4b0`, the Delivery Express results) tests `fcom` with `test ah, 0x41; je` in
+  PUE1 and `test ah, 0x41; jp` in PT-BR, so PUE1 places a player whose money is NaN and
+  PT-BR leaves that player out.
+
+`PhMesh::AddPoly` also builds its points one vertex at a time where 9044 searches for all three
+first. That gives the same mesh except for a triangle with two equal corners (inferred from the
+listings).
+So PUE1's engine is PT-BR's source as an older compiler built it. ccdiff's arena tests (every
+`CcRoom`/`CcWorld` case and the crash) are not evidence against that: they find the original's
+pools and next slots at PT-BR's RVAs (`kPoolRva`, `kOrigNextRva` in `src/cc/test/`), which
+are elsewhere in PUE1's DLL (inferred as the cause; the crash's address not traced).
+
+**The same holds for the exes** (Rich: PT-BR 9044, PUE1 8447). Many of the 244 "changed"
+pairs above are likely the same logic compiled differently. But a bit-exact port of PUE1's
+game code inside the original needs PUE1's own x87 order and spill points, not PT-BR's. So
+"identical logic" still means following PUE1's assembly (10.4.5), as for PT-BR.
+
+**Decided (the user, 2026-12-07): a PUE1-exact engine** (ROADMAP 10.4.9). PUE1 gets its own
+copy of the engine's functions, re-derived from PUE1's `Cc.dll` so that it matches it bit for
+bit, as `src/cc` matches PT-BR's; the duplication is refactored away later (classes or
+templates). ccdiff, made per release, is the check.

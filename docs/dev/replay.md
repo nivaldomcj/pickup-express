@@ -47,6 +47,118 @@ recording) and the PXDBG lines' heap addresses. The logs from before and after a
 `captures/pxrec/logs/before-10.4.2/` and `after-10.4.2/` (local). The earlier DLLs stay on the VM as
 `C:\PickupRec\DINPUT-pre1042.dll` and `pxgame-pre1042.dll`.
 
+**PUE1's first recording (10.4.3, VM1, 2026-12-07).** `C:\PickupRecSv` holds the
+Swedish game ([game-install-and-first-run.md](../original/game-install-and-first-run.md#pue1-the-swedish-release-vm1-2026-12-07-roadmap-1043)),
+the 10.4.2 `DINPUT.dll` and `ref.cfg` (everything unlocked by the cheats). `REL=sv` with
+`refrec.bat race1` recorded `tools/xp/scripts/sv/race1.txt` (PT-BR's race1 in the Swedish
+menus). pxrec logged `release: PUE1, Swedish (PickUp.exe, 2000-04-06)` and every hook in
+place, and the recording has the script's 30 key events at their frames. `refrep.bat race1`
+(`REL=sv`, the original only) replayed it with **24,548 of 24,548 steps, 296,655 forces,
+57,776 `rand` values and callers and 22,303 clock callers the same**. One control block of
+35,268 differed: the car's first update at +0x130, the padding after a byte field that
+PT-BR's own replays show too (ROADMAP 4.6.3). So pxrec replays PUE1 as exactly as PT-BR.
+The race began 58 polls after "Starta spelet" (the first vehicle update at poll 1,218). The
+drive worked: the player's car went about 16 m forward under the throttle, then the Down
+key, held after it stopped, reversed it back to almost where it started (its body's states,
+`tools/pxr.py`). So it looked as if it had not moved; its body then slept (1,036 steps against
+the AI cars' 11,756). The recording ended with the window closed (Alt+F4: no way out in the script).
+
+**PUE1's menus and timing, for its scripts (VM1 and VM2, 2026-12-07; mapped by hand with
+`-driver gtSoftware`).** Scripts in `tools/xp/scripts/sv/`, generated from this map.
+
+| Screen | Items (Down from the first) | Notes |
+|---|---|---|
+| Main menu | En spelare, Nätverksspel, Poänglista, Inställningar, Credits, Avsluta spelet | |
+| En spelare | Expresstävling, Bombrace, Tävlingsrace, Tillbaka | Bombrace = Thunder Race, Tävlingsrace = Formula Express (unlocked in `ref.cfg`) |
+| Expresstävling | Mästerskap, En spelomgång, Tillbaka | championship or a single race |
+| A race's setup | Namn, Förare, Bilmodell, Bana, (time), Motståndare, Starta spelet, Tillbaka | the fifth item: Speltid 03:00 (Right ×3 → 10:00), Bombtid 01:00 (00:30-03:00, Right ×3 → 03:00), Antal varv 3 |
+| Bana | Suburb, Downtown, Chinatown, Docks (Right cycles) | Suburb first (PT-BR: Country first) |
+| Pause (Esc in a race) | Fortsätt spela, Ljudvolym, Musikvolym, Styrsätt, Avbryt spelomgång | Avbryt asks "Är du säker": Ja/Nej, Ja selected; back on the setup |
+| Mästerskap | Nytt mästerskap, Ladda mästerskap, Tillbaka | Nytt: Lätt / Normal / Svår nivå; Lätt is Suburb (1 opponent) then Downtown (2), 03:00 each |
+| Championship setup | Namn, Förare, Bilmodell, Starta spelet, Tillbaka | its loading screen waits for "Tryck (mellanslag)": **Space**, not Enter |
+| After a championship race | Miljöbonus (counts up, then "Tryck (mellanslag)"), Slutresultat, "Du kom med i poänglistan!" (when the score enters the list) | Space on each; then a menu: Spara mästerskap, Fortsätt spela, Avbryt spelomgång (Space ignored there); Fortsätt spela → the next race's loading screen (Space) |
+| After the last race (Lätt) | "Du är mästaren!" (the trophy), the championship's poänglistan, "Vill du fortsätta till nästa svårighetsgrad?": Fortsätt spela, Avbryt spelomgång | Avbryt spelomgång → the main menu |
+| Inställningar | Upplösning, Styrsätt, Ljudvolym, Musikvolym, Handledning, Tillbaka | |
+| Nätverksspel | Anslut spel, Starta spel, Tillbaka | Starta spel → the three modes → a lobby: Namn, Förare, Bilmodell, Bana, Speltid, Motståndare, Chat, Starta spelet (greyed until all are ready), Tillbaka |
+| Avsluta spelet | "Är du säker": Ja, Nej | then an AddGames "Internetjakten" screen: Avsluta spelet (selected), "Koppla upp mig till Internetjakten!" (would open a web page) |
+
+Escape goes back one menu level everywhere. The poll rate depends on the driver: with
+`gtSoftware` (VM2) every screen polls a steady 60 times a second; with `gtDirect3D` the result
+screens poll 340-1,000 times a second. `win` (pxrec) ends a PUE1 Expresstävling race as in
+PT-BR (pxrec logs "1000 points, 1 s left"). The results show the player's 300 and not the
+1,000, **as PT-BR's do** (its `champ2`: Resultados 300, 150, 100): in both releases a
+Delivery Express's Slutresultat/Resultados ranks and prints the money, the float +0x4c
+(PUE1 `0x41bda0`, PT-BR `0x41c4b0`), which after the bonus screen holds the bonus too; the
+environment bonus is +0x54, 300/150/100/0 by fuel burnt over distance (PUE1 `0x405b70`,
+PT-BR `0x405ac0`); `win`'s +0x48 appears on neither screen. What wins is `win`'s fuel-burnt
+hold (+0x112c at 0: the best efficiency, 300), and the race had no deliveries. One
+difference found in that ranking: PT-BR tests `fcom` with `test ah, 0x41; jp`, which skips a
+player whose +0x4c is NaN, PUE1 with `test ah, 0x41; je`, which takes one (the older
+compiler's idiom, [pue1-exe.md](../original/pue1-exe.md); for 10.4.5).
+`tools/xp/scripts/sv/champ1.txt` plays Lätt nivå to the trophy with it. The opponents' cars change between runs (picked
+at random). **PUE1 does not cap its frame rate the way PT-BR does:** the keyboard is polled
+about 700 times a second in the main menus, 230-380 on a setup screen, 180-190 while a race
+loads and in Suburb with gtDirect3D on VM1 (`race1.pxr`, the clock values of its
+keyboard records), 100-140 in another run of the same race (`race2.pxr`), against PT-BR's
+about 36. So PT-BR's scripts' frame counts do not carry over: the PUE1 scripts keep PT-BR's
+menu spacing (the menus take a key every few polls) and stretch the drives 4 times. The
+first `race2` (drive at PT-BR's spacing) worked to the end and quit by itself, but its race
+lasted only about 15 s (1,484 steps); it was redone with the stretched drive.
+
+**PUE1's reference recordings (VM1, 2026-12-07).** One `refrec.bat` batch (`REL=sv`), each
+from `ref.cfg`; every one ran its script to the end and the game quit by itself (the last
+poll 3 after the script's last key), with pxrec reporting no errors. Kept in
+`C:\PickupRecSv` and `captures/pxrec/sv/` (local). Bodies: the three cars (the player and
+the two computer drivers); "steps" is the most any car took (100 a second).
+
+| Recording | What | Race starts (poll) | Polls | Steps |
+|---|---|---|---|---|
+| `race2` | Expresstävling, saved setup (Suburb, 03:00), race1's drive, the way out; DirectSound status recorded (the `race7` of PT-BR) | 1,218 | 7,133 | 3,031 |
+| `express-suburb` / `-downtown` / `-chinatown` / `-docks` | Expresstävling in each town, 10:00, the town drive | 1,308 / 1,358 / 1,387 / 1,427 | 9,283-9,373 | 5,174 / 3,391 / 4,678 / 4,729 |
+| `thunder-suburb` / `-downtown` / `-chinatown` / `-docks` | Bombrace in each town, bomb time 03:00, the town drive | 1,188 / 1,236 / 1,265 / 1,307 | 9,103-9,193 | 5,227 / 3,928 / 3,815 / 4,293 |
+| `formula1` | Tävlingsrace, saved setup (3 laps), the town drive | 1,150 | 9,043 | 4,521 |
+| `music1` | Musikvolym Left, Left, Right in Inställningar, then race2 | 1,948 | 7,863 | 1,925 |
+| `volume1` | Ljudvolym Left ×4 in Inställningar, then race2 | 1,978 | 7,893 | 2,293 |
+| `champ1` | Mästerskap, Lätt nivå to the trophy with `win` (Suburb, then Downtown), the next level refused | 1,403 and 23,463 | 52,763 | 1,171 and 1,431 polls of race |
+| `snap1` | `race2` with `PXSNAP=6000` (`pxrec.bat record`, not refrec): 6,000 VEHPRE/VEHPOST, 199,604 MEM, the rooms (16); 195 MB | 1,218 | 7,133 | 2,326 |
+
+The towns' start positions differ, and are the same in Expresstävling and Bombrace for one
+town; every car moved (its farthest point 6-327 m from its start).
+
+Replayed by the original (`refrep.bat`, `REL=sv`), all 12 match their recordings in every
+physics step and force, every `rand` value, the AI's stack values and the clock's callers.
+Eight are as exact as PT-BR's replays (at most one control block, the +0x130 padding
+of ROADMAP 4.6.3). Four were not: `express-chinatown` (1,833 of 14,034 control blocks written
+back, 78 `rand` callers swapped), `express-docks` (2,537; 50), `thunder-docks` (412; 2) and
+`formula1` (46; 12). The swaps pair the car's slot 4 (`0x434b40`, the crash sound's `rand` at
+`0x435564`, called only while `0x4088e0` finds no sample with the car's sound id) with the
+AI's and the modes' callers (`0x40c860`, `0x4066a0`, `0x405c70`, `0x40af80`, `0x4076a0`):
+the DirectSound status weakness below ("feeding them per buffer ... not yet decided"); these
+four also had 11,000-12,800 statuses fed back that differed from the real playback, against
+800-1,300 in the other eight. Recorded again, `express-chinatown`, `express-docks` and
+`thunder-docks` replay exactly (0 control blocks, 0 callers); the first takes are kept as
+`*-take1.pxr` (local). PUE1 polls about four times as often as PT-BR, so it calls `GetStatus`
+four times as often, which may be why it shows the weakness more often (inferred).
+
+The second `formula1`'s replay crashed in `user32.dll` (`wsprintfA`), in pxrec's `PXDBG`
+dump of the town's bodies: it printed a prop's type name through +0x114 → +0x14, which in
+PUE1 is not a name (every line read "type -"), with only the first byte checked; a string
+running into an unreadable page faulted. Fixed (2026-12-07): the name is copied a byte at a
+time, printable characters only, at most 31.
+
+`champ1` (second recording) replays exactly: 2,478 steps, 28,203 forces, 6,320 `rand` values
+and callers, 0 differing; both wins at the same vehicle updates; 2 control blocks, the
++0x130 padding at each race's start.
+
+`champ1`'s first recording on VM1 lost both `win`s ("win: not in a race (dropped)"): pxrec
+took a script's `win` only when a vehicle update had come since the previous keyboard poll.
+At PT-BR's 36 polls a second every race poll follows a physics step; PUE1 polls 186 times a
+second in a race on VM1 (438 on VM2, where the exploration's `win` happened to land), so
+about half its race polls follow none. The race then ran its three minutes, the Spaces fell
+elsewhere, and the championship went round for 20 races until the window was closed (200
+MB, deleted). Fixed (2026-12-07): racing means a vehicle update within the last 64 polls.
+Only the recording side changed; a replay applies a recorded win by its vehicle update.
+
 Only calls from the game's main thread are recorded or replayed; other threads get the
 real values, so a sound thread reading the clock cannot shift the order. Clock reads inside a network link's
 slot 0 or 1 get the real clock unrecorded as well (since 2026-12-03): they time the link's

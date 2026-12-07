@@ -224,7 +224,21 @@ The game plays its music from the CD's audio tracks through MCI (`mciSendCommand
   = `0xB5`; XP default `0x91` stays in HKCU, HKLM wins), so the game's launcher doesn't
   pop up at every logon. The game itself doesn't need autorun.
 
-Track list as MCI reports it (`mcicd.exe`):
+**PUE1 (the Swedish release, 10.4.3, VM1 since 2026-12-07).** Its image is BIN/CUE, and
+Virtual CloneDrive mounts CloneCD images, not `.cue` ("Can't mount …cue!"). So
+`tools/cue2ccd.py <image.cue> <out> pue1` writes it as CloneCD: the `.img` with every
+sector from LBA 0 (the cue's 2 s `PREGAP` before track 2, not stored in the BIN, written as
+150 silent sectors, so the later tracks move by 150), a `.sub` with the P and Q channels
+(position and CRC; the CRC checked against PT-BR's dump) and the `.ccd` (its TOC as the PT-BR
+dump's: A0 with the XA disc type, A1, A2, a point per track; `INDEX 0` and `1`). In
+`c:\images\pue1\pue1.{ccd,img,sub}` (the BIN/CUE beside them), mounted with
+`vcdmount.exe /d=0 c:\images\pue1\pue1.ccd` from the desktop (the Run box: from SSH it did
+nothing). `D:` is then the Swedish disc, and `mcicd.exe` lists its 7 tracks with the
+lengths the image gives: data 25:54:05, audio 05:04:14, 04:57:48, 04:49:12, 05:10:45,
+04:27:26 and 05:22:74 (the last one frame short, as XP always reports). Mount the PT-BR
+image again for PT-BR runs that play the music live; replays do not need it (MCI recorded).
+
+Track list as MCI reports it (`mcicd.exe`), PT-BR:
 
 | Track | Type | Length |
 |---|---|---|
@@ -260,6 +274,14 @@ Taken by hand in VMware, in order:
 | ssh + timer1ms, pre-audio-driver | Bitvise installed, `timer1ms` (later removed). The VM was rolled back here before the tools install. |
 | tools baseline | all tools above, no game files. Clean XP base for other RE projects too. |
 | game installed, never run | after the PT-BR install, before the first launch |
+| before PUE1 (10.4.3) | VM1 on 2026-12-07, idle at its desktop, after the 10.4.2 checks (`C:\PickupRec` with the 10.4.2 `DINPUT.dll` and `pxgame.dll`, the earlier ones as `*-pre1042.dll`), before the Swedish image and `C:\PickupRecSv` |
+| before PUE1 (10.4.3) | VM2 on 2026-12-07 (taken with `vmrun snapshot` over SSH to the laptop, 2.5 minutes), idle at its desktop, before the Swedish image; then, as on VM1: the CloneCD image in `C:\images\pue1` mounted on D: from the Run box, the setup.lst files copied to `C:\PickupRecSv` (836 files, 228,657,385 bytes), `ref.cfg`, the 10.4.2 batch files in `c:\tools` (the earlier ones `*.bat.pre1042`), pxrec by `XP_PORT=2223 XPDIR=C:\PickupRecSv tools/docker/winbuild.sh <SV disc> pxrec`, and a firewall exception `PickupExpressSv` for `C:\PickupRecSv\PickUp.exe` on VM1 and VM2 (subnet) |
+
+The last one was taken from the Mac, not by hand: VMware Workstation's `vmrun` works from
+an SSH session to the Windows 11 laptop (`tools/vm/win.sh`), the VM running:
+`& "C:\Program Files\VMware\VMware Workstation\vmrun.exe" -T ws snapshot "<the VM's .vmx>" "<name>"`
+(2 min 39 s for VM1 with its memory; `-T ws list` names the running VMs' `.vmx`,
+`listSnapshots "<.vmx>" showTree` the tree).
 
 ## Gotchas
 
