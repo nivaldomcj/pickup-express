@@ -3,6 +3,9 @@
 // pxgame_install, which writes a jump to our function at the entry of each
 // original function chosen (docs/port/game-port.md, "Substitution"). Our
 // functions have the originals' calling conventions; methods are thiscall.
+// PUX_PUE1 (build.sh, the Swedish disc; ROADMAP 10.4.4): PUE1's copy of the game
+// code (src/pue1/game) and its own substitutes (src/pxgame/subst-pue1), none
+// of PT-BR's below: their addresses are PT-BR's.
 #include "game/frame.h"
 #include "game/game.h"
 
@@ -16,6 +19,9 @@ __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
 
 namespace {
 
+#ifdef PUX_PUE1
+using namespace pux::pue1::game;
+#else
 using namespace pux::game;
 
 // ---- the substitutes (one per original function) ----
@@ -28,16 +34,19 @@ void PUX_THISCALL s_0x4296c0(Game* g) { game_0x4296c0(g); }
 void PUX_THISCALL s_0x406910(Game* g) { mode3_leave(g); }
 void PUX_THISCALL s_0x4052f0(Game* g) { mode4_leave(g); }
 void PUX_THISCALL s_0x42c470(void* d, float s) { driver_restart<long double>(d, s); }
+#endif
 }  // namespace
 // The tick's entry: keep the main loop's EDI for the mode frame functions
 // (pending.cpp, PENDING_LOOP_EDI), then the port.
 extern "C" u32 pux_loop_edi = 0;
+#ifndef PUX_PUE1
 extern "C" __declspec(naked) void frame_tick_0x419980() {
     __asm {
         mov dword ptr [pux_loop_edi], edi
         jmp frame_tick_impl
     }
 }
+#endif
 // The PE time stamp of the program this DLL's addresses are for (build.sh passes it).
 #ifndef PUX_EXE_STAMP
 #define PUX_EXE_STAMP 0x3dac4dcb  // PT-BR Pickup.exe, 2002-10-15
@@ -50,6 +59,9 @@ struct Entry {
     void* fn;
     const char* name;
 };
+#ifdef PUX_PUE1
+const Entry kTable[] = {{0, nullptr, nullptr}};  // none yet: the areas' tables (subst-pue1) only
+#else
 const Entry kTable[] = {
     {0x41cdd0, reinterpret_cast<void*>(&clock_reset_0x41cdd0), "clock reset"},
     {0x41ceb0, reinterpret_cast<void*>(&clock_tick_0x41ceb0), "clock tick"},
@@ -61,12 +73,17 @@ const Entry kTable[] = {
     {0x4052f0, reinterpret_cast<void*>(&s_0x4052f0), "leave mode 4"},
     {0x42c470, reinterpret_cast<void*>(&s_0x42c470), "driver restart"},
 };
+#endif
 
 }  // namespace
 // Each area's substitutes and table (src/pxgame/subst/<area>.inc), listed in
 // subst/all.inc: SUBST_TABLE(name) after each file's `const Entry name[]`.
 namespace {
+#ifdef PUX_PUE1
+#include "subst-pue1/all.inc"
+#else
 #include "subst/all.inc"
+#endif
 
 // PXGAME: "all", a list of hexadecimal addresses, or "all,-addr,-addr": all but those.
 u32 parse_hex(const char*& p) {
@@ -132,13 +149,17 @@ __declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(
     };
 #define SUBST_TABLE(t) {t, sizeof t / sizeof t[0]},
     const Table tables[] = {{kTable, sizeof kTable / sizeof kTable[0]},
+#ifdef PUX_PUE1
+#include "subst-pue1/tables.inc"
+#else
 #include "subst/tables.inc"
+#endif
     };
 #undef SUBST_TABLE
     for (const Table& t : tables)
     for (const Entry* ep = t.first; ep != t.first + t.n; ++ep) {
         const Entry& e = *ep;
-        if (!chosen(which, e.addr)) continue;
+        if (!e.addr || !chosen(which, e.addr)) continue;  // (PUE1's empty kTable: a null entry)
         jump(e.addr, e.fn);
         char line[100];
         wsprintfA(line, "PXGAME: 0x%x %s -> ours\r\n", e.addr, e.name);

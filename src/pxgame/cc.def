@@ -1,0 +1,3 @@
+LIBRARY Cc.dll
+EXPORTS
+?GetNextRoom@CcLoadedScene@@QAEPAVCcRoom@@PAV2@@Z

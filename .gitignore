@@ -44,8 +44,11 @@ __pycache__/
 
 # generated include lists of the game port (tools/re/game_lists.py)
 src/game/pending/all.def
+src/pue1/game/pending/all.def
 src/pxgame/subst/all.inc
 src/pxgame/subst/tables.inc
+src/pxgame/subst-pue1/all.inc
+src/pxgame/subst-pue1/tables.inc
 
 # Packages made by build.sh / build.cmd (scripts/)
 /dist/

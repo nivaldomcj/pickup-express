@@ -1,3 +1,8 @@
+// pux-game's runner for one release's game code (ROADMAP 10.4.4): included by
+// run_ptbr.cpp (src/game, namespace pux::game) and by run_pue1.cpp (PUX_PUE1:
+// src/pue1/game, pux::pue1::game, built with src/pue1 first on the include
+// path). PUX_RUN names the entry; main.cpp picks one by the folder's exe.
+//
 // pux-game [<game folder>] [-driver gtgl] [other Pickup.exe options]
 //
 // The game itself, natively: the ported Pickup.exe (src/game) on SDL3 and the
@@ -47,7 +52,6 @@
 //                      such pictures out of the repository (captures/ or a
 //                      scratch folder).
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>  // Windows: WinMain, so the game opens no console window
 
 #include <algorithm>
 #include <cmath>
@@ -67,9 +71,16 @@
 #include "render/gtgl.h"
 #include "version/version.h"
 
+// main.cpp: the folder's Pickup.exe, its name matched in any case (PUE1's is PickUp.exe).
+std::string pux_game_exe(const std::string& dir);
+
 namespace {
 
+#ifdef PUX_PUE1
+using namespace pux::pue1::game;
+#else
 using namespace pux::game;
+#endif
 
 SDL_Window* g_window = nullptr;
 bool g_hidden = false;  // PUX_HIDDEN
@@ -239,7 +250,7 @@ void post_chars(const char* utf8) {
 void set_icon() {
     std::vector<pux::IconImage> icons;
     try {
-        icons = pux::exe_icons(pux::read_file(std::string(crt::game_dir) + "/Pickup.exe"));
+        icons = pux::exe_icons(pux::read_file(pux_game_exe(crt::game_dir)));
     } catch (const std::exception&) {
         return;
     }
@@ -500,7 +511,7 @@ extern "C" __declspec(dllimport) int __stdcall AttachConsole(unsigned long proce
 extern "C" __declspec(dllimport) void* __stdcall GetStdHandle(unsigned long which);
 #endif
 
-int main(int argc, char** argv) {
+int PUX_RUN(int argc, char** argv) {
     // The name the desktop shows for the window and the sound stream; the id
     // is the macOS bundle's and the Linux desktop entries' StartupWMClass
     // (Wayland's app id, X11's WM_CLASS).
@@ -530,10 +541,16 @@ int main(int argc, char** argv) {
         const char* base = SDL_GetBasePath();
         dir = std::string(base ? base : "./") + "game";
     }
-    if (!exe::load((dir + "/Pickup.exe").c_str())) {
+#ifdef PUX_PUE1
+    const char* kRelease = "PUE1's PickUp.exe (the Swedish release)";
+#else
+    const char* kRelease = "the PT-BR Pickup.exe";
+#endif
+    const std::string exe_path = pux_game_exe(dir);
+    if (!exe::load(exe_path.c_str())) {
         // PUX_HINT: what a launcher tells the player instead (the AppImage: how to make the folder).
         const char* hint = std::getenv("PUX_HINT");
-        const std::string text = dir + "/Pickup.exe: missing, or not the PT-BR Pickup.exe (its data sections are read from it).\n\n" +
+        const std::string text = exe_path + ": missing, or not " + kRelease + " (its data sections are read from it).\n\n" +
                                  (hint && *hint ? std::string(hint)
                                                 : "usage: pux-game [<game folder>] [Pickup.exe options]; without a folder, \"game\" beside the program");
         std::fprintf(stderr, "%s\n", text.c_str());
@@ -541,6 +558,16 @@ int main(int argc, char** argv) {
         if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
         return 1;
     }
+#ifdef PUX_PUE1
+    // The copy of PT-BR's game code is ported to PUE1 function by function and
+    // checked inside the original (10.4.5); until all of it is, it does not run.
+    {
+        const std::string text = exe_path + ": PUE1, the Swedish release. Its game code is not ported yet (ROADMAP 10.4.5).";
+        std::fprintf(stderr, "%s\n", text.c_str());
+        if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
+        return 1;
+    }
+#endif
     crt::game_dir = dir.c_str();
     // src/cc opens the game's files by the original's relative paths, as the
     // game's C runtime does (crt::fopen: under the game folder, '\\' as the

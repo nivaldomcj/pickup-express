@@ -1,0 +1,31 @@
+// Functions of Pickup.exe called by ported code but not ported yet:
+// PENDING(name, address, return type, (parameters), (arguments)). All thiscall
+// on the object named first. Substitution build: the original's. Native: a stop
+// naming the address. A function leaves this list when it is ported.
+// PENDING_LOOP_EDI: called with EDI = the main loop's EDI, as the original's
+// tail jump from 0x419980 leaves it: the AI think methods read their caller's
+// saved EDI by mistake (docs/dev/replay.md, "The AI's stray stack read").
+void obj_0x42dbe0(void* o);  // ported (src/game/town.cpp: the town's scene unload); declared here for modes.h
+// PENDING_PLATFORM / PENDING_PLATFORM_BOOL (src/game/pending/platform.def):
+// the platform layer's functions. Substitution build: as PENDING (the
+// original's). Native: declared only; src/game/input.cpp and
+// platform_stubs.cpp define them (natively there is no original to stop at).
+#ifndef PENDING_PLATFORM
+#define PUX_PENDING_PLATFORM_HERE
+#ifdef PUX_SUBST
+#define PENDING_PLATFORM PENDING
+#define PENDING_PLATFORM_BOOL PENDING_BOOL
+#else
+#define PENDING_PLATFORM(name, addr, R, params, args) R name params;
+#define PENDING_PLATFORM_BOOL(name, addr, params, args) bool name params;
+#endif
+#endif
+// Each area's own pending callees (src/game/pending/<area>.def), merged here.
+#if __has_include("game/pending/all.def")
+#include "game/pending/all.def"
+#endif
+#ifdef PUX_PENDING_PLATFORM_HERE
+#undef PUX_PENDING_PLATFORM_HERE
+#undef PENDING_PLATFORM
+#undef PENDING_PLATFORM_BOOL
+#endif

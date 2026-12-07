@@ -1,0 +1,4 @@
+// Pending callees of the leaf helpers, language file and game messages
+// (src/game/leaf.h, lang.h, messages.h).
+// 0x41d470 (players area): create a player's car and spawn it (game, message).
+// 0x401000 / 0x401030 (network area): the packet constructor and destructor.

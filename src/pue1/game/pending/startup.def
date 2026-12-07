@@ -1,0 +1,8 @@
+// Pending callees of the settings, start-up and window area (src/game/settings.h,
+// startup.h). Also used, declared by other areas: obj_0x408d80 (a sample freed),
+// obj_0x42dbe0 (the town's scene unloaded).
+// sound: SoundDevice3D / SoundDevice2D constructors (game), the device's
+// destructor body, a sound object freed, a sample played (game messages)
+// input devices: DIMouse, WinKeyboard, DIKeyboard, DIJoystick constructors (window)
+// network links: UdpHost, UdpClient, IpxHost?, IpxClient constructors
+// CD audio: init (device +0x8, mixer control +0x1c), play a track
