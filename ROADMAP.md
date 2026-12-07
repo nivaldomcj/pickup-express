@@ -10,7 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
 
 ## Next: faithful releases, 0.x
 
-- [ ] 10 Faithful releases, v0.x (the user, 2026-12-06): what keeps the game faithful to and compatible with the original (docs/versioning.md): first the checks left from earlier milestones (10.1, 10.2: noted 2026-12-03, done 2026-12-06, last b272581), then optional work. 10.3-10.13 were 13.1-13.11 earlier on 2026-12-06 and, before that, the 11.N each one names; commits use the numbers of their time.
+- [ ] 10 Faithful releases, v0.x (the user, 2026-12-06): what keeps the game faithful to and compatible with the original (docs/versioning.md): first the checks left from earlier milestones (10.1, 10.2: noted 2026-12-03, done 2026-12-06, last b272581), then optional work. 10.3-10.13 were 13.1-13.11 earlier on 2026-12-06 and, before that, the 11.N each one names; older ROADMAP versions use the numbers of their time, commit messages today's (renamed in the curated history, 12.1).
   - When to tag a new MINOR (now v0.1.0; docs/versioning.md): `v0.N.0` when an item a player can get is done and checked: a disc supported (10.4 PUE1, 10.5 PUE2), the web build (10.7), the game installed without `Pickup.exe` (10.6), the music in the packages (10.10). Work players don't see (10.3 versioning, 10.8 format, 10.9 idiomatic C++, 10.11 GCC, 10.12 crash log) ships inside the next MINOR, or alone as a PATCH (`v0.N.1`), as do fixes. Before any tag: the native builds and their checks pass on every platform, the replays stay exact, and the game still plays the original on a LAN (the web build excepted). The last 0.x is tagged before the first item of section 11 goes in (that one is 1.0.0).
   - [x] 10.1 Listen to the native sound and CD music — 2026-12-05: the user played the install.cmd build on the Windows 11 laptop with sound: effects and music right, no distortion, smooth, no tearing, Alt+Tab better than the original; car-shadow artefacts as in the original (not looked into). (Was: checked only by measurement; 3D fade/pan/Doppler follow DirectSound's docs; music volume linear, 6.8 inferred)
   - [x] 10.2 `pux-game-clock-check` crashes — b272581: it now takes the game folder and loads its Pickup.exe (exe::load), as pux-game does; 57 of 57 lines agree. (Was: segfault in the game's clock log, clock.h:105 -> sys::log at sys.cpp:47: the test did not load the exe's strings; seen 2026-12-02)
@@ -378,7 +378,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
   - [x] 7.9 Docs: network-protocol.md, game-port.md options, pickup-standalone.md, the platform_stubs table, README, re-feasibility.md — a9d7835
 
 - [x] Milestone 8 — Native builds and release (the last milestone) — done 2026-12-06, last d00b0b1
-  Renumbered on 2026-12-05: commit messages from before then use the old step numbers.
+  Renumbered on 2026-12-05: files from before then use the old step numbers; commit messages use today's (12.1).
   - [x] 8.1 Remove Windows shims; native builds for macOS (arm64/x64), Linux, Windows (open: a run on a real Windows machine)
     - [x] 8.1.1 Platform layer so a `CC_PORTABLE` build links (native: src/cc/native, milestone 4; what wasm32 needs moves to 10.7): the Win32 imports behind `CC_IMPORT` (plugin loader `GtEnumDevices`/`GtOpenDevice`, `MessageBoxA`, `OutputDebugStringA`), the C library (`sprintf`, `vsprintf`, `fopen`… on wasm32)
     - [x] 8.1.2 Portable compile check: `src/cc/portable-check.sh` (wasm32 by default): all 33 sources compile — bc47ca6

@@ -8,8 +8,9 @@ Reverse engineering of PickUp Express (UDS, 2000; Brazilian Gugu Games release
 `docs/re-feasibility.md`. Stack: `docs/stack-research.md` (C++20 + SDL3,
 incremental drop-in replacement of `gt*.dll` → `Cc.dll` → `Pickup.exe`).
 
-Steps are numbered as a ladder (4, 4.4, 4.4.5, 4.4.5.1), never with letters; commits
-before 2026-11-28 used letters (4d5 = 4.4.5).
+Steps are numbered as a ladder (4, 4.4, 4.4.5, 4.4.5.1), never with letters; files
+from before 2026-11-28 used letters (4d5 = 4.4.5). Commit messages use today's numbers (the
+curated history renamed them, ROADMAP 12.1).
 
 Progress board: `ROADMAP.md`. Keep it updated as tasks
 start and finish: `[~]` in progress, `[x]` done with the commit hash.
