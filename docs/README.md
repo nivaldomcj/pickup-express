@@ -80,6 +80,7 @@ What we build: the game port, our `Cc.dll`, `gtModern.dll` and `Pickup.exe` for 
 | Doc | Contents |
 |---|---|
 | [game-port.md](port/game-port.md) | Porting `Pickup.exe`'s game logic (`src/game`): one source, three builds, the object model, substitution inside the original, how to port a function, the native game |
+| [pue1.md](port/pue1.md) | PUE1's port, the Swedish release (10.4): its own copy of the game code (`src/pue1`), how the builds pick a release (the exe's stamp, its SHA-256 in `pux-game`), the substitution table as the list of what is ported for PUE1, what was checked |
 | [cc-replacement.md](port/cc-replacement.md) | Our `Cc.dll` for the original game: exports forwarded to the original (`CcOrig.dll`) until implemented; maths classes reimplemented bit-exact; differential test `ccdiff`; the game's x87 precision per renderer (24-bit under Direct3D, and under gtModern since it matches); x87 vs SSE; now all 1,125 exports ours |
 | [gtmodern.md](port/gtmodern.md) | `gtModern.dll`: our OpenGL renderer plugin for the original game — cross-build from macOS, MSVC-ABI matching and checks, rendering vs. `gtDirect3D`, XP VM results, Wine (dropped) |
 | [pickup-standalone.md](port/pickup-standalone.md) | Our own 32-bit `Pickup.exe` (`src/pickup`, `PUX_STANDALONE`): what it imports, `PickupOriginal.exe` for the original's data and dialog, the start-up, status |
@@ -113,6 +114,7 @@ src/engine/               engine logic ported from Cc.dll / Pickup.exe (BSP line
 src/gtmodern/              gtModern.dll renderer plugin for the original game (docs/port/gtmodern.md)
 src/cc/                   our Cc.dll for the original game, class by class (docs/port/cc-replacement.md)
 src/game/                 Pickup.exe's game logic, ported (docs/port/game-port.md)
+src/pue1/                 PUE1's (Swedish) copy of src/game and src/vehicle, being ported (docs/port/pue1.md)
 src/pickup/               our own Pickup.exe from src/game (docs/port/pickup-standalone.md)
 build-gtmodern/, build-cc/ their build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)

@@ -14,7 +14,8 @@ checked inside the original game. The inventory of the executable is
 | **native** (`pux_game`, CMake) | the game itself: macOS, Linux, Windows, 64-bit, `float` arithmetic (decision B) | ours, in the `src/cc` arena | none: a function is used natively only once ported |
 | **standalone** (`PUX_STANDALONE`, `src/pickup/build.sh` → `build-pickup/Pickup.exe`) | our own `Pickup.exe` on Windows XP with the original `Cc.dll`, plugins and data, x87 with 80-bit `long double`; the original's data from `PickupOriginal.exe` beside it ([pickup-standalone.md](pickup-standalone.md)) | ours, as natively | none |
 
-The code is in `src/game/`. Arithmetic is templated on the value type `X` where the
+The code is in `src/game/` (PT-BR's; PUE1, the Swedish release, has its own copy in
+`src/pue1/`, [pue1.md](pue1.md)). Arithmetic is templated on the value type `X` where the
 original computes in floating point, as in `src/cc` and the vehicle (`long double` for the
 substitution build, `float` natively; `src/game/fpu.h`).
 
