@@ -52,7 +52,9 @@ also lists the 47 vtables and the data that sits inside `.text`.
    `DIDATAFORMAT` headers at `0x43dd84`, `0x43dd9c`, `0x43ddb4`. Neither is a vtable,
    although both look like one.
 
-The scripts that did this are one-off and not in the repo (Python, standard library);
+The scripts that did this were one-off and are not in the repo (Python, standard library);
+`tools/re/exe_inventory.py` (2026-12-07, for PUE1: [pue1-exe.md](../original/pue1-exe.md)) redoes
+steps 1-2 for any release and finds the same 620 functions here;
 the intermediate facts are in `analysis/pickup-exe/inventory/` (`build3.json`,
 `dump.txt` one line per function, `small.txt` the short functions' assembly).
 

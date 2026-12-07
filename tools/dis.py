@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Disassemble functions of the PT-BR Pickup.exe (Intel syntax, compact).
+"""Disassemble functions of a PickUp Express program (Intel syntax, compact).
 
     python3 -I tools/dis.py <disc>/Pickup.exe 0x41cdd0 [0x42cd90 ...]
 
-Function bounds come from analysis/pickup-exe/decompile-index.json (Ghidra's
-bodies) when the address is a known entry; otherwise pass start:end."""
+Function bounds come from the analysis/*/decompile-index.json made from that exe
+(Ghidra's bodies: analysis/pickup-exe for PT-BR, analysis/pue1-exe for PUE1's
+PickUp.exe) when the address is a known entry; otherwise pass start:end."""
 import json
 import os
 import subprocess
@@ -14,11 +15,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LLVM = os.environ.get("LLVM") or subprocess.run(["brew", "--prefix", "llvm"], capture_output=True, text=True).stdout.strip() + "/bin"
 
 
-def bounds():
-    path = os.path.join(ROOT, "analysis/pickup-exe/decompile-index.json")
+def bounds(exe):
+    """Ghidra's bodies from the analysis/*/decompile-index.json made from this exe
+    (analysis/pickup-exe for PT-BR, analysis/pue1-exe for PUE1)."""
+    import glob
+    import hashlib
+    sha = hashlib.sha256(open(exe, "rb").read()).hexdigest()
     out = {}
-    if os.path.exists(path):
-        for f in json.load(open(path))["functions"]:
+    for path in sorted(glob.glob(os.path.join(ROOT, "analysis/*/decompile-index.json"))):
+        idx = json.load(open(path))
+        if idx.get("target_sha256") != sha:
+            continue
+        for f in idx["functions"]:
             r = f.get("body", {}).get("ranges") or []
             if r:
                 out[int(f["address"], 16)] = (int(r[0]["start"], 16), int(r[-1]["end"], 16) + 1)
@@ -77,7 +85,7 @@ def imports(exe):
 
 def main():
     exe, args = sys.argv[1], sys.argv[2:]
-    b = bounds()
+    b = bounds(exe)
     imp = imports(exe)
     import re
     slot = re.compile(r"\[0x([0-9a-f]+)\]")

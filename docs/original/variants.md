@@ -65,3 +65,11 @@ Two ways were put to the user: their discs' data on the port's (PT-BR) engine, w
 port's data area rebuilt from their program by an address map; or a faithful port of each
 release's own program. The user wants the faithful ports, and later: 8.4 left the
 milestones and became [improvements.md](../project/improvements.md) 10.4, 10.5.
+
+## PUE1, function by function (2026-12-07)
+
+For 10.4, PUE1's program was decompiled and paired with PT-BR's function by function:
+[pue1-exe.md](pue1-exe.md). 597 of its 607 functions have a PT-BR counterpart; by their
+instructions 303 are the same, 56 the same over moved fields, 244 changed (most of them
+slightly), 4 PUE1's own. Its `Cc.dll` exports the same names, but 425 of the 1,071
+exported functions are compiled differently.
