@@ -465,7 +465,8 @@ void CcRoom::InitializeForRendering() {
     for (CcLight* L = lights; L; L = field<Ptr32<CcLight>>(L, 0x108)) {
         if (f(L, 0x140) > 1.0f) put(f(L, 0x140), 1.0f);
         f(L, 0x110) = F(X(1.0f) / (X(f(L, 0x148)) - f(L, 0x144)));
-        if (f(L, 0x174) < 3.14159265f) f(L, 0x114) = F(X(1.0f) / (X(f(L, 0x174)) - f(L, 0x170)));
+        if (nf::lt(f(L, 0x174), 3.14159265f))  // PUE1 0x1001c310: a NaN cone too
+            f(L, 0x114) = F(X(1.0f) / (X(f(L, 0x174)) - f(L, 0x170)));
     }
     for (CcProjector* p = ptr_as<CcProjector>(projectors); p; p = field<Ptr32<CcProjector>>(p, 0)) {
         field<unsigned char>(p, 0x50) = 0;

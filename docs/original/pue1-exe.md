@@ -216,6 +216,9 @@ above (inferred: not read function by function). The unfiltered run also had **e
 different layout for those two classes. It then crashed in `CcWorld::GetRoomById` inside
 PUE1's `Cc.dll` (`c0000005` at `0x10020585`) on an object made the PT-BR way. Not looked
 into yet; the scene tests could not run either (PUE1 has no Country town, which they load).
+Since explained (10.4.9, [pue1.md](../port/pue1.md), "The engine"): the room and world
+tests used PT-BR's data addresses (ccdiff is now built per release), and the crash is
+PUE1's own `CcBspPoly::Split` overrunning a piece's vertices; the scene tests load Suburb.
 
 **In the game.** The original PUE1 with our `Cc.dll` in place of its own (a copy of the game
 in `C:\PickupRecSvCc`), replaying `race1.pxr`: the first force differs after **757 steps**

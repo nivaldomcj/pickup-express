@@ -25,6 +25,7 @@ using X = pux::cc::Real;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::F;
 using SM = pux::cc::SceneMath<X>;  // the arithmetic (scene_impl.h)
+namespace nf = pux::cc::nf;
 
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -159,16 +160,16 @@ CcMaterial& CcMaterial::operator=(CcMaterial& b) {  // 0x1000fd80
     return *this;
 }
 // 0x1000ca90: the colours, flags and +0x0c-+0x00 compared as the original
-// orders them (floats with !=: a NaN differs).
+// orders them (floats with !=: a NaN differs; in PUE1, 0x1000c940, it matches anything).
 bool CcMaterial::operator==(CcMaterial& b) {
     CC_PROBE(MaterialEq);
     for (int i = 0; i < 7; ++i)
-        if (X(b.colors[i]) != X(colors[i])) return false;
+        if (nf::ne(X(b.colors[i]), X(colors[i]))) return false;
     if (b.unknown_50 != unknown_50) return false;
     if (b.unknown_54 != unknown_54) return false;
-    if (X(b.unknown_58) != X(unknown_58)) return false;
-    if (X(b.unknown_5c) != X(unknown_5c)) return false;
-    if (X(b.unknown_0c) != X(unknown_0c)) return false;
+    if (nf::ne(X(b.unknown_58), X(unknown_58))) return false;
+    if (nf::ne(X(b.unknown_5c), X(unknown_5c))) return false;
+    if (nf::ne(X(b.unknown_0c), X(unknown_0c))) return false;
     if (b.unknown_08 != unknown_08) return false;
     if (b.unknown_04 != unknown_04) return false;
     return b.flag == flag;

@@ -48,8 +48,12 @@ static void __cdecl hook_delete(void* p) {
     }
     if (p) g_heap_delete(p);
 }
-static void arena_reset() {  // the used part back to the pattern
-    memset(g_arena, 0xcd, g_arena_used);
+// The used part back to the pattern, and a margin past it: PUE1's CcBspPoly::Split can
+// write vertices past its pieces (docs/port/pue1.md, "The engine"), past the used end
+// too, and those bytes would reach a later case's allocations in one run only.
+static void arena_reset() {
+    const u32 margin = 0x10000;
+    memset(g_arena, 0xcd, g_arena_used + margin < g_arena_cap ? g_arena_used + margin : g_arena_cap);
     g_arena_used = 0;
     g_ndel = 0;
 }

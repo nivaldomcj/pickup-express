@@ -26,6 +26,7 @@ namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
+namespace nf = pux::cc::nf;
 using u8 = unsigned char;
 
 struct Glyph {  // GtFontChar's fields
@@ -91,7 +92,7 @@ extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) 
     for (const u8* p = buf;; ++p) {
         const unsigned c = *p;
         if (!c || c == 10) {
-            if (X(widest) < cur) widest = F(cur);
+            if (nf::lt(X(widest), cur)) widest = F(cur);  // PUE1 0x100403e0: a NaN too
             cur = 0;
         }
         if (!c) break;

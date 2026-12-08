@@ -28,7 +28,8 @@ build inside the original is its check on XP); an engine exact to PUE1's own `Cc
 namespaces renamed (and `exe.h`/`exe.cpp`'s window and sections). Their includes are
 unchanged (`"game/..."`, `"vehicle/..."`): every PUE1 target puts `src/pue1` before `src`
 on its include path, **privately**, so a PT-BR target never sees a PUE1 header. Shared, not
-copied: `src/cc` (until 10.4.9), `src/render`, `src/formats`, `src/engine`.
+copied: `src/cc` (PUE1's engine is branches inside it: "The engine" below), `src/render`,
+`src/formats`, `src/engine`.
 
 **The copy is PT-BR's code until ported.** Function names (`name_0x<address>`), data
 addresses (`exe::str(0x442ce8)`), offsets and comments are PT-BR's. 10.4.5 ports each
@@ -384,6 +385,100 @@ original leaves a field unwritten (the original's own client replay matched in a
 because its frames are its own). `refrep.bat` also needed `if defined REPGAME`: a list of
 481 addresses expanded twice on one line passed cmd's 8,191 characters, and the batch
 stopped before starting the game.
+
+## The engine (10.4.9, 2026-12-07 to 2026-12-08)
+
+PUE1's `Cc.dll` is PT-BR's source built by an older Visual C++ 6.0 compiler (build 8447
+against 9044; [pue1-exe.md](../original/pue1-exe.md)). Its results differ from PT-BR's in
+last bits and in NaN compares, enough for a race to go its own way within seconds (the
+original PUE1 on PT-BR's engine left `race1` after 757 steps). The user chose a
+PUE1-exact engine (2026-12-07). It is not a copied tree: `src/cc` keeps PT-BR's code and
+gains PUE1's beside it where the two builds compute differently.
+
+**Which release.** `src/cc/release.h`: `pue1()` is a constant in our `Cc.dll`
+(`src/cc/build.sh` defines `PUX_PUE1` from the disc's exe) and a switch in the native engine
+(`g_pue1`, set by the PUE1 runner before the engine runs). A function PUE1 computes
+differently keeps PT-BR's code and gets an `if (pue1())` branch copied from it and changed
+after PUE1's assembly, its PUE1 address noted.
+
+**What 8447 does otherwise**, as found pair by pair:
+
+| Difference | Example | In our code |
+|---|---|---|
+| NaN compares: after `fcom` 8447 tests C0/C3 without the parity jump 9044 adds (`test ah, 0x41; je` against `test ah, 0x41; jp`) | an unordered compare reads as "below and equal": `<`, `<=`, `==` true | `nf::lt(a, b)` and the rest: PT-BR's operator, PUE1's NaN outcome |
+| Sums grouped in another order | a row times a vector summed x, z, y instead of z, y, x (the "zyx pattern") | the PUE1 branch spells its order |
+| Other intermediates stored to 32 bits, or kept on the x87 stack | `CcObject::AddToBspList` rounds a sum before its translation; the light's shadow test keeps x's step | `F1()` (rounds in PUE1 only), or the branch |
+| Constant folding | the sprite's `rhw * 0` stored as a constant 0 (a NaN `rhw` gives 0, not NaN) | the branch |
+| Operands in another order | `(k / len) * v` against `v * (k / len)` | nothing (the same value), unless a compare's operands swap |
+
+`nf::` changes the outcome of the unordered case only. Listing both builds' compare sites in
+order (`tools/re/pue1_cc_nan.py`), every site that differs keeps `<`, `==` and `>` and
+flips the unordered outcome (FLIP), except where 8447 swapped the operands or the branch
+(OTHER, 29 sites: read both listings). Of the 1,041 pairs, 105 have compares that differ (551
+FLIP sites). Every one of the 105 was then looked up in `src/cc` (2026-12-08): 101 had
+their `nf::` or PUE1 branch (some through a shared inline helper: `oow()`, `depth_on()`,
+`portal_inside()`); ccdiff had missed the other three, because its random inputs rarely put a
+NaN there: `CcMaterial::operator==` (in PUE1 a NaN field equals anything),
+`GtFont::GetStringWidth` (a NaN width is taken as the widest) and
+`CcRoom::InitializeForRendering` (a light's NaN cone still gets its falloff factor).
+
+**Tools** (all read PT-BR's and PUE1's `Cc.dll`, their REA decompiles in `analysis/cc-dll`
+and `analysis/pue1-cc-dll`, and `analysis/pue1-cc-dll/map.json` from
+`tools/re/variant_dll.py`):
+
+- `tools/re/pue1_cc_x87.py`: the floating-point effects of each pair (stores, compares,
+  calls with float arguments) as expressions, printing those only one build has.
+- `tools/re/pue1_cc_nan.py`: the compare sites of each pair and the outcomes their
+  branches take, FLIP or OTHER where they differ.
+- `ccdiff.exe` ([cc-replacement.md](cc-replacement.md)) built for PUE1 (`winbuild.sh <SV
+  disc> ccdiff`, run in `C:\PickupRecSv`: its scene tests load Suburb) is the check: every
+  export against PUE1's own `Cc.dll` in the three x87 precisions, special inputs (NaNs,
+  infinities) included unless `-n`.
+
+**A crash in the original.** PUE1's `CcBspPoly::Split` counts each piece's vertices with
+one grouping of the plane distance and fills them with another, so on some inputs a sign
+differs between the two passes and the fill writes past a piece's vertex array, over the
+next allocation; then deleting the other piece calls through a vftable the overrun wrote
+over (`0x10020605`, also `0x10020585`, `0x1001f1a1`). Our copy does the same writes. The
+game's own scenes never trigger it (inferred: no PUE1 recording crashed), but ccdiff's
+random polygons do: under the 24-bit precision about 1,500 of its cases. ccdiff runs each
+case of the original under a vectored exception handler that jumps back out, skips the
+case and counts it ("N cases skipped: the original crashed in them"). The overrun can also
+write past the arena's used end, where it reached a later case's allocations in the
+original's run only. So `arena_reset()` now clears a 64 KB margin past the used end too.
+A crash can still leave the original's own state damaged (inferred: its heap, which our
+harness cannot reset): in a full run, after the room and world tests where the original
+crashes, a few `GtImage` tests (`CreateMipmapLevels`, `Resize`, `ConvertTo`, under the 24-
+and 64-bit precisions) find one word in the original's result that differs from ours
+(`000c0000` against `00000000`). Run without those room tests, all these GtImage tests are
+bit-identical. They are the only differences in a full run.
+
+**Results (2026-12-08).** The native float instance follows the same branches (one source).
+ccdiff for PUE1, every test run on its own or in groups: the maths, rigid bodies, simulations, constraints, BSPs, collisions
+(PhSphere, PhOBB, PhLine, PhMesh, PhWorld, the collided-polygon lists), the camera, clips,
+shapes, lens effects, lights, projectors, sprites, render lists, vertex painting and the
+node relations bit-identical in the three precisions. PT-BR's control (our PT-BR `Cc.dll`
+against PT-BR's, the full run) is still bit for bit. The
+original PUE1 on our `Cc.dll` (VM1, a copy of the game in `C:\PickupRecSvCc`, `pxrec.bat
+replay C:\PickupRecSv\race1.pxr - - C:\PickupRecSvCc`) replays `race1` exactly: 24,548
+steps, 296,655 forces, 57,776 `rand` values and their callers, 42,208 AI stack values, 0
+differing. It has one control, the known +0x130 padding, as with its own `Cc.dll`. Native
+`pux-vehicle-snapshot-check-pue1` on `snap1`: 5,776 of 6,000 updates bit for bit (PT-BR's
+check on its own `snap1`: 5,790). The rest are in the car's update itself (fields
++0x11ac..+0x1220), not the engine. `pux-vehicle-replay-check-pue1` on `race2`
+(`Toyota/YarisVerso`): the forces bit-exact for 4.94 s, as before the engine work: the
+vehicle port's float drift (PT-BR's, on `race6`: 27.7 s).
+
+**The sound, with all 540 substituted** (10.4.5's last check, 2026-12-08). Each recording
+replayed by the original with `PXDSLOG=1`, alone and with `REPGAME=all`: 9 of the 13 logs
+identical line for line (`express-suburb`, `formula1`, `music1`, `race2`, `volume1` and the
+four Thunder Race towns). The other 4 (`champ1`, `express-chinatown`, `-docks`,
+`-downtown`) part at one poll, where a one-shot buffer's `GetStatus` reads playing (`11`) in
+one run and stopped (`0`) in the other. Two replays of `express-downtown` by the original
+alone part there in the same way (poll 6,772 to 6,777), so this is DirectSound playing in
+real time, not our code. `PXFRAMES` is not logged when `PXGAME` is set
+([replay.md](../dev/replay.md)), so the frame check applies to the original's own replays
+only.
 
 ## The builds
 
