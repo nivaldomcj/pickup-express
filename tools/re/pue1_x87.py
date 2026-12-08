@@ -42,15 +42,17 @@ class Image:
         pe = struct.unpack_from("<I", self.b, 0x3c)[0]
         n = struct.unpack_from("<H", self.b, pe + 6)[0]
         opt = pe + 24
+        self.base = struct.unpack_from("<I", self.b, opt + 0x1c)[0]
         self.secs = [struct.unpack_from("<8sIIII", self.b, opt + 0xe0 + 40 * i) for i in range(n)]
+        self.data_lo = self.base + self.secs[1][2]  # past .text
         self.imports = {}
         imp_rva = struct.unpack_from("<I", self.b, opt + 0x68)[0]
-        d = self.off(0x400000 + imp_rva)
+        d = self.off(self.base + imp_rva)
         while d is not None:
             ilt, _, _, name_rva, iat = struct.unpack_from("<5I", self.b, d)
             if not iat:
                 break
-            q, slot = self.off(0x400000 + (ilt or iat)), 0x400000 + iat
+            q, slot = self.off(self.base + (ilt or iat)), self.base + iat
             while True:
                 e = struct.unpack_from("<I", self.b, q)[0]
                 if not e:
@@ -58,7 +60,7 @@ class Image:
                 if e & 0x80000000:
                     nm = f"#{e & 0xffff}"
                 else:
-                    o = self.off(0x400000 + e) + 2
+                    o = self.off(self.base + e) + 2
                     nm = self.b[o:self.b.index(b"\0", o)].decode("latin-1")
                 self.imports[slot] = nm
                 q += 4
@@ -66,7 +68,7 @@ class Image:
             d += 20
 
     def off(self, va):
-        rva = va - 0x400000
+        rva = va - self.base
         for _, vs, a, rs, ro in self.secs:
             if a <= rva < a + rs:
                 return rva - a + ro
@@ -76,7 +78,7 @@ class Image:
         if va in self.imports:
             return self.imports[va]
         o = self.off(va)
-        if o is None or va < 0x43b000:
+        if o is None or va < self.data_lo:
             return None
         if size == "str":
             if o > 0 and self.b[o - 1] == 0:
@@ -93,6 +95,12 @@ class Image:
 
 
 IMG = None
+# The image's addresses as text: STR_RE an immediate that may be a string, ADDR_RE any
+# code or data address (blanked in call names). tools/re/pue1_cc_x87.py sets them for
+# Cc.dll, with CALL_NAME naming a direct call's target (None: "ADDR").
+STR_RE = re.compile(r"0x4[34][0-9a-f]{4}")
+ADDR_RE = re.compile(r"0x4[0-4][0-9a-f]{4}")
+CALL_NAME = None
 
 
 class Sym:
@@ -176,7 +184,7 @@ class Sym:
 
 def lit(t):
     """an immediate: a string by its text"""
-    if IMG and re.fullmatch(r"0x4[34][0-9a-f]{4}", t):
+    if IMG and STR_RE.fullmatch(t):
         return IMG.name(int(t, 16), "str") or t
     return t
 
@@ -234,7 +242,9 @@ def run(ins, lo, hi):
             s.calls += 1
             tgt = args[0]
             name = re.sub(r"^.*;\s*", "", t) if ";" in t else tgt
-            name = re.sub(r"0x4[0-4][0-9a-f]{4}", "ADDR", name)
+            if CALL_NAME and re.fullmatch(r"0x[0-9a-f]+", tgt):
+                name = CALL_NAME(int(tgt, 16)) or name
+            name = ADDR_RE.sub("ADDR", name)
             if not tgt.startswith("0x") and tgt in s.reg:
                 name = f"*{s.reg[tgt]}"
             elif re.fullmatch(r"dword ptr \[0x[0-9a-f]+\]", tgt) and IMG and int(tgt[11:-1], 16) in IMG.imports:
@@ -424,4 +434,5 @@ def main():
                 print(f"    {k}")
 
 
-main()
+if __name__ == "__main__":
+    main()

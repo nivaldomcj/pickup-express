@@ -277,4 +277,5 @@ def main():
         json.dump({"generated_by": "tools/re/variant_dll.py", "functions": rows}, open(out_path, "w"), indent=1)
 
 
-main()
+if __name__ == "__main__":
+    main()
