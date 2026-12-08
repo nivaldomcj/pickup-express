@@ -50,6 +50,16 @@ namespace {
 // "Towns\\Country\\x.tcfg" -> the file under game_dir (names matched as
 // Windows does), or the path as given with '/' when a part is missing.
 std::filesystem::path resolve(const char* path) {
+    // PUE1's settings file is the absolute C:\Pickup.cfg (0x4417e4): a path with a
+    // drive goes to the user's folder (where PT-BR keeps its PickupExpress.cfg:
+    // the two names differ, so both releases' settings live side by side).
+    if (std::isalpha(static_cast<unsigned char>(path[0])) && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) {
+        std::string rel(path + 3);
+        std::replace(rel.begin(), rel.end(), '\\', '/');
+        const char* base = user_dir ? user_dir : game_dir;
+        if (auto p = pux::find_path(base, rel)) return *p;
+        return std::filesystem::path(base) / rel;
+    }
     std::string rel(path);
     std::replace(rel.begin(), rel.end(), '\\', '/');
     const char* base = base_dir(path);

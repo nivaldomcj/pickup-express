@@ -1,0 +1,43 @@
+# pux-game input script (PUX_SCRIPT) for PUE1, the Swedish release (ROADMAP 10.4.6): a
+# Expresstävling race run to its end. En spelare -> Expresstävling -> En spelomgång,
+# Speltid one to the left (01:30), Starta spelet; a few seconds of driving, then the
+# clock runs out (the Miljöbonus screen by frame 8000). Enter walks Miljöbonus ->
+# Resultat -> the setup; then Tillbaka -> Ja (the main menu) -> Avsluta spelet -> Ja ->
+# the Internetjakten screen's Avsluta spelet. Frames are presented frames; mapped
+# 2026-12-08 with PUX_SHOT on macOS from a fresh settings folder.
+150  tap 1c   # En spelare
+300  tap 1c   # Expresstävling
+450  tap d0
+550  tap 1c   # En spelomgång
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0   # Speltid
+800  tap cb   # 01:30
+900  tap d0
+930  tap d0   # Starta spelet
+1000 tap 1c
+1300 down c8
+1400 down cb
+1600 up   cb
+1700 up   c8
+8900 tap 1c   # Miljöbonus (counting up; Enter skips the count, then goes on)
+9300 tap 1c
+9700 tap 1c   # Resultat, then the setup
+10600 tap d0
+10630 tap d0
+10660 tap d0
+10690 tap d0
+10720 tap d0
+10750 tap d0
+10780 tap d0  # Tillbaka
+10840 tap 1c
+10900 tap 1c  # Ja (preselected): the main menu
+11100 tap d0
+11130 tap d0
+11160 tap d0
+11190 tap d0
+11220 tap d0  # Avsluta spelet
+11300 tap 1c
+11400 tap 1c  # Ja
+11600 tap 1c  # Avsluta spelet (Internetjakten)

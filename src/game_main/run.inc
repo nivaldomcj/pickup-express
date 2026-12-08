@@ -567,16 +567,6 @@ int PUX_RUN(int argc, char** argv) {
         if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
         return 1;
     }
-#ifdef PUX_PUE1
-    // The copy of PT-BR's game code is ported to PUE1 function by function and
-    // checked inside the original (10.4.5); until all of it is, it does not run.
-    {
-        const std::string text = exe_path + ": PUE1, the Swedish release. Its game code is not ported yet (ROADMAP 10.4.5).";
-        std::fprintf(stderr, "%s\n", text.c_str());
-        if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
-        return 1;
-    }
-#endif
     crt::game_dir = dir.c_str();
     // src/cc opens the game's files by the original's relative paths, as the
     // game's C runtime does (crt::fopen: under the game folder, '\\' as the

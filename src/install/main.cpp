@@ -12,8 +12,9 @@
 // engine are ours), Pickup.exe included as a data file (its strings and
 // tables, src/game/exe.h). From an image with audio tracks, the CD music as
 // Music/TrackNN.wav (16-bit stereo 44,100 Hz, the disc's samples unchanged),
-// the spans of tools/cdtracks.py (docs/game/cd-music.md, "Track spans"). Only the
-// PT-BR disc is supported for now: its Pickup.exe is checked by its SHA-256.
+// the spans of tools/cdtracks.py (docs/game/cd-music.md, "Track spans"). The PT-BR
+// disc and the Swedish one of 2000 (PUE1, ROADMAP 10.4) are supported: the exe is
+// checked by its SHA-256, and pux-game runs the matching port.
 //
 // The image readers are the C++ counterparts of tools/cdtracks.py and
 // tools/bin2iso.py, so the install needs no Python.
@@ -82,7 +83,7 @@ struct Version {
 };
 const Version kVersions[] = {
     {"d62ca4f0d9f9c671fa4cd14e65cc665ba6a86658d6614f119d3400652ae6ae61", "PickUp Express, Brazilian release (Gugu Games, 2002)", true},
-    {"7a92d971ef7cdddaf1c7653afee75b397a46b54ce7e42cdd27585f066957403e", "PickUp Express, Swedish (2000)", false},
+    {"7a92d971ef7cdddaf1c7653afee75b397a46b54ce7e42cdd27585f066957403e", "PickUp Express, Swedish (2000)", true},
     {"5d79f3a4cdf7360d5b2df9555fcf43439ae2ded20a9af6ddf5822db1274dfa3f", "PickUp Express 2, English/Swedish (2001)", false},
 };
 
@@ -422,6 +423,7 @@ struct Out {
     fs::path root;
     u64 files = 0, bytes = 0;
     std::optional<std::string> exe_sha;
+    std::string exe_rel;  // the exe's name as the disc writes it (PT-BR Pickup.exe, PUE1 PickUp.exe)
     void put(const std::string& rel, const std::function<void(std::ofstream&, Sha256*)>& write) {
         const fs::path p = root / path_of(rel);
         fs::create_directories(p.parent_path());
@@ -432,7 +434,7 @@ struct Out {
         write(o, exe ? &sha : nullptr);
         o.close();
         if (!o) fail(text(p) + ": write failed (disk full?)");
-        if (exe) exe_sha = sha.hex();
+        if (exe) exe_sha = sha.hex(), exe_rel = rel;
         ++files;
         bytes += fs::file_size(p);
     }
@@ -576,13 +578,13 @@ int main(int argc, char** argv) {
     for (const Version& k : kVersions)
         if (*out.exe_sha == k.sha256) v = &k;
     if (!v) fail("this Pickup.exe is not one the port knows (SHA-256 " + *out.exe_sha + ")");
-    if (!v->supported) fail(std::string(v->name) + ": not supported yet; the port plays the Brazilian release's data");
+    if (!v->supported) fail(std::string(v->name) + ": not supported yet; the port plays the Brazilian and Swedish (2000) releases");
     // The game's icon for a desktop entry (install.sh's on Linux): from the
     // copy's Pickup.exe, beside the game's files; not needed to play.
     // Also as an .ico (the original images, byte for byte) for a Windows build's
     // own icon resource (install.ps1 links it into pux-game.exe).
     try {
-        const std::vector<uint8_t> exe = pux::read_file(out.root / "Pickup.exe");
+        const std::vector<uint8_t> exe = pux::read_file(out.root / path_of(out.exe_rel));
         const std::vector<pux::IconImage> icons = pux::exe_icons(exe);
         if (!icons.empty()) {
             const std::vector<uint8_t> png = pux::png_of(icons.front());

@@ -1,0 +1,41 @@
+# pux-game input script (PUX_SCRIPT) for PUE1, the Swedish release (ROADMAP 10.4.6): a
+# Bombrace (Thunder Race) run to its end. globalfun typed on the main menu (PUE1's word:
+# "All Gamemodes Unlocked"; a first run has Bombrace locked), En spelare -> Bombrace ->
+# Starta spelet with the setup as saved (Bombtid 01:00); a few seconds of driving, then
+# the car is left standing: whoever holds the bomb when its time runs out is out, and the
+# race ends with one left ("<name> Vann!", by frame 10000-11500 with two opponents; PUE1
+# then goes straight back to the setup, no result screens). Then Tillbaka -> Ja (the
+# main menu) -> Avsluta spelet -> Ja -> the Internetjakten screen's Avsluta spelet.
+# Frames are presented frames; mapped 2026-12-08 with PUX_SHOT on macOS.
+150  type globalfun
+300  tap 1c   # En spelare
+450  tap d0
+500  tap 1c   # Bombrace
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0
+770  tap d0
+800  tap d0   # Starta spelet
+900  tap 1c
+1200 down c8
+1300 down cb
+1500 up   cb
+1600 up   c8
+14000 tap d0
+14030 tap d0
+14060 tap d0
+14090 tap d0
+14120 tap d0
+14150 tap d0
+14180 tap d0  # Tillbaka
+14240 tap 1c
+14300 tap 1c  # Ja: the main menu
+14500 tap d0
+14530 tap d0
+14560 tap d0
+14590 tap d0
+14620 tap d0  # Avsluta spelet
+14700 tap 1c
+14800 tap 1c  # Ja
+15000 tap 1c  # Avsluta spelet (Internetjakten)

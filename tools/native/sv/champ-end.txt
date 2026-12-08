@@ -1,0 +1,47 @@
+# pux-game input script (PUX_SCRIPT) for PUE1, the Swedish release (ROADMAP 10.4.6): a
+# championship to its trophy. En spelare -> Expresstävling -> Mästerskap -> Nytt
+# mästerskap -> Lätt nivå (Suburb with one opponent, then Downtown with two) -> Starta
+# spelet; Space at each race's loading screen ("Tryck (mellanslag)"); in each race `win`
+# (a runner aid: the player's points above everyone's and 1 s left; repeated, a second
+# one outside the race does nothing); Space on Miljöbonus, Slutresultat and "Du kom med i
+# poänglistan!" (a Space where no such screen comes lands on a menu, which ignores it);
+# Fortsätt spela; after the second race "Du är mästaren!", the championship's
+# poänglistan, "Vill du fortsätta till nästa svårighetsgrad?": Avbryt spelomgång (the
+# main menu); Avsluta spelet, Ja, Avsluta spelet. Frames are presented frames; mapped
+# 2026-12-08 with PUX_SHOT. Run with PUX_SETTINGS_DIR set to a scratch folder (it saves
+# records).
+150  tap 1c   # En spelare
+300  tap 1c   # Expresstävling
+450  tap 1c   # Mästerskap
+600  tap 1c   # Nytt mästerskap
+750  tap 1c   # Lätt nivå
+850  tap d0
+880  tap d0
+910  tap d0   # Starta spelet
+1000 tap 1c
+1300 tap 39   # Space: loading screen, race 1
+2200 win
+2500 win
+3400 tap 39   # Miljöbonus
+3700 tap 39   # Slutresultat
+4000 tap 39   # Du kom med i poänglistan (or nothing)
+4400 tap d0
+4460 tap 1c   # Fortsätt spela
+4800 tap 39   # Space: loading screen, race 2
+5800 win
+6100 win
+7000 tap 39   # Miljöbonus
+7300 tap 39   # Slutresultat
+7600 tap 39   # Du kom med i poänglistan (or nothing)
+7900 tap 39   # Du är mästaren!
+8200 tap 39   # Du kom med i poänglistan (the championship's)
+8600 tap d0
+8660 tap 1c   # Avbryt spelomgång (not the next level): the main menu
+9000 tap d0
+9030 tap d0
+9060 tap d0
+9090 tap d0
+9120 tap d0   # Avsluta spelet
+9200 tap 1c
+9300 tap 1c   # Ja
+9500 tap 1c   # Avsluta spelet (Internetjakten)
