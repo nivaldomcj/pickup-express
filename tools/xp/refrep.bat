@@ -16,7 +16,10 @@ rem REL=sv: PUE1, the Swedish release (10.4): the original in C:\PickupRecSv, wi
 rem scripts, recordings and ref.cfg there, and its settings file C:\Pickup.cfg (PUE1 keeps it
 rem there, docs/original/pue1-exe.md).
 rem It has no standalone exe of ours (10.4), so only the original replays.
+rem DRIVER=<renderer> (default gtDirect3D): a recording replays only with the renderer it
+rem was made with (the x87 precision differs): the LAN sessions recorded with gtSoftware.
 set RDIR=C:\PickupRec
+if "%DRIVER%"=="" set DRIVER=gtDirect3D
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 if /i "%REL%"=="sv" set RDIR=C:\PickupRecSv
 if /i "%REL%"=="sv" set CFG=C:\Pickup.cfg
@@ -25,8 +28,9 @@ rem The list goes to pxgame.txt and PXGAME only names it (the same text in every
 rem replay), REPGAME and TAG are cleared before the game starts: the exe's msvcrt copies
 rem the environment into its heap, so a different environment moves the heap blocks and
 rem the leftovers the original reads (docs/dev/replay.md, 10.4.5).
-if "%REPGAME%"=="" if exist %RDIR%\pxgame.txt del %RDIR%\pxgame.txt
-if not "%REPGAME%"=="" echo %REPGAME%> %RDIR%\pxgame.txt
+rem "if defined": a long list expanded twice on one line passes cmd's 8,191 characters.
+if not defined REPGAME if exist %RDIR%\pxgame.txt del %RDIR%\pxgame.txt
+if defined REPGAME echo %REPGAME%> %RDIR%\pxgame.txt
 set REPGAME=
 set PXGAME=@pxgame.txt
 set TAG=
@@ -41,7 +45,7 @@ if "%OURSONLY%"=="1" goto ours
 copy /y %RDIR%\ref.cfg "%CFG%" >nul
 cd /d %RDIR%
 if exist pxds.log del pxds.log
-start "" /wait Pickup.exe -driver gtDirect3D
+start "" /wait Pickup.exe -driver %DRIVER%
 if exist pxgame.txt set TAG=-game
 copy /y pxrec.log %RDIR%\%1-orig%TAG%.log >nul
 if exist pxds.log copy /y pxds.log %RDIR%\%1-ds-orig%TAG%.log >nul
@@ -52,7 +56,7 @@ copy /y C:\PickupRec\ref.cfg "%CFG%" >nul
 cd /d C:\PickupStandalone
 if exist pxds.log del pxds.log
 set PUX_CD=real
-start "" /wait Pickup.exe -driver gtDirect3D
+start "" /wait Pickup.exe -driver %DRIVER%
 set PUX_CD=
 copy /y pxrec.log C:\PickupRec\%1-ours.log >nul
 if exist pxds.log copy /y pxds.log C:\PickupRec\%1-ds-ours.log >nul
