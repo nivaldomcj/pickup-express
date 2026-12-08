@@ -243,7 +243,23 @@ def run(ins, lo, hi):
                 inner = MEM.search(tgt).group(2)
                 base = inner.split("+")[0].strip()
                 name = f"vcall({inner.replace(base, s.reg.get(base, base))})"
-            s.fx.append(f"call {name} ({', '.join(str(p) for p in pushed)})")
+            # a stack local passed by address (and `this` when it is one) is shown
+            # by its first three dwords as stored so far: the slot's offset differs
+            # between the builds, what the callee reads from it must not (a vector
+            # built in a local, rounded in one build and not the other)
+            def deref(p):
+                mo = re.fullmatch(r"&local\((-?\d+)\)", str(p))
+                if not mo:
+                    return str(p)
+                k = int(mo.group(1))
+                vals = [s.slots.get(k + 4 * i) for i in range(3)]
+                vals = ["?" if v is None or re.fullmatch(r"local\(-?\d+\)", str(v)) else str(v) for v in vals]
+                return "&{" + ", ".join(vals) + "}"
+            this = s.reg.get("ecx", "")
+            shown = [deref(p) for p in pushed]
+            if str(this).startswith("&local(") and "??1" not in name:  # a destructor's: a reused slot
+                shown.insert(0, "this=" + deref(this))
+            s.fx.append(f"call {name} ({', '.join(shown)})")
             s.reg["eax"] = f"ret{s.calls}"
             s.reg["ecx"] = s.reg["edx"] = "clobbered"
             # callee-popped arguments (thiscall/stdcall), unless a cdecl's add esp follows
@@ -391,6 +407,11 @@ def main():
         if "--all" not in sys.argv[1:]:
             fl = re.compile(r"F\(|D\(|compare|return st0|\* |/ |sqrt|log2|atan2|I\(")
             fp, fo = [x for x in fp if fl.search(x)], [x for x in fo if fl.search(x)]
+        # compared without the stack slots' offsets and the calls' numbering, which
+        # differ between the builds for no reason of logic
+        def norm(x):
+            return re.sub(r"\bret\d+\b", "ret", re.sub(r"\blocal\(-?\d+\)", "local", x))
+        fp, fo = [norm(x) for x in fp], [norm(x) for x in fo]
         cp, co = Counter(fp), Counter(fo)
         only_p, only_o = cp - co, co - cp
         print(f"0x{a:x} (PT-BR {e['pt']}): {len(fo)} effects; {'the same' if not only_p and not only_o else 'differ'}")
