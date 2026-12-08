@@ -76,7 +76,7 @@ menu images and textures by name, `0x4270e0` the general sounds, into exactly th
 | +0x124c..+0x1278 | -0xc | vehicle types, package types, servers, slides |
 | +0x127c | none | the sponsor panel's slide |
 | +0x1280..+0x12c3 | -0x10 | the intro video, camera, flags |
-| (none) | +0x12b4 | a field of PUE1's own (not identified yet) |
+| (none) | +0x12b4 | the Delivery Express tutorial switch (menu action 0x28 toggles it; state 2's town load starts the tutorial with it and clears it), which PT-BR keeps in its settings' +0x31 |
 | +0x12c4..+0x12e0 | -0xc | language, town, records screen, the local player (+0x12d0), the followed car |
 | +0x12e4 | none | the sponsor |
 | +0x12e8..+0x1697 | -0x10 | device, camera, sound, fonts, the general sounds |
@@ -246,10 +246,144 @@ ready, it found:
 |---|---|---|
 | 0x432a50, 0x432b60, 0x432e90: the car's position, box and sphere | z = F(R^T c . row 3 + pos.z) | z = F(F(R^T c . row 3) + pos.z) |
 | 0x430f30, 0x4309c0: a skid segment's projector centre | x = F(F(dx/2) + a.x), y = F(dy80/2 + a.y), z = F(F(dz)/2 + a.z) | x = F(dx80/2 + a.x), y = F(F(F(dy)/2) + a.y), z = F(F(F(dz)/2) + a.z) |
+| 0x40cae0: the Delivery AI's turn toward its node | dist = F(sqrt((dy^2 + dx^2) + dz^2)), the cosine and the side from dz | dz stored as a float first, dx^2 and dz F(dz) each stored: dist = F(sqrt((dy^2 + F(dx^2)) + F(dz F(dz)))), the cosine and the side from F(dz) |
+| 0x437e20: the wheels (read in full against the assembly) | B.y from the unrounded A.y; Q.x = (m0 Bx + m6 Bz) + m3 By; C = (F(Dx t) + Rx, Dy t + Ry, Dz t + Rz); the slide's b and nx dn unrounded; the axes' projections with n.x d unrounded | B.y from F(A.y); Q.x = (m6 Bz + m3 By) + m0 Bx; C = (Dx t + Rx, F(Dy t) + Ry, F(Dz t) + Rz); b and nx dn stored; n.x d and n.y d stored, n.z d not; the forces' products G first |
+| 0x433f20: the vehicle update | the speed kept unrounded for the gearbox | the stored speed |
+| 0x437670: the contact response (found by net1, below) | the box's way out: y = F(-((F(off.y) + pos.y) - centre.y)); the contact point's y offset unrounded: F((contact.y - centre.y) + off.y) | y = F(-F(F(F(off.y) + pos.y) - centre.y)); F(F(contact.y - centre.y) + off.y) |
 
 The rest it flagged are layout moves, stack slot names, or the same value read through
-another pointer (each read). The compares' jumps are not in its scope: `pue1_review.py`
-shows those.
+another pointer (each read). The contact response's two were missed at first: both vectors
+are built in stack locals and passed by address, and the tool compared only stores outside
+the stack. It now shows a call's `&local` argument (and a `this` that is one, but a
+destructor's) by the three dwords stored there, and compares without the slots' offsets and
+the calls' numbering, which differ between the builds for no reason. Run again over the 390
+substituted pairs, it flags 30: the ones above, real logic changes already ported (the AI,
+the HUD and the vehicle frame), and a returned struct read in place by PUE1 where PT-BR
+copies it to a local first (the same value). Such a rounding is invisible under
+gtDirect3D, which sets the x87 to 24-bit precision (every result is already a float), and
+shows under gtSoftware, which leaves it higher (*inferred* from these results, not read
+from its control word). The compares' jumps are not in its scope:
+`tools/re/pue1_compares.py` lists each pair's floating-point compares in order, with the
+outcomes (greater, less, equal, unordered) for which the branch after `fnstsw` jumps, and
+marks those that differ. On the 30 tier-1 functions left after the fourth batch it found 70
+to port, all of them the idiom above, in the AI's helpers (the target speed, the steering,
+a leg's speed), the four kinds' think methods, the skid mark, the town overlay, the vehicle
+frame, the joystick and the camera's pick.
+
+**Decompiles.** The 10.4.1 decompile (`rea decompile_all`) misses the functions reached
+only through a vtable (122 of PUE1's, the AI's think methods among them).
+`tools/re/ghidra/DecompileVtables.java`, run headless on each exe with every vtable of its
+`inventory.json` as a seed, decompiles all of them into `analysis/<exe>/vtables/` (549
+PUE1, 564 PT-BR; git-ignored). `tools/re/pue1_decomp_diff.py <map.json> <PUE1 address>`
+diffs a pair's pseudocode with Ghidra's variable names and the addresses masked
+(`--shape`: every number too); it is a reading aid, noisy on long functions.
+
+**Logic PUE1 lacks** (found reading those decompiles):
+
+| Function | PT-BR | PUE1 |
+|---|---|---|
+| The AI's sense (ThunderRace 0x40af80, Demo 0x40be50, Formula 0x40d4b0) | the car's lowered y + 0.5 | no 0.5 |
+| ThunderRace, Demo: the node nearest the sense point | asked again when -1 | asked once |
+| ThunderRace (three places), Demo: skip to the next node when in sight | and its slope within +-0.5 | in sight only |
+| 0x430eb0: a skid mark's end | nothing when the last point is the start | always the last segment |
+| 0x42ebd0, 0x42fca0: the Delivery and Thunder graphs' links | both lines clear and the slope within +-0.5, else "angle too high" to the debug output | both lines clear |
+| 0x413fa0: WM_ACTIVATE | active for WA_ACTIVE or WA_CLICKACTIVE | any non-zero `wparam` |
+| 0x413fa0: the typed words | PT-BR's Portuguese ones | PUE1's own (`norrkoping` ... `atlantis`, docs/original/cheats.md), re-derived |
+| 0x416cc0: the screens' frame | sub-state 1: the sponsor panel | none; the intro video's time ("%02d:%02d", font +0x1640) over its corner box; Menu\DarkInfo (+0x11a4) bottom right on the root menu |
+| 0x4134f0: the shutdown | the CD volume read back from the mixer and saved, the effects volume saved, the help lines and sponsors freed | none of those |
+| 0x424850: the menus | PT-BR's tree | its own action numbers (options 0x26-0x28, in-race 0x26/0x27, Continue 0x29), one main item 0x28, no sponsors' value item, Quit's items 6 (1) and 0x78 (2), no Globalfun menu; 14 menus +0x9c..+0xd0 |
+| 0x42c5d0: a town's load | General\direction.ccf twice; the BSP tree to the debug output | direction.ccf, then General\green_pil.ccf (+0x6c); no listing |
+| 0x417960: the screens between races | sub-state 10 the help text; 14 and 15 leave room for a sponsor column (x - 180, width - 360/375) | no help: 10-12 the menu, 13 PUE1's backdrop (0x4273c0, a dark-blue fill and the image +0x11b4) under text 0x77 and the menu, the full width |
+| 0x419c40: state 2's enter | the loading texts 0x3b/0x3c, 0x4c, 0x3d; sub-state 7 logs "running yes" and the modes and resets +0x12c0..+0x12cc first; 10 the help, 14 and 15 Globalfun's | the texts 0x39/0x3a, 0x4a, 0x3b; 7 without the log or the reset; 10-12 open the menus +0xc4/+0xc8/+0xcc, 13 the quit menu and Menu\quit.gti (+0x11b4); the tutorial from the game's +0x12b4 |
+| 0x41a920: state 1's frame | the menu's slide: x - (x + 85) dt 5 above -80, x - (x - 5) dt 5 below 0; sponsors' slide; value items' arrows | above -80: x + 2 (x - 78) dt; below -1: x - 5 dt x; no sponsors, no value items |
+| 0x420010: the menu actions | PT-BR's numbers; 7 gives up a championship (+0x1613, the record screen); 44-46 Globalfun and the web result; 39 the sponsors; the input and tutorial in the settings (+0x30, +0x31) | the quit screen at 0xd; 7 deletes the players and goes to the main menu; credits 0x25, sound 0x26, music 0x27, tutorial 0x28 (the game's +0x12b4), next level 0x29; the input in the game's +0x74 (as the joystick axes in 0x41f590 and the force feedback in 0x4146a0) |
+| 0x437e20: the wheels | the spring force after the materials, only without a kill surface; skid marks only without one | the spring force at once (before the materials), whatever the surface; skid marks on a kill surface too |
+| 0x433f20: the vehicle update | step and collide, then snap back at rest; the steering 5 times faster back to the centre; fuel use x 1.1 | at rest (no input, every wheel down, slow) the step, gravity and collision skipped; no 5x; no 1.1 |
+
+**The tick's stray log value (batch 4).** With the clock tick (0x41c790) substituted, two
+Delivery recordings' computer cars braked differently from step ~7,800 on (2,448 and 2,312
+controls, fewer `rand` calls) and three recordings differed in the first car's +0x130
+leftover. A bisection on `express-chinatown` (2.5 min a run) found the tick; its code is
+PUE1's instruction for instruction. The cause is the line "DeltaTime = 0, DeltaCounter =
+%I64d": the original pushes no value, so the log formats the 8 bytes above its two
+arguments, the tick's saved EDI and ESI (its caller's registers); ours passed 0. The line is
+`strdup`ed into the console's ring, so its length is a heap block's size, and the cars'
+blocks moved (0x300b8 apart) with their leftovers. The substitute's entry is now a naked
+thunk keeping EDI and ESI (`src/pxgame/subst-pue1/core.inc`), which the tick formats
+(`clock::stray_edi`, natively 0): the same run then replays exactly, car blocks where the
+original's replay has them. A control run with a list of the same length and the tick not
+substituted was exact too, so the list's size was not the cause.
+
+Copy errors found on the way (the layout moved by hand in 10.4.4): the keys PUE1 clears
+on activation and in the game's init are at +0x88..+0x94 (the copy had PT-BR's
++0x84..+0x90), and the shutdown freed +0x98, PUE1's active menu pointer, as one of the
+menus (PUE1's are +0x9c..+0xd0); the menu builder counted sponsors through the
+placeholder +0x10000 (past the game object: the fifth batch's first run crashed at start-up).
+
+**Batches 5 to 7 (2026-12-08).** Batch 5 (476 substituted) replayed all 13 recordings as
+the original's own replay. Batch 6 added the last tiers (the frame tick, state 1's frame,
+state 2's enter, the menu actions, the render, the vehicle update, the wheels, the
+contact response) and the sound layer (its setters keep a value when the new one is a
+NaN: PUE1's equal-or-unordered idiom; PT-BR counts a NaN as a change), 525 in all. Two
+failures, both found and fixed:
+
+- *The tick's stray log value again.* With the frame tick (0x419630) ours, it called our
+  clock tick directly and the thunk that kept the caller's EDI and ESI no longer ran:
+  express-chinatown and express-docks came back with batch 4's very numbers (2,448 and
+  2,312 controls). At that call PUE1 has ESI = the game and EDI = the tick's caller's
+  (the main loop's, or the loading callback's `this`, game + 4): our tick now passes those
+  (`frame::caller_edi`, set by the substitute's entry and by 0x41fea0).
+- *champ1 stalled on Nytt mästerskap.* The copy's championship level item (menu action 12)
+  still wrote PT-BR's +0x23 (its championship page reset) and +0x24 ("championship on"),
+  fields PUE1 does not have: in PUE1's object +0x23 is the window-active flag, so choosing a
+  level made the game "inactive" and its frame tick only slept. PUE1's item shows every race
+  of the level (no pages of four, no Left/Right paging); action 9 does nothing on Enter.
+  The second switch of 0x420010 was then read case by case against PUE1 (the rest agrees).
+
+Batch 7 adds the input events (0x41e040: PUE1's state 2 sub-states, PT-BR's minus one from
+10 on; a championship after its last race ends on "hard", else asks for the next level,
+sub-state 0xc), the network (the links, 0x41d9e0), the CD audio and the two PUE1-only
+functions (0x40f400, the settings' lock, which the map had paired with nothing; 0x4273c0,
+the quit screen's backdrop), 540 in all. With it every PUE1 function our copy implements is
+substituted; `src/pxgame/subst-pue1/reviewed.txt` lists the rest (the CRT, import thunks,
+WinMain, two jump tables the inventory took for code). The PT-BR-only code left in the
+copy went: the sponsors, the championship result for the web site, the settings'
+accessors of PT-BR's +0x24..+0x31 (PUE1 keeps the screen mode, the joystick flag +0x74 and
+the tutorial flag +0x12b4 in the game object).
+
+**The LAN session (net1, 2026-12-08).** net1 was recorded under gtSoftware, and a recording
+replays only with the renderer it was made with (`refrep.bat` takes `DRIVER=gtSoftware`).
+Each side replayed with all 540 substituted on its own VM. The host first diverged at step
+150 by an ulp in one car's position y, every force before it identical. Bisected (the
+network areas out, then the vehicle's 36, then the physics' 7, then the update alone,
+which runs our collision code inline) to the contact response 0x437670: where the body
+follows the box, PUE1 stores off.y + pos.y to a float before subtracting the box centre,
+and it stores the contact point's y offset too (the table above); our copy kept PT-BR's
+unrounded forms. Fixed, the host's first difference moved to step 2,025 (the contact
+point, an angular one), then went. The client then had 25 control blocks differing, in its
+last stretch: the main menu's demo race, where DemoAI (0x40be50) drives. Its turn toward the
+node has DeliveryAI's roundings (dz, dz F(dz) and dx^2 stored), which our copy had for
+DeliveryAI only; FormulaAI (0x40d4b0) has them too. A scan of every substituted function
+for `fst [slot]` followed by `fmul [slot]` (x F(x)) finds those three and the sound's
+voice update, which had it already. None of this shows under gtDirect3D (24-bit precision),
+so the 13 single-player recordings could not find it. With the fixes, champ1, formula1,
+express-chinatown and thunder-docks (gtDirect3D) replay again as the original's own replay.
+
+| net1, all 540 substituted, gtSoftware | Host (VM2) | Client (VM1) |
+|---|---|---|
+| steps, forces | 19,159, 235,363: 0 differ | 21,349, 262,045: 0 differ |
+| control blocks | 36,592: 0 differ | 38,780: 0 differ |
+| `rand` values, AI stack values | 21,226, 10,958: 0 differ | 22,585, 1,305: 0 differ |
+| link reads replayed | 112,178 (6,138 messages) | 112,518 (17,186 messages) |
+| sends in the same frames, link, type and size | 174,024: all | 12,268: all |
+| sends differing (`tools/pxlink.py sends`) | in unwritten bytes only: messages 4, 5, 6, 0x11, 0x14 (as the original's own replay), 0x12's flag bits 3-7 and +0x5c..+0x5f (82,210 car states, every written byte identical), 0x15's +0x14 | in unwritten bytes only: message 5's string tails, 0x12's +0x5c..+0x5e (5,478 car states) |
+
+The unwritten bytes are the stack leftovers [network-protocol.md](../game/network-protocol.md)
+lists: our functions' frames hold other leftovers than PUE1's, so they differ wherever the
+original leaves a field unwritten (the original's own client replay matched in all 12,268
+because its frames are its own). `refrep.bat` also needed `if defined REPGAME`: a list of
+481 addresses expanded twice on one line passed cmd's 8,191 characters, and the batch
+stopped before starting the game.
 
 ## The builds
 
@@ -267,9 +401,12 @@ shows those.
   case (PUE1's is `PickUp.exe`), hashes it (`src/formats/sha256.h`, shared with
   `pux-install`) and runs `pux_run_pue1` for PUE1's SHA-256, else `pux_run_ptbr`: one
   runner, `src/game_main/run.inc`, compiled twice (`run_ptbr.cpp`; `run_pue1.cpp` with
-  `PUX_PUE1` and `src/pue1` first). Until 10.4.5 is done the PUE1 runner loads the exe's
-  data (checking PUE1's sections) and stops: "PUE1, the Swedish release. Its game code is
-  not ported yet (ROADMAP 10.4.5)."
+  `PUX_PUE1` and `src/pue1` first). Until 10.4.5's last batch the PUE1 runner loaded the
+  exe's data (checking PUE1's sections) and stopped ("Its game code is not ported yet");
+  since 2026-12-08 it plays (10.4.6). PUE1 keeps its settings in the absolute
+  `C:\Pickup.cfg` (0x4417e4); `src/pue1/game/crt.cpp` maps a path with a drive letter to
+  the user folder, so the file is the user folder's `Pickup.cfg`, apart from PT-BR's
+  `PickupExpress.cfg`.
 
 ## Checked (2026-12-07)
 
