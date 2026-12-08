@@ -6,7 +6,8 @@
 # Your copy: the CD's folder (the mounted disc) or an installed copy, or a disc
 # image: .cue with its .bin (or other files), CloneCD .ccd with its .img, or
 # .iso. Only an image with the audio tracks (.cue/.bin, CloneCD) gives the CD
-# music. Today the port plays the Brazilian release (Gugu Games, 2002).
+# music. The port plays the Brazilian release (Gugu Games, 2002) and the Swedish
+# PickUp Express (2000).
 #
 # The script builds our programs from this repository (CMake, Ninja or Make,
 # a C++20 compiler; SDL3 is downloaded and built with them unless the system

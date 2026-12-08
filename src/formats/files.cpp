@@ -67,6 +67,20 @@ std::optional<fs::path> find_in_dir(const fs::path& dir, const std::string& name
     return std::nullopt;
 }
 
+fs::path path_latin1(const std::string& s) {
+    std::u8string u;
+    u.reserve(s.size());
+    for (const unsigned char c : s) {
+        if (c < 0x80) {
+            u += static_cast<char8_t>(c);
+        } else {
+            u += static_cast<char8_t>(0xc0 | (c >> 6));
+            u += static_cast<char8_t>(0x80 | (c & 0x3f));
+        }
+    }
+    return fs::path(u);
+}
+
 std::optional<fs::path> find_path(const fs::path& root, const std::string& rel) {
     fs::path cur = root;
     std::stringstream ss(rel);

@@ -10,9 +10,10 @@ prebuilt programs are shipped). See [re-feasibility.md](../project/re-feasibilit
 install.cmd <your copy> <output folder>           # Windows 10 or 11, 64-bit
 ```
 
-Today the port plays the **Brazilian release** (Gugu Games, 2002). The other discs (the
-Swedish PickUp Express, PickUp Express 2) are recognised and refused with a message; they
-are improvements 10.4 and 10.5.
+The port plays the **Brazilian release** (Gugu Games, 2002) and, since 10.4 (2026-12-08),
+the **Swedish PickUp Express** (2000): `pux-install` recognises each disc by its exe's
+SHA-256 and `pux-game` runs that release's own code ([pue1.md](pue1.md)). PickUp Express 2
+is recognised and refused with a message (improvement 10.5).
 
 ## Your copy
 
@@ -320,6 +321,7 @@ through their `data` chunk). Checked against them (2026-12-04):
 | the Internet Archive's CloneCD image (`pickupexpress`) | the same 994 files | the 6 tracks identical to `cdtracks.py`'s on the same `.ccd` (a different rip from the `.bin`: its samples differ) |
 | the PT-BR `track1.iso`, the extracted folder | the same 994 files | none (said so) |
 | the Swedish disc's folder | refused: "not supported yet", nothing left behind | |
+| the Swedish `.cue`/`.bin` (10.4, 2026-12-08: `install.sh` on macOS, 8 s with the build up to date) | 827 files, 227.1 MB, in the `.app` | tracks 2-7 (4:27 to 5:23 each) |
 
 The names come out in NFC (the Joliet names' composed letters); the extraction made with
 7-Zip had 13 names in NFD (`grassGång01.gti` and the like). The game finds both
@@ -331,7 +333,10 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
   process code page to UTF-8 (Windows 10 1903 and later), so a folder like `C:\Users\João`
   and the 13 texture names with Swedish letters work through the C runtime's narrow
   functions as on macOS and Linux. The name matching itself reads names as UTF-8 on every
-  platform (`u8string`).
+  platform (`u8string`). A name the game asks for and no file has (the Swedish release's
+  texture search tries each name in several folders) becomes a path through
+  `pux::path_latin1` (Latin-1 to UTF-8): built from the raw Latin-1 bytes, Windows' narrow
+  to wide conversion threw on `stängsel01.gti` and the game ended (2026-12-08).
 - **The console:** the game is a GUI program (`SDL_main`). It attaches to its parent's
   console only when it has no output of its own: under Wine, where it has one, reopening
   the console crashed it.

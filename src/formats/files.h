@@ -26,4 +26,10 @@ std::optional<std::filesystem::path> find_in_dir(const std::filesystem::path& di
 std::optional<std::filesystem::path> find_path(const std::filesystem::path& root,
                                                const std::string& rel_latin1);
 
+// A path from a Latin-1 string (the game's names), its bytes turned into UTF-8: a name
+// with an accent no file has yet (a probe that misses, a file to create) gets its
+// accented UTF-8 form instead of raw bytes, which Windows' narrow-to-wide
+// conversion (a UTF-8 code page) rejects with an exception.
+std::filesystem::path path_latin1(const std::string& latin1);
+
 }  // namespace pux

@@ -7,7 +7,8 @@ PickUp Express, from your own copy of the game (Windows 10 or 11, 64-bit).
 Your copy: the CD's drive or folder, or an installed copy, or a disc image:
 .cue with its .bin (or other files), CloneCD .ccd with its .img, or .iso. Only an
 image with the audio tracks (.cue/.bin, CloneCD) gives the CD music. Today the
-port plays the Brazilian release (Gugu Games, 2002).
+port plays the Brazilian release (Gugu Games, 2002) and the Swedish PickUp
+Express (2000).
 
 The script builds our programs from this repository. The first time it downloads
 the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB to

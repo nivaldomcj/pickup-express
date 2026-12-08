@@ -58,13 +58,13 @@ std::filesystem::path resolve(const char* path) {
         std::replace(rel.begin(), rel.end(), '\\', '/');
         const char* base = user_dir ? user_dir : game_dir;
         if (auto p = pux::find_path(base, rel)) return *p;
-        return std::filesystem::path(base) / rel;
+        return std::filesystem::path(base) / pux::path_latin1(rel);
     }
     std::string rel(path);
     std::replace(rel.begin(), rel.end(), '\\', '/');
     const char* base = base_dir(path);
     if (auto p = pux::find_path(base, rel)) return *p;
-    return std::filesystem::path(base) / rel;
+    return std::filesystem::path(base) / pux::path_latin1(rel);
 }
 bool wild(const char* p, const char* s) {  // FindFirstFileA's * and ?, case-insensitive
     if (!*p) return !*s;
