@@ -529,11 +529,18 @@ control block (the +0x130 padding), all 61,142 link reads, all 85,822 sends in t
 290 differing only in unwritten bytes (string tails; 8 car states' +0x18 at spawn), as
 net13's.
 
-**Not done: the original PUE1 joining a native host.** The original finds a host by
+**The user's race (2026-12-08).** On the Windows 11 laptop, the game `install.cmd` made
+from the Swedish `.cue`, played by the user: a race with the sound effects and the CD music
+right.
+
+**Left out: the original PUE1 joining a native host.** The original finds a host by
 broadcast only, so the host must be on its network, the laptop. The laptop's firewall has a
 rule for that (the user's OK, 2026-12-08; [vm-ground-truth.md](../dev/vm-ground-truth.md)),
 but VMware's NAT service holds the laptop's UDP 19900 for net13's forward to VM1, so the
-native game cannot bind the port and does not host (`bind ... :19900 = -1`).
+native game cannot bind the port and does not host (`bind ... :19900 = -1`). Left out (the user,
+2026-12-08): the PUE1 network code hosted exactly in net1, substituted inside the original,
+so what goes untested is only the native 64-bit build hosting for the original, which
+PT-BR's checks did not cover either (net10's host was our 32-bit exe on a VM).
 
 ## The builds
 

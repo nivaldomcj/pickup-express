@@ -40,6 +40,7 @@ build, the idiomatic C++ and code format, then the behaviour changes from `1.0.0
 | Tag | What |
 |---|---|
 | `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06; moved the same day from `8622854` to `4d1e24d`, so it had the versioning docs and the roadmap; on 2026-12-07, the user, moved to the commit that writes this line, so it also has the builds' names (10.3), the docs in folders, the GPL-3.0 license and the shorter README; signed) |
+| `v0.2.0` | the Swedish PickUp Express (PUE1, 2000) played as its own program does, beside the Brazilian release: its game tree, an engine exact to its own `Cc.dll`, its install and packages, its LAN against the original (ROADMAP 10.4, 2026-12-08; [pue1.md](../port/pue1.md)) |
 
 ## Builds: `git describe`
 

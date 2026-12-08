@@ -73,3 +73,7 @@ For 10.4, PUE1's program was decompiled and paired with PT-BR's function by func
 instructions 303 are the same, 56 the same over moved fields, 244 changed (most of them
 slightly), 4 PUE1's own. Its `Cc.dll` exports the same names, but 425 of the 1,071
 exported functions are compiled differently.
+
+The faithful port of PUE1 is done (10.4, 2026-12-08, v0.2.0): its own game tree
+(`src/pue1/`), every function checked inside the original, an engine exact to its own
+`Cc.dll`, the install, the packages and the LAN ([pue1.md](../port/pue1.md)).
