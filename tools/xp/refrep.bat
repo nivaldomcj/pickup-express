@@ -21,9 +21,15 @@ set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 if /i "%REL%"=="sv" set RDIR=C:\PickupRecSv
 if /i "%REL%"=="sv" set CFG=C:\Pickup.cfg
 if /i "%REL%"=="sv" set ORIGONLY=1
-set PXGAME=%REPGAME%
+rem The list goes to pxgame.txt and PXGAME only names it (the same text in every
+rem replay), REPGAME and TAG are cleared before the game starts: the exe's msvcrt copies
+rem the environment into its heap, so a different environment moves the heap blocks and
+rem the leftovers the original reads (docs/dev/replay.md, 10.4.5).
+if "%REPGAME%"=="" if exist %RDIR%\pxgame.txt del %RDIR%\pxgame.txt
+if not "%REPGAME%"=="" echo %REPGAME%> %RDIR%\pxgame.txt
+set REPGAME=
+set PXGAME=@pxgame.txt
 set TAG=
-if not "%REPGAME%"=="" set TAG=-game
 set PXDBG=1
 set PUX_LOG=1
 set PXLIVE=
@@ -36,8 +42,10 @@ copy /y %RDIR%\ref.cfg "%CFG%" >nul
 cd /d %RDIR%
 if exist pxds.log del pxds.log
 start "" /wait Pickup.exe -driver gtDirect3D
+if exist pxgame.txt set TAG=-game
 copy /y pxrec.log %RDIR%\%1-orig%TAG%.log >nul
 if exist pxds.log copy /y pxds.log %RDIR%\%1-ds-orig%TAG%.log >nul
+set TAG=
 if "%ORIGONLY%"=="1" goto skipours
 :ours
 copy /y C:\PickupRec\ref.cfg "%CFG%" >nul

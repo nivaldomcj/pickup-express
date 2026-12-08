@@ -252,6 +252,31 @@ the same file. The replays set `PXDBG=1` and `PUX_LOG=1`, which puts our exe's g
 (the town's rooms, `PathFinder: m_nPositions`) in its log; the original's log does not
 reach `pxrec` (it has no `OutputDebugStringA`). Restore the real settings file afterwards.
 
+**The environment is part of the replay (10.4.5, 2026-12-07).** The exe's MSVCRT copies the
+environment into its heap at start-up (one block per variable), so the environment's
+contents decide where later heap blocks land and what they hold before the game writes
+them. The original reads some of that: a car's block is not cleared, and its skid sum
++0x14c is read by the car's sounds before the first wheel pass
+([pickup-exe.md](../game/pickup-exe.md), "Memory the original reads without setting";
+[sound.md](../game/sound.md), step 5). `refrep.bat` used to pass the list of substituted
+functions as `PXGAME=<list>`, so the original's own replay (no `PXGAME`) and a substituted
+one ran on different heaps. In PUE1's `express-downtown` the third car's +0x14c was
+`f0c08000` (a negative float) in the original's replay and `00f0f0f0` (positive) with
+`PXGAME=all`: a skid sound (`General\skidhard.wav`) started at the race's first frame, 5 of
+111 sound buffers were never created, the fed sound statuses went out of line and 2,187 AI
+controls were written back. One trivial substitute (`PXGAME=0x42d200`) did the same, since
+its text makes a block of the same size as "all"; the 17-address town list made another
+heap and replayed clean, which sent a bisection after a function that was not there. Now
+`refrep.bat` writes the list to `pxgame.txt` in the game folder and sets `PXGAME=@pxgame.txt`
+in every replay (pxrec reads the file; none, nothing loaded), and clears `REPGAME` and its
+own variables before the game starts. With that, Downtown's two replays hold the same
+leftovers (the cars' blocks 0x10000 higher with `pxgame.dll` loaded, the heap moved whole):
+111 buffers each, and 0 controls differ in both: the "+0x130 padding" difference ("What
+replays and what does not", item 5) is gone in this recording too, the same kind of
+leftover. PT-BR's `race7` stays exact with it, alone and with all 555 substituted (0 of
+16,848 controls, 95 buffers each). PXDBG also logs each car's first
+update with the fields the original never writes (`car <address> first update`).
+
 `[folder]` (default `C:\PickupRec`) runs another copy: `C:\PickupStandalone` or
 `C:\PickupAll` hold our own `Pickup.exe` ([pickup-standalone.md](../port/pickup-standalone.md#the-whole-path-on-windows-xp-2026-12-01)),
 with which pxrec works too (it finds our exe's car vtable through the exported `pux_pxrec`);

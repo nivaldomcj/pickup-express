@@ -1918,6 +1918,21 @@ void hook_vupdate_impl(void* self, void* edx) {
     // +0x48, money +0x4c, race points +0x54; car fuel burnt +0x112c, odometer
     // +0x1130, tank +0x1128, packages +0xf8), to set two runs side by side.
     static u32 dbg_n;
+    // PXDBG: a car's first update, the fields its constructor never writes (the heap
+    // block's leftovers, src/vehicle/build.h): the skid sum +0x14c is read by the
+    // car's sounds before its first wheel pass (PUE1 10.4.5, the skid sound).
+    static u32 dbg_seen[64], dbg_nseen;
+    if (g_dbg && main_thread()) {
+        bool seen = false;
+        for (u32 i = 0; i < dbg_nseen && !seen; ++i) seen = dbg_seen[i] == car;
+        if (!seen) {
+            if (dbg_nseen < 64) dbg_seen[dbg_nseen++] = car;
+            char line[200];
+            wsprintfA(line, "car %08x first update %u: 14c %08x 158 %08x 111c %08x 114c %08x\r\n", car, dbg_n, rd(car + 0x14c),
+                      rd(car + 0x158), rd(car + 0x111c), rd(car + 0x114c));
+            log(line);
+        }
+    }
     if (g_dbg && main_thread() && ++dbg_n % 500 == 0) {
         const u32 d = rd(car + 0xf4);
         char line[200];
@@ -2262,10 +2277,25 @@ void setup_rec() {
 
 // PXGAME=all | <hex address>,...: our ported game code (pxgame.dll, beside the
 // game; src/pxgame) replaces those functions of Pickup.exe (docs/port/game-port.md).
+// PXGAME=@<file>: the list read from that file; no file, nothing loaded. refrep.bat
+// uses it so that every replay starts with the same environment: the exe's msvcrt
+// copies the environment into its heap at start-up, so the list's length moved the
+// cars' heap blocks and with them the leftovers the original reads (a car's skid
+// sum +0x14c: an extra skid sound; PUE1 10.4.5, docs/dev/replay.md).
 void install_game() {
-    char which[400];
-    const u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);
+    static char which[8192];  // a list of addresses from pxgame.txt: up to ~900
+    u32 n = GetEnvironmentVariableA("PXGAME", which, sizeof which);
     if (!n || n >= sizeof which) return;
+    if (which[0] == '@') {
+        const HANDLE f = CreateFileA(which + 1, 0x80000000 /* GENERIC_READ */, 1, nullptr, 3 /* OPEN_EXISTING */, 0x80, nullptr);
+        if (f == reinterpret_cast<HANDLE>(-1)) return;
+        n = 0;
+        ReadFile(f, which, sizeof which - 1, &n, nullptr);
+        CloseHandle(f);
+        while (n && (which[n - 1] == '\r' || which[n - 1] == '\n' || which[n - 1] == ' ')) --n;
+        which[n] = 0;
+        if (!n) return;
+    }
     void* dll = LoadLibraryA("pxgame.dll");
     using Install = int(__cdecl*)(const char*, void (*)(const char*));
     const Install install = reinterpret_cast<Install>(dll ? GetProcAddress(dll, "pxgame_install") : nullptr);
