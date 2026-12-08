@@ -633,9 +633,11 @@ struct Coll {
     }
     // The triangle's projections pv0 (v0), pv1 (v0 + e1), pv2 (v0 + e1 + e2)
     // on a box axis against [-e, e], with the original's min/max branches.
-    static bool tri_overlaps(float pv0, const float* e1, const float* e12, const float* r, float e) {
-        const float pv1 = F(dotr(e1, r) + pv0);
-        const float pv2 = F(dotr(e12, r) + pv0);
+    // (u.z e.z + u.y e.y) + F(e.x u.x): PUE1's list tests' dot products.
+    static X zyx(const float* u, const float* e) { return (X(u[2]) * e[2] + X(u[1]) * e[1]) + F(X(e[0]) * u[0]); }
+    static bool tri_overlaps(float pv0, const float* e1, const float* e12, const float* r, float e, bool zx = false) {
+        const float pv1 = F((zx ? zyx(r, e1) : dotr(e1, r)) + pv0);
+        const float pv2 = F((zx ? zyx(r, e12) : dotr(e12, r)) + pv0);
         float mn, mx;
         if (pv0 > pv1) {
             if (pv0 > pv2)
@@ -1177,7 +1179,7 @@ struct Coll {
         }
         const float fx = F(x), fy = F(y), fz = F(z);
         const X len2 = (z * z + y * y) + x * x;
-        if (len2 == X(1.0f)) return {fx, fy, fz};
+        if (same(len2, X(1.0f))) return {fx, fy, fz};  // PUE1 0x100334d0: also a NaN
         const X inv = X(1.0f) / Fp::sqrt(len2);
         const float finv = F(inv);
         return {F(inv * x), F(X(finv) * fy), F(X(finv) * fz)};
@@ -1191,7 +1193,9 @@ struct Coll {
     // segment crosses the plane: |d.n| / 2 > |d.n / 2 + w.n| (d = b - a,
     // rounded; w.n stored to float); t = -(w.n / d.n); then three edge tests,
     // each rejecting when q has the sign of s and lies beyond it.
-    static bool edge_out(X q, float s) { return (q > X(0.0f) && q > X(s)) || (q < X(0.0f) && q < X(s)); }
+    static bool edge_out(X q, float s) {
+        return (q > X(0.0f) && q > X(s)) || (nf::lt(q, X(0.0f)) && nf::lt(q, X(s)));  // PUE1: a NaN q is out
+    }
     static bool list_segment(CollidedPolyList& l, const CcCoord3d& a, const CcCoord3d& b) {
         const float D[3] = {F(X(b.x) - a.x), F(X(b.y) - a.y), F(X(b.z) - a.z)};
         float best = 1.0f;
@@ -1200,13 +1204,14 @@ struct Coll {
         for (CollidedPoly* p = l.head; p; p = p->next) {
             const float w[3] = {F(X(a.x) - p->v0.x), F(X(a.y) - p->v0.y), F(X(a.z) - p->v0.z)};
             const float* n = f3(p->normal);
-            const X dw = (X(w[2]) * n[2] + X(w[1]) * n[1]) + X(w[0]) * n[0];
+            // PUE1 0x100331b0: w.z unrounded here; a NaN w.n is behind, t rounded
+            const X dw = ((pue1() ? X(a.z) - p->v0.z : X(w[2])) * n[2] + X(w[1]) * n[1]) + X(w[0]) * n[0];
             const float dwf = F(dw);
-            if (dw < X(0.0f)) continue;
+            if (nf::lt(dw, X(0.0f))) continue;
             const X dd = (X(D[2]) * n[2] + X(D[1]) * n[1]) + X(D[0]) * n[0];
             if (!(fabsx(dd) * X(0.5) > fabsx(X(0.5) * dd + dwf))) continue;
-            const X t = Fp::neg(X(dwf) / dd);
-            if (!(t < X(best))) continue;
+            const X t = pue1() ? X(F(Fp::neg(X(dwf) / dd))) : Fp::neg(X(dwf) / dd);
+            if (!nf::lt(t, X(best))) continue;
             const float* e1 = f3(p->e1);
             const float* e12 = f3(p->e12);
             {  // e1 x d against e12
@@ -1224,8 +1229,9 @@ struct Coll {
             {  // (e12 - e1) x d, rounded, against e1
                 const X ux = X(e12[0]) - e1[0], uy = X(e12[1]) - e1[1], uz = X(e12[2]) - e1[2];
                 const float k[3] = {F(uy * D[2] - uz * D[1]), F(uz * D[0] - ux * D[2]), F(ux * D[1] - uy * D[0])};
-                const float s = F((X(k[2]) * e1[2] + X(k[1]) * e1[1]) + X(k[0]) * e1[0]);
-                if (edge_out((X(k[2]) * w[2] + X(k[1]) * w[1]) + X(k[0]) * w[0], s)) continue;  // 0x10005230
+                const X k2 = pue1() ? ux * D[1] - uy * D[0] : X(k[2]);  // PUE1: z kept
+                const float s = F((k2 * e1[2] + X(k[1]) * e1[1]) + X(k[0]) * e1[0]);
+                if (edge_out((k2 * w[2] + X(k[1]) * w[1]) + X(k[0]) * w[0], s)) continue;  // 0x10005230
             }
             best = F(t);
             hit = true;
@@ -1258,7 +1264,7 @@ struct Coll {
             const float reach = F(box_reach(n, o));
             if (X(dist) > X(reach)) continue;
             const float nreach = F(Fp::neg(X(reach)));
-            if (X(dist) < X(nreach)) continue;
+            if (nf::lt(X(dist), X(nreach))) continue;  // PUE1 0x1002fb70: true for a NaN
             const X vn = Fp::neg((X(n[1]) * v.y + X(n[2]) * v.z) + X(n[0]) * v.x);
             float f = kFltMax;
             if (above(fabsx(vn), 1e-5)) {
@@ -1268,7 +1274,7 @@ struct Coll {
                     k = (X(reach) - dist) / vn, sg = kOne;
                 else
                     k = (X(nreach) - dist) / vn, sg = kMinusOne;
-                if (k < X(kFltMax)) {
+                if (nf::lt(k, X(kFltMax))) {
                     l.normal = {F(X(n[0]) * sg), F(X(n[1]) * sg), F(X(n[2]) * sg)};
                     f = F(k);
                 }
@@ -1279,7 +1285,7 @@ struct Coll {
                 l.poly_max = p;
                 mov96(&l.dir_max, &l.normal);
             }
-            if (f < l.free_min) {
+            if (nf::lt(f, l.free_min)) {
                 mov32(&l.free_min, &f);
                 l.poly_min = p;
                 mov96(&l.dir_min, &l.normal);
@@ -1308,7 +1314,7 @@ struct Coll {
         const float q = F(plus ? X(an) + pp : pp - an);
         if (pp > X(R) && q > R) return true;
         const float nR = F(Fp::neg(X(R)));
-        return pp < X(nR) && q < nR;
+        return nf::lt(pp, X(nR)) && nf::lt(q, nR);
     }
     static int list_obb(CollidedPolyList& l, const ObbView& o, bool all) {
         const float* A[3] = {o.rows, o.rows + 3, o.rows + 6};
@@ -1319,20 +1325,34 @@ struct Coll {
             const float* n = f3(p->area_normal);
             const float d[3] = {F(X(p->v0.x) - o.center.x), F(X(p->v0.y) - o.center.y), F(X(p->v0.z) - o.center.z)};
             const X dn = dotr(n, d);
-            const float a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
-            const X a0u = dotr(n, A[0]);
+            // PUE1 0x1002d290: the axes' dot products (z + y) + x from a stored x
+            // product, the reach summed (y + z) + x unrounded, a NaN beyond -reach
+            const bool zx = pue1();
+            auto dotA = [zx](const float* e, const float* a) { return zx ? zyx(a, e) : dotr(e, a); };
+            const X a0u = dotA(n, A[0]);
             const float a0 = F(a0u);
-            const X reach = ((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps;
-            if (dn > reach || dn < Fp::neg(reach)) continue;
+            float a1, a2;
+            X reach;
+            if (zx) {
+                const X a1u = dotA(n, A[1]), a2u = dotA(n, A[2]);
+                a1 = F(a1u), a2 = F(a2u);
+                reach = ((fabsx(a1u) * ey + fabsx(a2u) * ez) + fabsx(a0u) * ex) + kEps;
+            } else {
+                a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
+                reach = ((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps;
+            }
+            if (dn > reach || nf::lt(dn, Fp::neg(reach))) continue;
             const float* e1 = f3(p->e1);
             const float* e12 = f3(p->e12);
-            if (!tri_overlaps(F(dotr(d, A[0])), e1, e12, A[0], ex)) continue;
-            if (!tri_overlaps(F(dotr(d, A[1])), e1, e12, A[1], ey)) continue;
-            if (!tri_overlaps(F(dotr(d, A[2])), e1, e12, A[2], ez)) continue;
-            // the edges' dot products with the axes, as stored
-            const float e1a0 = F(dotr(e1, A[0])), e12a0 = F(dotr(e12, A[0]));
-            const float e1a1 = F(dotr(e1, A[1])), e12a1 = F(dotr(e12, A[1]));
-            const float e1a2 = F(dotr(e1, A[2])), e12a2 = F(dotr(e12, A[2]));
+            if (!tri_overlaps(F(dotr(d, A[0])), e1, e12, A[0], ex, zx)) continue;
+            if (!tri_overlaps(F(dotr(d, A[1])), e1, e12, A[1], ey, zx)) continue;
+            if (!tri_overlaps(F(dotr(d, A[2])), e1, e12, A[2], ez, zx)) continue;
+            // the edges' dot products with the axes, as stored (PUE1: with A0
+            // unrounded in the A1 crosses' reaches)
+            const X e1a0x = dotA(e1, A[0]), e12a0x = dotA(e12, A[0]);
+            const float e1a0 = F(e1a0x), e12a0 = F(e12a0x);
+            const float e1a1 = F(dotA(e1, A[1])), e12a1 = F(dotA(e12, A[1]));
+            const float e1a2 = F(dotA(e1, A[2])), e12a2 = F(dotA(e12, A[2]));
             const float e2[3] = {F(X(e12[0]) - e1[0]), F(X(e12[1]) - e1[1]), F(X(e12[2]) - e1[2])};
             auto e2dot = [&](const float* a) { return (X(e2[0]) * a[0] + X(a[2]) * e2[2]) + X(a[1]) * e2[1]; };
             auto R = [](const X& u, float eu, const X& w, float ew) { return F((u * eu + w * ew) + kEps); };
@@ -1342,8 +1362,8 @@ struct Coll {
             const float e2a1 = F(e2dot(A[1])), e2a2 = F(fabsx(e2dot(A[2])));
             if (cross_apart(A[0], e2, d, a0, false, R(fabsx(X(e2a1)), ez, X(e2a2), ey))) continue;
             // A1 x (e1, e12, e2)
-            if (cross_apart(A[1], e1, d, a1, true, R(fabsx(X(e1a0)), ez, fabsx(X(e1a2)), ex))) continue;
-            if (cross_apart(A[1], e12, d, a1, false, R(fabsx(X(e12a0)), ez, fabsx(X(e12a2)), ex))) continue;
+            if (cross_apart(A[1], e1, d, a1, true, R(fabsx(zx ? e1a0x : X(e1a0)), ez, fabsx(X(e1a2)), ex))) continue;
+            if (cross_apart(A[1], e12, d, a1, false, R(fabsx(zx ? e12a0x : X(e12a0)), ez, fabsx(X(e12a2)), ex))) continue;
             const X e2a0u = fabsx(e2dot(A[0]));
             const float e2a0 = F(e2a0u);
             if (cross_apart(A[1], e2, d, a1, false, R(e2a0u, ez, X(e2a2), ex))) continue;
@@ -1378,7 +1398,7 @@ struct Coll {
     // is unrounded and so is the cross's z for the offset (rounded only for
     // A0 x e2), and A0 x e1 sums v.axis in its own order.
     static void take_free(CollidedPolyList& l, float& best, const X& k, const X& s, const float* c) {
-        if (!(k < X(best))) return;
+        if (!nf::lt(k, X(best))) return;  // PUE1 0x1002e060: a NaN is taken
         l.normal = {F(X(c[0]) * s), F(X(c[1]) * s), F(X(c[2]) * s)};
         best = F(k);
     }
@@ -1393,28 +1413,28 @@ struct Coll {
     static bool box_axis_free(CollidedPolyList& l, float& best, const float* Aj, float Ej, const float* d,
                               const float* e1, const float* e12, const CcCoord3d& v, float& e1a, float& e12a) {
         const float pv0 = F(dotr(d, Aj));
-        const X q1 = dotr(e1, Aj);
+        const X q1 = pue1() ? zyx(Aj, e1) : dotr(e1, Aj);  // PUE1: as list_obb
         e1a = F(q1);
         const float pv1 = F(q1 + pv0);
-        const X q2 = dotr(e12, Aj);
+        const X q2 = pue1() ? zyx(Aj, e12) : dotr(e12, Aj);
         e12a = F(q2);
         const X pv2 = q2 + pv0;
         X mn;
         float mx;
         if (pv0 > pv1) {
             if (X(pv0) > pv2)
-                mx = pv0, mn = X(pv1) < pv2 ? X(pv1) : pv2;
+                mx = pv0, mn = nf::lt(X(pv1), pv2) ? X(pv1) : pv2;
             else
                 mx = F(pv2), mn = pv1;
         } else {
             if (X(pv1) > pv2)
-                mx = pv1, mn = pv2 < X(pv0) ? pv2 : X(pv0);
+                mx = pv1, mn = nf::lt(pv2, X(pv0)) ? pv2 : X(pv0);
             else
                 mx = F(pv2), mn = pv0;
         }
         if (mn > X(Ej)) return false;
         const float nE = F(Fp::neg(X(Ej)));
-        if (mx < nE) return false;
+        if (nf::lt(mx, nE)) return false;
         const X vn = Fp::neg((X(Aj[0]) * v.x + X(Aj[2]) * v.z) + X(Aj[1]) * v.y);
         const float vnf = F(vn);
         if (above(fabsx(vn), 1e-5)) {
@@ -1425,7 +1445,7 @@ struct Coll {
         }
         return true;
     }
-    static bool cross_free(CollidedPolyList& l, float& best, const float* Aj, const float* E, const float* d, float aj,
+    static bool cross_free(CollidedPolyList& l, float& best, const float* Aj, const float* E, const float* d, X aj,
                            bool plus, float R, bool cz_rounded, bool xzy, const CcCoord3d& v) {
         float c[3];
         c[0] = F(X(Aj[1]) * E[2] - X(Aj[2]) * E[1]);
@@ -1433,7 +1453,7 @@ struct Coll {
         const X czu = X(Aj[0]) * E[1] - X(Aj[1]) * E[0];
         c[2] = F(czu);
         const X pp = ((cz_rounded ? X(c[2]) : czu) * d[2] + X(c[1]) * d[1]) + X(c[0]) * d[0];
-        const float q = F(plus ? X(aj) + pp : pp - aj);
+        const float q = F(plus ? aj + pp : pp - aj);
         float mn, mx;
         if (pp > X(q))
             mx = F(pp), mn = q;
@@ -1441,7 +1461,7 @@ struct Coll {
             mn = F(pp), mx = q;
         if (mn > R) return false;
         const float nR = F(Fp::neg(X(R)));
-        if (mx < nR) return false;
+        if (nf::lt(mx, nR)) return false;
         const X vn = Fp::neg(xzy ? (X(c[0]) * v.x + X(c[2]) * v.z) + X(c[1]) * v.y
                                  : (X(c[2]) * v.z + X(c[1]) * v.y) + X(c[0]) * v.x);
         if (above(fabsx(vn), 1e-5)) {
@@ -1463,13 +1483,24 @@ struct Coll {
             const float* n = f3(p->area_normal);
             const float d[3] = {F(X(p->v0.x) - o.center.x), F(X(p->v0.y) - o.center.y), F(X(p->v0.z) - o.center.z)};
             const float dist = F(dotr(n, d));
-            const float a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
-            const X a0u = dotr(n, A[0]);
-            const float a0 = F(a0u);
-            const float reach = F(((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps);
+            // PUE1 0x1002e060: the axes' dot products as list_obb's
+            const bool zx = pue1();
+            float a0, a1, a2, reach;
+            X a1u = 0, a2u = 0;  // PUE1: A1's and A2's first crosses add these unrounded
+            if (zx) {
+                const X a0u = zyx(A[0], n);
+                a1u = zyx(A[1], n), a2u = zyx(A[2], n);
+                a0 = F(a0u), a1 = F(a1u), a2 = F(a2u);
+                reach = F(((fabsx(a1u) * ey + fabsx(a2u) * ez) + fabsx(a0u) * ex) + kEps);
+            } else {
+                a2 = F(dotr(n, A[2])), a1 = F(dotr(n, A[1]));
+                const X a0u = dotr(n, A[0]);
+                a0 = F(a0u);
+                reach = F(((fabsx(a0u) * ex + fabsx(X(a1)) * ey) + fabsx(X(a2)) * ez) + kEps);
+            }
             if (dist > reach) continue;
             const float nreach = F(Fp::neg(X(reach)));
-            if (dist < nreach) continue;
+            if (nf::lt(dist, nreach)) continue;
             float best = kFltMax;
             {  // the plane
                 const X vn = Fp::neg((X(n[0]) * v.x + X(n[2]) * v.z) + X(n[1]) * v.y);
@@ -1489,18 +1520,20 @@ struct Coll {
             const float e2[3] = {F(X(e12[0]) - e1[0]), F(X(e12[1]) - e1[1]), F(X(e12[2]) - e1[2])};
             auto e2dot = [&](const float* a) { return (X(e2[0]) * a[0] + X(a[2]) * e2[2]) + X(a[1]) * e2[1]; };
             auto R = [](const X& u, float eu, const X& w, float ew) { return F((u * eu + w * ew) + kEps); };
-            if (!cross_free(l, best, A[0], e1, d, a0, true, R(fabsx(X(e1a1)), ez, fabsx(X(e1a2)), ey), false, true, v)) continue;
+            if (!cross_free(l, best, A[0], e1, d, a0, true, R(fabsx(X(e1a1)), ez, fabsx(X(e1a2)), ey), false, !zx, v)) continue;
             if (!cross_free(l, best, A[0], e12, d, a0, false, R(fabsx(X(e12a1)), ez, fabsx(X(e12a2)), ey), false, false, v))
                 continue;
             const float e2a1 = F(e2dot(A[1])), e2a2 = F(fabsx(e2dot(A[2])));
             if (!cross_free(l, best, A[0], e2, d, a0, false, R(fabsx(X(e2a1)), ez, X(e2a2), ey), true, false, v)) continue;
-            if (!cross_free(l, best, A[1], e1, d, a1, true, R(fabsx(X(e1a0)), ez, fabsx(X(e1a2)), ex), false, false, v)) continue;
-            if (!cross_free(l, best, A[1], e12, d, a1, false, R(fabsx(X(e12a0)), ez, fabsx(X(e12a2)), ex), false, false, v))
+            // PUE1: A0's dot products unrounded here
+            const X r1a = fabsx(zx ? zyx(A[0], e1) : X(e1a0)), r12a = fabsx(zx ? zyx(A[0], e12) : X(e12a0));
+            if (!cross_free(l, best, A[1], e1, d, zx ? a1u : X(a1), true, R(r1a, ez, fabsx(X(e1a2)), ex), false, false, v)) continue;
+            if (!cross_free(l, best, A[1], e12, d, a1, false, R(r12a, ez, fabsx(X(e12a2)), ex), false, false, v))
                 continue;
             const X e2a0u = fabsx(e2dot(A[0]));
             const float e2a0 = F(e2a0u);
             if (!cross_free(l, best, A[1], e2, d, a1, false, R(e2a0u, ez, X(e2a2), ex), false, false, v)) continue;
-            if (!cross_free(l, best, A[2], e1, d, a2, true, R(fabsx(X(e1a1)), ex, fabsx(X(e1a0)), ey), false, false, v)) continue;
+            if (!cross_free(l, best, A[2], e1, d, zx ? a2u : X(a2), true, R(fabsx(X(e1a1)), ex, fabsx(X(e1a0)), ey), false, false, v)) continue;
             if (!cross_free(l, best, A[2], e12, d, a2, false, R(fabsx(X(e12a1)), ex, fabsx(X(e12a0)), ey), false, false, v))
                 continue;
             if (!cross_free(l, best, A[2], e2, d, a2, false, R(fabsx(X(e2a1)), ex, X(e2a0), ey), false, false, v)) continue;
@@ -1511,7 +1544,7 @@ struct Coll {
                 l.poly_max = p;
                 mov96(&l.dir_max, &l.normal);
             }
-            if (best < l.free_min) {
+            if (nf::lt(best, l.free_min)) {
                 mov32(&l.free_min, &best);
                 l.poly_min = p;
                 mov96(&l.dir_min, &l.normal);
@@ -1541,7 +1574,213 @@ struct Coll {
     // smallest (or, out the negative side, largest) projection; a cross
     // Aj x edge, the point of the triangle edge (from v0) nearest to the box
     // edge along Aj through the corner given by the other two axes.
+    // PUE1 0x1002fe50: the same steps, compiled with other roundings. The
+    // plane's distance stays unrounded on the x87 stack until an axis beats
+    // it (1/|n| is rounded, n summed x, y, z); the dot products with the box
+    // axes are zyx's (the x product rounded); A0 x e12 sums its projection
+    // x, z, y; the NaN compares that flip are nf::. The contact point rounds
+    // y where PT-BR keeps it, and the other way round for x (plane) or t.
+    static int list_best_free_pue1(CollidedPolyList& l, const ObbView& o) {
+        const float* A[3] = {o.rows, o.rows + 3, o.rows + 6};
+        const float E[3] = {o.ext.x, o.ext.y, o.ext.z};
+        const float* ctr = f3(o.center);
+        l.poly_max = nullptr, l.poly_min = nullptr;
+        l.hits = 0;
+        l.free_max = 0.0f, l.free_min = kFltMax;
+        for (CollidedPoly* p = l.head; p; p = p->next) {
+            p->hit = false;
+            const float d[3] = {F(X(p->v0.x) - ctr[0]), F(X(p->v0.y) - ctr[1]), F(X(p->v0.z) - ctr[2])};
+            const float* n = f3(p->area_normal);
+            const float* e1 = f3(p->e1);
+            const float* e12 = f3(p->e12);
+            const float dist = F((X(n[0]) * d[0] + X(d[2]) * n[2]) + X(d[1]) * n[1]);
+            const X a0u = zyx(A[0], n), a1u = zyx(A[1], n), a2u = zyx(A[2], n);
+            const float reach = F(((fabsx(a1u) * E[1] + fabsx(a2u) * E[2]) + fabsx(a0u) * E[0]) + kEps);
+            if (X(dist) > X(reach)) continue;
+            if (Fp::neg(X(reach)) > X(dist)) continue;
+            // the plane
+            const float inv = F(X(1.0f) / Fp::sqrt((X(n[0]) * n[0] + X(n[1]) * n[1]) + X(n[2]) * n[2]));
+            X best = (X(reach) - dist) * inv;
+            float dir[3] = {F(X(n[0]) * inv), F(X(n[1]) * inv), F(X(n[2]) * inv)};
+            int id = 0, vmin[3] = {0, 0, 0}, vmax[3] = {0, 0, 0};
+            bool flip = false;
+            auto pv0 = [&](int j) { return F((X(A[j][0]) * d[0] + X(d[2]) * A[j][2]) + X(d[1]) * A[j][1]); };
+            auto box = [&](int j, float q0, float q1, float q2) {
+                float mn, mx;
+                int imn, imx;
+                if (q0 > q1) {
+                    if (q0 > q2) {
+                        mx = q0, imx = 0;
+                        if (nf::lt(q1, q2))
+                            mn = q1, imn = 1;
+                        else
+                            mn = q2, imn = 2;
+                    } else {
+                        mx = q2, imx = 2, mn = q1, imn = 1;
+                    }
+                } else if (q1 > q2) {
+                    mx = q1, imx = 1;
+                    if (nf::lt(q2, q0))
+                        mn = q2, imn = 2;
+                    else
+                        mn = q0, imn = 0;
+                } else {
+                    mx = q2, imx = 2, mn = q0, imn = 0;
+                }
+                vmin[j] = imn, vmax[j] = imx;
+                if (mn > E[j]) return false;
+                if (nf::lt(X(mx), Fp::neg(X(E[j])))) return false;
+                const float pos = F(X(E[j]) - mn);
+                const X neg = X(mx) + E[j];
+                if (nf::lt(X(pos), neg)) {
+                    if (nf::lt(X(pos), best)) best = pos, mov96(dir, A[j]), id = j + 1, flip = false;
+                } else if (nf::lt(neg, best)) {
+                    best = F(neg);
+                    for (int k = 0; k < 3; ++k) dir[k] = F(X(A[j][k]) * minus_one());
+                    id = j + 1, flip = true;
+                }
+                return true;
+            };
+            bool out = false;
+            for (int j = 0; j < 3 && !out; ++j) {
+                const float q0 = pv0(j);
+                out = !box(j, q0, F(zyx(A[j], e1) + q0), F(zyx(A[j], e12) + q0));
+            }
+            if (out) continue;
+            // the crosses Aj x edge: their box reaches
+            const float e2[3] = {F(X(e12[0]) - e1[0]), F(X(e12[1]) - e1[1]), F(X(e12[2]) - e1[2])};
+            auto dot = [](const float* u, const float* e) { return (X(u[2]) * e[2] + X(u[1]) * e[1]) + X(u[0]) * e[0]; };
+            auto rv = [](const X& u, float eu, const X& w, float ew) { return F((u * eu + w * ew) + kEps); };
+            const float e1a1 = F(zyx(A[1], e1)), e1a2 = F(fabsx(zyx(A[2], e1)));
+            const float e12a1 = F(zyx(A[1], e12)), e12a2 = F(fabsx(zyx(A[2], e12)));
+            const float e2a1 = F(dot(A[1], e2)), e2a2 = F(fabsx(dot(A[2], e2)));
+            const float e1a0 = F(fabsx(zyx(A[0], e1)));
+            const X e12a0u = fabsx(zyx(A[0], e12));
+            const X e2a0u = fabsx(dot(A[0], e2));
+            float cc[13][3];  // the crosses (rounded), by id
+            auto cross = [&](int cid, int j, const float* Ev, bool plus, const X& aju, float ajf, float R, bool xzy) {
+                float* c = cc[cid];
+                c[0] = F(X(A[j][1]) * Ev[2] - X(A[j][2]) * Ev[1]);
+                c[1] = F(X(A[j][2]) * Ev[0] - X(A[j][0]) * Ev[2]);
+                c[2] = F(X(A[j][0]) * Ev[1] - X(A[j][1]) * Ev[0]);
+                const X pp = xzy ? (X(c[0]) * d[0] + X(c[2]) * d[2]) + X(c[1]) * d[1]
+                                 : (X(c[2]) * d[2] + X(c[1]) * d[1]) + X(c[0]) * d[0];
+                const float q = F(plus ? aju + pp : pp - ajf);
+                X mn;
+                float mx;
+                if (pp > X(q))
+                    mx = F(pp), mn = q;
+                else
+                    mx = q, mn = pp;
+                if (mn > X(R)) return false;
+                if (Fp::neg(X(R)) > X(mx)) return false;
+                const float invf = F(X(1.0f) / Fp::sqrt((X(c[2]) * c[2] + X(c[1]) * c[1]) + X(c[0]) * c[0]));
+                const X pos = X(R) - mn;
+                const float neg = F(X(mx) + R);
+                if (nf::lt(pos, X(neg))) {
+                    const X v = pos * invf;
+                    if (nf::lt(v, best)) {
+                        best = F(v);
+                        for (int k = 0; k < 3; ++k) dir[k] = F(X(c[k]) * invf);
+                        id = cid, flip = false;
+                    }
+                } else {
+                    const X v = X(neg) * invf;
+                    if (nf::lt(v, best)) {
+                        best = F(v);
+                        const X ni = Fp::neg(X(invf));
+                        for (int k = 0; k < 3; ++k) dir[k] = F(X(c[k]) * ni);
+                        id = cid, flip = true;
+                    }
+                }
+                return true;
+            };
+            const float a0f = F(a0u), a1f = F(a1u), a2f = F(a2u);
+            if (!cross(4, 0, e1, true, a0u, 0, rv(fabsx(X(e1a1)), E[2], X(e1a2), E[1]), false)) continue;
+            if (!cross(5, 0, e12, false, 0, a0f, rv(fabsx(X(e12a1)), E[2], X(e12a2), E[1]), true)) continue;
+            if (!cross(6, 0, e2, false, 0, a0f, rv(fabsx(X(e2a1)), E[2], X(e2a2), E[1]), false)) continue;
+            if (!cross(7, 1, e1, true, a1u, 0, rv(X(e1a2), E[0], X(e1a0), E[2]), false)) continue;
+            if (!cross(8, 1, e12, false, 0, a1f, rv(e12a0u, E[2], X(e12a2), E[0]), false)) continue;
+            if (!cross(9, 1, e2, false, 0, a1f, rv(e2a0u, E[2], X(e2a2), E[0]), false)) continue;
+            if (!cross(10, 2, e1, true, a2u, 0, rv(fabsx(X(e1a1)), E[0], X(e1a0), E[1]), false)) continue;
+            if (!cross(11, 2, e12, false, 0, a2f, rv(fabsx(X(e12a1)), E[0], X(F(e12a0u)), E[1]), false)) continue;
+            if (!cross(12, 2, e2, false, 0, a2f, rv(fabsx(X(e2a1)), E[0], X(F(e2a0u)), E[1]), false)) continue;
+            // the contact point
+            Env::best_axis(id, flip);
+            float P[3];
+            if (id == 0) {
+                X k[3];
+                for (int j = 0; j < 3; ++j) {
+                    const X sj = (X(A[j][2]) * n[2] + X(A[j][1]) * n[1]) + X(A[j][0]) * n[0];
+                    k[j] = X(sj > X(0.0f) ? 1.0f : -1.0f) * E[j];
+                }
+                for (int m = 0; m < 2; ++m) {
+                    const float s0 = F(X(ctr[m]) + F(X(A[0][m]) * k[0]));
+                    const float s1 = F(X(s0) + F(X(A[1][m]) * k[1]));
+                    P[m] = F(X(s1) + F(X(A[2][m]) * k[2]));
+                }
+                P[2] = F(((X(ctr[2]) + X(A[0][2]) * k[0]) + X(A[1][2]) * k[1]) + X(A[2][2]) * k[2]);
+            } else if (id <= 3) {
+                const int v = flip ? vmax[id - 1] : vmin[id - 1];
+                const X bx = X(d[0]) + ctr[0];
+                const float by = F(X(d[1]) + ctr[1]), bz = F(X(d[2]) + ctr[2]);
+                if (v == 0) {
+                    P[0] = F(bx), P[1] = by, P[2] = bz;
+                } else {
+                    const float* ev = v == 1 ? e1 : e12;
+                    P[0] = F(X(ev[0]) + bx), P[1] = F(X(ev[1]) + by), P[2] = F(X(ev[2]) + bz);
+                }
+            } else {
+                const int j = (id - 4) / 3;
+                const float* Ev = (id - 4) % 3 == 0 ? e1 : (id - 4) % 3 == 1 ? e12 : e2;
+                const float* C = cc[id];
+                const int ja = j == 0 ? 1 : 0, jb = j == 2 ? 1 : 2;  // the other two axes
+                float Q[2][3];
+                const int js[2] = {ja, jb};
+                for (int t = 0; t < 2; ++t) {
+                    const float* Aa = A[js[t]];
+                    const X sj = (X(Aa[2]) * C[2] + X(Aa[1]) * C[1]) + X(Aa[0]) * C[0];
+                    const bool gt = sj > X(0.0f);
+                    const X k = X((gt != flip) ? 1.0f : -1.0f) * E[js[t]];
+                    for (int m = 0; m < 3; ++m) Q[t][m] = F(X(Aa[m]) * k);
+                }
+                const X Bx = X(Q[0][0]) + Q[1][0];
+                const float By = F(X(Q[0][1]) + Q[1][1]), Bz = F(X(Q[0][2]) + Q[1][2]);
+                const float w[3] = {F(X(d[0]) - Bx), F(X(d[1]) - By), F(X(d[2]) - Bz)};
+                const float* Aj = A[j];
+                const X mx = X(Aj[2]) * C[1] - X(Aj[1]) * C[2];
+                const X my = X(Aj[0]) * C[2] - X(Aj[2]) * C[0];
+                const X mz = X(Aj[1]) * C[0] - X(Aj[0]) * C[1];
+                const X num = (X(w[2]) * mz + my * w[1]) + mx * w[0];
+                const X den = j == 0 ? (X(Ev[2]) * mz + X(Ev[1]) * my) + X(Ev[0]) * mx
+                                     : (X(Ev[0]) * mx + mz * Ev[2]) + my * Ev[1];
+                const X t = num / den;
+                const float T[3] = {F(t * Ev[0]), F(t * Ev[1]), F(t * Ev[2])};
+                P[0] = F(((Bx + ctr[0]) + w[0]) - T[0]);
+                const float py = F(X(F(X(By) + ctr[1])) + w[1]);
+                const float pz = F(X(F(X(Bz) + ctr[2])) + w[2]);
+                P[1] = F(X(py) - T[1]);
+                P[2] = F(X(pz) - T[2]);
+            }
+            mov96(&p->contact, P);
+            mov96(&p->free_dir, dir);
+            if (nf::lt(best, X(l.free_min))) {
+                l.free_min = F(best);
+                l.poly_min = p;
+                mov96(&l.dir_min, dir);
+            }
+            if (best > X(l.free_max)) {
+                l.free_max = F(best);
+                l.poly_max = p;
+                mov96(&l.dir_max, dir);
+            }
+            p->hit = true;
+            ++l.hits;
+        }
+        return l.hits > 0;
+    }
     static int list_best_free(CollidedPolyList& l, const ObbView& o) {
+        if (pue1()) return list_best_free_pue1(l, o);
         const float* A[3] = {o.rows, o.rows + 3, o.rows + 6};
         const float E[3] = {o.ext.x, o.ext.y, o.ext.z};
         const float* ctr = f3(o.center);
