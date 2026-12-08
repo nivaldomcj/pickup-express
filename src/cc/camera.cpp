@@ -17,6 +17,8 @@
 
 namespace {
 using X = pux::cc::Real;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 
@@ -78,7 +80,18 @@ void copy_camera(CcCamera* d, const CcCamera& b) {
 // a -> b clipped at the plane coordinate k of the side (axis 0: x, 1: y):
 // the point replaces a. The x sides keep dx and t rounded as the original
 // does, the y sides dy and t unrounded.
+// PUE1 (0x100191a0): the differences rounded, t not; the x and y steps
+// rounded, z's not.
+void clip_x_pue1(CcCoord3d& a, const CcCoord3d& b, float k) {
+    const float dx = F(X(b.x) - a.x), dy = F(X(b.y) - a.y), dz = F(X(b.z) - a.z);
+    const X t = (X(k) - a.x) / (X(b.x) - a.x);
+    const float x = F(X(F(X(dx) * t)) + a.x);
+    const float y = F(X(F(X(dy) * t)) + a.y);
+    const float z = F(t * dz + a.z);
+    a.x = x, a.y = y, a.z = z;
+}
 void clip_x(CcCoord3d& a, const CcCoord3d& b, float k) {
+    if (pue1()) return clip_x_pue1(a, b, k);
     const X dx = X(b.x) - a.x;
     const float dy = F(X(b.y) - a.y), dz = F(X(b.z) - a.z);
     const float t = F((X(k) - a.x) / dx);
@@ -87,7 +100,17 @@ void clip_x(CcCoord3d& a, const CcCoord3d& b, float k) {
     const float z = F(X(F(X(dz) * t)) + a.z);
     a.x = x, a.y = y, a.z = z;
 }
+// PUE1: t rounded; y and z by their rounded differences, x by its unrounded one.
+void clip_y_pue1(CcCoord3d& a, const CcCoord3d& b, float k) {
+    const float dy = F(X(b.y) - a.y), dz = F(X(b.z) - a.z);
+    const float t = F((X(k) - a.y) / (X(b.y) - a.y));
+    const float y = F(X(F(X(dy) * t)) + a.y);
+    const float z = F(X(F(X(dz) * t)) + a.z);
+    const float x = F((X(b.x) - a.x) * t + a.x);
+    a.x = x, a.y = y, a.z = z;
+}
 void clip_y(CcCoord3d& a, const CcCoord3d& b, float k) {
+    if (pue1()) return clip_y_pue1(a, b, k);
     const X dx = X(b.x) - a.x, dy = X(b.y) - a.y;
     const float dyF = F(dy), dz = F(X(b.z) - a.z);
     const X t = (X(k) - a.y) / dy;
@@ -107,6 +130,15 @@ void clip_y_ops(CcCoord3d& b, const CcCoord3d& a, float k) {
 
 // A near or far clip of a line in camera space: the point replaces a.
 void clip_z(CcCoord3d& a, const CcCoord3d& b, float k) {
+    if (pue1()) {  // 0x10018b20: t and the x, y differences rounded
+        const X d = X(b.z) - a.z;
+        const float t = F((X(k) - a.z) / d);
+        const float dx = F(X(b.x) - a.x), dy = F(X(b.y) - a.y);
+        const float sx = F(X(dx) * t), sy = F(X(dy) * t);
+        const float x = F(X(sx) + a.x), y = F(X(sy) + a.y), z = F(d * t + a.z);
+        a.x = x, a.y = y, a.z = z;
+        return;
+    }
     const X d = X(b.z) - a.z;
     const X t = (X(k) - a.z) / d;
     const X dx = X(b.x) - a.x, dy = X(b.y) - a.y;
@@ -192,8 +224,8 @@ int CcCamera::SetCentre(float x, float y) {  // 0x10019520
     return 1;
 }
 int CcCamera::SetWindow(float x0, float y0, float x1, float y1) {  // 0x10019550
-    if (x1 <= x0) return 0;
-    if (y1 <= y0) return 0;
+    if (nf::le(x1, x0)) return 0;  // PUE1 0x10019970: a NaN returns 0
+    if (nf::le(y1, y0)) return 0;
     put_u(&wnd[0], &x0), put_u(&wnd[1], &y0), put_u(&wnd[2], &x1), put_u(&wnd[3], &y1);
     window_set = 1;
     return 1;
@@ -255,7 +287,7 @@ int CcCamera::ScalePoint(CcCoord3d& p, float* rhw) {
     p.y = F(((z * m[5] + y * m[4]) + x * m[3]) * world.inv_scale2);
     const float zc = F(((z * m[8] + y * m[7]) + x * m[6]) * world.inv_scale2);
     p.z = zc;
-    if (zc < z_near) return 0;
+    if (nf::lt(zc, z_near)) return 0;  // PUE1 0x100196f0: NaN flips
     if (zc > z_far) return 0;
     const X r = X(z_near) / zc;
     p.x = F((X(focal_over_near) * p.x) * r + cx);
@@ -265,10 +297,12 @@ int CcCamera::ScalePoint(CcCoord3d& p, float* rhw) {
 }
 // 0x10018de0: x0, x1, y0, y1 in turn; a side both ends are beyond gives 0.
 int CcCamera::ClipLineToRect(CcCoord3d& a, CcCoord3d& b) {
-    if (a.x < wnd[0]) {
-        if (b.x < wnd[0]) return 0;
+    // PUE1 (0x100191a0): a NaN is beyond x0 and y0
+    const bool ax0 = nf::lt(a.x, wnd[0]), bx0 = nf::lt(b.x, wnd[0]);
+    if (ax0) {
+        if (bx0) return 0;
         clip_x(a, b, wnd[0]);
-    } else if (b.x < wnd[0]) {
+    } else if (bx0) {
         clip_x(b, a, wnd[0]);
     }
     if (a.x > wnd[2]) {
@@ -277,10 +311,11 @@ int CcCamera::ClipLineToRect(CcCoord3d& a, CcCoord3d& b) {
     } else if (b.x > wnd[2]) {
         clip_x(b, a, wnd[2]);
     }
-    if (a.y < wnd[1]) {
-        if (b.y < wnd[1]) return 0;
+    const bool ay0 = nf::lt(a.y, wnd[1]), by0 = nf::lt(b.y, wnd[1]);
+    if (ay0) {
+        if (by0) return 0;
         clip_y(a, b, wnd[1]);
-    } else if (b.y < wnd[1]) {
+    } else if (by0) {
         clip_y(b, a, wnd[1]);
     }
     if (a.y > wnd[3]) {
@@ -302,10 +337,11 @@ void CcCamera::RenderLine(CcCoord3d& a_, CcCoord3d& b_, int ca, int cb, bool pro
         by_srt(b, cur);
     }
     if (proj) {
-        if (a.z < z_near && b.z < z_near) return;
+        // PUE1 0x10018b20: a NaN is nearer
+        if (nf::lt(a.z, z_near) && nf::lt(b.z, z_near)) return;
         if (a.z > z_far && b.z > z_far) return;
-        if (a.z < z_near) clip_z(a, b, z_near);
-        if (b.z < z_near) clip_z(b, a, z_near);
+        if (nf::lt(a.z, z_near)) clip_z(a, b, z_near);
+        if (nf::lt(b.z, z_near)) clip_z(b, a, z_near);
         if (a.z > z_far) clip_z(a, b, z_far);
         if (b.z > z_far) clip_z(b, a, z_far);
         project(this, a);
@@ -370,7 +406,7 @@ void CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
     d.x = F(X(d.x) * 0.5);
     d.y = F(X(d.y) * 0.5);
     d.z = F(X(d.z) * 0.5);
-    const X sx = X(d.x) + p.x, sy = X(d.y) + p.y;
+    const X sx = X(d.x) + p.x, sy = pue1() ? X(F(X(d.y) + p.y)) : X(d.y) + p.y;  // PUE1 0x10019e60: y rounded
     const float sz = F(X(d.z) + p.z);
     const float qx = F(X(p.x) - world.t.x), qy = F(X(p.y) - world.t.y), qz = F(X(p.z) - world.t.z);
     const float ex = F(sx - world.t.x), ey = F(sy - world.t.y), ez = F(X(sz) - world.t.z);
@@ -385,7 +421,7 @@ void CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
     const X hw = (h + h) * 0.5f;
     s->half_w = F(hw);
     s->half_h = F(hw);
-    s->radius = F(Fp::sqrt(hw * hw + hw * hw));
+    s->radius = F(Fp::sqrt((pue1() ? hw * F(hw) : hw * hw) + hw * hw));
     s->local.x = F(X(d.x) + p.x);
     s->local.y = F(X(d.y) + p.y);
     s->local.z = F(X(d.z) + p.z);
@@ -393,17 +429,22 @@ void CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
     const X len2 = (X(ez) * ez + X(ey) * ey) + X(ex) * ex;
     float nx = ex, ny = ey;
     X nz = ez;
-    if (len2 != 1.0f) {
+    if (nf::ne(len2, X(1.0f))) {
         const X inv = X(1.0f) / Fp::sqrt(len2);
         nx = F(X(ex) * inv);
         ny = F(X(ey) * inv);
         nz = inv * ez;
     }
     const X dot = (X(qz) * nz + X(ny) * qy) + X(nx) * qx;
-    const float ryF = F(X(ny) * dot), rzF = F(nz * dot);
-    const X rx = X(qx) - X(nx) * dot, ry = X(qy) - ryF, rz = X(qz) - rzF;
+    X rx, ry, rz;
+    if (pue1()) {  // x and y rounded, z not
+        rx = F(X(qx) - F(X(nx) * dot)), ry = F(X(qy) - F(X(ny) * dot)), rz = X(qz) - nz * dot;
+    } else {
+        const float ryF = F(X(ny) * dot), rzF = F(nz * dot);
+        rx = X(qx) - X(nx) * dot, ry = X(qy) - ryF, rz = X(qz) - rzF;
+    }
     const X dist2 = (rz * rz + ry * ry) + rx * rx;
-    if (!(X(size) * size < dist2)) return;
+    if (!nf::lt(X(size) * size, dist2)) return;
     CreateTempSprite(l, r, t, p, d, c, dc, size, dsize);
     CcCoord3d p2;
     p2.x = F(X(d.x) + p.x);
@@ -425,7 +466,7 @@ bool CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
     k.r = F(X(dc.r) + c.r), k.g = F(X(dc.g) + c.g), k.b = F(X(dc.b) + c.b), k.a = F(X(dc.a) + c.a);
     const X len2 = (X(ez) * ez + X(ey) * ey) + X(ex) * ex;
     float nx = ex, ny = ey, nz = ez;
-    if (len2 != 1.0f) {
+    if (nf::ne(len2, X(1.0f))) {  // PUE1 0x1001a280: a NaN is not normalised
         const X inv = X(1.0f) / Fp::sqrt(len2);
         nx = F(X(ex) * inv);
         ny = F(X(ey) * inv);
@@ -439,12 +480,17 @@ bool CcCamera::CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t,
     const X hw = (h + h) * 0.5f;
     s->half_w = F(hw);
     s->half_h = F(hw);
-    s->radius = F(Fp::sqrt(hw * hw + hw * hw));
+    s->radius = F(Fp::sqrt((pue1() ? hw * F(hw) : hw * hw) + hw * hw));
     movn(&s->local, &P, 3);
     const X dot = (X(nz) * qz + X(ny) * qy) + X(nx) * qx;
     movn(s->rgba, &k, 4);
-    const float ryF = F(X(ny) * dot), rzF = F(X(nz) * dot);
-    const X rx = X(qx) - X(nx) * dot, ry = X(qy) - ryF, rz = X(qz) - rzF;
+    X rx, ry, rz;
+    if (pue1()) {  // x and y rounded, z not
+        rx = F(X(qx) - F(X(nx) * dot)), ry = F(X(qy) - F(X(ny) * dot)), rz = X(qz) - X(nz) * dot;
+    } else {
+        const float ryF = F(X(ny) * dot), rzF = F(X(nz) * dot);
+        rx = X(qx) - X(nx) * dot, ry = X(qy) - ryF, rz = X(qz) - rzF;
+    }
     const X dist2 = (rz * rz + ry * ry) + rx * rx;
     if (X(size) * size > dist2) return false;
     CreateTempSprite(l, r, t, sp, p, t0, dt, c, dc, size, dsize, n);
@@ -514,6 +560,37 @@ void link_clip(CcCamera* c, CcScreenClip* clip) {
 }
 }  // namespace
 
+// PUE1's mirror (0x1001a670): Nz and the origin's z offset rounded, y's not; per
+// row the x and y corrections rounded, z's not; the translation's y not, z's rounded.
+void CcCamera::mirror_pue1(const float* n, const CcCoord3d& pt) {
+    float* const m = world.m;
+    const X Ny = (X(n[0]) * m[1] + X(n[2]) * m[7]) + X(n[1]) * m[4];
+    const float Nz = F((X(n[0]) * m[2] + X(n[2]) * m[8]) + X(n[1]) * m[5]);
+    const X Nx = (X(n[2]) * m[6] + X(n[1]) * m[3]) + X(n[0]) * m[0];
+    const X q1 = (X(pt.z) * m[7] + X(pt.y) * m[4]) + X(pt.x) * m[1];
+    const float q2 = F((X(pt.z) * m[8] + X(pt.y) * m[5]) + X(pt.x) * m[2]);
+    const float Wx = F(((X(pt.z) * m[6] + X(pt.y) * m[3]) + X(pt.x) * m[0]) + world.t.x);
+    const X Wy = q1 + world.t.y;
+    const X Wz = X(q2) + world.t.z;
+    for (int row = 0; row < 3; ++row) {
+        float* const a = m + 3 * row;
+        const X k = ((X(Nz) * a[2] + Ny * a[1]) + Nx * a[0]) * 2;
+        const float kx = F(k * Nx), ky = F(k * Ny);
+        const X kz = k * Nz;
+        const float a0 = F(X(a[0]) - kx), a1 = F(X(a[1]) - ky), a2 = F(X(a[2]) - kz);
+        a[0] = a0, a[1] = a1, a[2] = a2;
+    }
+    CcCoord3d& t = world.t;
+    const X e2 = ((X(Nz) * t.z + Ny * t.y) + Nx * t.x) * 2;
+    const X g = e2 - ((Wz * Nz + Wy * Ny) + X(Wx) * Nx) * 2;
+    const float gF = F(g);
+    const float gx = F(g * Nx), gz = F(X(gF) * Nz);
+    const X gy = Ny * gF;
+    const float tx = F(X(t.x) - gx), ty = F(X(t.y) - gy);
+    t.x = tx, t.y = ty;
+    t.z = F(X(t.z) - gz);
+}
+
 // 0x1001a210 (docs/engine/engine-scene.md, "Per-frame flow"): the backdrops, the
 // portals (each a clip of its own, a recursion through its target; type 1
 // a mirror), the mirrors' glass, then the room's and world's objects,
@@ -549,7 +626,7 @@ backdrop_pass:
                 o->GetNodeRelation(this);
                 const X q = X(o->relative.t.z) / o->relative.scale;
                 if (q > field<float>(o, 0x150)) continue;
-                if (q < field<float>(o, 0x14c)) continue;
+                if (nf::lt(q, field<float>(o, 0x14c))) continue;  // PUE1 0x1001a670: NaN flip
             }
             l.portals = nullptr;
             r->AddVisibleObjectsToRenderList(this, l, o);
@@ -592,13 +669,18 @@ backdrop_pass:
                     float n[3];
                     movn(n, &field<CcCoord3d>(o, 0x38), 3);
                     const X len2 = (X(n[2]) * n[2] + X(n[1]) * n[1]) + X(n[0]) * n[0];
-                    if (len2 != 1.0f) {
+                    if (nf::ne(len2, X(1.0f))) {
                         const X inv = X(1.0f) / Fp::sqrt(len2);
                         n[0] = F(X(n[0]) * inv);
                         n[1] = F(X(n[1]) * inv);
                         n[2] = F(X(n[2]) * inv);
                     }
                     float* const m = world.m;
+                    if (pue1()) {
+                        mirror_pue1(n, o->relative.t);
+                        goto reflected;
+                    }
+                    {
                     const X Ny = (X(n[0]) * m[1] + X(n[2]) * m[7]) + X(n[1]) * m[4];
                     const X Nz = (X(n[0]) * m[2] + X(n[2]) * m[8]) + X(n[1]) * m[5];
                     const float pt[3] = {o->relative.t.x, o->relative.t.y, o->relative.t.z};
@@ -626,6 +708,8 @@ backdrop_pass:
                     const float tx = F(X(t.x) - gx), ty = F(X(t.y) - gy);
                     t.x = tx, t.y = ty;
                     t.z = F(X(t.z) - gz);
+                    }
+                reflected:
                     CalcHashValue();
                     in_mirror = 1;
                     rel_hash = world_hash;
@@ -692,8 +776,10 @@ void CcCamera::Render(bool with) {
     if (__builtin_fabsl(world.m[1]) > tiny && __builtin_fabsl(world.m[4]) > tiny) roll = F(Fp::atan2(world.m[4], world.m[1]));
     X fv = fov;
     if (fv > 175.0f) fv = 175.0f;
-    else if (fv < 1.0f) fv = 1.0f;
-    const X f = (X(width) * 0.5f) / tan_of(fv * __builtin_bit_cast(float, 0x3c0efa35u));
+    else if (nf::lt(fv, X(1.0f))) fv = 1.0f;  // PUE1 0x100199f0: a NaN becomes 1
+    // keep(): a clamped fov is a constant, and LLVM would fold its product at 64 bits
+    // where the x87 rounds it to the precision control's (24 bits under Direct3D)
+    const X f = (X(width) * 0.5f) / tan_of(Fp::keep(fv) * __builtin_bit_cast(float, 0x3c0efa35u));
     focal = F(f);
     const X in = X(1.0f) / z_near;
     inv_near = F(in);
@@ -712,9 +798,11 @@ void CcCamera::Render(bool with) {
     const X by = __builtin_fabsl(X(wnd[3]) - cx);
     const float byF = F(by);
     const X my = by > ay ? X(byF) : ay;
-    far_corner = F((X(z_far) / f) * Fp::sqrt((f * f + my * my) + X(mx) * mx));
+    // PUE1: multiplied, then divided
+    const X diag = Fp::sqrt((f * f + my * my) + X(mx) * mx);
+    far_corner = F(pue1() ? (diag * z_far) / f : (X(z_far) / f) * diag);
     rect->SetRect(reinterpret_cast<CcClipWnd*>(wnd));
-    room->ClearPosFromPortals(world.t, F((X(z_near) / z_far) * far_corner));
+    room->ClearPosFromPortals(world.t, F(pue1() ? (X(z_near) * far_corner) / z_far : (X(z_near) / z_far) * far_corner));
     CalcHashValue();
     reinterpret_cast<CcMatrixRot&>(relative).Reset();
     relative.t.x = relative.t.y = relative.t.z = 0;

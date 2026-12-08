@@ -72,6 +72,7 @@ protected:
     bool CreateTempSprite(CcRenderList& l, CcRoom* r, CcSpriteTemplate* t, CcSplineData& s, CcCoord3d& p, float t0,
                           float dt, CcColorFltA& c, CcColorFltA dc, float size, float dsize, int n);
     void RenderRoom(CcRoom* r, CcScreenClip* clip, int backdrops, int depth);
+    void mirror_pue1(const float* n, const CcCoord3d& pt);  // RenderRoom's mirror in PUE1
     void RenderLayerPolys(CcRenderList& l);  // texture layers, then the rooms' projectors
     void DrawBatches(CcRenderList& l, int z, int mode);  // camera.cpp (inlined in the original)
     static void InitRooms(CcRoom* r);

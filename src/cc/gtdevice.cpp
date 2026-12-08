@@ -14,6 +14,7 @@
 #include "ccmath_impl.h"
 #include "gttexture.h"
 #include "probe.h"
+#include "release.h"
 #include "runtime.h"
 #include "x87mem.h"
 
@@ -32,6 +33,8 @@ int __cdecl sprintf(char* buf, const char* fmt, ...);
 
 namespace {
 using X = pux::cc::Real;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::x87::add;
@@ -82,7 +85,8 @@ void depth_into(GtVertex& v, GtDevice* d, bool uv) {
     v.rw = F(mul(ld(v.r), d->blit_rhw)), v.gw = F(mul(ld(v.g), d->blit_rhw));
     v.bw = F(mul(ld(v.b), d->blit_rhw)), v.aw = F(mul(ld(v.a), d->blit_rhw));
 }
-bool depth_on(GtDevice* d) { return !(X(d->blit_z) <= X(0)); }  // NaN: on
+// NaN: on (PUE1 0x1003e7c9..: off)
+bool depth_on(GtDevice* d) { return pue1() ? X(d->blit_z) > X(0) : !(X(d->blit_z) <= X(0)); }
 void flat(GtVertex& v) {  // z 0, rhw 1, not projected
     set(v.z, kZero), set(v.rhw, kOne);
     v.projected = 0;
@@ -205,17 +209,17 @@ void GtDevice::SetClipWindow(float x0, float y0, float x1, float y1) {
     const float ly = F(X(GetYCorrection()));
     const float hx = F(add(GetXCorrection(), screen_w));
     const X hy = add(GetYCorrection(), screen_h);  // kept unrounded
-    if (X(x0) < X(lx)) clip_x0 = lx;
+    if (nf::lt(X(x0), X(lx))) clip_x0 = lx;  // PUE1 0x1003fd90: NaN flips
     else if (X(x0) > X(hx)) clip_x0 = hx;
     else clip_x0 = x0;
     if (X(x1) > X(hx)) clip_x1 = hx;
-    else if (X(x1) < X(clip_x0)) cp(clip_x1, clip_x0);
+    else if (nf::lt(X(x1), X(clip_x0))) cp(clip_x1, clip_x0);
     else clip_x1 = x1;
-    if (X(y0) < X(ly)) clip_y0 = ly;
+    if (nf::lt(X(y0), X(ly))) clip_y0 = ly;
     else if (X(y0) > hy) clip_y0 = F(hy);
     else clip_y0 = y0;
     if (X(y1) > hy) clip_y1 = F(hy);
-    else if (X(y1) < X(clip_y0)) cp(clip_y1, clip_y0);
+    else if (nf::lt(X(y1), X(clip_y0))) cp(clip_y1, clip_y0);
     else clip_y1 = y1;
 }
 void GtDevice::ResetClipWindow() {  // 0x1003f730
@@ -251,14 +255,15 @@ void GtDevice::ClipLine(GtVertex& a, GtVertex& b, GtVertex& dst, int plane) {
 }
 
 // 0x1003f050: the triangle clipped to the window plane by plane (a vertex is
-// out when strictly beyond the edge), then DrawTriangle (slot 20).
+// out when strictly beyond the edge), then DrawTriangle (slot 20). PUE1
+// (0x1003f800): a NaN is out on the x0 and y0 planes.
 void GtDevice::ClipPoly(GtVertex& a, GtVertex& b, GtVertex& c, int plane) {
     CC_PROBE(GtDeviceClipPoly);
     bool oa, ob, oc;
     switch (plane) {
-    case 0: oa = X(a.sx) < X(clip_x0), ob = X(b.sx) < X(clip_x0), oc = X(c.sx) < X(clip_x0); break;
+    case 0: oa = nf::lt(X(a.sx), X(clip_x0)), ob = nf::lt(X(b.sx), X(clip_x0)), oc = nf::lt(X(c.sx), X(clip_x0)); break;
     case 1: oa = X(a.sx) > X(clip_x1), ob = X(b.sx) > X(clip_x1), oc = X(c.sx) > X(clip_x1); break;
-    case 2: oa = X(a.sy) < X(clip_y0), ob = X(b.sy) < X(clip_y0), oc = X(c.sy) < X(clip_y0); break;
+    case 2: oa = nf::lt(X(a.sy), X(clip_y0)), ob = nf::lt(X(b.sy), X(clip_y0)), oc = nf::lt(X(c.sy), X(clip_y0)); break;
     case 3: oa = X(a.sy) > X(clip_y1), ob = X(b.sy) > X(clip_y1), oc = X(c.sy) > X(clip_y1); break;
     default: vcall<0x50>(this, &a, &b, &c); return;
     }
@@ -365,7 +370,7 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float angle, bool raw)
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    if (X(angle) == X(0)) vcall<kBlit>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
+    if (nf::eq(X(angle), X(0))) vcall<kBlit>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, 1);
     else vcall<kRot>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), 1);
 }
 // 0x1003d760 (slot 29)
@@ -381,7 +386,7 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float angle, CcColorIn
         q.u1 = fbits(F(X(GetUCorrection()) + X(F(ow(t)))));
         q.v1 = fbits(F(X(GetVCorrection()) + X(F(oh(t)))));
     }
-    if (X(angle) == X(0)) vcall<kBlitC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
+    if (nf::eq(X(angle), X(0))) vcall<kBlitC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, c.value, 1);
     else vcall<kRotC>(this, t, bx, by, q.u0, q.v0, q.u1, q.v1, bits(angle), c.value, 1);
 }
 // 0x1003d860 (slot 28)
@@ -394,7 +399,7 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float u0, float v0, fl
         u1 = F(add(GetUCorrection(), u1));
         v1 = F(add(GetVCorrection(), v1));
     }
-    const bool zero = X(angle) == X(0);
+    const bool zero = nf::eq(X(angle), X(0));
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
     if (zero) vcall<kStretch>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), 1);
@@ -412,7 +417,7 @@ void GtDevice::BlitRotate(GtTexture* t, float x, float y, float u0, float v0, fl
         u1 = F(add(GetUCorrection(), u1));
         v1 = F(add(GetVCorrection(), v1));
     }
-    const bool zero = X(angle) == X(0);
+    const bool zero = nf::eq(X(angle), X(0));
     const float h = F(sub(ld(v1), v0));
     const float w = F(sub(ld(u1), u0));
     if (zero) vcall<kStretchC>(this, t, bits(x), bits(y), w, h, bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
@@ -484,12 +489,20 @@ void GtDevice::BlitStretch(GtTexture* t, float x, float y, float w, float h, flo
         v1 = F(add(GetVCorrection(), v1));
     }
     const Colour k(c);
-    const X iw = X(1.0f) / ow(t);  // unrounded for u0, rounded for u1
-    const float iwf = F(iw);
-    const X ih = X(1.0f) / oh(t);
-    const float su0 = F(mul(iw, u0)), sv0 = F(ld(v0) * ih);
-    const float xw = F(add(ld(x), w)), su1 = F(mul(ld(iwf), u1));
-    const float yh = F(add(ld(y), h)), sv1 = F(mul(ih, v1));
+    float su0, sv0, su1, sv1;
+    const float xw = F(add(ld(x), w)), yh = F(add(ld(y), h));
+    if (pue1()) {  // 0x1003e450: divided by the size
+        const float W = F(X(ow(t)));
+        const X H = oh(t);
+        su0 = F(X(u0) / W), sv0 = F(X(v0) / H), su1 = F(X(u1) / W), sv1 = F(X(v1) / H);
+    } else {
+        const X iw = X(1.0f) / ow(t);  // unrounded for u0, rounded for u1
+        const float iwf = F(iw);
+        const X ih = X(1.0f) / oh(t);
+        su0 = F(mul(iw, u0)), sv0 = F(ld(v0) * ih);
+        su1 = F(mul(ld(iwf), u1));
+        sv1 = F(mul(ih, v1));
+    }
     GtVertex* const v[4] = {&a, &b, &cc, &d};
     for (GtVertex* p : v) flat(*p), p->has_uv = 1, colour_into(*p, k);
     cp(a.sx, x), cp(a.sy, y), a.u = su0, a.v = sv0;
@@ -524,7 +537,7 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         GetUCorrection(), GetVCorrection(), GetUCorrection(), GetVCorrection();
     }
     const unsigned u1 = fbits(F(ow(t))), v1 = fbits(F(oh(t)));
-    if (X(angle) == X(0)) vcall<kStretch>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, 1);
+    if (nf::eq(X(angle), X(0))) vcall<kStretch>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, 1);
     else vcall<kStretchRot>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), 1);
 }
 // 0x1003e3d0 (slot 37)
@@ -538,7 +551,7 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         GetUCorrection(), GetVCorrection(), GetUCorrection(), GetVCorrection();
     }
     const unsigned u1 = fbits(F(ow(t))), v1 = fbits(F(oh(t)));
-    if (X(angle) == X(0)) vcall<kStretchC>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, c.value, 1);
+    if (nf::eq(X(angle), X(0))) vcall<kStretchC>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, c.value, 1);
     else vcall<kStretchRotC>(this, t, bx, by, bw, bh, kZero, kZero, u1, v1, bits(angle), c.value, 1);
 }
 // 0x1003e4c0 (slot 36): in white.
@@ -554,7 +567,7 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         u1 = F(add(GetUCorrection(), u1));
         v1 = F(add(GetVCorrection(), v1));
     }
-    if (X(angle) == X(0))
+    if (nf::eq(X(angle), X(0)))
         vcall<kStretchC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), 0xffffffffu, 1);
     else
         vcall<kStretchRotC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), bits(angle),
@@ -576,7 +589,7 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
         u1 = F(add(GetUCorrection(), u1));
         v1 = F(add(GetVCorrection(), v1));
     }
-    if (X(angle) == X(0)) {
+    if (nf::eq(X(angle), X(0))) {
         vcall<kStretchC>(this, t, bits(x), bits(y), bits(w), bits(h), bits(u0), bits(v0), bits(u1), bits(v1), c.value, 1);
         return;
     }
@@ -588,11 +601,17 @@ void GtDevice::BlitStretchRotate(GtTexture* t, float x, float y, float w, float 
     const float s = F(Fp::sin(turn) * r);
     const X co = Fp::cos(turn) * r;  // unrounded
     const Colour k(c);
-    const X iw = X(1.0f) / ow(t);
-    const float iwf = F(iw);
-    const X ih = X(1.0f) / oh(t);
-    const float su0 = F(mul(iw, u0)), sv0 = F(ld(v0) * ih);
-    const float su1 = F(mul(ld(iwf), u1)), sv1 = F(mul(ih, v1));
+    float su0, sv0, su1, sv1;
+    if (pue1()) {  // 0x1003ed60: divided by the size
+        const float W = F(X(ow(t))), H = F(X(oh(t)));
+        su0 = F(X(u0) / W), sv0 = F(X(v0) / H), su1 = F(X(u1) / W), sv1 = F(X(v1) / H);
+    } else {
+        const X iw = X(1.0f) / ow(t);
+        const float iwf = F(iw);
+        const X ih = X(1.0f) / oh(t);
+        su0 = F(mul(iw, u0)), sv0 = F(ld(v0) * ih);
+        su1 = F(mul(ld(iwf), u1)), sv1 = F(mul(ih, v1));
+    }
     GtVertex* const v[4] = {&a, &b, &cc, &d};
     for (GtVertex* p : v) flat(*p), p->has_uv = 1, colour_into(*p, k);
     a.sx = F(X(cx) - s), a.sy = F(X(cy) - co), a.u = su0, a.v = sv0;

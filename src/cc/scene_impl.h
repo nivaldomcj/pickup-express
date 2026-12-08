@@ -68,6 +68,10 @@ struct SceneMath {
     static void node_relation(CcCoord3d& p, const CcSRT& node, const CcSRT& n) {
         X w[3];
         to_world_b(w, &p.x, node);
+        if (pue1()) {  // PUE1 0x1001e7e0: z's sum rounded before the translation
+            const float* m = node.m;
+            w[2] = X(F((X(m[2]) * p.x + X(m[5]) * p.y) + X(m[8]) * p.z)) + node.t.z;
+        }
         p.x = F(w[0]);
         p.y = F(w[1]);
         p.z = F(w[2]);
@@ -87,10 +91,18 @@ struct SceneMath {
         } else {
             X w[3];
             to_world_c(w, q, *node);
-            const float wx = F(w[0]), wy = F(w[1]);
-            dx = X(wx) - t.x;
-            dy = X(wy) - t.y;
-            dz = w[2] - t.z;
+            if (pue1()) {  // 0x1001e9b0: dx rounded, the world y not, z's sum rounded
+                const float* m = node->m;
+                const float wz = F(X(F((X(m[5]) * q[1] + X(m[8]) * q[2]) + X(m[2]) * q[0])) + node->t.z);
+                dx = X(F(X(F(w[0])) - t.x));
+                dy = w[1] - t.y;
+                dz = X(wz) - t.z;
+            } else {
+                const float wx = F(w[0]), wy = F(w[1]);
+                dx = X(wx) - t.x;
+                dy = X(wy) - t.y;
+                dz = w[2] - t.z;
+            }
         }
         to_local(out, dx, dy, dz, n);
     }
@@ -145,16 +157,24 @@ struct SceneMath {
     // l (x, y) inside the portal triangle v0 v1 v2 (the original's three edge tests).
     static bool portal_inside(const float* l, const float* v0, const float* v1, const float* v2) {
         const X e0 = X(l[0]) - v0[0], e1 = X(l[1]) - v0[1];
-        if ((X(v1[0]) - v0[0]) * e1 < (X(v1[1]) - v0[1]) * e0) return false;
+        // PUE1 (0x1001c720): a NaN is outside the first and last edges
+        if (nf::lt((X(v1[0]) - v0[0]) * e1, (X(v1[1]) - v0[1]) * e0)) return false;
         if ((X(v2[0]) - v0[0]) * e1 > (X(v2[1]) - v0[1]) * e0) return false;
         const X f0 = X(l[0]) - v1[0], f1 = X(l[1]) - v1[1];
-        if ((X(v2[0]) - v1[0]) * f1 < (X(v2[1]) - v1[1]) * f0) return false;
+        if (nf::lt((X(v2[0]) - v1[0]) * f1, (X(v2[1]) - v1[1]) * f0)) return false;
         return true;
     }
     // p pushed out along the portal's z axis to the radius.
     static void portal_push(CcCoord3d& p, const float* l, float r, const CcSRT& s) {
         const X k = Fpu<X>::neg(X(l[2]) + r);  // fchs (a NaN's sign flips)
         const float* mm = s.m;
+        if (pue1()) {  // x and y rounded, z not
+            const float kx = F(k * mm[6]), ky = F(k * mm[7]);
+            p.x = F(X(kx) + p.x);
+            p.y = F(X(ky) + p.y);
+            p.z = F(k * mm[8] + p.z);
+            return;
+        }
         const float ky = F(k * mm[7]), kz = F(k * mm[8]);
         p.x = F(k * mm[6] + p.x);
         p.y = F(X(ky) + p.y);

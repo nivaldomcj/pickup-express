@@ -30,6 +30,8 @@ using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 using namespace pux::cc::pool;
 namespace cam = pux::cc::cam;
+namespace nf = pux::cc::nf;
+using pux::cc::pue1;
 
 inline void put(float& d, const float& s) { __builtin_memcpy(&d, &s, 4); }
 inline void put_u(void* d, const void* s) {
@@ -71,7 +73,8 @@ inline void end(void* dev) {
 inline void oow(CcObjVertex* v, CcCamera* c) {
     if (v->visible) return;
     // fcomp, test ah 0x41, jp: divides when z > near or unordered
-    if (!(v->z <= cam::f(c, cam::kNear))) v->oow = F(X(cam::f(c, cam::kNear)) / v->z);
+    // PUE1 (0x10017670, 0x10017820): only z > near divides
+    if (!nf::le(v->z, cam::f(c, cam::kNear))) v->oow = F(X(cam::f(c, cam::kNear)) / v->z);
     else put(v->oow, 1.0f);
     v->visible = 1;
 }
@@ -90,7 +93,8 @@ void projector_uvw(CcProjector* p, const CcPolyVertex& v, float* out) {
     const float* const aw = pf(p, 0x40);
     const X dx = X(v.x) - o[0], dy = X(v.y) - o[1], dz = X(v.z) - o[2];
     out[0] = F(((dx * au[0] + dz * au[2]) + dy * au[1]) * *pf(p, 0x10));
-    out[1] = F(((dz * av[2] + dy * av[1]) + dx * av[0]) * *pf(p, 0xc));
+    // PUE1 (0x10017820): v summed x, z, y
+    out[1] = F((pue1() ? (dx * av[0] + dz * av[2]) + dy * av[1] : (dz * av[2] + dy * av[1]) + dx * av[0]) * *pf(p, 0xc));
     out[2] = F(((dz * aw[2] + dy * aw[1]) + dx * aw[0]) * *pf(p, 0x14));
 }
 }  // namespace
@@ -108,7 +112,7 @@ CcObjVertex& CcObjVertex::operator=(const CcObjVertex& b) {
 }
 // 0x1000d2c0
 void CcObjVertex::GetOow(CcCamera* c) {
-    if (!(z <= cam::f(c, cam::kNear))) oow = F(X(cam::f(c, cam::kNear)) / z);
+    if (!nf::le(z, cam::f(c, cam::kNear))) oow = F(X(cam::f(c, cam::kNear)) / z);
     else put(oow, 1.0f);
     visible = 1;
 }
@@ -233,9 +237,10 @@ void CcObjPolygon::Render(CcCamera* c, int mode) {
             projector_uvw(p, vb, t[1]);
             projector_uvw(p, vc, t[2]);
             const auto all = [&](int k, bool (*out)(float)) { return out(t[0][k]) && out(t[1][k]) && out(t[2][k]); };
-            if (all(2, [](float f) { return f < 0.0f; }) || all(2, [](float f) { return f > 1.0f; }) ||
-                all(0, [](float f) { return f > 1.0f; }) || all(0, [](float f) { return f < -1.0f; }) ||
-                all(1, [](float f) { return f > 1.0f; }) || all(1, [](float f) { return f < -1.0f; }))
+            // PUE1: a NaN is below 0 and -1
+            if (all(2, [](float f) { return nf::lt(f, 0.0f); }) || all(2, [](float f) { return f > 1.0f; }) ||
+                all(0, [](float f) { return f > 1.0f; }) || all(0, [](float f) { return nf::lt(f, -1.0f); }) ||
+                all(1, [](float f) { return f > 1.0f; }) || all(1, [](float f) { return nf::lt(f, -1.0f); }))
                 continue;
             CcProjectorPoly* const q = new CcProjectorPoly;
             q->intensity = fpu(*pf(p, 0xc4));
@@ -349,11 +354,12 @@ void CcProjectorPoly::ClipPolygon(CcCamera* c, CcPolyVertexClipD& a, CcPolyVerte
     bool oa, ob, od;
     switch (stage) {
     case 0: oa = w_of(a) > 1.0f, ob = w_of(b) > 1.0f, od = w_of(d) > 1.0f; break;
-    case 1: oa = w_of(a) < 0.0f, ob = w_of(b) < 0.0f, od = w_of(d) < 0.0f; break;
+    // PUE1 (0x10002b80): a NaN is below 0
+    case 1: oa = nf::lt(w_of(a), 0.0f), ob = nf::lt(w_of(b), 0.0f), od = nf::lt(w_of(d), 0.0f); break;
     case 2: oa = a.gt.u > 1.0f, ob = b.gt.u > 1.0f, od = d.gt.u > 1.0f; break;
-    case 3: oa = a.gt.u < 0.0f, ob = b.gt.u < 0.0f, od = d.gt.u < 0.0f; break;
+    case 3: oa = nf::lt(a.gt.u, 0.0f), ob = nf::lt(b.gt.u, 0.0f), od = nf::lt(d.gt.u, 0.0f); break;
     case 4: oa = a.gt.v > 1.0f, ob = b.gt.v > 1.0f, od = d.gt.v > 1.0f; break;
-    case 5: oa = a.gt.v < 0.0f, ob = b.gt.v < 0.0f, od = d.gt.v < 0.0f; break;
+    case 5: oa = nf::lt(a.gt.v, 0.0f), ob = nf::lt(b.gt.v, 0.0f), od = nf::lt(d.gt.v, 0.0f); break;
     default: chain(c)->ProcessPoly(a, b, d, 0); return;
     }
     const int s = stage + 1;

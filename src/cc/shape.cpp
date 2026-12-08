@@ -14,6 +14,8 @@ using X = pux::cc::Real;
 using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 namespace cam = pux::cc::cam;
+namespace nf = pux::cc::nf;
+using pux::cc::pue1;
 inline void put(float& d, const float& s) { __builtin_memcpy(&d, &s, 4); }
 // Dword copies, as the original's (floats moved as integers).
 inline void copy_words(void* dst, const void* src, unsigned from, unsigned to) {
@@ -64,7 +66,7 @@ inline X dist2_rounded(const float* q, const float* p) {
 // Normalises (x, y, z) unless its squared length (l, as the caller sums it)
 // is exactly 1: r = 1 / sqrt(l) stays unrounded for the three products.
 inline void normalise(float& x, float& y, float& z, X l) {
-    if (l == X(1.0f)) return;
+    if (nf::eq(l, X(1.0f))) return;  // PUE1 (0x10048460): a NaN is left as it is
     const X r = X(1.0f) / Fpu::sqrt(l);
     x = F(r * x);
     y = F(r * y);
@@ -197,7 +199,7 @@ CcCSVertex* CcClippingShape::GetVertex(CcCoord3d& p) {
     float d = __builtin_bit_cast(float, 0x3727c5acu);  // 1e-5
     for (CcCSVertex* v = verts; v; v = v->next) {
         const X q = dist2_exact(v, p);
-        if (q < d) d = F(q), best = v;
+        if (nf::lt(q, d)) d = F(q), best = v;  // PUE1 0x10048af0: NaN flip
     }
     if (best) return best;
     return new_vertex(this, &p.x);
@@ -234,21 +236,21 @@ void CcClippingShape::AddTri(CcCoord3d& p1, CcCoord3d& p2, CcCoord3d& p3) {
     float d = __builtin_bit_cast(float, 0x3727c5acu);
     for (CcCSVertex* v = verts; v; v = v->next) {
         const X q = dist2_exact(v, p1);
-        if (q < d) d = F(q), a = v;
+        if (nf::lt(q, d)) d = F(q), a = v;  // PUE1 0x100481f0: NaN flips
     }
     if (!a) a = new_vertex(this, &p1.x);
     CcCSVertex* b = nullptr;
     d = __builtin_bit_cast(float, 0x3727c5acu);
     for (CcCSVertex* v = verts; v; v = v->next) {
         const X q = dist2_rounded(&v->x, &p2.x);
-        if (q < d) d = F(q), b = v;
+        if (nf::lt(q, d)) d = F(q), b = v;
     }
     if (!b) b = new_vertex(this, &p2.x);
     CcCSVertex* c = nullptr;
     d = __builtin_bit_cast(float, 0x3727c5acu);
     for (CcCSVertex* v = verts; v; v = v->next) {
         const X q = dist2_rounded(&v->x, &p3.x);
-        if (q < d) d = F(q), c = v;
+        if (nf::lt(q, d)) d = F(q), c = v;
     }
     if (!c) c = new_vertex(this, &p3.x);
     if (a == b || b == c || c == a) return;
@@ -311,7 +313,7 @@ void CcClippingShape::Finish(CcCoord3d& n, CcCoord3d& p) {
         q->a = F(la);
         const X lb = Fpu::neg(inv * dx);
         q->b = F(lb);
-        q->c = F(lb * q->y + la * q->x);
+        q->c = pue1() ? F(X(q->a) * q->x + lb * q->y) : F(lb * q->y + la * q->x);  // PUE1: a rounded
         const X w = (X(q->y) - cam::f(c, cam::kCentreY)) * dx - (X(q->x) - cam::f(c, cam::kCentreX)) * dy;
         const float fx = F(X(dx) * cam::f(c, cam::kFocal));
         q->nx = F(X(dy) * cam::f(c, cam::kFocal));
@@ -354,7 +356,7 @@ void CcClippingShape::Finish(CcCoord3d& n, CcCoord3d& p) {
         const float term = F(((ta - tb) - tc) * 0.5);
         area = area + term;
     }
-    if (!(area < X(100.0f))) return;
+    if (!nf::lt(area, X(100.0f))) return;
     drop_points(this);
 }
 // 0x100487f0
@@ -370,7 +372,8 @@ bool CcClippingShape::IsPointVisible(CcCoord3d& c) {
     if (!points) return false;
     for (const CcCSPoint* q = points; q->next; q = q->next)
         if ((X(q->nz) * c.z + X(q->ny) * c.y) + X(q->nx) * c.x > 0.0f) return false;
-    if (!no_plane && ((X(nc) * c.z + X(nb) * c.y) + X(na) * c.x) - nd < 0.0f) return false;
+    // PUE1 (0x100492a0): a NaN is behind
+    if (!no_plane && nf::lt(((X(nc) * c.z + X(nb) * c.y) + X(na) * c.x) - nd, X(0.0f))) return false;
     return true;
 }
 // 0x100488f0
@@ -459,7 +462,7 @@ void CcShapeBuilder::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVerte
         float d = __builtin_bit_cast(float, 0x3727c5acu);
         for (CcCSVertex* w = s->verts; w; w = w->next) {
             const X q = dist2_rounded(&w->x, p[k]);
-            if (q < d) d = F(q), f = w;
+            if (nf::lt(q, d)) d = F(q), f = w;  // PUE1 0x100499f0: NaN flips
         }
         found[k] = f ? f : new_vertex(s, p[k]);
     }

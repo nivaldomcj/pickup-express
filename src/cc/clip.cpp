@@ -13,6 +13,8 @@ inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
 using X = pux::cc::Real;
+namespace nf = pux::cc::nf;
+using pux::cc::pue1;
 using pux::cc::F;
 using Fpu = pux::cc::Fpu<X>;
 namespace cam = pux::cc::cam;
@@ -47,7 +49,8 @@ void CcPolyVertex::Project(CcCamera* c) {
     CC_PROBE(CcPolyVertexProject);
     if (!gt.rhw_valid) {
         // fcomp, test ah 0x41, jp: divides when z > near or unordered
-        if (!(z <= cam::f(c, cam::kNear))) gt.rhw = F(X(cam::f(c, cam::kNear)) / z);
+        // PUE1 (0x1000d4a0): only z > near divides
+        if (!nf::le(z, cam::f(c, cam::kNear))) gt.rhw = F(X(cam::f(c, cam::kNear)) / z);
         else put(gt.rhw, 1.0f);
     }
     if (gt.has_uv) {
@@ -58,11 +61,13 @@ void CcPolyVertex::Project(CcCamera* c) {
     gt.gw = F(X(gt.g) * gt.rhw);
     gt.bw = F(X(gt.b) * gt.rhw);
     gt.aw = F(X(gt.a) * gt.rhw);
-    gt.sx = F(X(gt.rhw) * x * cam::f(c, cam::kFocalOverNear) + cam::f(c, cam::kCentreX));
+    const X fn = cam::f(c, cam::kFocalOverNear);
+    // PUE1: (focal * rhw) * x and (focal * y) * rhw
+    gt.sx = F((pue1() ? (fn * gt.rhw) * x : (X(gt.rhw) * x) * fn) + cam::f(c, cam::kCentreX));
     put(gt.z, z);
     gt.rhw_valid = 1;
     gt.projected = 1;
-    gt.sy = F(X(cam::f(c, cam::kCentreY)) - X(y) * gt.rhw * cam::f(c, cam::kFocalOverNear));
+    gt.sy = F(X(cam::f(c, cam::kCentreY)) - (pue1() ? (fn * y) * gt.rhw : (X(y) * gt.rhw) * fn));
 }
 
 CcPolyVertexClipD::CcPolyVertexClipD() {}
@@ -102,7 +107,8 @@ CcDistClip& CcDistClip::operator=(const CcDistClip& b) {
 bool CcDistClip::DiscardPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c) {
     const float far = cam::f(camera, cam::kFar), near = cam::f(camera, cam::kNear);
     if (a.z > far && b.z > far && c.z > far) return true;
-    if (a.z < near && b.z < near && c.z < near) return true;
+    // PUE1 (0x10046f10): a NaN is nearer
+    if (nf::lt(a.z, near) && nf::lt(b.z, near) && nf::lt(c.z, near)) return true;
     return false;
 }
 // 0x100465c0
@@ -116,7 +122,7 @@ void CcDistClip::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVertex& v
         a = v1.z > far, b = v2.z > far, c = v3.z > far;
     } else if (stage == 1) {
         const float near = cam::f(camera, cam::kNear);
-        a = v1.z < near, b = v2.z < near, c = v3.z < near;
+        a = nf::lt(v1.z, near), b = nf::lt(v2.z, near), c = nf::lt(v3.z, near);  // PUE1 0x10046fa0
     } else if (stage == 2) {
         if (!v1.gt.projected) v1.Project(camera);
         if (!v2.gt.projected) v2.Project(camera);
@@ -222,9 +228,10 @@ void CcClippingRect::CopyPlaneClippingTo(CcClippingShape* s) { s->no_plane = 1; 
 // 0x10046c80
 bool CcClippingRect::DiscardPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& c) {
     const CcClipWnd& w = *wnd;
-    if (a.gt.sx < w.x0 && b.gt.sx < w.x0 && c.gt.sx < w.x0) return true;
+    // PUE1 (0x10047670): a NaN is beyond x0 and y0
+    if (nf::lt(a.gt.sx, w.x0) && nf::lt(b.gt.sx, w.x0) && nf::lt(c.gt.sx, w.x0)) return true;
     if (a.gt.sx > w.x1 && b.gt.sx > w.x1 && c.gt.sx > w.x1) return true;
-    if (a.gt.sy < w.y0 && b.gt.sy < w.y0 && c.gt.sy < w.y0) return true;
+    if (nf::lt(a.gt.sy, w.y0) && nf::lt(b.gt.sy, w.y0) && nf::lt(c.gt.sy, w.y0)) return true;
     if (a.gt.sy > w.y1 && b.gt.sy > w.y1 && c.gt.sy > w.y1) return true;
     return false;
 }
@@ -235,9 +242,10 @@ void CcClippingRect::ProcessPoly(CcPolyVertex& v1, CcPolyVertex& v2, CcPolyVerte
     const CcClipWnd& w = *wnd;
     bool a, b, c;
     switch (stage) {
-    case 0: a = v1.gt.sx < w.x0, b = v2.gt.sx < w.x0, c = v3.gt.sx < w.x0; break;
+    // PUE1 (0x10047740): a NaN is beyond x0 and y0
+    case 0: a = nf::lt(v1.gt.sx, w.x0), b = nf::lt(v2.gt.sx, w.x0), c = nf::lt(v3.gt.sx, w.x0); break;
     case 1: a = v1.gt.sx > w.x1, b = v2.gt.sx > w.x1, c = v3.gt.sx > w.x1; break;
-    case 2: a = v1.gt.sy < w.y0, b = v2.gt.sy < w.y0, c = v3.gt.sy < w.y0; break;
+    case 2: a = nf::lt(v1.gt.sy, w.y0), b = nf::lt(v2.gt.sy, w.y0), c = nf::lt(v3.gt.sy, w.y0); break;
     case 3: a = v1.gt.sy > w.y1, b = v2.gt.sy > w.y1, c = v3.gt.sy > w.y1; break;
     default: next->ProcessPoly(v1, v2, v3, 0); return;
     }
@@ -320,9 +328,9 @@ void CcRectBuilder::ProcessPoly(CcPolyVertex& a, CcPolyVertex& b, CcPolyVertex& 
     CcPolyVertex* const v[3] = {&a, &b, &c};
     for (CcPolyVertex* p : v) {
         if (p->gt.sx > box->x1) put(box->x1, p->gt.sx);
-        if (p->gt.sx < box->x0) put(box->x0, p->gt.sx);
+        if (nf::lt(p->gt.sx, box->x0)) put(box->x0, p->gt.sx);  // PUE1 0x10049d60: NaN flips
         if (p->gt.sy > box->y1) put(box->y1, p->gt.sy);
-        if (p->gt.sy < box->y0) put(box->y0, p->gt.sy);
+        if (nf::lt(p->gt.sy, box->y0)) put(box->y0, p->gt.sy);
     }
 }
 // 0x10049430

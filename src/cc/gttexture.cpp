@@ -5,6 +5,7 @@
 
 #include "ccmath_impl.h"
 #include "probe.h"
+#include "release.h"
 #include "x87mem.h"
 #include "gtvcall.h"
 
@@ -21,6 +22,8 @@ inline void* operator new(decltype(sizeof 0), void* p) noexcept { return p; }
 
 namespace {
 using X = pux::cc::Real;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 
 inline int ftol(X v) {  // msvcrt's _ftol: truncation, ST(0) popped
 #ifdef CC_PORTABLE
@@ -106,7 +109,7 @@ bool GtTexture::LoadAs(GT_FMT f) {  // 0x100456e0
     return true;
 }
 void GtTexture::Scale(float f) {  // 0x10045720
-    if (f == 1.0f) return;
+    if (nf::eq(X(f), X(1.0f))) return;  // PUE1 0x100460e0: a NaN returns
     const int h = ftol(X(height) * f);
     const int w = ftol(X(width) * f);
     Resize(w, h, true);

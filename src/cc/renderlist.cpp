@@ -33,6 +33,8 @@ AffectingNext g_affecting_next = {g_render.affecting_lights[0], g_render.affecti
 namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 using namespace pux::cc::pool;
 
 inline int ftol(X v) {
@@ -262,7 +264,8 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
             p = q, q = t;
         }
         // e1 = p - a (x rounded), e2 = q - a (x and y rounded), n = e2 x e1
-        const float px = F(X(p[0]) - a[0]);
+        // PUE1 (0x1001b480): p - a's x unrounded
+        const X px = pue1() ? X(p[0]) - a[0] : X(F(X(p[0]) - a[0]));
         const X py = X(p[1]) - a[1], pz = X(p[2]) - a[2];
         const float qx = F(X(q[0]) - a[0]), qy = F(X(q[1]) - a[1]);
         const X qz = X(q[2]) - a[2];
@@ -270,7 +273,8 @@ void CcObject::AddVisiblePolygonsToRenderList(CcCamera* c, CcRenderList& l, bool
         const float ny = F(qz * px - X(qx) * pz);
         const X nz = py * qx - X(qy) * px;
         // test ah 0x41, jp: culled unless n . a <= 0 (NaN culls)
-        if (!((X(a[2]) * nz + X(ny) * a[1]) + X(nx) * a[0] <= X(0.0f))) continue;
+        // PUE1: only culled above 0
+        if (!nf::le((X(a[2]) * nz + X(ny) * a[1]) + X(nx) * a[0], X(0.0f))) continue;
         CcMaterial* const mat = op->poly->material;
         if (mat->unknown_04 || sort_all) {
             set_key(op, ((X(q[2]) + p[2]) + a[2]) * f(c, cam::kSortScale) * __builtin_bit_cast(float, 0x4caaaaabu));
@@ -333,10 +337,10 @@ void CcObject::AddAffectingLights(CcLight* first, CcCamera* c) {
     for (CcLight* L = first; L; L = field<Ptr32<CcLight>>(L, 0x108)) {
         if (byte_of(L, 0x14c) && is_static) continue;
         if (!byte_of(L, 0x14d)) continue;
-        if (f(L, 0x140) <= 0.0f) continue;  // test ah 0x41, jnp
+        if (nf::le(f(L, 0x140), 0.0f)) continue;  // test ah 0x41, jnp (PUE1 0x1001c030: a NaN too)
         if (field<unsigned>(L, 0x148) != 0x7f7fffffu) {
             CcSrtNode* const n = reinterpret_cast<CcSrtNode*>(L);
-            if (n->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c)) && f(L, 0x170) < 3.14159265f) {
+            if (n->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c)) && nf::lt(f(L, 0x170), 3.14159265f)) {
                 for (unsigned k = 0; k < 12; k += 4) put_u(at(L, 0x118 + k), at(L, 0x164 + k));
                 rotate_t(&f(L, 0x118), n->relative.m);
             }
@@ -371,19 +375,20 @@ void CcRoom::AddVisibleObjectsToRenderList(CcCamera* c, CcRenderList& l, CcObjec
             if (byte_of(c, cam::kLodByDistance)) {
                 const X d = X(o->relative.t.z) / o->relative.scale;
                 if (d > o->lod_max) continue;
-                if (d < o->lod_min) continue;
+                if (nf::lt(d, o->lod_min)) continue;  // PUE1 0x1001bae0: NaN flips here and below
             } else if (o->lod_min > __builtin_bit_cast(float, 0x3c23d70au)) {  // 0.01
                 continue;
             }
         }
-        const float r = F(X(m->radius) * o->relative.scale);
+        const X rx = X(m->radius) * o->relative.scale;
+        const float r = F(rx);
         put(o->current_radius, r);
         const float z = o->relative.t.z;
-        if (-X(r) > z) continue;
+        if (-(pue1() ? rx : X(r)) > z) continue;  // PUE1: the radius unrounded here
         if (X(z) - r > f(c, cam::kFar)) continue;
         const float x = o->relative.t.x, y = o->relative.t.y;
         const X rr = X(r) + f(c, cam::kRadius);
-        if (rr * rr < (X(x) * x + X(y) * y) + X(z) * z) continue;  // jnp: NaN passes
+        if (nf::lt(rr * rr, (X(x) * x + X(y) * y) + X(z) * z)) continue;  // jnp: NaN passes (not in PUE1)
         o->rendered = 1;
         if (!l.clip->IsObjectVisible(o->relative.t, o->current_radius)) continue;
         o->AddAffectingLights(lights, c);
@@ -440,7 +445,7 @@ void CcRoom::AddVisibleSpritesToRenderList(CcCamera* c, CcRenderList& l, CcSprit
     for (; s; s = s->room_next) {
         if (!byte_of(&s->visible)) continue;
         s->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c));
-        if (s->result.z < 0.0f) continue;
+        if (nf::lt(s->result.z, 0.0f)) continue;  // PUE1 0x1001beb0: a NaN is behind
         if (s->result.z > f(c, cam::kFar)) continue;
         if (!l.clip->IsObjectVisible(s->result, s->radius)) continue;
         CcSortObject* const o = s;

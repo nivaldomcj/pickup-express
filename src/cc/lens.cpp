@@ -21,6 +21,8 @@ namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
+namespace nf = pux::cc::nf;
+using pux::cc::pue1;
 using namespace pux::cc::pool;
 
 inline void put_u(void* d, const void* s) {
@@ -118,20 +120,21 @@ CcLensEffect& CcLensEffect::operator=(const CcLensEffect& b) {  // 0x10001990
 }
 // 0x1000a5f0
 void CcLensEffect::GetWBufferValue(CcCamera*) {
-    if (!(X(light->flare_intensity) <= X(kTiny)) || !(X(light->star_intensity) * fade <= X(kTiny))) wbuffer = 1.0f;
+    // PUE1 (0x1000a380): only above, not a NaN
+    if (!nf::le(X(light->flare_intensity), X(kTiny)) || !nf::le(X(light->star_intensity) * fade, X(kTiny))) wbuffer = 1.0f;
 }
 // 0x1000a6c0: intensity ((far - z) fade / (far - near) c)^3 times the
 // light's flare intensity, grey; each element a quad of the 4 x 4 atlas.
 void CcLensEffect::RenderLensFlare(CcCamera* c) {
     CC_PROBE(LensEffectRenderFlare);
     if (wbuffer > rhw) return;
-    if (light->flare_intensity <= kTinyF) return;
+    if (nf::le(light->flare_intensity, kTinyF)) return;  // PUE1 0x1000a4c0: NaN flips
     CcPolyVertex V[4];
     const X ax = axial(this, c);
     for (CcPolyVertex& v : V) flags(v), v.gt.rhw = 1.0f;
     const X t = ax * (((X(f(c, cam::kFar)) - pos.z) * fade) / (X(f(c, cam::kFar)) - f(c, cam::kNear)));
     const X k = t * ((t * light->flare_intensity) * t);
-    if (k < 0.0f) return;
+    if (nf::lt(k, X(0.0f))) return;
     for (CcPolyVertex& v : V) v.gt.r = v.gt.g = v.gt.b = F(k), v.gt.a = 1.0f;
     const float dx = F(X(sx) - f(c, cam::kCx));
     const float dy = F(X(sy) - f(c, cam::kCy));
@@ -139,24 +142,27 @@ void CcLensEffect::RenderLensFlare(CcCamera* c) {
     for (int i = 0; i < 15; ++i) {
         const float pos_i = __builtin_bit_cast(float, kFlarePos[i]);
         const float px = F(X(f(c, cam::kCx)) - X(dx) * pos_i);
-        const float py = F(X(f(c, cam::kCy)) - X(dy) * pos_i);
-        const float half = F(((X(f(c, cam::kWndRight)) - f(c, cam::kWndLeft)) * __builtin_bit_cast(float, kFlareSize[i])) *
-                             __builtin_bit_cast(float, 0x3acccccdu));
-        const X x0 = X(px) - half, y0 = X(py) - half;
+        // PUE1 (0x1000a4c0): py and the half size unrounded
+        const X pyx = X(f(c, cam::kCy)) - X(dy) * pos_i;
+        const X halfx = ((X(f(c, cam::kWndRight)) - f(c, cam::kWndLeft)) * __builtin_bit_cast(float, kFlareSize[i])) *
+                        __builtin_bit_cast(float, 0x3acccccdu);
+        const X py = pue1() ? pyx : X(F(pyx));
+        const X half = pue1() ? halfx : X(F(halfx));
+        const X x0 = X(px) - half, y0 = py - half;
         V[0].gt.sx = F(x0);
         V[0].gt.sy = F(y0);
         const float u = F(X(i & 3) * 0.25f), w = F(X(i >> 2) * 0.25f);
         uv(V[0], u, w);
         put_u(&V[2].gt.uw, &u);
         put_u(&V[1].gt.vw, &w);
-        const float x1 = F(X(half) + px);
+        const float x1 = F(half + px);
         V[1].gt.sx = x1;
         V[1].gt.sy = F(y0);
         const float u1 = F(X(u) + 0.25f);
         V[3].gt.sx = x1;
         V[1].gt.uw = u1;
         V[2].gt.sx = F(x0);
-        const float y1 = F(X(half) + py);
+        const float y1 = F(half + py);
         V[2].gt.sy = y1;
         const float w1 = F(X(w) + 0.25f);
         V[2].gt.vw = w1;
@@ -175,7 +181,7 @@ void CcLensEffect::RenderLensStar(CcCamera* c) {
     if (wbuffer > rhw) return;
     const X kx = X(light->star_intensity) * fade;
     const float k = F(kx);
-    if (kx <= X(kTiny)) return;
+    if (nf::le(kx, X(kTiny))) return;  // PUE1 0x1000b0f0: NaN flip
     const float S = F((X(light->star_size) * f(c, cam::kFocal)) * rhw);
     const X ax = axial(this, c);
     const float h = F(((X(light->star_dir_size) * rhw) * ax) * ax);
@@ -305,8 +311,9 @@ void CcRoom::AddVisibleLights(CcCamera* c, CcScreenClip* clip) {
     CC_PROBE(RoomAddVisibleLights);
     for (CcLight* l = lights; l; l = l->room_next) {
         if (!l->flare || !byte_of(&l->enabled)) continue;
-        if (l->star_intensity <= 0.0f && l->flare_intensity <= 0.0f) continue;
-        if (l->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c)) && l->cone_inner < kPi) {
+        // PUE1 (0x1001b7b0): a NaN is at or below 0, below pi and below far
+        if (nf::le(l->star_intensity, 0.0f) && nf::le(l->flare_intensity, 0.0f)) continue;
+        if (l->GetNodeRelation(reinterpret_cast<CcSrtNode*>(c)) && nf::lt(l->cone_inner, kPi)) {
             movn(&l->cam_dir, &l->dir, 3);
             float* v = &l->cam_dir.x;
             const float* m = l->relative.m;
@@ -318,7 +325,7 @@ void CcRoom::AddVisibleLights(CcCamera* c, CcScreenClip* clip) {
         const CcCoord3d& p = l->relative.t;
         if (!byte_of(&l->unknown_14e)) {
             if (!(p.z > f(c, cam::kNear))) continue;
-            if (!(p.z < f(c, cam::kFar))) continue;
+            if (!nf::lt(p.z, f(c, cam::kFar))) continue;
         }
         if (clip != screen_clip(c) && !point_visible(clip, p)) continue;
         const unsigned char in_main = point_visible(screen_clip(c), p);
@@ -332,11 +339,12 @@ void CcRoom::AddVisibleLights(CcCamera* c, CcScreenClip* clip) {
         const float fade = F(Fp::cos(((X(e->pos.z) - f(c, cam::kNear)) * __builtin_bit_cast(float, 0x3fc90fdbu)) /
                                      (X(f(c, cam::kFar)) - f(c, cam::kNear))));
         e->fade = fade;
-        if (l->cone_inner < kPi) {
+        if (nf::lt(l->cone_inner, kPi)) {
             const X ex = e->pos.x, ey = e->pos.y, ez = e->pos.z;
             const float len = F(Fp::sqrt((ex * ex + ey * ey) + ez * ez));
             const X inv = X(1.0f) / len;
-            const X d = (X(l->cam_dir.y) * ey + X(l->cam_dir.z) * ez) + X(l->cam_dir.x) * ex;
+            const X d = pux::cc::pue1() ? (X(l->cam_dir.y) * ey + X(l->cam_dir.x) * ex) + X(l->cam_dir.z) * ez  // PUE1: y, x, z
+                                        : (X(l->cam_dir.y) * ey + X(l->cam_dir.z) * ez) + X(l->cam_dir.x) * ex;
             const X ang = ciacos(Fp::neg(inv * d));
             const float angf = F(ang);
             if (ang > l->cone_inner) {

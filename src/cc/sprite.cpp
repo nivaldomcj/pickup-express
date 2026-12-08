@@ -198,7 +198,8 @@ void CcSprite::SetSize(float w, float h) {
     half_w = F(hw);
     const X hh = X(h) * 0.5f;
     half_h = F(hh);
-    radius = F(Fp::sqrt(hw * hw + hh * hh));
+    // PUE1 (0x10015400): the half height rounded in the radius
+    radius = F(Fp::sqrt(hw * hw + (pux::cc::pue1() ? X(half_h) * half_h : hh * hh)));
 }
 // 0x10015190
 CcSprite* CcSprite::AddToRoom(CcRoom* r) {
@@ -244,17 +245,50 @@ void CcSprite::PostSort(void* camera_data) {
     CcPolyVertex V[4];
     X hw = (X(half_w) * f(c, cd::kFocal)) * rhw;
     X hh = (X(half_h) * f(c, cd::kFocal)) * rhw;
-    if (hw < 1.0f) {
-        const X k = X(1.0f) / hw;
-        hw = hw * k;
-        hh = hh * k;
-    }
-    if (hh < 1.0f) {
-        const X k = X(1.0f) / hh;
-        hw = hw * k;
-        hh = hh * k;
+    if (pux::cc::pue1()) {  // 0x100156c0: hh stored at each step; NaNs are below 1
+        float hf = F(hh);
+        if (pux::cc::nf::lt(hw, X(1.0f))) {
+            const X k = X(1.0f) / hw;
+            hw = hw * k;
+            hf = F(k * hf);
+        }
+        if (pux::cc::nf::lt(X(hf), X(1.0f))) {
+            const X k = X(1.0f) / hf;
+            hw = hw * k;
+            hf = F(k * hf);
+        }
+        hh = hf;
+    } else {
+        if (hw < 1.0f) {
+            const X k = X(1.0f) / hw;
+            hw = hw * k;
+            hh = hh * k;
+        }
+        if (hh < 1.0f) {
+            const X k = X(1.0f) / hh;
+            hw = hw * k;
+            hh = hh * k;
+        }
     }
     const X a = X(f(c, cd::kRoll)) + roll;
+    if (pux::cc::pue1()) {  // 0x100156c0: sin and cos h rounded, -sin w not; the zeros constant
+        const float sn = F(Fp::sin(a)), cs = F(Fp::cos(a));
+        const float chw = F(X(cs) * hw);
+        const float x0 = F(X(sx) - chw);
+        const float shh = F(X(sn) * hh);
+        V[0].gt.sx = F(X(x0) - shh);
+        const X nshw = X(Fp::neg(X(sn))) * hw;
+        const float y0 = F(X(sy) - nshw);
+        const float chh = F(X(cs) * hh);
+        V[0].gt.sy = F(X(y0) - chh);
+        V[1].gt.sx = F((X(chw) + sx) - shh);
+        V[1].gt.sy = F((nshw + sy) - chh);
+        V[2].gt.sx = F((X(shh) + chw) + sx);
+        V[2].gt.sy = F((X(chh) + nshw) + sy);
+        V[3].gt.sx = F(X(shh) + x0);
+        V[3].gt.sy = F(X(chh) + y0);
+        V[0].gt.uw = V[0].gt.vw = V[1].gt.vw = V[3].gt.uw = 0.0f;
+    } else {
     const X sn = Fp::sin(a);
     const float cs = F(Fp::cos(a));
     const float ns = F(Fp::neg(sn));
@@ -277,6 +311,7 @@ void CcSprite::PostSort(void* camera_data) {
     V[3].gt.sx = F(X(shh) + x0);
     V[3].gt.sy = F(chh + y0);
     put_u(&V[3].gt.uw, &z0);
+    }
     for (CcPolyVertex& v : V) put_u(&v.gt.rhw, &rhw);
     put_u(&V[1].gt.uw, &rhw);
     put_u(&V[2].gt.uw, &rhw);

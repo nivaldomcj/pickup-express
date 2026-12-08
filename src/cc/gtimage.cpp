@@ -5,6 +5,7 @@
 
 #include "ccmath_impl.h"
 #include "probe.h"
+#include "release.h"
 #include "x87mem.h"
 
 extern "C" {
@@ -17,6 +18,8 @@ extern void* const cc_imp_ftol_img __asm__("__imp___ftol");
 
 namespace {
 using X = pux::cc::Real;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 using u8 = unsigned char;
 using pux::cc::gt::FormatInfo;
 using pux::cc::gt::kFormats;
@@ -243,13 +246,13 @@ void sample_box(const u8* src, int sw, u8* dst, float x0, float y0, float x1, fl
     for (int y = ya; y < yb; ++y) {
         const u8* p = src + 4 * (y * sw + xa);
         X wy = X(y);
-        if (wy < X(y0)) wy = X(y0) - wy;
+        if (nf::lt(wy, X(y0))) wy = X(y0) - wy;  // PUE1 0x100425c0: NaN flips
         else if (wy > X(y1)) wy = wy - X(y1);
         else wy = 1.0f;
         if (xa < xb) count += xb - xa;
         for (int x = xa; x < xb; ++x, p += 4) {
             X wx = X(x);
-            if (wx < X(x0)) wx = X(x0) - wx;
+            if (nf::lt(wx, X(x0))) wx = X(x0) - wx;
             else if (wx > X(x1)) wx = wx - X(x1);
             else wx = 1.0f;
             acc[0] += X(int(p[2])) * inv255 * wx * wy;
@@ -835,12 +838,15 @@ bool GtImage::Resize(int nw, int nh, bool filter) {
             const u8* sp = src->level[k];
             u8* const dp = level[k];
             volatile float y = 0;
-            if (!(0.0f < DH)) continue;
+            // PUE1 (0x100427d0): the box edges divided by the size instead of
+            // multiplied by its inverse; a NaN size enters the loops.
+            const bool p1 = pue1();
+            if (!nf::lt(X(0.0f), X(DH))) continue;
             do {
-                if (0.0f < DW) {
+                if (nf::lt(X(0.0f), X(DW))) {
                     const X inv = X(1.0f) / DH;
-                    volatile float Y1 = float(((X(y) + 1.0f) * inv) * SH);
-                    volatile float Y0 = float((inv * y) * SH);
+                    volatile float Y1 = float(p1 ? ((X(y) + 1.0f) * SH) / DH : ((X(y) + 1.0f) * inv) * SH);
+                    volatile float Y0 = float(p1 ? (X(y) * SH) / DH : (inv * y) * SH);
                     volatile float invx = float(X(1.0f) / DW);
                     const int row = ftol(X(y)) * ftol(X(DW));
                     const int sh = ftol(X(SH));
@@ -849,14 +855,14 @@ bool GtImage::Resize(int nw, int nh, bool filter) {
                     X x = 0.0f;
                     do {
                         volatile float T = float(X(1.0f) + x);
-                        volatile float X1 = float((X(invx) * T) * SW);
-                        volatile float X0 = float((X(invx) * x) * SW);
+                        volatile float X1 = float(p1 ? (X(T) * SW) / DW : (X(invx) * T) * SW);
+                        volatile float X0 = float(p1 ? (x * SW) / DW : (X(invx) * x) * SW);
                         sample_box(sp, sw, dp + 4 * (ftol(x) + row), X0, Y0, X1, Y1);
                         x = T;
-                    } while (x < X(DW));
+                    } while (nf::lt(x, X(DW)));
                 }
                 y = float(X(y) + 1.0f);
-            } while (X(y) < X(DH));
+            } while (nf::lt(X(y), X(DH)));
         }
         destroy(src);
         if (had_crc) checksum = GetCRC();

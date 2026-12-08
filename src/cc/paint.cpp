@@ -188,7 +188,7 @@ void CcWorld::SmoothAll(CcCallback* cb) {
             CcListVertex* const nx = v->next;
             const X dx = X(cur->x) - v->x, dy = X(cur->y) - v->y, dz = X(cur->z) - v->z;
             const X d = pux::cc::Fpu<X>::sqrt((dz * dz + dy * dy) + dx * dx);
-            if (d < X(0.01f)) {
+            if (pux::cc::nf::lt(d, X(0.01f))) {  // PUE1 0x100127c0: a NaN distance welds
                 v->Unlink();
                 to_temp(v);
             }
@@ -214,7 +214,8 @@ void CcWorld::SmoothAll(CcCallback* cb) {
         }
         const float cntf = F(cnt), bf = F(b);
         const float inv = F(X(1.0f) / cntf);
-        const float R = F(r * inv), G = F(g * inv), B = F(X(bf) * inv);
+        const float R = F(r * inv), B = F(X(bf) * inv);
+        const float G = F((pux::cc::pue1() ? X(F(g)) : g) * inv);  // PUE1 stores green's sum too
         for (CcListVertex* v = temp_vertices; v; v = v->next) {
             if (float* c = v->rgb) {
                 mov32(&c[0], &R);

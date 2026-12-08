@@ -358,7 +358,7 @@ CcLight* CcLight::Clone(CcRoom* r) {
 void CcLight::GetCameraRelation(CcCamera* c) {
     CC_PROBE(LightGetCameraRelation);
     if (!GetNodeRelation(reinterpret_cast<CcSrtNode*>(c))) return;
-    if (cone_inner < kPi) {
+    if (pux::cc::nf::lt(cone_inner, kPi)) {  // PUE1 0x10006400: NaN flip
         movn(&cam_dir, &dir, 3);
         rotate_t(&cam_dir.x, relative.m);
     }
@@ -375,7 +375,7 @@ void CcLight::LitPoint(CcCoord3d& p, CcCoord3d& n, CcColorFlt& c) {
     if (!(nd >= 0.0f)) return;
     const X s = (dz * dz + dy * dy) + dx * dx;
     const X o = outer;
-    if (!(s < o * o)) return;
+    if (!pux::cc::nf::lt(s, o * o)) return;  // PUE1 0x10007660: a NaN goes on
     const float df = F(Fp::sqrt(s));
     X f = X(ndf) / df;
     if (bits(outer) != 0x7f7fffffu && X(df) > inner) f = f * ((X(outer) - df) * inv_range);
@@ -397,7 +397,7 @@ void CcLight::PaintRoom(CcRoom* r, bool shadows_on) {
     movn(&relative, &world, 14);
     if (intensity > 1.0f) intensity = 1.0f;
     inv_range = F(X(1.0f) / (X(outer) - inner));
-    if (cone_outer < kPi) inv_cone = F(X(1.0f) / (X(cone_outer) - cone_inner));
+    if (pux::cc::nf::lt(cone_outer, kPi)) inv_cone = F(X(1.0f) / (X(cone_outer) - cone_inner));  // PUE1 0x100078c0
     for (CcObject* o = field<Ptr32<CcObject>>(r, 8); o; o = field<Ptr32<CcObject>>(o, 0x104)) PaintObject(o, shadows_on);
 }
 
@@ -416,13 +416,21 @@ int shadow_test(PhLine& l, CcLight* L, const float* p) {
         if (!(o * o > s)) return 0;
     }
     if (!l.GetBspCollision()) return 1;
+    if (pux::cc::pue1()) {  // 0x10007a50: y, z and 1 - t rounded, x's step not
+        const X ex = X(l.end.x) - l.start.x;
+        const float ey = F(X(l.end.y) - l.start.y), ez = F(X(l.end.z) - l.start.z);
+        const float k = F(1.0f - X(l.t));
+        const X xk = ex * k, yk = X(ey) * k, zk = X(ez) * k;
+        const X r = (zk * zk + yk * yk) + xk * xk;
+        return pux::cc::nf::lt(r, __builtin_bit_cast(float, 0x3c23d70bu)) ? 1 : 2;
+    }
     const X ex = X(l.end.x) - l.start.x, ey = X(l.end.y) - l.start.y;
     const float ez = F(X(l.end.z) - l.start.z);
     const float k = F(1.0f - X(l.t));
     const float xk = F(ex * k);
     const X yk = ey * k, zk = X(ez) * k;
     const X r = (zk * zk + yk * yk) + X(xk) * xk;
-    return r < __builtin_bit_cast(float, 0x3c23d70bu) ? 1 : 2;
+    return pux::cc::nf::lt(r, __builtin_bit_cast(float, 0x3c23d70bu)) ? 1 : 2;  // PUE1: a NaN is lit
 }
 // A new PhLine for PaintObject's shadow tests.
 void shadow_line(PhLine& l, CcLight* L) {
@@ -432,6 +440,16 @@ void shadow_line(PhLine& l, CcLight* L) {
 }
 // 1 - x, rounded or not.
 inline X one_minus(X x) { return X(1.0f) - x; }
+// PUE1's light into one corner's colour (0x10007a50): 1 - (1 - a) d, then 1 - a (1 -
+// c), every step rounded but red's (its whole chain unrounded).
+void mix_pue1(float* a, const float* d, float* c) {
+    a[0] = F(one_minus(one_minus(a[0]) * d[0]));
+    c[0] = F(one_minus(one_minus(c[0]) * a[0]));
+    for (int k = 1; k < 3; ++k) {
+        a[k] = F(one_minus(F(X(F(one_minus(a[k]))) * d[k])));
+        c[k] = F(one_minus(F(X(a[k]) * F(one_minus(c[k])))));
+    }
+}
 }  // namespace
 
 // 0x10007a10: frozen objects only. The object's vertices go to world space
@@ -447,7 +465,10 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
     for (int i = 0; i < mesh->nvertices; ++i) {
         const float* v = field<Ptr32<Ptr32<float>>>(mesh, 0x128)[i];
         float* ov = ptr_as<float>(o->vertices[i]);
-        ov[0] = F(((X(v[2]) * w[6] + X(w[0]) * v[0]) + X(v[1]) * w[3]) + o->world.t.x);
+        if (pux::cc::pue1())  // 0x10007a50: x summed x, z, y
+            ov[0] = F(((X(v[0]) * w[0] + X(v[2]) * w[6]) + X(v[1]) * w[3]) + o->world.t.x);
+        else
+            ov[0] = F(((X(v[2]) * w[6] + X(w[0]) * v[0]) + X(v[1]) * w[3]) + o->world.t.x);
         ov[1] = F(((X(v[2]) * w[7] + X(v[1]) * w[4]) + X(v[0]) * w[1]) + o->world.t.y);
         ov[2] = F(((X(v[2]) * w[8] + X(v[1]) * w[5]) + X(v[0]) * w[2]) + o->world.t.z);
         field<unsigned char>(o->vertices[i], 0x14) = 0;
@@ -471,7 +492,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
             nrm[1] = F(e2z * e1x - e2x * e1z);
             nrm[2] = F(e2x * e1y - e2y * e1x);
             const X l2 = (X(nrm[2]) * nrm[2] + X(nrm[1]) * nrm[1]) + X(nrm[0]) * nrm[0];
-            if (l2 != 1.0f) {
+            if (pux::cc::nf::ne(l2, X(1.0f))) {  // PUE1 0x10007a50: NaN flips here and below
                 const X k = X(1.0f) / Fp::sqrt(l2);
                 nrm[0] = F(nrm[0] * k);
                 nrm[1] = F(nrm[1] * k);
@@ -496,7 +517,14 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
         if (!byte_of(&mat->flag)) {  // flat: one sample at the centroid
             float acc[3] = {1.0f, 1.0f, 1.0f};
             float P[3];
-            {
+            if (pux::cc::pue1()) {  // y and z's sums rounded, x's not
+                const X third = __builtin_bit_cast(float, 0x3eaaaaabu);
+                const float sy = F(X(F(X(b[1]) + a[1])) + c[1]);
+                const float sz = F(X(F(X(b[2]) + a[2])) + c[2]);
+                P[0] = F(((X(b[0]) + a[0]) + c[0]) * third);
+                P[1] = F(X(sy) * third);
+                P[2] = F(X(sz) * third);
+            } else {
                 const float sz = F(X(b[2]) + a[2]);
                 const float sx = F((X(b[0]) + a[0]) + c[0]);
                 const X sy = (X(b[1]) + a[1]) + c[1];
@@ -512,7 +540,14 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 lit = shadow_test(l, this, P);
             }
             if (lit == 1) LitPoint(*reinterpret_cast<CcCoord3d*>(P), *reinterpret_cast<CcCoord3d*>(nrm), *reinterpret_cast<CcColorFlt*>(acc));
-            {
+            if (pux::cc::pue1()) {
+                float* const C = &V[0].gt.r;
+                mix_pue1(acc, D, C);
+                for (int k = 0; k < 3; ++k)
+                    if (C[k] > 1.0f) C[k] = 1.0f;
+                for (int k = 0; k < 3; ++k)
+                    if (pux::cc::nf::lt(C[k], 0.0f)) C[k] = 0.0f;
+            } else {
                 const X t0 = one_minus(acc[0]), t1 = one_minus(acc[1]);
                 acc[2] = F(one_minus(acc[2]));
                 acc[0] = F(t0 * D[0]);
@@ -532,7 +567,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 for (int k = 0; k < 3; ++k)
                     if (C[k] > 1.0f) C[k] = 1.0f;
                 for (int k = 0; k < 3; ++k)
-                    if (C[k] < 0.0f) C[k] = 0.0f;
+                    if (pux::cc::nf::lt(C[k], 0.0f)) C[k] = 0.0f;
             }
             field<Ptr32<CcPolyPaint>>(mp, 0x18) = new CcPolyPaintFlat(*reinterpret_cast<CcColorFlt*>(&V[0].gt.r));
             continue;
@@ -556,6 +591,13 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                     const X z = (X(q[2]) * w[8] + X(q[1]) * w[5]) + X(q[0]) * w[2];
                     const X s = X(o->world.inv_scale2) * o->world.scale;
                     const X x = (X(q[2]) * w[6] + X(q[1]) * w[3]) + X(q[0]) * w[0];
+                    if (pux::cc::pue1()) {  // the scale and z's sum rounded
+                        const float sf = F(s), zf = F(z);
+                        q[0] = F(x * sf);
+                        q[1] = F(X(sf) * y);
+                        q[2] = F(X(sf) * zf);
+                        continue;
+                    }
                     q[0] = F(x * s);
                     q[1] = F(s * y);
                     q[2] = F(s * z);
@@ -574,7 +616,24 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                              *reinterpret_cast<CcCoord3d*>(const_cast<float*>(N[k])), *reinterpret_cast<CcColorFlt*>(acc[k]));
             }
         }
-        {  // into the corners' colours, each value rounded where the original stores it
+        if (pux::cc::pue1()) {
+            float* const Cs[3] = {&V[0].gt.r, &V[1].gt.r, &V[2].gt.r};
+            for (int j = 0; j < 3; ++j) {
+                float* const C = Cs[j];
+                if (j == 0) mix_pue1(acc[0], D, C);
+                else
+                    for (int k = 0; k < 3; ++k) {
+                        acc[j][k] = F(one_minus(F(X(F(one_minus(acc[j][k]))) * D[k])));
+                        C[k] = F(one_minus(F(X(acc[j][k]) * F(one_minus(C[k])))));
+                    }
+            }
+            for (float* C : Cs) {
+                for (int k = 0; k < 3; ++k)
+                    if (C[k] > 1.0f) C[k] = 1.0f;
+                for (int k = 0; k < 3; ++k)
+                    if (pux::cc::nf::lt(C[k], 0.0f)) C[k] = 0.0f;
+            }
+        } else {  // into the corners' colours, each value rounded where the original stores it
             float* const C0 = &V[0].gt.r;
             float* const C1 = &V[1].gt.r;
             float* const C2 = &V[2].gt.r;
@@ -616,7 +675,7 @@ void CcLight::PaintObject(CcObject* o, bool shadows_on) {
                 for (int k = 0; k < 3; ++k)
                     if (C[k] > 1.0f) C[k] = 1.0f;
                 for (int k = 0; k < 3; ++k)
-                    if (C[k] < 0.0f) C[k] = 0.0f;
+                    if (pux::cc::nf::lt(C[k], 0.0f)) C[k] = 0.0f;
             }
         }
         field<Ptr32<CcPolyPaint>>(mp, 0x18) = new CcPolyPaintTriF(*reinterpret_cast<CcColorFltA*>(&V[0].gt.r),

@@ -18,6 +18,8 @@ namespace {
 using X = pux::cc::Real;
 using pux::cc::F;
 using Fp = pux::cc::Fpu<X>;
+using pux::cc::pue1;
+namespace nf = pux::cc::nf;
 
 inline void put_u(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -69,12 +71,13 @@ bool outside(const float* t) {
     const float* u = t;
     const float* v = t + 1;
     const float* w = t + 2;
-    if (w[0] < 0.0f && w[3] < 0.0f && w[6] < 0.0f) return true;
+    // PUE1 (0x100041c0, 0x100049e0): a NaN is below 0 and -1
+    if (nf::lt(w[0], 0.0f) && nf::lt(w[3], 0.0f) && nf::lt(w[6], 0.0f)) return true;
     if (w[0] > 1.0f && w[3] > 1.0f && w[6] > 1.0f) return true;
     if (u[0] > 1.0f && u[3] > 1.0f && u[6] > 1.0f) return true;
-    if (u[0] < -1.0f && u[3] < -1.0f && u[6] < -1.0f) return true;
+    if (nf::lt(u[0], -1.0f) && nf::lt(u[3], -1.0f) && nf::lt(u[6], -1.0f)) return true;
     if (v[0] > 1.0f && v[3] > 1.0f && v[6] > 1.0f) return true;
-    if (v[0] < -1.0f && v[3] < -1.0f && v[6] < -1.0f) return true;
+    if (nf::lt(v[0], -1.0f) && nf::lt(v[3], -1.0f) && nf::lt(v[6], -1.0f)) return true;
     return false;
 }
 }  // namespace
@@ -228,10 +231,17 @@ void CcProjector::PaintProjection(CcTexLayerReference** refs) {
     reinterpret_cast<CcMatrixRot*>(obb.rows)->OrthoNormalize();
     {
         const X h = X(depth) * 0.5f;
-        const float hy = F(h * rot.m[7]), hz = F(h * rot.m[8]);
-        obb.center.x = F(h * rot.m[6] + origin.x);
-        obb.center.y = F(X(hy) + origin.y);
-        obb.center.z = F(X(hz) + origin.z);
+        if (pue1()) {  // 0x100041c0: x and y steps rounded, z's not
+            const float hx = F(h * rot.m[6]), hy = F(h * rot.m[7]);
+            obb.center.x = F(X(hx) + origin.x);
+            obb.center.y = F(X(hy) + origin.y);
+            obb.center.z = F(h * rot.m[8] + origin.z);
+        } else {
+            const float hy = F(h * rot.m[7]), hz = F(h * rot.m[8]);
+            obb.center.x = F(h * rot.m[6] + origin.x);
+            obb.center.y = F(X(hy) + origin.y);
+            obb.center.z = F(X(hz) + origin.z);
+        }
         obb.room = room;
         obb.ext.x = fpu(sx);
         obb.ext.y = fpu(sy);
@@ -244,7 +254,15 @@ void CcProjector::PaintProjection(CcTexLayerReference** refs) {
     copy_words(U, rot.m, 3);
     copy_words(V, rot.m + 3, 3);
     copy_words(D, rot.m + 6, 3);
-    {
+    if (pue1()) {  // the half first, the lengths summed x, z, y
+        const auto len = [](const float* a) { return Fp::sqrt((X(a[0]) * a[0] + X(a[2]) * a[2]) + X(a[1]) * a[1]); };
+        X k = (X(inv_sx) * 0.5f) / len(U);
+        U[0] = F(U[0] * k), U[1] = F(U[1] * k), U[2] = F(U[2] * k);
+        k = (X(inv_sy) * 0.5f) / len(V);
+        V[0] = F(V[0] * k), V[1] = F(V[1] * k), V[2] = F(V[2] * k);
+        k = X(inv_depth) / len(D);
+        D[0] = F(D[0] * k), D[1] = F(D[1] * k), D[2] = F(D[2] * k);
+    } else {
         X k = X(inv_sx) / Fp::sqrt((X(U[1]) * U[1] + X(U[2]) * U[2]) + X(U[0]) * U[0]) * 0.5f;
         U[0] = F(U[0] * k), U[1] = F(U[1] * k), U[2] = F(U[2] * k);
         k = X(inv_sy) / Fp::sqrt((X(V[1]) * V[1] + X(V[2]) * V[2]) + X(V[0]) * V[0]) * 0.5f;
@@ -291,19 +309,28 @@ void CcProjector::PaintObject(CcObject* o, CcTexLayerReference** refs) {
         const X a = (ez * rot.m[2] + X(d[1]) * rot.m[1]) + X(d[0]) * rot.m[0];
         const X b = (X(d[2]) * rot.m[5] + X(d[1]) * rot.m[4]) + X(d[0]) * rot.m[3];
         const X r = X(o->current_radius) + radius;
-        if (r * r < b * b + a * a) return;
+        if (nf::lt(r * r, b * b + a * a)) return;
     }
     float U[3], V[3], D[3], L[3];
     copy_words(U, rot.m, 3);
     copy_words(V, rot.m + 3, 3);
     copy_words(D, rot.m + 6, 3);
     const X ux = U[0], uy = U[1], vx = V[0], vy = V[1], ex = D[0], ey = D[1];
-    U[0] = F(((U[2] * X(w[2]) + uy * w[1]) + X(w[0]) * U[0]) * isc);
-    U[1] = F(((U[2] * X(w[5]) + uy * w[4]) + X(w[3]) * ux) * isc);
-    const X uz = ((U[2] * X(w[8]) + X(w[7]) * uy) + X(w[6]) * ux) * isc;
+    const bool sv = pue1();  // 0x100049e0: U's x and y summed x, z, y; V's z rounded
+    X uz;
+    if (sv) {
+        uz = ((X(w[7]) * uy + X(w[6]) * ux) + X(U[2]) * w[8]) * isc;
+        U[0] = F(((X(w[0]) * ux + X(U[2]) * w[2]) + uy * w[1]) * isc);
+        U[1] = F(((X(w[3]) * ux + X(U[2]) * w[5]) + uy * w[4]) * isc);
+    } else {
+        U[0] = F(((U[2] * X(w[2]) + uy * w[1]) + X(w[0]) * U[0]) * isc);
+        U[1] = F(((U[2] * X(w[5]) + uy * w[4]) + X(w[3]) * ux) * isc);
+        uz = ((U[2] * X(w[8]) + X(w[7]) * uy) + X(w[6]) * ux) * isc;
+    }
     V[0] = F(((X(w[0]) * V[0] + X(V[2]) * w[2]) + X(V[1]) * w[1]) * isc);
     V[1] = F(((X(w[3]) * vx + X(V[2]) * w[5]) + X(V[1]) * w[4]) * isc);
-    const X vz = ((X(w[7]) * vy + X(w[6]) * vx) + X(V[2]) * w[8]) * isc;
+    X vz = ((X(w[7]) * vy + X(w[6]) * vx) + X(V[2]) * w[8]) * isc;
+    if (sv) vz = F(vz);
     D[0] = F(((X(w[0]) * D[0] + X(D[2]) * w[2]) + X(D[1]) * w[1]) * isc);
     D[1] = F(((X(w[3]) * ex + X(D[2]) * w[5]) + X(D[1]) * w[4]) * isc);
     D[2] = F(((X(w[7]) * ey + X(w[6]) * ex) + X(D[2]) * w[8]) * isc);
@@ -311,9 +338,11 @@ void CcProjector::PaintObject(CcObject* o, CcTexLayerReference** refs) {
     L[1] = F(((X(w[5]) * d[2] + X(w[4]) * d[1]) + X(w[3]) * d[0]) * isc);
     L[2] = F(((X(w[8]) * d[2] + X(w[7]) * d[1]) + X(w[6]) * d[0]) * isc);
     {
-        X k = X(inv_sx) / Fp::sqrt((X(U[0]) * U[0] + X(U[1]) * U[1]) + uz * uz) * 0.5f;
+        X k = sv ? (X(inv_sx) * 0.5f) / Fp::sqrt((X(U[0]) * U[0] + X(U[1]) * U[1]) + uz * uz)
+                 : X(inv_sx) / Fp::sqrt((X(U[0]) * U[0] + X(U[1]) * U[1]) + uz * uz) * 0.5f;
         U[0] = F(U[0] * k), U[1] = F(U[1] * k), U[2] = F(uz * k);
-        k = X(inv_sy) / Fp::sqrt((X(V[0]) * V[0] + X(V[1]) * V[1]) + vz * vz) * 0.5f;
+        k = sv ? (X(inv_sy) * 0.5f) / Fp::sqrt((X(V[0]) * V[0] + vz * vz) + X(V[1]) * V[1])
+               : X(inv_sy) / Fp::sqrt((X(V[0]) * V[0] + X(V[1]) * V[1]) + vz * vz) * 0.5f;
         V[0] = F(V[0] * k), V[1] = F(V[1] * k), V[2] = F(vz * k);
         k = X(inv_depth) / Fp::sqrt((X(D[0]) * D[0] + X(D[2]) * D[2]) + X(D[1]) * D[1]);
         D[0] = F(D[0] * k), D[1] = F(D[1] * k), D[2] = F(D[2] * k);
@@ -335,8 +364,13 @@ void CcProjector::PaintObject(CcObject* o, CcTexLayerReference** refs) {
         t[3] = F(((X(U[2]) * p1[2] + X(U[1]) * p1[1]) + X(p1[0]) * U[0]) + 0.5f);
         t[4] = F(((X(V[2]) * p1[2] + X(V[1]) * p1[1]) + X(p1[0]) * V[0]) + 0.5f);
         t[5] = F((X(D[2]) * p1[2] + X(D[1]) * p1[1]) + X(p1[0]) * D[0]);
-        t[6] = F(((X(U[2]) * p2[2] + X(U[1]) * p2[1]) + X(p2[0]) * U[0]) + 0.5f);
-        t[7] = F(((X(V[2]) * p2[2] + X(V[1]) * p2[1]) + X(p2[0]) * V[0]) + 0.5f);
+        if (sv) {  // summed x, z, y
+            t[6] = F(((X(p2[0]) * U[0] + X(U[2]) * p2[2]) + X(U[1]) * p2[1]) + 0.5f);
+            t[7] = F(((X(p2[0]) * V[0] + X(V[2]) * p2[2]) + X(V[1]) * p2[1]) + 0.5f);
+        } else {
+            t[6] = F(((X(U[2]) * p2[2] + X(U[1]) * p2[1]) + X(p2[0]) * U[0]) + 0.5f);
+            t[7] = F(((X(V[2]) * p2[2] + X(V[1]) * p2[1]) + X(p2[0]) * V[0]) + 0.5f);
+        }
         t[8] = F((X(p2[2]) * D[2] + X(p2[1]) * D[1]) + X(p2[0]) * D[0]);
         if (outside(t)) continue;
         add_layer(this, new CcTexLayer(p), t, refs);
