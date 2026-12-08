@@ -86,7 +86,8 @@ struct MeshColl {
         MeshPoint* P[3] = {nullptr, nullptr, nullptr};
         for (MeshPoint* q = m.points; q; q = q->next)
             for (int i = 0; i < 3; ++i)
-                if (q->p.x == v[3 * i] && q->p.y == v[3 * i + 1] && q->p.z == v[3 * i + 2]) P[i] = q;
+                // PUE1 0x10029ae0: a NaN matches too
+                if (same(q->p.x, v[3 * i]) && same(q->p.y, v[3 * i + 1]) && same(q->p.z, v[3 * i + 2])) P[i] = q;
         for (int i = 0; i < 3; ++i) {
             if (P[i]) continue;
             MeshPoint* q = Env::new_point();
@@ -174,7 +175,7 @@ struct MeshColl {
     // the segment a + t d crosses, nearest t below world->t (strictly). Per
     // poly, with w = a - p0 (stored) and n its normal: the plane must lie
     // between the ends, |w.n + d.n / 2| < |d.n| / 2; t = -(w.n / d.n), the hit
-    // h = w + t d (x stored, y and z not), inside the triangle by the
+    // h = w + t d (x stored, y and z not; PUE1: y and z stored, x not), inside the triangle by the
     // barycentric tests (NaN passes them). The nearest hit's t and normal go
     // to the world; the normal is then rotated to world space.
     static int mesh_segment(MeshView& m, const CcCoord3d& a, const CcCoord3d& d, WorldView& w) {
@@ -187,22 +188,27 @@ struct MeshColl {
             const X dv = (X(n.z) * d.z + X(n.y) * d.y) + X(d.x) * n.x;
             if (!(fabsx(dn + X(0.5) * dv) < fabsx(dv) * X(0.5))) continue;
             const float t = F(Fp::neg(dn / dv));
-            if (!(t < w.t)) continue;
-            const X tbx = X(t) * d.x, tby = X(t) * d.y;
-            const float tbz = F(X(t) * d.z);
-            const float hx = F(tbx + wx);
-            const X hy = tby + wy, hz = X(wz) + tbz;
-            const X s = (hy * q->u.y + hz * q->u.z) + X(hx) * q->u.x;
+            if (!nf::lt(t, w.t)) continue;  // PUE1 0x10029ef0: true for a NaN
+            X hx, hy, hz;
+            if (pue1()) {  // PUE1: h.x kept, t d.y and t d.z stored
+                const float tby = F(X(t) * d.y), tbz = F(X(t) * d.z);
+                hx = X(t) * d.x + wx, hy = X(wy) + tby, hz = X(wz) + tbz;
+            } else {
+                const X tbx = X(t) * d.x, tby = X(t) * d.y;
+                const float tbz = F(X(t) * d.z);
+                hx = X(F(tbx + wx)), hy = tby + wy, hz = X(wz) + tbz;
+            }
+            const X s = (hy * q->u.y + hz * q->u.z) + hx * q->u.x;
             const float sf = F(s);
             if (fabsx(X(0.5) - s) > X(0.5)) continue;
-            const X r = (hy * q->v.y + hz * q->v.z) + X(hx) * q->v.x;
+            const X r = (hy * q->v.y + hz * q->v.z) + hx * q->v.x;
             if (fabsx(X(0.5) - r) > X(0.5)) continue;
             if (X(sf) > X(1.0f) - r) continue;
             mov32(&w.t, &t);
             mov96(&w.normal, &q->normal);
             hit = 1;
         }
-        if (hit) CL::rotate_t(&w.normal.x, m.rot);
+        if (hit) pue1() ? CL::rotate_t_mid(&w.normal.x, m.rot) : CL::rotate_t(&w.normal.x, m.rot);
         return hit;
     }
 
@@ -217,7 +223,7 @@ struct MeshColl {
     // The push out of a sphere for an edge or a point at distance^2 d2 (the
     // offset e, stored): if d2 < r^2 (stored) and r - |e| beats the depth.
     static bool push(MeshView& m, float r, float r2, X d2, const float* e) {
-        if (!(d2 < X(r2))) return false;
+        if (!nf::lt(d2, X(r2))) return false;  // PUE1 0x1002a0f0: true for a NaN
         const float dist = F(Fp::sqrt(d2));
         const X depth = X(r) - dist;
         if (!(depth > X(m.pen))) return false;
@@ -285,8 +291,15 @@ struct MeshColl {
             const X wzx = X(p.z) - A.z;
             const float wz = F(wzx);
             const X k0 = (wzx * D.z + X(wy) * D.y) + wx * D.x;
-            if (!(fabsx(X(0.5) - k0) <= X(0.5))) continue;
+            if (!nf::le(fabsx(X(0.5) - k0), X(0.5))) continue;  // PUE1: true for a NaN
             const X k = Fp::keep(k0 / (X(e->len) * e->len));
+            if (pue1()) {  // PUE1 0x1002a1f9: x's and y's products stored, z's kept
+                const float kdx = F(k * D.x), kdy = F(k * D.y);
+                const float o[3] = {F(wx - kdx), F(X(wy) - kdy), F(wzx - k * D.z)};
+                const X d2 = (X(o[2]) * o[2] + X(o[1]) * o[1]) + X(o[0]) * o[0];
+                if (push(m, r, r2, d2, o)) hit = 1, Env::mesh_note(2);
+                continue;
+            }
             const X kdx = k * D.x;
             const float kdy = F(k * D.y), kdz = F(k * D.z);
             const X ezx = X(wz) - kdz;

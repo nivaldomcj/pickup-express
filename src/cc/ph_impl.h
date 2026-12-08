@@ -248,14 +248,14 @@ struct Coll {
     // Inline normalisations: (z^2 + y^2) + x^2, unchanged when exactly 1.
     static void normalize_zyx(float* v) {
         const X len2 = (X(v[2]) * v[2] + X(v[1]) * v[1]) + X(v[0]) * v[0];
-        if (len2 == X(1.0f)) return;
+        if (same(len2, X(1.0f))) return;  // PUE1: a NaN too
         const X inv = X(1.0f) / Fp::sqrt(len2);
         v[0] = F(X(v[0]) * inv), v[1] = F(X(v[1]) * inv), v[2] = F(X(v[2]) * inv);
     }
     // 0x1002c760 and its inlined copies: (x^2 + y^2) + z^2.
     static void normalize_xyz(float* v) {
         const X len2 = (X(v[0]) * v[0] + X(v[1]) * v[1]) + X(v[2]) * v[2];
-        if (len2 == X(1.0f)) return;
+        if (same(len2, X(1.0f))) return;  // PUE1: a NaN too
         const X inv = X(1.0f) / Fp::sqrt(len2);
         v[0] = F(inv * v[0]), v[1] = F(inv * v[1]), v[2] = F(inv * v[2]);
     }
@@ -263,6 +263,14 @@ struct Coll {
     static void rotate_t(float* v, const float* m) {
         const X y = (X(m[7]) * v[2] + X(m[1]) * v[0]) + X(m[4]) * v[1];
         const X z = (X(m[8]) * v[2] + X(m[2]) * v[0]) + X(m[5]) * v[1];
+        const X x = (X(m[6]) * v[2] + X(m[3]) * v[1]) + X(m[0]) * v[0];
+        v[0] = F(x), v[1] = F(y), v[2] = F(z);
+    }
+    // rotate_t as PUE1 inlines it in PhSphere::TraceBspNode and PhMesh::GetCollision:
+    // y and z sum their middle term second.
+    static void rotate_t_mid(float* v, const float* m) {
+        const X y = (X(m[7]) * v[2] + X(m[4]) * v[1]) + X(m[1]) * v[0];
+        const X z = (X(m[8]) * v[2] + X(m[5]) * v[1]) + X(m[2]) * v[0];
         const X x = (X(m[6]) * v[2] + X(m[3]) * v[1]) + X(m[0]) * v[0];
         v[0] = F(x), v[1] = F(y), v[2] = F(z);
     }
@@ -281,7 +289,7 @@ struct Coll {
         const float A[3] = {F(X(v0.x) - c.x), F(X(v0.y) - c.y), F(X(v0.z) - c.z)};
         X dn = (X(A[2]) * n.z + X(A[1]) * n.y) + X(A[0]) * n.x;
         if (dn < X(0.0f)) dn = Fp::neg(dn);  // fabs
-        if (X(r) < dn) return false;
+        if (nf::lt(X(r), dn)) return false;  // PUE1 0x10033670: every "< -r" and this flip for a NaN
         const float B[3] = {F(X(v1.x) - c.x), F(X(v1.y) - c.y), F(X(v1.z) - c.z)};
         const float C[3] = {F(X(v2.x) - c.x), F(X(v2.y) - c.y), F(X(v2.z) - c.z)};
         const float nr = F(Fp::neg(X(r)));
@@ -294,22 +302,33 @@ struct Coll {
             const float pb = F((X(u[2]) * B[2] + X(u[1]) * B[1]) + X(u[0]) * B[0]);
             const float pc = F((X(u[2]) * C[2] + X(u[1]) * C[1]) + X(u[0]) * C[0]);
             if (pa > X(r) && pb > r && pc > r) return false;
-            if (pa < X(nr) && pb < nr && pc < nr) return false;
+            if (nf::lt(pa, X(nr)) && nf::lt(pb, nr) && nf::lt(pc, nr)) return false;
         }
         {  // edge v0 -> v1, tested with v0 and v2 (its products kept unrounded, as compiled)
             const X ex = X(v1.x) - v0.x, ey = X(v1.y) - v0.y, ez = X(v1.z) - v0.z;
             const float fz = F(ez);
-            const X num = (ez * A[2] + ey * A[1]) + ex * A[0];
-            const X den = (X(fz) * fz + ey * ey) + ex * ex;
-            const float k = F(num / den);
-            const float px = F(ex * k);
-            const X py = ey * k, pz = X(fz) * k;
-            float u[3] = {F(X(A[0]) - px), F(X(A[1]) - py), F(X(A[2]) - pz)};
+            float u[3];
+            if (pue1()) {  // PUE1 0x10033b5e: y rounded first; x's product kept, y's and z's stored
+                const float fy = F(ey);
+                const X num = (ez * A[2] + X(fy) * A[1]) + ex * A[0];
+                const X den = (X(fz) * fz + X(fy) * fy) + ex * ex;
+                const float k = F(num / den);
+                const X px = ex * k;
+                const float py = F(X(fy) * k), pz = F(X(fz) * k);
+                u[0] = F(X(A[0]) - px), u[1] = F(X(A[1]) - py), u[2] = F(X(A[2]) - pz);
+            } else {
+                const X num = (ez * A[2] + ey * A[1]) + ex * A[0];
+                const X den = (X(fz) * fz + ey * ey) + ex * ex;
+                const float k = F(num / den);
+                const float px = F(ex * k);
+                const X py = ey * k, pz = X(fz) * k;
+                u[0] = F(X(A[0]) - px), u[1] = F(X(A[1]) - py), u[2] = F(X(A[2]) - pz);
+            }
             normalize_zyx(u);
             const X pa = (X(u[2]) * A[2] + X(u[1]) * A[1]) + X(u[0]) * A[0];
             const float pc = F((X(u[2]) * C[2] + X(u[1]) * C[1]) + X(u[0]) * C[0]);
             if (pa > X(r) && pc > r) return false;
-            if (pa < X(nr) && pc < nr) return false;
+            if (nf::lt(pa, X(nr)) && nf::lt(pc, nr)) return false;
         }
         // Edges v1 -> v2 (tested with v1 and v0) and v2 -> v0 (with v2 and v1).
         auto edge = [&](const float* E, const float* P, const float* Q) {
@@ -321,7 +340,7 @@ struct Coll {
             const float pp = F(dot(u, P));
             const X pq = dot(u, Q);
             if (pp > r && pq > X(r)) return true;
-            if (pp < nr && pq < X(nr)) return true;
+            if (nf::lt(pp, nr) && nf::lt(pq, X(nr))) return true;
             return false;
         };
         const float E2[3] = {F(X(v2.x) - v1.x), F(X(v2.y) - v1.y), F(X(v2.z) - v1.z)};
@@ -355,8 +374,9 @@ struct Coll {
         const X dx = X(s.center.x) - P.x, dy = X(s.center.y) - P.y, dz = X(s.center.z) - P.z;
         const float d = F((X(N.z) * dz + X(N.y) * dy) + X(N.x) * dx);
         bool hit = false;
-        if (X(d) >= Fp::neg(X(s.radius))) hit = sphere_trace(s, n->pos);
-        if (d < s.radius) hit |= sphere_trace(s, n->neg);
+        // PUE1 0x100341e0: a NaN distance goes to both sides
+        if (nf::ge(X(d), Fp::neg(X(s.radius)))) hit = sphere_trace(s, n->pos);
+        if (nf::lt(d, s.radius)) hit |= sphere_trace(s, n->neg);
         for (BspNodePoly* p = n->polys; p; p = p->next) {
             const float e12[3] = {F(X(p->e1.x) + p->e2.x), F(X(p->e1.y) + p->e2.y), F(X(p->e1.z) + p->e2.z)};
             const CcCoord3d v2 = {F(X(e12[0]) + p->v0.x), F(X(e12[1]) + p->v0.y), F(X(e12[2]) + p->v0.z)};
@@ -384,8 +404,13 @@ struct Coll {
                 const X y = (X(m[1]) * v[0] + X(m[7]) * v[2]) + X(m[4]) * v[1];
                 const X z = (X(m[2]) * v[0] + X(m[8]) * v[2]) + X(m[5]) * v[1];
                 const X x = (X(m[6]) * v[2] + X(m[3]) * v[1]) + X(v[0]) * m[0];
-                v[0] = F(x + m[11]), v[1] = F(y + m[12]), v[2] = F(z + m[13]);
-                rotate_t(f3(q->e1), m);
+                if (pue1()) {  // PUE1 0x100345a0: z rounded before its translation, e1 inline as below
+                    v[0] = F(x + m[11]), v[1] = F(y + m[12]), v[2] = F(X(F(z)) + m[13]);
+                    rotate_t_mid(f3(q->e1), m);
+                } else {
+                    v[0] = F(x + m[11]), v[1] = F(y + m[12]), v[2] = F(z + m[13]);
+                    rotate_t(f3(q->e1), m);
+                }
                 rotate_t(f3(q->e12), m);
                 rotate_t(f3(q->area_normal), m);
                 rotate_t(f3(q->normal), m);
@@ -427,7 +452,7 @@ struct Coll {
                 const X R = X(Env::current_radius(o)) + s.radius;
                 const CcCoord3d& c = ObjectView::pos(o);
                 const X dx = X(s.center.x) - c.x, dy = X(s.center.y) - c.y, dz = X(s.center.z) - c.z;
-                if (R * R < (dz * dz + dy * dy) + dx * dx) continue;
+                if (nf::lt(R * R, (dz * dz + dy * dy) + dx * dx)) continue;  // PUE1 0x100340d6
                 unsigned center[3], radius;
                 mov96(center, &s.center);
                 mov32(&radius, &s.radius);
@@ -465,15 +490,15 @@ struct Coll {
         const X k = ((ss + cc) - (sc + sc)) - X(s.radius) * s.radius;
         const X ka = k * A2;
         const float disc = F(X(B) * B - (ka + ka));
-        if (disc < 0) return false;
+        if (nf::lt(disc, 0)) return false;  // PUE1 0x10034680: the three "<" flip for a NaN
         X t = q;
         if (disc > 0) {
             const X h = Fp::sqrt(X(disc)) / A2;
             const float t1 = F(h + q);
             const X t2 = q - h;
-            t = X(t1) < t2 ? X(t1) : t2;
+            t = nf::lt(X(t1), t2) ? X(t1) : t2;
         }
-        if (t > X(1.0f) || t < X(0.0f)) return false;
+        if (t > X(1.0f) || nf::lt(t, X(0.0f))) return false;
         L.t = F(t);
         return true;
     }
@@ -486,15 +511,15 @@ struct Coll {
         const X dx = X(b.center.x) - s.center.x, dy = X(b.center.y) - s.center.y, dz = X(b.center.z) - s.center.z;
         const X R = X(b.radius) + s.radius;
         const X pen = R - Fp::sqrt((dz * dz + dy * dy) + dx * dx);
-        if (pen < X(0.0f)) return false;
+        if (nf::lt(pen, X(0.0f))) return false;  // PUE1 0x10034810: the three "<" flip
         s.dir = {F(X(b.center.x) - s.center.x), F(X(b.center.y) - s.center.y), F(X(b.center.z) - s.center.z)};
         X q = pen / s.radius;
         s.pen = F(q);
-        if (q < X(0.0f)) s.pen = 0;
+        if (nf::lt(q, X(0.0f))) s.pen = 0;
         b.dir = {F(X(s.center.x) - b.center.x), F(X(s.center.y) - b.center.y), F(X(s.center.z) - b.center.z)};
         q = pen / b.radius;
         b.pen = F(q);
-        if (q < X(0.0f)) b.pen = 0;
+        if (nf::lt(q, X(0.0f))) b.pen = 0;
         return true;
     }
 
@@ -516,7 +541,7 @@ struct Coll {
         const float* e = f3(o.ext);
         const X elen = Fp::sqrt((X(e[0]) * e[0] + X(e[1]) * e[1]) + X(e[2]) * e[2]);
         if (dist > elen + s.radius) return false;
-        if (elen + dist < X(s.radius)) return false;
+        if (nf::lt(elen + dist, X(s.radius))) return false;  // PUE1 0x10034ee0: every "<" flips
         bool inside = true;
         for (int i = 0; i < 3; ++i) {
             const float* m = o.rows + 3 * i;
@@ -526,8 +551,8 @@ struct Coll {
             if (lo > X(e[i])) return false;
             const X hi = p + s.radius;
             const float ne = F(Fp::neg(X(e[i])));
-            if (hi < X(ne)) return false;
-            inside = inside && hi < X(e[i]) && flo > ne;
+            if (nf::lt(hi, X(ne))) return false;
+            inside = inside && nf::lt(hi, X(e[i])) && flo > ne;
         }
         return !inside;
     }
@@ -549,7 +574,7 @@ struct Coll {
         const float e[3] = {o.ext.x, o.ext.y, o.ext.z};
         const X elen = Fp::sqrt((X(e[2]) * e[2] + X(e[1]) * e[1]) + X(e[0]) * e[0]);
         if (dist > elen + s.radius) return false;
-        if (dist + elen < X(s.radius)) return false;
+        if (nf::lt(dist + elen, X(s.radius))) return false;  // PUE1 0x10034920: every "<" flips
         s.pen = kFltMax;
         bool inside = true;
         for (int i = 0; i < 3; ++i) {
@@ -561,21 +586,22 @@ struct Coll {
             if (lo > X(e[i])) return false;
             const X hi = X(P) + s.radius;
             const float ne = F(Fp::neg(X(e[i])));
-            if (hi < X(ne)) return false;
+            if (nf::lt(hi, X(ne))) return false;
             const float nm[3] = {F(Fp::neg(X(m[0]))), F(Fp::neg(X(m[1]))), F(Fp::neg(X(m[2])))};
-            const X vn = (X(nm[0]) * v.x + X(nm[2]) * v.z) + X(nm[1]) * v.y;
+            const X vn = pue1() ? (X(nm[2]) * v.z + X(nm[1]) * v.y) + X(nm[0]) * v.x  // PUE1 0x10034ac0
+                                : (X(nm[0]) * v.x + X(nm[2]) * v.z) + X(nm[1]) * v.y;
             if (above_1e5(vn < X(0.0f) ? Fp::neg(vn) : vn)) {
                 X t;
                 if (vn > X(0.0f))
                     t = ((X(s.radius) - P) + e[i]) / vn;
                 else
-                    t = Fp::neg(((X(e[i]) + P) + s.radius) / vn);
-                if (t < X(s.pen)) {
+                    t = Fp::neg((pue1() ? (X(e[i]) + s.radius) + P : (X(e[i]) + P) + s.radius) / vn);
+                if (nf::lt(t, X(s.pen))) {
                     s.pen = F(t);
                     mov96(&s.dir, P > 0 ? m : nm);
                 }
             }
-            inside = inside && hi < X(e[i]) && flo > ne;
+            inside = inside && nf::lt(hi, X(e[i])) && flo > ne;
         }
         if (inside) return false;
         normalize_xyz(f3(s.dir));
@@ -613,23 +639,46 @@ struct Coll {
         float mn, mx;
         if (pv0 > pv1) {
             if (pv0 > pv2)
-                mx = pv0, mn = pv1 < pv2 ? pv1 : pv2;
+                mx = pv0, mn = nf::lt(pv1, pv2) ? pv1 : pv2;  // PUE1: its "<" true for a NaN
             else
                 mx = pv2, mn = pv1;
         } else {
             if (pv1 > pv2)
-                mx = pv1, mn = pv2 < pv0 ? pv2 : pv0;
+                mx = pv1, mn = nf::lt(pv2, pv0) ? pv2 : pv0;
             else
                 mx = pv2, mn = pv0;
         }
         if (mn > e) return false;
-        if (X(mx) < Fp::neg(X(e))) return false;
+        if (nf::lt(X(mx), Fp::neg(X(e)))) return false;
         return true;
     }
     // Back to world space for a recorded polygon (+ t for the point): the
     // three summation orders below are the compiled ones.
     static void obb_to_world(CollidedPoly* q, const float* m) {
         float* v = f3(q->v0);
+        if (pue1()) {  // PUE1 0x10037330: the point as the normals below, its z rounded
+                       // first; the edges and the normals swap their orders
+            const X y = (X(m[4]) * v[1] + X(m[7]) * v[2]) + X(m[1]) * v[0];
+            const float z = F((X(m[5]) * v[1] + X(m[8]) * v[2]) + X(m[2]) * v[0]);
+            const X x = (X(m[3]) * v[1] + X(m[6]) * v[2]) + X(m[0]) * v[0];
+            v[0] = F(x + m[11]), v[1] = F(y + m[12]), v[2] = F(X(z) + m[13]);
+            float* const edges[2] = {f3(q->e1), f3(q->e12)};
+            for (float* w : edges) {
+                const X wy = (X(m[4]) * w[1] + X(m[1]) * w[0]) + X(m[7]) * w[2];
+                const X wz = (X(m[5]) * w[1] + X(m[2]) * w[0]) + X(m[8]) * w[2];
+                const X wx = (X(m[3]) * w[1] + X(m[6]) * w[2]) + X(m[0]) * w[0];
+                w[0] = F(wx), w[1] = F(wy), w[2] = F(wz);
+            }
+            float* const normals[2] = {f3(q->area_normal), f3(q->normal)};
+            for (float* w : normals) {
+                const X wy = (X(m[4]) * w[1] + X(m[7]) * w[2]) + X(m[1]) * w[0];
+                const X wz = (X(m[5]) * w[1] + X(m[8]) * w[2]) + X(m[2]) * w[0];
+                const X wx = (X(m[3]) * w[1] + X(m[6]) * w[2]) + X(m[0]) * w[0];
+                w[0] = F(wx), w[1] = F(wy), w[2] = F(wz);
+            }
+            normalize_xyz(f3(q->normal));
+            return;
+        }
         {
             const X y = (X(m[4]) * v[1] + X(m[1]) * v[0]) + X(m[7]) * v[2];
             const X z = (X(m[5]) * v[1] + X(m[2]) * v[0]) + X(m[8]) * v[2];
@@ -664,10 +713,11 @@ struct Coll {
         const float* N = f3(n->normal);
         const float rb = F(box_reach(N, o));
         const X dx = X(n->point.x) - o.center.x, dy = X(n->point.y) - o.center.y, dz = X(n->point.z) - o.center.z;
-        const float d = F((X(N[2]) * dz + X(N[1]) * dy) + dx * N[0]);
+        // PUE1 0x10036330: x and z first; a NaN goes to both sides
+        const float d = pue1() ? F((dx * N[0] + X(N[2]) * dz) + X(N[1]) * dy) : F((X(N[2]) * dz + X(N[1]) * dy) + dx * N[0]);
         bool hit = false;
-        if (Fp::neg(X(rb)) < X(d)) hit = obb_trace(o, n->neg);
-        if (d < rb) hit |= obb_trace(o, n->pos);
+        if (nf::lt(Fp::neg(X(rb)), X(d))) hit = obb_trace(o, n->neg);
+        if (nf::lt(d, rb)) hit |= obb_trace(o, n->pos);
         for (BspNodePoly* p = n->polys; p; p = p->next) {
             CcRoom* room = nullptr;
             const X dzu = X(p->v0.z) - o.center.z;
@@ -687,7 +737,7 @@ struct Coll {
             const float* A = f3(p->area_normal);
             const X pd = dotr(A, D);
             const X rn = box_reach(A, o);
-            if (pd > rn || pd < Fp::neg(rn)) continue;
+            if (pd > rn || nf::lt(pd, Fp::neg(rn))) continue;
             // The nine crosses: E x r[j], E in (e1, e1 + e2, e2); the box's
             // reach uses the two other axes.
             static constexpr int ka[3] = {1, 0, 0}, kb[3] = {2, 2, 1};
@@ -707,7 +757,7 @@ struct Coll {
                     const float q = F(k == 0 ? an + pp : pp - an);
                     if (pp > X(R) && q > R) apart = true;
                     const float nR = F(Fp::neg(X(R)));
-                    if (pp < X(nR) && q < nR) apart = true;
+                    if (nf::lt(pp, X(nR)) && nf::lt(q, nR)) apart = true;
                 }
             }
             if (apart) continue;
@@ -761,7 +811,7 @@ struct Coll {
                 const X R = X(Env::current_radius(ob)) + elen;
                 const CcCoord3d& c = ObjectView::pos(ob);
                 const X dx = X(o.center.x) - c.x, dy = X(o.center.y) - c.y, dz = X(o.center.z) - c.z;
-                if (R * R < (dz * dz + dy * dy) + dx * dx) continue;
+                if (nf::lt(R * R, (dz * dz + dy * dy) + dx * dx)) continue;  // PUE1 0x100361a1
                 unsigned center[3], rows[11], ext[3];
                 mov96(center, &o.center);
                 for (int i = 0; i < 11; ++i) mov32(&rows[i], o.rows + i);
@@ -789,7 +839,7 @@ struct Coll {
         const X dist = Fp::sqrt((dz * dz + dy * dy) + dx * dx);
         const X lb = Fp::sqrt((X(b.ext.x) * b.ext.x + X(b.ext.y) * b.ext.y) + X(b.ext.z) * b.ext.z);
         const X la = Fp::sqrt((X(a.ext.x) * a.ext.x + X(a.ext.y) * a.ext.y) + X(a.ext.z) * a.ext.z);
-        return !(lb + la < dist);
+        return !nf::lt(lb + la, dist);  // PUE1 0x10037c71
     }
 
     // 0x10036f90 PhOBB::GetCollision(PhLine&, clip): the segment against the
@@ -810,7 +860,8 @@ struct Coll {
             const float e0 = F(dotr(D, r) + s0);
             if (s0 > e[i] && e0 > e[i]) return false;
             const float ne = F(Fp::neg(X(e[i])));
-            if (s0 < ne && e0 < ne) return false;
+            // PUE1 0x10037530: these "<" are true for a NaN
+            if (nf::lt(s0, ne) && nf::lt(e0, ne)) return false;
             if (!clip) continue;
             const X dd = X(e0) - s0;
             if (!above(fabsx(dd), double(kEps))) continue;
@@ -820,27 +871,27 @@ struct Coll {
                 const X lo = (X(ne) - s0) * inv;
                 if (s0 > e[i]) {
                     if (hi > 0) t0 = hi;
-                } else if (s0 < ne) {
+                } else if (nf::lt(s0, ne)) {
                     if (lo > X(0.0f)) t0 = F(lo);
                 }
                 if (e0 > e[i]) {
                     if (hi < 1.0f) t1 = hi;
                 } else if (Fp::neg(X(e[i])) > X(e0)) {
-                    if (lo < X(1.0f)) t1 = F(lo);
+                    if (nf::lt(lo, X(1.0f))) t1 = F(lo);
                 }
             } else {
                 const float lo = F((X(ne) - s0) * inv);
                 float in = 0.0f, out = 1.0f;
                 if (s0 > e[i])
                     in = hi;
-                else if (s0 < ne)
+                else if (nf::lt(s0, ne))
                     in = lo;
                 if (in > t0) t0 = in;
                 if (e0 > e[i])
                     out = hi;
                 else if (Fp::neg(X(e[i])) > X(e0))
                     out = lo;
-                if (out < t1) t1 = out;
+                if (nf::lt(out, t1)) t1 = out;
             }
         }
         static constexpr int ka[3] = {1, 0, 0}, kb[3] = {2, 2, 1};
@@ -853,7 +904,7 @@ struct Coll {
             const X cz = X(D[1]) * rj[0] - X(D[0]) * rj[1];
             const X p = (cz * S[2] + cy * S[1]) + cx * S[0];
             if (p > R) return false;
-            if (p < Fp::neg(R)) return false;
+            if (nf::lt(p, Fp::neg(R))) return false;
         }
         return true;
     }
@@ -887,17 +938,28 @@ struct Coll {
         const float* eb = k.eb;
         const auto& ac = k.ac;
         const auto& c = k.c;
-        // Face axes: the reach sums in the compiled order.
-        if (X(((X(ac[0][0]) * eb[0] + X(ac[0][1]) * eb[1]) + X(ac[0][2]) * eb[2]) + ea[0]) < fabsx(k.ta(0))) return false;
-        if (X(((X(ac[1][0]) * eb[0] + X(ac[1][1]) * eb[1]) + X(ac[1][2]) * eb[2]) + ea[1]) < fabsx(k.ta(1))) return false;
-        if (X(((X(ac[2][2]) * eb[2] + X(ac[2][0]) * eb[0]) + X(ac[2][1]) * eb[1]) + ea[2]) < fabsx(k.ta(2))) return false;
-        if (X(((X(ac[0][0]) * ea[0] + X(ac[1][0]) * ea[1]) + X(ac[2][0]) * ea[2]) + eb[0]) < fabsx(k.tb(0))) return false;
-        if (X(((X(ac[0][1]) * ea[0] + X(ac[1][1]) * ea[1]) + X(ac[2][1]) * ea[2]) + eb[1]) < fabsx(k.tb(1))) return false;
-        if (X(((X(ac[0][2]) * ea[0] + X(ac[1][2]) * ea[1]) + X(ac[2][2]) * ea[2]) + eb[2]) < fabsx(k.tb(2))) return false;
+        // Face axes: the reach sums in the compiled order (PUE1 0x10037c90: five of them
+        // in another; every compare true for a NaN).
+        auto face = [&](X reach, X t) { return nf::lt(reach, fabsx(t)); };
+        if (pue1()) {
+            if (face(X(((X(ac[0][2]) * eb[2] + X(ac[0][0]) * eb[0]) + X(ac[0][1]) * eb[1]) + ea[0]), k.ta(0))) return false;
+            if (face(X(((X(ac[1][0]) * eb[0] + X(ac[1][1]) * eb[1]) + X(ac[1][2]) * eb[2]) + ea[1]), k.ta(1))) return false;
+            if (face(X(((X(ac[2][0]) * eb[0] + X(ac[2][1]) * eb[1]) + X(ac[2][2]) * eb[2]) + ea[2]), k.ta(2))) return false;
+            if (face(X(((X(ac[2][0]) * ea[2] + X(ac[1][0]) * ea[1]) + X(ac[0][0]) * ea[0]) + eb[0]), k.tb(0))) return false;
+            if (face(X(((X(ac[2][1]) * ea[2] + X(ac[1][1]) * ea[1]) + X(ac[0][1]) * ea[0]) + eb[1]), k.tb(1))) return false;
+            if (face(X(((X(ac[2][2]) * ea[2] + X(ac[1][2]) * ea[1]) + X(ac[0][2]) * ea[0]) + eb[2]), k.tb(2))) return false;
+        } else {
+            if (face(X(((X(ac[0][0]) * eb[0] + X(ac[0][1]) * eb[1]) + X(ac[0][2]) * eb[2]) + ea[0]), k.ta(0))) return false;
+            if (face(X(((X(ac[1][0]) * eb[0] + X(ac[1][1]) * eb[1]) + X(ac[1][2]) * eb[2]) + ea[1]), k.ta(1))) return false;
+            if (face(X(((X(ac[2][2]) * eb[2] + X(ac[2][0]) * eb[0]) + X(ac[2][1]) * eb[1]) + ea[2]), k.ta(2))) return false;
+            if (face(X(((X(ac[0][0]) * ea[0] + X(ac[1][0]) * ea[1]) + X(ac[2][0]) * ea[2]) + eb[0]), k.tb(0))) return false;
+            if (face(X(((X(ac[0][1]) * ea[0] + X(ac[1][1]) * ea[1]) + X(ac[2][1]) * ea[2]) + eb[1]), k.tb(1))) return false;
+            if (face(X(((X(ac[0][2]) * ea[0] + X(ac[1][2]) * ea[1]) + X(ac[2][2]) * ea[2]) + eb[2]), k.tb(2))) return false;
+        }
         // Edge crosses A_i x B_j: |(T.A_p) c_qj - (T.A_q) c_pj| against two
         // pairs of terms, each sum in the compiled order.
         auto apart = [&](int p, int pc, int q, int qc, X r) {
-            return r < fabsx(k.ta(p) * c[pc / 3][pc % 3] - k.ta(q) * c[qc / 3][qc % 3]);
+            return nf::lt(r, fabsx(k.ta(p) * c[pc / 3][pc % 3] - k.ta(q) * c[qc / 3][qc % 3]));
         };
         auto t = [&](int ij, int e, const float* ext) { return X(ac[ij / 3][ij % 3]) * ext[e]; };
         if (apart(2, 3, 1, 6, (t(2, 1, eb) + t(1, 2, eb)) + (t(6, 1, ea) + t(3, 2, ea)))) return false;
@@ -940,7 +1002,7 @@ struct Coll {
             else
                 t = ((X(R) + R) + fs) / avn;
         }
-        if (t < X(a.pen)) {
+        if (nf::lt(t, X(a.pen))) {  // PUE1 0x100383a0: true for a NaN
             a.pen = F(t);
             dir(pT > 0);
         }
@@ -970,7 +1032,7 @@ struct Coll {
             const X dist = Fp::sqrt((X(k.T[2]) * k.T[2] + X(k.T[1]) * k.T[1]) + X(k.T[0]) * k.T[0]);
             const X la = Fp::sqrt((X(a.ext.x) * a.ext.x + X(a.ext.y) * a.ext.y) + X(a.ext.z) * a.ext.z);
             const X lb = Fp::sqrt((X(b.ext.x) * b.ext.x + X(b.ext.y) * b.ext.y) + X(b.ext.z) * b.ext.z);
-            if (la + lb < dist) return false;
+            if (nf::lt(la + lb, dist)) return false;
         }
         a.pen = kFltMax;
         for (int i = 0; i < 3; ++i) k.A[i] = a.rows + 3 * i, k.B[i] = b.rows + 3 * i;
@@ -991,11 +1053,15 @@ struct Coll {
             const X r[6] = {(t(0, 0, eb, 0) + t(0, 2, eb, 2)) + t(0, 1, eb, 1), (t(1, 0, eb, 0) + t(1, 2, eb, 2)) + t(1, 1, eb, 1),
                             (t(2, 2, eb, 2) + t(2, 1, eb, 1)) + t(2, 0, eb, 0), (t(1, 0, ea, 1) + t(0, 0, ea, 0)) + t(2, 0, ea, 2),
                             (t(1, 1, ea, 1) + t(0, 1, ea, 0)) + t(2, 1, ea, 2), (t(1, 2, ea, 1) + t(0, 2, ea, 0)) + t(2, 2, ea, 2)};
+            // PUE1 0x100383a0: the last four sums group their terms otherwise
+            const X r1[6] = {r[0], r[1], (t(2, 2, eb, 2) + t(2, 0, eb, 0)) + t(2, 1, eb, 1),
+                             (t(1, 0, ea, 1) + t(2, 0, ea, 2)) + t(0, 0, ea, 0), (t(1, 1, ea, 1) + t(2, 1, ea, 2)) + t(0, 1, ea, 0),
+                             (t(1, 2, ea, 1) + t(2, 2, ea, 2)) + t(0, 2, ea, 0)};
             const float* u[6] = {A0, A1, A2, B0, B1, B2};
             const float own[6] = {ea[0], ea[1], ea[2], eb[0], eb[1], eb[2]};
             for (int f = 0; f < 6; ++f) {
                 const float pT = F(dotr(k.T, u[f]));
-                const float R = F(r[f] + own[f]);
+                const float R = F((pue1() ? r1[f] : r[f]) + own[f]);
                 if (!free_axis(a, pT, R, neg_dot(u[f], v), [&](bool pos) { face_dir(a, u[f], pos); })) return false;
             }
         }
