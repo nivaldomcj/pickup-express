@@ -255,3 +255,9 @@ needed again.
   Use `rtk proxy <cmd>` to get the full output, e.g. when reading decompiled files.
 - zsh does not word-split unquoted variables: `D="objdump -d"; $D file` fails. Use a
   small script (`tools/re/…`) instead.
+- **A hidden game hangs while the display sleeps** (2026-12-08): with vsync on (the
+  default), `SDL_GL_SwapWindow` waits for a display refresh that never comes when nobody is
+  at the Mac, and a `PUX_HIDDEN=1` run stays at 0 % CPU in `GlDevice::Present` forever (seen
+  in `sample <pid>`). Unattended runs take `GTGL_VSYNC=0 GTGL_FPS=60` (no vsync, the frame
+  cap at the display's rate, so the scripts' frame numbers keep their timing; without the
+  cap two games of a LAN session run at different rates and the host's keys come too early).

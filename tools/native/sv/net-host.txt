@@ -1,0 +1,24 @@
+# pux-game input script (PUX_SCRIPT) for PUE1, the Swedish release (ROADMAP 10.4.7): the
+# host of a two-game session, net-host.txt's keys (the Swedish menus have PT-BR's layout).
+# Nätverksspel -> Starta spel -> Expresstävling; Speltid one to the left (01:30); wait for
+# the client to join and be ready (Färdig för spel); Starta spelet; a horn in the race; Enter through
+# Miljöbonus and Resultat; the client leaves; quit. Run with sv/net-client.txt about 5 s
+# later (tools/native/net-session.sh <game> <out> sv/net-host sv/net-client).
+150   tap d0
+200   tap 1c    # Nätverksspel
+300   tap d0
+350   tap 1c    # Starta spel
+450   tap 1c    # Expresstävling: the lobby
+500   tap d0
+530   tap d0
+560   tap d0
+590   tap d0    # Speltid
+620   tap cb    # 01:30
+2600  tap d0
+2640  tap d0
+2680  tap d0    # Starta spelet (selectable once the client is ready; else this lands on Tillbaka)
+2750  tap 1c    # the race starts
+3500  tap 39    # horn
+12000 tap 1c    # Miljöbonus -> Resultat
+12100 tap 1c    # Resultat -> the lobby
+14000 quit

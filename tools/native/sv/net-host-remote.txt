@@ -1,0 +1,24 @@
+# pux-game input script (PUX_SCRIPT) for PUE1 (ROADMAP 10.4.7): net-host-remote.txt's
+# keys in the Swedish menus, for a client on another computer driven by hand (over VNC):
+# Nätverksspel -> Starta spel -> Expresstävling, 01:30; about two minutes for the client
+# to join and be ready (Färdig för spel); Starta spelet; a horn; Enter through Miljöbonus
+# and Resultat; about half a minute for the client to leave; quit. The original PUE1
+# finds a host by broadcast only, so the host must be on the client's network.
+150   tap d0
+200   tap 1c    # Nätverksspel
+300   tap d0
+350   tap 1c    # Starta spel
+450   tap 1c    # Expresstävling: the lobby
+500   tap d0
+530   tap d0
+560   tap d0
+590   tap d0    # Speltid
+620   tap cb    # 01:30
+9000  tap d0
+9040  tap d0
+9080  tap d0    # Starta spelet (selectable once the client is ready; else this lands on Tillbaka)
+9150  tap 1c    # the race starts
+9900  tap 39    # horn
+18400 tap 1c    # Miljöbonus -> Resultat
+18500 tap 1c    # Resultat -> the lobby
+21500 quit

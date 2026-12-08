@@ -1,0 +1,28 @@
+# pux-game input script (PUX_SCRIPT) for PUE1 (ROADMAP 10.4.7): the client of
+# sv/net-host.txt's session, net-client.txt's keys. Nätverksspel -> Anslut spel -> the
+# first server found; Chat "hej"; Färdig för spel (ready); a horn in the race; Enter
+# through Miljöbonus and Resultat; Tillbaka -> Ja (leaves the host); quit.
+150   tap d0
+200   tap 1c    # Nätverksspel
+300   tap 1c    # Anslut spel: the server list
+600   tap 1c    # the first server: the lobby (it takes a while to come up)
+1200  tap d0
+1240  tap d0
+1280  tap d0
+1320  tap d0    # Chat
+1400  tap 1c
+1450  type hej
+1500  tap 1c    # sent
+1600  tap c8    # Färdig för spel (ready)
+1660  tap 1c
+3500  tap 39    # horn
+11500 tap 1c    # Miljöbonus -> Resultat
+11600 tap 1c    # Resultat -> the lobby
+12000 tap d0
+12040 tap d0
+12080 tap d0
+12120 tap d0
+12160 tap d0    # Tillbaka
+12240 tap 1c
+12320 tap 1c    # Ja: the client leaves
+13000 quit

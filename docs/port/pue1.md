@@ -480,6 +480,61 @@ real time, not our code. `PXFRAMES` is not logged when `PXGAME` is set
 ([replay.md](../dev/replay.md)), so the frame check applies to the original's own replays
 only.
 
+## Every platform and the LAN (10.4.7, 2026-12-08)
+
+The checks with 10.4.9's engine, from the Swedish `.cue`/`.bin` (`extracted/...SV_CD`) and
+the PT-BR one beside it (the PT-BR regression: shared layers changed).
+
+| Where | What | Result |
+|---|---|---|
+| macOS (arm64), hidden, `GTGL_VSYNC=0 GTGL_FPS=60` | the four `tools/native/sv/*-end.txt` and PT-BR's four `tools/native/*-end.txt` | all eight to their end, exit 0 |
+| Linux in Docker, arm64 and amd64 (`tools/docker/linux.sh`) | `sv/express-end.txt` and PT-BR's `express-end.txt` | exit 0 on both architectures |
+| Windows in Docker (`tools/docker/windows.sh`, Wine) | the same two | exit 0 |
+| the packages (`build.sh --target=appimage\|deb\|rpm\|dmg`) | from the Swedish `.cue` | all four built |
+| the Windows 11 laptop, over SSH | `install.cmd` from the Swedish `.cue`: 827 files, 227.1 MB, tracks 2-7; then `sv/express-end.txt` hidden (`tools/native/run-race.ps1`) | the whole race in 194 s, 60 fps on the laptop's NVIDIA OpenGL 4.6; the Miljöbonus screen as on macOS |
+| the original PT-BR, `race7` with `REPGAME=all` (VM1) | the regression of the substitution build | 16,848 steps, 206,106 forces, 5,632 `rand`, 3,550 AI values: 0 differ |
+
+**Native against native** (macOS, `tools/native/net-session.sh <SV disc> <out> sv/net-host
+sv/net-client`, both `GTGL_VSYNC=0 GTGL_FPS=60`). The Swedish lobby has PT-BR's layout, so
+the scripts are PT-BR's keys (the ready item is "Färdig för spel"). The race, the same
+Miljöbonus on both screens, and the client leaving (Tillbaka, Ja) and dropped from the
+host's lobby. The same through `pux-relay` on the Mac (`PUX_RELAY=127.0.0.1:19950
+PUX_RELAY_CODE=...` on both): the host registered, the client's two flows (the server
+list's, then the game's), the same race and bonus.
+
+**net2: the native PUE1 game joining the original PUE1.** The original hosted on VM1
+(`refrec.bat` with `REL=sv`, `PXNETLOG=1`, live input over VNC, no script), and the native
+game installed on the Windows 11 laptop joined by address (`PUX_CONNECT=<vm1-ip>`,
+`sv/net-client-remote.txt`). The laptop is on the VMs' NAT network, so VM1's firewall
+exception for PUE1 (its local subnet only) lets it in. Found, joined, chat, ready, a
+Expresstävling race (01:30) with the host's horn, the same Miljöbonus on both screens
+(Preac 0, Dakha 100, Player 300, Player 150), back to the lobby, the client leaving. The
+native client sent 5,677 datagrams and received 9,681, none dropped. The original's
+replays:
+
+| net2, the original's recording (host, VM1) | alone | with all 540 substituted |
+|---|---|---|
+| steps, forces | 20,023, 244,753: 0 differ | the same: 0 differ |
+| control blocks | 37,517: 2 differ, both the +0x130 padding of a new car | the same 2 |
+| `rand`, AI stack values | 36,788, 20,394: 0 differ | the same: 0 differ |
+| link reads, typed characters | 528,993 (5,561 messages), 13: all | all |
+| sends (262,016) | 260 differ: string tails and leftovers the game never writes | every send in its frame, link, type and size (`tools/pxlink.py sends`); bytes differ only where net1's did: messages 4, 5, 6, 0x11, 0x14, 0x12's flag byte +0x18 and +0x5c..+0x5f, 0x15's +0x14 |
+
+**net17host: the PT-BR regression.** The same with PT-BR: the original PT-BR hosting on
+VM1, the native PT-BR game (installed on the laptop from the same source) joining by
+address (`tools/native/net-client-remote.txt`). The race, the same Bonus on both screens
+(Sarah 100, Benny 0, Player 300, Nivald 150), the client leaving. The original's replay:
+36,600 steps, 461,690 forces, 8,332 `rand` and 4,208 AI values with 0 differing, one
+control block (the +0x130 padding), all 61,142 link reads, all 85,822 sends in their frames,
+290 differing only in unwritten bytes (string tails; 8 car states' +0x18 at spawn), as
+net13's.
+
+**Not done: the original PUE1 joining a native host.** The original finds a host by
+broadcast only, so the host must be on its network, the laptop. The laptop's firewall has a
+rule for that (the user's OK, 2026-12-08; [vm-ground-truth.md](../dev/vm-ground-truth.md)),
+but VMware's NAT service holds the laptop's UDP 19900 for net13's forward to VM1, so the
+native game cannot bind the port and does not host (`bind ... :19900 = -1`).
+
 ## The builds
 
 - **Substitution** (`src/pxgame/build.sh <SV disc>`, or `tools/docker/winbuild.sh <SV
