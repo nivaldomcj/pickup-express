@@ -125,19 +125,19 @@ inline int find_next(void* h, FindData* d) { return FindNextFileA(h, d); }
 inline int find_close(void* h) { return FindClose(h); }
 inline void output_debug_string(const char* s) { OutputDebugStringA(s); }
 #else
-// Through Pickup.exe's import slots (KERNEL32): FindFirstFileA 0x43d2f4,
-// FindNextFileA 0x43d2f8, FindClose 0x43d2fc, OutputDebugStringA 0x43d2d4.
+// Through Pickup.exe's import slots (KERNEL32): FindFirstFileA 0x43c2e0,
+// FindNextFileA 0x43c2f4, FindClose 0x43c2b8, OutputDebugStringA 0x43c2d0.
 inline void* find_first(const char* pattern, FindData* d) {
-    return (**reinterpret_cast<void*(__stdcall**)(const char*, FindData*)>(0x43d2f4))(pattern, d);
+    return (**reinterpret_cast<void*(__stdcall**)(const char*, FindData*)>(0x43c2e0))(pattern, d);
 }
-inline int find_next(void* h, FindData* d) { return (**reinterpret_cast<int(__stdcall**)(void*, FindData*)>(0x43d2f8))(h, d); }
-inline int find_close(void* h) { return (**reinterpret_cast<int(__stdcall**)(void*)>(0x43d2fc))(h); }
-inline void output_debug_string(const char* s) { (**reinterpret_cast<void(__stdcall**)(const char*)>(0x43d2d4))(s); }
+inline int find_next(void* h, FindData* d) { return (**reinterpret_cast<int(__stdcall**)(void*, FindData*)>(0x43c2f4))(h, d); }
+inline int find_close(void* h) { return (**reinterpret_cast<int(__stdcall**)(void*)>(0x43c2b8))(h); }
+inline void output_debug_string(const char* s) { (**reinterpret_cast<void(__stdcall**)(const char*)>(0x43c2d0))(s); }
 #endif
 #else
 extern const char* game_dir;  // the game's folder (the disc tree); "." by default
 // The user's folder, for the one folder the game writes into, "ScreenShots"
-// (0x442f28, input.h screenshot()): the game folder may be read-only (inside a
+// (0x441cc4, input.h screenshot()): the game folder may be read-only (inside a
 // package, 8.4.1). Null: the game folder, as the original.
 extern const char* user_dir;
 // The folder a game path is under: user_dir for "ScreenShots\...", else game_dir.

@@ -1,9 +1,9 @@
 // Skid marks (docs/game/pickup-exe.md "Skid marks (visual)"): Pickup.exe
-// 0x431ce0..0x432350, ported from the assembly. Visual only: they paint
+// 0x4308f0..0x430f30, ported from the assembly. Visual only: they paint
 // texture layers with the level's CcProjector and keep no game state.
 //
 // A skid-mark object (0x54 bytes, one per wheel: wheel +0x48; made by the car's
-// constructor as 0x431ce0(level, 0.3f, colour)):
+// constructor as 0x4308f0(level, 0.3f, colour)):
 //   +0x00 the level   +0x04 f32 width   +0x08 / +0x0c / +0x10 f32 colour
 //   (bytes 2, 1, 0 of the colour word / 255)   +0x14 u8 a mark is open
 //   +0x18 CcPosition where the open segment starts   +0x28 CcPosition the
@@ -11,7 +11,7 @@
 //   +0x44 i32 points   +0x48 f32 their intensities' sum   +0x4c f32 the last
 //   distance from the start   +0x50 CcTexLayerReference* the open segment's
 //   painted layers (repainted at every point)
-// A finished segment (0x14 bytes, 0x432350), in the level's list (level
+// A finished segment (0x14 bytes, 0x430f30), in the level's list (level
 // +0x1e4, next at +0x00; level +0x1e0 counts them):
 //   +0x00 next   +0x04 the level   +0x08 f32 intensity   +0x0c 0
 //   +0x10 CcTexLayerReference* its painted layers
@@ -64,7 +64,7 @@ inline void paint_into(CcProjector* pr, void* obj, unsigned off) {
     set_ptr(obj, off, refs);
 }
 
-// The projector over the segment from `a` to `b` (0x432350 and 0x431db0, the
+// The projector over the segment from `a` to `b` (0x430f30 and 0x4309c0, the
 // same sequence): a box centred between them, along their direction (axis
 // angles from it, x less pi/2), sx = width / 2, sy = length / 2, depth 5, the
 // mark's colour, in `room`.
@@ -77,16 +77,19 @@ inline void aim(CcProjector* pr, void* mark, const float* a, const float* b, CcR
     const X dz = X(b[2]) - X(a[2]);
     const float fdz = F(dz);
     CcCoord3d mid;
-    mid.x = F(X(F(dx * X(0.5f))) + X(a[0]));  // 0x43d52c
-    mid.y = F(X(a[1]) + dy * X(0.5f));
-    mid.z = F(X(a[2]) + X(fdz) * X(0.5f));
+    // PUE1 (0x430cc3.., 0x430fca..): x's product stays in the register, y's and z's
+    // are of the stored differences, rounded to float before the add (PT-BR kept
+    // x's rounded, y's from the register and z's unrounded).
+    mid.x = F(dx * X(0.5f) + X(a[0]));  // 0x43c50c
+    mid.y = F(X(a[1]) + X(F(X(fdy) * X(0.5f))));
+    mid.z = F(X(a[2]) + X(F(X(fdz) * X(0.5f))));
     pr->intensity = intensity_;
     CcCoord3d d;
     d.x = fdx;
     d.y = fdy;
     d.z = fdz;
     pr->axis().FromDirection(d);
-    pr->axis().x = F(X(pr->axis().x) - X(1.57079637f));  // 0x43db98
+    pr->axis().x = F(X(pr->axis().x) - X(1.57079637f));  // 0x43cb6c
     pr->origin = mid;
     pr->sx = F(X(at<float>(mark, skid::kWidth)) * X(0.5f));
     pr->depth = 5.0f;  // 0x40a00000 (an immediate)
@@ -98,15 +101,15 @@ inline void aim(CcProjector* pr, void* mark, const float* a, const float* b, CcR
 
 }  // namespace skid_detail
 
-// 0x431ce0 (level, width, colour word): an empty mark.
+// 0x4308f0 (level, width, colour word): an empty mark.
 template <class X>
-inline void* skid_ctor_0x431ce0(void* self, void* level, float width, u32 colour) {
+inline void* skid_ctor_0x4308f0(void* self, void* level, float width, u32 colour) {
     using namespace skid;
     new (&at<u8>(self, kStart), SkidPlace{}) CcPosition;
     new (&at<u8>(self, kPoint), SkidPlace{}) CcPosition;
     set_ptr(self, kLevel, level);
     at<float>(self, kWidth) = width;
-    at<float>(self, kColour) = F(X(int32_t((colour >> 16) & 0xff)) * X(0.00392156886f));  // 0x43d9a0 (1/255)
+    at<float>(self, kColour) = F(X(int32_t((colour >> 16) & 0xff)) * X(0.00392156886f));  // 0x43c974 (1/255)
     at<float>(self, kColour + 4) = F(X(int32_t((colour >> 8) & 0xff)) * X(0.00392156886f));
     at<float>(self, kColour + 8) = F(X(int32_t(colour & 0xff)) * X(0.00392156886f));
     at<u8>(self, kOpen) = 0;
@@ -115,12 +118,12 @@ inline void* skid_ctor_0x431ce0(void* self, void* level, float width, u32 colour
     return self;
 }
 
-// 0x432350 (segment: mark, point a, intensity): a finished segment from `a`
+// 0x430f30 (segment: mark, point a, intensity): a finished segment from `a`
 // to the mark's start: the projector aimed (room: the start's), intensity
 // intensity / 2, its layers painted into the segment's +0x10; appended to the
 // level's list. Returns the segment.
 template <class X>
-inline void* skidseg_ctor_0x432350(void* seg, void* mark, const void* a, float intensity) {
+inline void* skidseg_ctor_0x430f30(void* seg, void* mark, const void* a, float intensity) {
     using namespace skid;
     u8* level = ptr<u8>(mark, kLevel);
     set_ptr(seg, 0x04, level);
@@ -143,9 +146,9 @@ inline void* skidseg_ctor_0x432350(void* seg, void* mark, const void* a, float i
     return seg;
 }
 
-// 0x432540: a segment out of its level's list (+0x1e4; it must be in it: the
+// 0x431130: a segment out of its level's list (+0x1e4; it must be in it: the
 // search has no end test, as the original), the level's count lowered.
-inline void skidseg_unlink_0x432540(void* seg) {
+inline void skidseg_unlink_0x431130(void* seg) {
     using namespace skid;
     u8* lv = ptr<u8>(seg, 0x04);
     u8* e = ptr<u8>(lv, kLevelSegs);
@@ -158,7 +161,7 @@ inline void skidseg_unlink_0x432540(void* seg) {
     --at<int32_t>(ptr<u8>(seg, 0x04), kLevelSegCount);
 }
 
-// 0x431db0 (point, intensity clamped to 0..1): a point of the mark.
+// 0x4309c0 (point, intensity clamped to 0..1): a point of the mark.
 //   First point: the start; one point of that intensity.
 //   Else the direction start -> point (normalised unless its square is
 //   exactly 1); the first such sets the mark's direction. The open segment's
@@ -168,16 +171,16 @@ inline void skidseg_unlink_0x432540(void* seg) {
 //   0.1 m. Else the open segment is repainted from the start to the point,
 //   with the average intensity / 2 (the sum taken first).
 //   new_segment: the sum and count take this point; with a positive average a
-//   finished segment (0x432350) from the point; the point becomes the start,
+//   finished segment (0x430f30) from the point; the point becomes the start,
 //   the direction the new one, the sums 0.
 template <class X>
-void skid_paint_0x431db0(void* self, const void* p, float w) {
+void skid_paint_0x4309c0(void* self, const void* p, float w) {
     using namespace skid;
     using namespace skid_detail;
     using Fp = pux::cc::Fpu<X>;
-    if (w > 1.0f) {  // 0x43d550
+    if (w > 1.0f) {  // 0x43c530
         w = 1.0f;
-    } else if (w < 0.0f) {  // 0x43d520
+    } else if (w < 0.0f) {  // 0x43c500
         w = 0.0f;
     }
     copy_words(&at<u8>(self, kPoint), p, 4);
@@ -217,8 +220,8 @@ void skid_paint_0x431db0(void* self, const void* p, float w) {
     const X ax = X(s[0]) - X(q[0]), ay = X(s[1]) - X(q[1]), az = X(s[2]) - X(q[2]);
     const float dist = F(Fp::sqrt((az * az + ay * ay) + ax * ax));
     release_refs(self, kRefs);
-    if (turn > 0.1f && dist > 0.5f) goto new_segment;  // 0x43d5d0, 0x43d52c
-    if (dist > 5.0f) goto new_segment;                 // 0x43d588
+    if (turn > 0.1f && dist > 0.5f) goto new_segment;  // 0x43c5b0, 0x43c50c
+    if (dist > 5.0f) goto new_segment;                 // 0x43c568
     if (dist < at<float>(self, kLastDist) && dist > 0.1f) goto new_segment;
     {
         CcProjector* pr = ptr<CcProjector>(ptr<u8>(self, kLevel), kLevelProjector);
@@ -235,9 +238,9 @@ new_segment : {
     const int32_t count = at<int32_t>(self, kPoints) + 1;
     at<int32_t>(self, kPoints) = count;
     at<float>(self, kSum) = F(sum);
-    if (sum / X(count) > X(0.0f)) {  // 0x43d520
+    if (sum / X(count) > X(0.0f)) {  // 0x43c500
         if (void* seg = ::operator new(kSegSize))
-            skidseg_ctor_0x432350<X>(seg, self, p, F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
+            skidseg_ctor_0x430f30<X>(seg, self, p, F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
     }
     copy_words(&at<u8>(self, kStart), p, 4);
     copy_words(dir, n, 3);
@@ -247,35 +250,35 @@ new_segment : {
 }
 }
 
-// 0x431d90 (point): with a mark open, a point at the average intensity.
+// 0x4309a0 (point): with a mark open, a point at the average intensity.
 template <class X>
-inline void skid_add_0x431d90(void* self, const void* p) {
+inline void skid_add_0x4309a0(void* self, const void* p) {
     if (at<u8>(self, skid::kOpen))
-        skid_paint_0x431db0<X>(self, p, F(X(at<float>(self, skid::kSum)) / X(at<int32_t>(self, skid::kPoints))));
+        skid_paint_0x4309c0<X>(self, p, F(X(at<float>(self, skid::kSum)) / X(at<int32_t>(self, skid::kPoints))));
 }
 
-// 0x432280 (flags): a CcTexLayerReference's scalar deleting destructor (the
+// 0x430e90 (flags): a CcTexLayerReference's scalar deleting destructor (the
 // level frees its segment list with it: the destructor deletes the rest of
 // the list through +0x00).
-inline void* skidseg_delete_0x432280(void* self, u32 flags) {
+inline void* skidseg_delete_0x430e90(void* self, u32 flags) {
     static_cast<CcTexLayerReference*>(self)->~CcTexLayerReference();
     if (flags & 1) ::operator delete(self);
     return self;
 }
 
-// 0x4322a0: ends the mark: unless its last point is its start, the open
+// 0x430eb0: ends the mark: unless its last point is its start, the open
 // segment's layers released and, with a positive average, a finished segment
-// from the last point (0x432350). The mark closes.
+// from the last point (0x430f30). The mark closes.
 template <class X>
-void skid_end_0x4322a0(void* self) {
+void skid_end_0x430eb0(void* self) {
     using namespace skid;
     if (at<u8>(self, kOpen)) {
         if (!(at<float>(self, kPoint) == at<float>(self, kStart) && at<float>(self, kPoint + 4) == at<float>(self, kStart + 4) &&
               at<float>(self, kPoint + 8) == at<float>(self, kStart + 8))) {
             skid_detail::release_refs(self, kRefs);
-            if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43d520
+            if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43c500
                 if (void* seg = ::operator new(kSegSize))
-                    skidseg_ctor_0x432350<X>(seg, self, &at<u8>(self, kPoint),
+                    skidseg_ctor_0x430f30<X>(seg, self, &at<u8>(self, kPoint),
                                              F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
             }
         }

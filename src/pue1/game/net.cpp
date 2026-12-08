@@ -13,17 +13,17 @@
 
 namespace pux::pue1::game {
 
-void* fn_0x402e70(void* h) { return udphost_ctor_0x402e70(h); }
-void* fn_0x4040e0(void* c) { return udpclient_ctor_0x4040e0(c); }
-void* fn_0x401240(void* h) { return ipxhost_ctor_0x401240(h); }
-void* fn_0x401ca0(void* c) { return ipxclient_ctor_0x401ca0(c); }
-void net_poll(Game* g, u32 link) { net_poll_0x41e030(g, link); }
+void* fn_0x402ef0(void* h) { return udphost_ctor_0x402ef0(h); }
+void* fn_0x404170(void* c) { return udpclient_ctor_0x404170(c); }
+void* fn_0x401220(void* h) { return ipxhost_ctor_0x401220(h); }
+void* fn_0x401c90(void* c) { return ipxclient_ctor_0x401c90(c); }
+void net_poll(Game* g, u32 link) { net_poll_0x41d9e0(g, link); }
 void fn_0x401000(void* m) { net_msg_clear_0x401000(m); }
 void fn_0x401030(void* m) { net_msg_dtor_0x401030(m); }
-void fn_0x401060(void* link, void* info) { net_set_info_0x401060(link, info); }
-bool fn_0x402f50(void* link, u32 port) { return udphost_open_0x402f50(link, port); }
-bool fn_0x404400(void* link, const char* addr, u32 port) { return udpclient_connect_0x404400(link, addr, port); }
-bool fn_0x401f80(void* link, const char* addr, u32 port) { return ipxclient_connect_0x401f80(link, addr, port); }
+void fn_0x401080(void* link, void* info) { net_set_info_0x401080(link, info); }
+bool fn_0x402fd0(void* link, u32 port) { return udphost_open_0x402fd0(link, port); }
+bool fn_0x404490(void* link, const char* addr, u32 port) { return udpclient_connect_0x404490(link, addr, port); }
+bool fn_0x401f70(void* link, const char* addr, u32 port) { return ipxclient_connect_0x401f70(link, addr, port); }
 
 // PUX_CONNECT=host[:port] (net.h, net_connect). Read once, on the first
 // query; the address, once resolved, is only read after (the receive thread
@@ -74,7 +74,7 @@ void read_env() {
     target.on = n > 0;
 }
 
-// As the join (0x404400) resolves: gethostbyname's first address, else
+// As the join (0x404490) resolves: gethostbyname's first address, else
 // inet_addr.
 bool resolve() {
     u32 a = 0;

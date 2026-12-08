@@ -433,11 +433,20 @@ void events() {
 // Anything else (another mode, not racing) is left alone, with a note; in
 // Delivery Express a `win` with 1 s or less left does nothing, so scripts may
 // repeat it without knowing when each race starts.
+// The game object's local player (PT-BR +0x12dc; PUE1's tail is 0xc earlier,
+// +0x12d0: pxrec's release table) and its next-player walk.
+#ifdef PUX_PUE1
+constexpr unsigned kMe = 0x12d0;
+u8* next_player(Game* g, u8* p) { return game_next_player_0x41c110(g, p); }
+#else
+constexpr unsigned kMe = 0x12dc;
+u8* next_player(Game* g, u8* p) { return game_next_player_0x41c830(g, p); }
+#endif
 u8* g_win_car;  // the car whose fuel burnt is held at 0, or null
 void hold_win() {
     if (!g_win_car) return;
     Game* g = pux::cc::ptr_from_bits<Game>(exe::ref<u32>(startup::kGlobalGame));
-    u8* me = g ? ptr<u8>(g, 0x12dc) : nullptr;
+    u8* me = g ? ptr<u8>(g, kMe) : nullptr;
     if (!me || at<u32>(g, 0x294) != 3 || at<u32>(g, 0x2a0) != 1 || at<i64>(g, 0x1110) > 100000) {
         g_win_car = nullptr;  // the race is over (a new one starts with more than 1 s)
         return;
@@ -446,7 +455,7 @@ void hold_win() {
 }
 void script_win() {
     Game* g = pux::cc::ptr_from_bits<Game>(exe::ref<u32>(startup::kGlobalGame));  // the exe's global
-    u8* me = g ? ptr<u8>(g, 0x12dc) : nullptr;
+    u8* me = g ? ptr<u8>(g, kMe) : nullptr;
     if (!me || at<u32>(g, 0x294) != 3) {
         std::fprintf(stderr, "pux-game: win: not in a race\n");
         return;
@@ -455,7 +464,7 @@ void script_win() {
     case 1: {
         if (at<i64>(g, 0x1110) <= 100000) return;  // already ending: a repeated `win` changes nothing
         int32_t best = 0;
-        for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
+        for (u8* p = next_player(g, nullptr); p; p = next_player(g, p))
             if (p != me && at<int32_t>(p, 0x48) > best) best = at<int32_t>(p, 0x48);
         at<int32_t>(me, 0x48) = best + 1000;
         at<i64>(g, 0x1110) = 100000;

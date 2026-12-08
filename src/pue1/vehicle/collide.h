@@ -1,14 +1,14 @@
-// The car's collisions (docs/game/vehicle.md): Pickup.exe 0x438480 (against the
-// other dynamic objects, then the world), 0x438940 (vftable slot +0x40, the
-// world contact response) and 0x438e10 (slot +0x44, on-collide). Included by
+// The car's collisions (docs/game/vehicle.md): Pickup.exe 0x4371b0 (against the
+// other dynamic objects, then the world), 0x437670 (vftable slot +0x40, the
+// world contact response) and 0x437b40 (slot +0x44, on-collide). Included by
 // vehicle_impl.h, which declares vehicle_collide, vehicle_contact and
 // vehicle_wheels; conventions there. The car's own slots: slots.h.
 //
 // ---- The other dynamic objects: Body ----------------------------------------
 //
 // The original walks the level's list (level +0x188, next at object +0x58:
-// 0x42e170) and reaches each object through its vftable: the type tests +0x34
-// (a car: 0x40a680 returns this), +0x38 (a package, inferred from 0x438e10)
+// 0x42d120) and reaches each object through its vftable: the type tests +0x34
+// (a car: 0x42acf0 returns this), +0x38 (a package, inferred from 0x437b40)
 // and +0x3c (a boost item, inferred: taking one starts the boost), the sphere
 // +0x28 and the on-collide handler +0x44; for a car also the OBB +0x24,
 // velocity +0x2c, mass +0x30 and impulse +0x4c. A Body is the env's view of one
@@ -26,7 +26,7 @@
 //
 // ---- Env members called here ----------------------------------------------
 //
-//   void restart(Car&, float mode)                  0x42c470(driver +0xf4, mode): 0.0 restart now
+//   void restart(Car&, float mode)                  0x42b720(driver +0xf4, mode): 0.0 restart now
 //                                                   (upside down too long), 1.0 arm the countdown
 //                                                   (kill surface). Shared with update.h.
 //   template <class Fn> void collide_bodies(Car&, Fn fn)
@@ -34,7 +34,7 @@
 //                                                   list (level +0x60 -> +0x188, next +0x58), in
 //                                                   order, this car included (fn skips it); the
 //                                                   next object is read after fn returns, as
-//                                                   0x42e170(level, current) is called then.
+//                                                   0x42d120(level, current) is called then.
 //   void collide_body_sphere(const Body&, PhSphere& out)
 //                                                   a non-car's slot +0x28 (out freshly constructed)
 //   void collide_body_on_collide(const Body&, Car& by)
@@ -43,32 +43,32 @@
 //                                                   x->vft[+0x18](other)
 //   void collide_ai_hit_wall(Car&, PhCollidedPoly*) 0x438b1b: x = driver->vft[+4](); if x,
 //                                                   x->vft[+0x14](poly) (the poly is freed after)
-//   on-collide (0x438e10), the gameplay around the physics writes:
-//   bool collide_can_collect(Car&)                  0x42c1a0(driver): the local player, or an AI
+//   on-collide (0x437b40), the gameplay around the physics writes:
+//   bool collide_can_collect(Car&)                  0x42b450(driver): the local player, or an AI
 //                                                   allowed by the game mode (+0x2a4, +0x10ac)
 //   bool collide_package_special(void* package)     byte [[package +0x114] +0x11]
-//   void collide_ai_replan(Car&)                    if driver->vft[+4](): 0x40cc60(driver)
+//   void collide_ai_replan(Car&)                    if driver->vft[+4](): 0x40cac0(driver)
 //                                                   (driver +0x84 = 2 unless 5)
-//   void collide_collect_package(void* package, Car&)  0x42b850(package, car)
-//   bool collide_is_local_player(Car&)              0x42c180(driver): game +0x12dc == driver
-//   void collide_sound(Car&, const CcPosition* at)  at == 0: 0x409350(game +0x1668; 0, 0);
-//                                                   else 0x409440(game +0x1668; at, 0)
-//   void collide_pickup_messages(Car&, void* item)  message 0x15 (0x40f970, item +0x0c), then
-//                                                   0x18 with car +0x0c (0x40fa70(game, 1)) and
-//                                                   0x40fbb0(game, 1)
-//   void collide_ai_replan_all(Car&)                for x in game +0x1238 (next +0x7c, 0x41c880):
-//                                                   if x->vft[+4](): 0x40cc60(x)
+//   void collide_collect_package(void* package, Car&)  0x42ab00(package, car)
+//   bool collide_is_local_player(Car&)              0x42b430(driver): game +0x12dc == driver
+//   void collide_sound(Car&, const CcPosition* at)  at == 0: 0x409410(game +0x1668; 0, 0);
+//                                                   else 0x409500(game +0x1668; at, 0)
+//   void collide_pickup_messages(Car&, void* item)  message 0x15 (0x40fb80, item +0x0c), then
+//                                                   0x18 with car +0x0c (0x40fc90(game, 1)) and
+//                                                   0x40fdd0(game, 1)
+//   void collide_ai_replan_all(Car&)                for x in game +0x1238 (next +0x7c, 0x41c160):
+//                                                   if x->vft[+4](): 0x40cac0(x)
 //   bool collide_boost_available(void* boost)       byte boost +0xf4
-//   void collide_take_boost(void* boost)            0x42bce0(boost)
+//   void collide_take_boost(void* boost)            0x42af80(boost)
 //   void collide_bump(Car&, const Body& other)      0x439029..0x4390de, neither a package nor a
 //                                                   boost: game mode test (+0x2a4 == 2 and not
 //                                                   +0x10ac: nothing), driver +0x48 > 0 and +0x58
 //                                                   > 500,000, other is a car: its driver takes
 //                                                   +0x48 (+0x58 = 0, ours 0), message 0x1d,
-//                                                   0x4247c0 when game +0x12dc +0x44 is 0.
+//                                                   0x423e40 when game +0x12dc +0x44 is 0.
 //                                                   No physics.
 //
-// And vehicle_wheels (wheels.h), which 0x438940 calls.
+// And vehicle_wheels (wheels.h), which 0x437670 calls.
 #pragma once
 
 #include "cc/ccmath_impl.h"
@@ -99,7 +99,7 @@ struct Body {
     }
 };
 
-// 0x438e10 (slot +0x44): this car touched `other` (called on both sides of a
+// 0x437b40 (slot +0x44): this car touched `other` (called on both sides of a
 // collision). +0x15c = 1; a package or boost item is collected (boost: +0x12c
 // = 500,000 ticks, +0x130 = 1 when it was not running); else the gameplay
 // bump. The physics writes are the car's fields here; the rest is env.
@@ -145,7 +145,7 @@ void vehicle_on_collide(Car& car, Env& env, const Body& other) {
     env.collide_bump(car, other);
 }
 
-// 0x438940 (slot +0x40): the response to a world contact. The upside-down
+// 0x437670 (slot +0x40): the response to a world contact. The upside-down
 // timer, then the wheels (called here, before the box, not at the end), then
 // the box against the polygons: each round takes the deepest (GetCollisionAndBestFree),
 // moves the box out of it through a CcConstraint, keeps the peak speed into
@@ -275,7 +275,7 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
     if (X(peak) > X(field<float>(car, 0x1134))) detail::mov32(&field<float>(car, 0x1134), &peak);
 }
 
-// 0x438480: this car against the other dynamic objects, then the world.
+// 0x4371b0: this car against the other dynamic objects, then the world.
 template <class X, class Env>
 void vehicle_collide(Car& car, Env& env) {
     using Fp = pux::cc::Fpu<X>;
@@ -324,7 +324,7 @@ void vehicle_collide(Car& car, Env& env) {
                     const float m1 = F(car_mass<X>(car));
                     const X m2 = car_mass<X>(*other);
                     const X rel = X(vs) - vo;
-                    if (rel < X(0.0f)) {  // approaching (ordered: a NaN skips)
+                    if (!(rel >= X(0.0f))) {  // approaching; PUE1: test ah, 1; je: below or NaN (PT-BR jp: a NaN skipped)
                         const float j = F((rel * X(-2.0f)) / (X(1.0f) / m2 + X(1.0f) / X(m1)));
                         CcCoord3d p0{0.0f, 0.0f, 0.0f};
                         CcCoord3d J;

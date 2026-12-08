@@ -1,6 +1,6 @@
-// The sound engine, 0x408590..0x40a610 (docs/game/sound.md), ported from the
-// assembly: the devices (SoundDevice base 0x43d59c, SoundDevice2D 0x88 bytes
-// 0x43d5d4, SoundDevice3D 0x8c bytes 0x43d5fc), sample groups (0x14), samples
+// The sound engine, 0x408620..0x40a6c0 (docs/game/sound.md), ported from the
+// assembly: the devices (SoundDevice base 0x43c57c, SoundDevice2D 0x88 bytes
+// 0x43c5b4, SoundDevice3D 0x8c bytes 0x43c5dc), sample groups (0x14), samples
 // (0x28: one WAV in one static DirectSound buffer) and voices (0x60: the
 // sample's buffer or a duplicate, found by an id that is never reused).
 // DirectSound is called through the interfaces' vtables (com()), on the
@@ -14,7 +14,7 @@
 // Quirks kept: volumes are 1000 ln(v) hundredths of a decibel (not DirectSound's
 // 2000 log10), _ftol truncates, a new voice plays its first frame at the file's
 // own rate (SetFrequency(0)), the volume clamps set no dirty flag, the voice
-// counts at device +0x68 / +0x6c only grow (0x409880), and a sample whose
+// counts at device +0x68 / +0x6c only grow (0x409930), and a sample whose
 // CreateSoundBuffer failed still loads (silent).
 #pragma once
 
@@ -59,16 +59,16 @@ constexpr unsigned kSetMaxDistance = 16, kSetMinDistance = 17, kSetMode = 18, kS
                    kSetVelocity = 20;  // IDirectSound3DBuffer
 constexpr unsigned kSetDistanceFactor = 11, kSetDopplerFactor = 12, kSetOrientation = 13, kListenerSetPosition = 14,
                    kSetRolloffFactor = 15, kListenerSetVelocity = 16, kCommitDeferredSettings = 17;  // IDirectSound3DListener
-constexpr u32 kIID3DBuffer = 0x43dc88, kIID3DListener = 0x43dc98;  // the exe's IIDs
+constexpr u32 kIID3DBuffer = 0x43cc50, kIID3DListener = 0x43cc60;  // the exe's IIDs
 constexpr int32_t kBufferLost = int32_t(0x88780096u);                // DSERR_BUFFERLOST
 }  // namespace ds
 
 // The devices' vtables: the original's in the substitution build, ours natively (sound.cpp).
 namespace sound_vt {
 #ifdef PUX_SUBST
-inline void* const* base() { return reinterpret_cast<void* const*>(0x43d59c); }
-inline void* const* two_d() { return reinterpret_cast<void* const*>(0x43d5d4); }
-inline void* const* three_d() { return reinterpret_cast<void* const*>(0x43d5fc); }
+inline void* const* base() { return reinterpret_cast<void* const*>(0x43c57c); }
+inline void* const* two_d() { return reinterpret_cast<void* const*>(0x43c5b4); }
+inline void* const* three_d() { return reinterpret_cast<void* const*>(0x43c5dc); }
 #else
 extern void* const kBase[10];
 extern void* const k2D[10];
@@ -84,24 +84,24 @@ using input_detail::com;
 using input_detail::release;
 inline u32 word(void* o, unsigned off) { return at<u32>(o, off); }
 
-// 0x408a80 (what, hr): the result checked (the message is unused): hr == 0.
+// 0x408b10 (what, hr): the result checked (the message is unused): hr == 0.
 inline bool ok(int32_t hr) { return hr == 0; }
 
-// A voice's volume in hundredths of a decibel (0x4099af, 0x409a82, 0x409b01,
-// 0x409c4b): v = master volume x the voice's; 0 or less (not unordered):
-// -10000; else _ftol(ln v x 1000.0) at least -10000 and at most 0.
+// A voice's volume in hundredths of a decibel (PUE1 0x409a61, 0x409b35,
+// 0x409bb2, 0x409d01): v = master volume x the voice's; not above 0 (unordered
+// too: PUE1's test ah, 0x41; je, where PT-BR's jp went on): -10000; else _ftol(ln v x 1000.0) at least -10000 and at most 0.
 template <class X>
 inline int32_t hundredths(void* dev, void* v) {
     const X x = X(at<float>(dev, snd::kVolume)) * X(at<float>(v, snd::kVVolume));
-    if (x <= X(0.0f)) return -10000;  // fcom; test ah, 0x41; jp: greater or unordered go on
+    if (!(x > X(0.0f))) return -10000;  // fcom 0x43c500; test ah, 0x41; je: greater only goes on
     int32_t r = int32_t(msg_detail::ftol<X>(ln<X>(x) * X(1000.0)));
     if (r < -10000) r = -10000;
     return r > 0 ? 0 : r;
 }
 
-// 0x408de0 (sample, group): the sample out of its group's list (+0x10, only
+// 0x408e80 (sample, group): the sample out of its group's list (+0x10, only
 // with a device) and into the new group's (head), its device the group's +0x00.
-inline void sample_relink_0x408de0(void* s, void* group) {
+inline void sample_relink_0x408e80(void* s, void* group) {
     if (u8* n = ptr<u8>(s, snd::kSNext)) at<u32>(n, snd::kSPrev) = at<u32>(s, snd::kSPrev);
     if (u8* p = ptr<u8>(s, snd::kSPrev)) at<u32>(p, snd::kSNext) = at<u32>(s, snd::kSNext);
     else if (at<u32>(s, snd::kSDevice)) at<u32>(ptr<u8>(s, snd::kSGroup), 0x10) = at<u32>(s, snd::kSNext);
@@ -118,12 +118,12 @@ inline void sample_relink_0x408de0(void* s, void* group) {
 
 // ---- voices (0x60) -----------------------------------------------------------------
 
-// 0x409880: a voice out of its sample's list (+0x10 next, +0x14 prev; the
+// 0x409930: a voice out of its sample's list (+0x10 next, +0x14 prev; the
 // sample's head +0x0c) and its device's (+0x04, +0x08; head +0x78: only when it
 // was the head is the device's count +0x6c (3D) or +0x68 lowered, so they
 // mostly grow), its 3D interface released, then its DirectSound buffer stopped
 // (the sample's own, +0x1e) or released.
-inline void sound_voice_free_0x409880(void* b) {
+inline void sound_voice_free_0x409930(void* b) {
     using namespace sound_detail;
     if (u8* n = ptr<u8>(b, snd::kVSNext)) at<u32>(n, snd::kVSPrev) = at<u32>(b, snd::kVSPrev);
     if (u8* p = ptr<u8>(b, snd::kVSPrev)) at<u32>(p, snd::kVSNext) = at<u32>(b, snd::kVSNext);
@@ -140,13 +140,14 @@ inline void sound_voice_free_0x409880(void* b) {
     if (const u32 w = word(b, snd::kVBuffer)) com(w, at<u8>(b, snd::kVBorrowed) ? ds::kStop : ds::kRelease);
 }
 
-// 0x409740 (sample, want 3D): a voice of the sample, at the head of its
+// 0x409800 (sample, want 3D): a voice of the sample, at the head of its
 // sample's and its device's lists; is 3D when the device is (+0x05) and 3D was
 // asked for. With an IDirectSound: the sample's own buffer for its first voice
 // (+0x1e), a DuplicateSoundBuffer for the others; on a 3D device every voice's
-// IDirectSound3DBuffer; then SetVolume(-9999). Counted (+0x6c 3D, +0x68), all
+// IDirectSound3DBuffer (PUE1 sets no volume here; PT-BR then SetVolume(-9999),
+// 10.4.5). Counted (+0x6c 3D, +0x68), all
 // its levels to be set (+0x5b..+0x5f).
-inline void* sound_voice_ctor_0x409740(void* b, void* sample, u32 want3d) {
+inline void* sound_voice_ctor_0x409800(void* b, void* sample, u32 want3d) {
     using namespace sound_detail;
     at<u8>(b, snd::kVWant3D) = u8(want3d);
     at<float>(b, snd::kVVolume) = 1.0f;
@@ -186,14 +187,13 @@ inline void* sound_voice_ctor_0x409740(void* b, void* sample, u32 want3d) {
         if (at<u8>(dev, snd::kIs3D))
             com(at<u32>(b, snd::kVBuffer), ds::kQueryInterface, exe::ptr<const void>(ds::kIID3DBuffer), &at<u32>(b, snd::kV3D));
     }
-    com(at<u32>(b, snd::kVBuffer), ds::kSetVolume, int32_t(-9999));
     const unsigned c = at<u8>(b, snd::kVIs3D) ? snd::kCount3D : snd::kCount2D;
     at<u32>(dev, c) = at<u32>(dev, c) + 1;
     for (unsigned f = snd::kVVolDirty; f <= snd::kVVelDirty; ++f) at<u8>(b, f) = 1;
     return b;
 }
 
-// 0x409910: a voice's per-frame update (from the device's, 0x4088e0). A pending
+// 0x4099c0: a voice's per-frame update (from the device's, 0x408970). A pending
 // Play (+0x5a, not held +0x58) first stops and rewinds it. A 3D voice (+0x1d)
 // gets its changed position, velocity and distances (deferred), and its volume
 // when it or the master changed. A 2D voice asked for as 3D (+0x1c, on a 2D
@@ -207,7 +207,7 @@ inline void* sound_voice_ctor_0x409740(void* b, void* sample, u32 want3d) {
 // rate for this frame: the pitch is set again next update), Play with LOOPING
 // and TERMINATEBY_DISTANCE (3D), Restore and retry while the buffer is lost.
 template <class X>
-inline void sound_voice_update_0x409910(void* b) {
+inline void sound_voice_update_0x4099c0(void* b) {
     using namespace sound_detail;
     using Fp = pux::cc::Fpu<X>;
     const u32 buf = word(b, snd::kVBuffer);
@@ -243,7 +243,7 @@ inline void sound_voice_update_0x409910(void* b) {
             const X dist80 = Fp::sqrt((dz80 * X(dz) + X(dy) * X(dy)) + X(dx) * X(dx));
             const float dist = F(dist80);
             const float dmin = at<float>(b, snd::kVMin), dmax = at<float>(b, snd::kVMax);
-            if (dist80 <= X(dmin)) {  // fcomp; test ah, 0x41; jp: greater or unordered go on
+            if (!(dist80 > X(dmin))) {  // fcomp; test ah, 0x41; je: greater only goes on (PT-BR jp: unordered too)
                 com(word(b, snd::kVBuffer), ds::kSetVolume, hundredths<X>(dev, b));
             } else if (dist > dmax) {  // and 0x4100; jne: less, equal or unordered interpolate
                 com(word(b, snd::kVBuffer), ds::kSetVolume, int32_t(-10000));
@@ -254,11 +254,11 @@ inline void sound_voice_update_0x409910(void* b) {
                 com(word(b, snd::kVBuffer), ds::kSetVolume, int32_t(msg_detail::ftol<X>(t * X(span) + X(v))));
             }
             int32_t pan = 0;
-            if (dist > 0.1f) {  // 0x43d5d0; and 0x4100; jne: not greater: pan 0
+            if (dist > 0.1f) {  // 0x43c5b0; and 0x4100; jne: not greater: pan 0
                 const float* r = &at<float>(dev, snd::kListenerRot);
                 const X c = ((X(dz) * X(r[2]) + X(dy) * X(r[1])) + X(dx) * X(r[0])) / X(dist);
-                const X l2 = ln<X>(X(1.0f) - c * c) / ln<X>(X(2.0));  // 0x43d550, 0x43d5c8
-                int32_t p = int32_t(msg_detail::ftol<X>(l2 * X(-1000.0)));  // 0x43d498
+                const X l2 = ln<X>(X(1.0f) - c * c) / ln<X>(X(2.0));  // 0x43c530, 0x43c5a8
+                int32_t p = int32_t(msg_detail::ftol<X>(l2 * X(-1000.0)));  // 0x43c478
                 if (p > 10000) p = 10000;
                 pan = c > X(0.0f) ? p : int32_t(0u - u32(p));
             }
@@ -303,19 +303,19 @@ inline void sound_voice_update_0x409910(void* b) {
     at<u8>(b, snd::kVHold) = 0;
 }
 
-// The voice setters (0x409d90..0x409f20): nothing without the voice or its
+// The voice setters (0x409e40..0x409fd0): nothing without the voice or its
 // DirectSound buffer; each level stored and marked when it changed (not equal:
 // unordered too).
-// 0x409d90 (loop): +0x28, a Play pending; true when set.
-inline bool sound_voice_play_0x409d90(void* b, u32 loop) {
+// 0x409e40 (loop): +0x28, a Play pending; true when set.
+inline bool sound_voice_play_0x409e40(void* b, u32 loop) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return false;
     at<u8>(b, snd::kVLoop) = u8(loop);
     at<u8>(b, snd::kVPending) = 1;
     return true;
 }
-// 0x409dc0 (resume): at once, not deferred: Play(0, 0, 0) (no LOOPING, even for
+// 0x409e70 (resume): at once, not deferred: Play(0, 0, 0) (no LOOPING, even for
 // a looped voice) or Stop (the next device update then frees the voice).
-inline void sound_voice_pause_0x409dc0(void* b, u32 resume) {
+inline void sound_voice_pause_0x409e70(void* b, u32 resume) {
     using namespace sound_detail;
     if (!b) return;
     const u32 buf = word(b, snd::kVBuffer);
@@ -323,8 +323,8 @@ inline void sound_voice_pause_0x409dc0(void* b, u32 resume) {
     if (u8(resume)) com(buf, ds::kPlay, u32(0), u32(0), u32(0));
     else com(buf, ds::kStop);
 }
-// 0x409df0 / the volume of 0x409390, 0x409590: above 1.0 stored as 1.0, below
-// 0 as 0, both without marking it (0x43d550, 0x43d520).
+// 0x409ea0 / the volume of 0x409450, 0x409650: above 1.0 stored as 1.0, below
+// 0 as 0, both without marking it (0x43c530, 0x43c500).
 inline void sound_voice_volume(void* b, float v) {
     if (at<float>(b, snd::kVVolume) == v) return;
     if (v > 1.0f) {
@@ -336,7 +336,7 @@ inline void sound_voice_volume(void* b, float v) {
         at<float>(b, snd::kVVolume) = v;
     }
 }
-inline void sound_voice_volume_0x409df0(void* b, float v) {
+inline void sound_voice_volume_0x409ea0(void* b, float v) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return;
     sound_voice_volume(b, v);
 }
@@ -345,7 +345,7 @@ inline void sound_voice_pitch(void* b, float v) {
     at<u8>(b, snd::kVPitchDirty) = 1;
     at<float>(b, snd::kVPitch) = v;
 }
-inline void sound_voice_pitch_0x409e50(void* b, float v) {
+inline void sound_voice_pitch_0x409f00(void* b, float v) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return;
     sound_voice_pitch(b, v);
 }
@@ -355,7 +355,7 @@ inline void sound_voice_distances(void* b, float dmin, float dmax) {
     at<float>(b, snd::kVMax) = dmax;
     at<u8>(b, snd::kVDistDirty) = 1;
 }
-inline void sound_voice_distances_0x409e80(void* b, float dmin, float dmax) {
+inline void sound_voice_distances_0x409f30(void* b, float dmin, float dmax) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return;
     sound_voice_distances(b, dmin, dmax);
 }
@@ -374,17 +374,17 @@ inline void sound_voice_velocity(void* b, void* v) {
     for (unsigned i = 0; i < 0xc; i += 4) at<u32>(b, snd::kVVel + i) = at<u32>(v, i);
     at<u8>(b, snd::kVVelDirty) = 1;
 }
-inline void sound_voice_position_0x409ec0(void* b, void* p) {
+inline void sound_voice_position_0x409f70(void* b, void* p) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return;
     sound_voice_position(b, p);
 }
-inline void sound_voice_velocity_0x409f20(void* b, void* v) {
+inline void sound_voice_velocity_0x409fd0(void* b, void* v) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return;
     sound_voice_velocity(b, v);
 }
-// 0x409f70: playing: held or halted (+0x58, +0x59), else GetStatus's
+// 0x40a020: playing: held or halted (+0x58, +0x59), else GetStatus's
 // DSBSTATUS_PLAYING; false on an error or without a DirectSound buffer.
-inline bool sound_voice_playing_0x409f70(void* b) {
+inline bool sound_voice_playing_0x40a020(void* b) {
     using namespace sound_detail;
     if (!b) return false;
     const u32 w = word(b, snd::kVBuffer);
@@ -394,8 +394,8 @@ inline bool sound_voice_playing_0x409f70(void* b) {
     if (com(w, ds::kGetStatus, &status) != 0) return false;
     return (status & 1) != 0;
 }
-// 0x409fc0: the play cursor (GetCurrentPosition), 0 on failure or without a buffer.
-inline int32_t sound_voice_cursor_0x409fc0(void* b) {
+// 0x40a070: the play cursor (GetCurrentPosition), 0 on failure or without a buffer.
+inline int32_t sound_voice_cursor_0x40a070(void* b) {
     using namespace sound_detail;
     if (!b) return 0;
     const u32 w = word(b, snd::kVBuffer);
@@ -403,24 +403,24 @@ inline int32_t sound_voice_cursor_0x409fc0(void* b) {
     u32 play = 0;
     return com(w, ds::kGetCurrentPosition, &play, static_cast<u32*>(nullptr)) == 0 ? int32_t(play) : 0;
 }
-// 0x409ff0: the voice's sample.
-inline void* sound_voice_sample_0x409ff0(void* b) { return b ? ptr<void>(b, snd::kVSample) : nullptr; }
+// 0x40a0a0: the voice's sample.
+inline void* sound_voice_sample_0x40a0a0(void* b) { return b ? ptr<void>(b, snd::kVSample) : nullptr; }
 
 // ---- samples (0x28) ----------------------------------------------------------------
 
-// A new voice of the sample from its device's slot 0 (0x40a4e0: none for a
+// A new voice of the sample from its device's slot 0 (0x40a270: none for a
 // sample without a DirectSound buffer).
 inline u8* sound_new_voice(void* sample, u32 want3d) {
     return static_cast<u8*>(vcall<void*>(ptr<u8>(sample, snd::kSDevice), 0, sample, want3d));
 }
-// 0x409320 (want 3D): a voice, not played: its id, 0 for none.
-inline u32 sound_sample_voice_0x409320(void* s, u32 want3d) {
+// 0x4093e0 (want 3D): a voice, not played: its id, 0 for none.
+inline u32 sound_sample_voice_0x4093e0(void* s, u32 want3d) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, want3d);
     return b ? at<u32>(b, snd::kVId) : 0;
 }
-// 0x409350 (loop, want 3D): a voice played; its id.
-inline u32 sound_sample_play_0x409350(void* s, u32 loop, u32 want3d) {
+// 0x409410 (loop, want 3D): a voice played; its id.
+inline u32 sound_sample_play_0x409410(void* s, u32 loop, u32 want3d) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, want3d);
     if (!b) return 0;
@@ -430,8 +430,8 @@ inline u32 sound_sample_play_0x409350(void* s, u32 loop, u32 want3d) {
     }
     return at<u32>(b, snd::kVId);
 }
-// 0x409390 (volume, pitch, loop): a 2D voice with its levels, played.
-inline u32 sound_sample_play2d_0x409390(void* s, float volume, float pitch, u32 loop) {
+// 0x409450 (volume, pitch, loop): a 2D voice with its levels, played.
+inline u32 sound_sample_play2d_0x409450(void* s, float volume, float pitch, u32 loop) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, 0);
     if (!b) return 0;
@@ -443,8 +443,8 @@ inline u32 sound_sample_play2d_0x409390(void* s, float volume, float pitch, u32 
     }
     return at<u32>(b, snd::kVId);
 }
-// 0x409440 (position, loop): a 3D voice there, played.
-inline u32 sound_sample_play3d_0x409440(void* s, void* pos, u32 loop) {
+// 0x409500 (position, loop): a 3D voice there, played.
+inline u32 sound_sample_play3d_0x409500(void* s, void* pos, u32 loop) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, 1);
     if (!b) return 0;
@@ -455,8 +455,8 @@ inline u32 sound_sample_play3d_0x409440(void* s, void* pos, u32 loop) {
     }
     return at<u32>(b, snd::kVId);
 }
-// 0x4094c0 (position, velocity, loop).
-inline u32 sound_sample_play3d_0x4094c0(void* s, void* pos, void* vel, u32 loop) {
+// 0x409580 (position, velocity, loop).
+inline u32 sound_sample_play3d_0x409580(void* s, void* pos, void* vel, u32 loop) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, 1);
     if (!b) return 0;
@@ -468,8 +468,8 @@ inline u32 sound_sample_play3d_0x4094c0(void* s, void* pos, void* vel, u32 loop)
     }
     return at<u32>(b, snd::kVId);
 }
-// 0x409590 (position, velocity, min and max distance, volume, pitch, loop).
-inline u32 sound_sample_play3d_0x409590(void* s, void* pos, void* vel, float dmin, float dmax, float volume,
+// 0x409650 (position, velocity, min and max distance, volume, pitch, loop).
+inline u32 sound_sample_play3d_0x409650(void* s, void* pos, void* vel, float dmin, float dmax, float volume,
                                         float pitch, u32 loop) {
     if (!s) return 0;
     u8* b = sound_new_voice(s, 1);
@@ -485,18 +485,18 @@ inline u32 sound_sample_play3d_0x409590(void* s, void* pos, void* vel, float dmi
     }
     return at<u32>(b, snd::kVId);
 }
-// 0x409710 (id): the sample's voice (+0x0c, next +0x10) with that id, or null.
-inline void* sound_sample_find_0x409710(void* s, u32 id) {
+// 0x4097d0 (id): the sample's voice (+0x0c, next +0x10) with that id, or null.
+inline void* sound_sample_find_0x4097d0(void* s, u32 id) {
     if (!s) return nullptr;
     for (u8* b = ptr<u8>(s, snd::kSVoices); b; b = ptr<u8>(b, snd::kVSNext))
         if (at<u32>(b, snd::kVId) == id) return b;
     return nullptr;
 }
-// 0x4092d0 / the start of 0x408d80: the sample's voices freed, its buffer
+// 0x409390 / the start of 0x408e20: the sample's voices freed, its buffer
 // released, its name freed, +0x18..+0x20 cleared.
-inline void sound_sample_unload_0x4092d0(void* s) {
+inline void sound_sample_unload_0x409390(void* s) {
     while (u8* b = ptr<u8>(s, snd::kSVoices)) {
-        sound_voice_free_0x409880(b);
+        sound_voice_free_0x409930(b);
         ::operator delete(b);
     }
     sound_detail::release(s, snd::kSBuffer);
@@ -505,12 +505,12 @@ inline void sound_sample_unload_0x4092d0(void* s) {
     at<u32>(s, snd::kSSize) = 0;
     at<u32>(s, snd::kSRate) = 0;
 }
-// 0x408d80: the sample unloaded and out of its group.
-inline void sound_sample_free_0x408d80(void* s) {
-    sound_sample_unload_0x4092d0(s);
-    sound_detail::sample_relink_0x408de0(s, nullptr);
+// 0x408e20: the sample unloaded and out of its group.
+inline void sound_sample_free_0x408e20(void* s) {
+    sound_sample_unload_0x409390(s);
+    sound_detail::sample_relink_0x408e80(s, nullptr);
 }
-// 0x408e60 (path): a WAV read into the sample. fopen "rb" (0x441104); RIFF and
+// 0x408f00 (path): a WAV read into the sample. fopen "rb" (0x440104); RIFF and
 // WAVE (fourccs from signed chars, big-endian); then the chunks to the file's
 // end (its size taken again each time; no pad byte for odd sizes): "fmt " of 14
 // bytes or more gives 18 bytes of WAVEFORMATEX (cbSize forced to 18), "data"
@@ -520,9 +520,9 @@ inline void sound_sample_free_0x408d80(void* s) {
 // CTRLFREQUENCY | CTRLVOLUME | MUTE3DATMAXDISTANCE | LOCDEFER), locked, filled
 // and unlocked: a failed CreateSoundBuffer still returns true (a silent
 // sample), a failed Lock or Unlock false. The name, data size and rate kept.
-inline bool sound_sample_load_0x408e60(void* s, const char* path) {
+inline bool sound_sample_load_0x408f00(void* s, const char* path) {
     using namespace sound_detail;
-    crt::File* f = crt::fopen(path, exe::str(0x441104));
+    crt::File* f = crt::fopen(path, exe::str(0x440104));
 #if __SIZEOF_POINTER__ == 4
     set_ptr(s, snd::kSFile, f);  // (natively the C library's FILE is outside the arena; nothing reads +0x24)
 #endif
@@ -581,7 +581,7 @@ inline bool sound_sample_load_0x408e60(void* s, const char* path) {
     at<u32>(s, snd::kSFile) = 0;
     if (!data) return false;
     while (u8* b = ptr<u8>(s, snd::kSVoices)) {
-        sound_voice_free_0x409880(b);
+        sound_voice_free_0x409930(b);
         ::operator delete(b);
     }
     release(s, snd::kSBuffer);
@@ -616,34 +616,34 @@ inline bool sound_sample_load_0x408e60(void* s, const char* path) {
     at<u32>(s, snd::kSRate) = at<u32>(wfx, 4);  // nSamplesPerSec
     return true;
 }
-// 0x408c90 (group, format, ...): cdecl; the path formatted (vsprintf, 1 KB),
+// 0x408d30 (group, format, ...): cdecl; the path formatted (vsprintf, 1 KB),
 // a new sample (0x28) into the group, loaded; on failure unloaded, out of the
 // group, freed: null. (The callers pass at most two strings.)
-inline void* sound_load_sample_0x408c90(void* group, const char* fmt, const char* a, const char* b) {
+inline void* sound_load_sample_0x408d30(void* group, const char* fmt, const char* a, const char* b) {
     char path[0x400];
     crt::sprintf(path, fmt, a, b);
     u8* s = static_cast<u8*>(::operator new(0x28));
     if (s) {
         for (unsigned i = 0; i < 0x28; i += 4) at<u32>(s, i) = 0;
-        sound_detail::sample_relink_0x408de0(s, group);
+        sound_detail::sample_relink_0x408e80(s, group);
     }
-    if (sound_sample_load_0x408e60(s, path)) return s;
+    if (sound_sample_load_0x408f00(s, path)) return s;
     if (s) {
-        sound_sample_free_0x408d80(s);
+        sound_sample_free_0x408e20(s);
         ::operator delete(s);
     }
     return nullptr;
 }
-// 0x408e40 / 0x408e50: the sample's name, its data size.
-inline char* sound_sample_name_0x408e40(void* s) { return ptr<char>(s, snd::kSName); }
-inline int32_t sound_sample_size_0x408e50(void* s) { return at<int32_t>(s, snd::kSSize); }
+// 0x408ee0 / 0x408ef0: the sample's name, its data size.
+inline char* sound_sample_name_0x408ee0(void* s) { return ptr<char>(s, snd::kSName); }
+inline int32_t sound_sample_size_0x408ef0(void* s) { return at<int32_t>(s, snd::kSSize); }
 
 // ---- sample groups (0x14) -----------------------------------------------------------
 
-// 0x408ae0: a group's names (+0x0c: unlinked, the name freed, the entry deleted)
-// and samples (+0x10: each as 0x408d80 and deleted) freed, then the group out
+// 0x408b70: a group's names (+0x0c: unlinked, the name freed, the entry deleted)
+// and samples (+0x10: each as 0x408e20 and deleted) freed, then the group out
 // of its device's list (+0x7c).
-inline void sound_group_free_0x408ae0(void* o) {
+inline void sound_group_free_0x408b70(void* o) {
     while (u8* e = ptr<u8>(o, 0xc)) {
         if (u8* p = ptr<u8>(e, 0x4)) {
             at<u32>(p, 0x0) = at<u32>(e, 0x0);
@@ -662,7 +662,7 @@ inline void sound_group_free_0x408ae0(void* o) {
         ::operator delete(e);
     }
     while (u8* s = ptr<u8>(o, 0x10)) {
-        sound_sample_free_0x408d80(s);
+        sound_sample_free_0x408e20(s);
         ::operator delete(s);
     }
     if (u8* n = ptr<u8>(o, 0x4)) at<u32>(n, 0x8) = at<u32>(o, 0x8);
@@ -678,51 +678,51 @@ inline void sound_group_free_0x408ae0(void* o) {
 
 // ---- the devices --------------------------------------------------------------------
 
-// 0x4088d0 / 0x40a4e0 (sample, want 3D): slot 0, a voice for the sample. The
+// 0x408960 / 0x40a270 (sample, want 3D): slot 0, a voice for the sample. The
 // base: none. 2D / 3D: none for a sample without a DirectSound buffer (no id
-// used); else a new voice (0x409740) with the next id (+0x64).
-inline void* PUX_THISCALL sound_new_voice_none_0x4088d0(void*, void*, u32) { return nullptr; }
-inline void* PUX_THISCALL sound_new_voice_0x40a4e0(void* d, void* sample, u32 want3d) {
+// used); else a new voice (0x409800) with the next id (+0x64).
+inline void* PUX_THISCALL sound_new_voice_none_0x408960(void*, void*, u32) { return nullptr; }
+inline void* PUX_THISCALL sound_new_voice_0x40a270(void* d, void* sample, u32 want3d) {
     if (!at<u32>(sample, snd::kSBuffer)) return nullptr;
     u8* b = static_cast<u8*>(::operator new(0x60));
-    if (b) sound_voice_ctor_0x409740(b, sample, want3d);
+    if (b) sound_voice_ctor_0x409800(b, sample, want3d);
     at<u32>(b, snd::kVId) = at<u32>(d, snd::kNextId);  // (a failed new writes to 0x18, as the original)
     at<u32>(d, snd::kNextId) = at<u32>(d, snd::kNextId) + 1;
     return b;
 }
-// 0x4086f0 (window): slot 1 of the base: true.
-inline bool PUX_THISCALL sound_init_none_0x4086f0(void*, void*) { return true; }
-// 0x408700: slot 2 of the base: every group (0x408ae0's body) and voice freed.
-inline void PUX_THISCALL sound_shutdown_base_0x408700(void* d) {
+// 0x408780 (window): slot 1 of the base: true.
+inline bool PUX_THISCALL sound_init_none_0x408780(void*, void*) { return true; }
+// 0x408790: slot 2 of the base: every group (0x408b70's body) and voice freed.
+inline void PUX_THISCALL sound_shutdown_base_0x408790(void* d) {
     while (u8* o = ptr<u8>(d, snd::kGroups)) {
-        sound_group_free_0x408ae0(o);
+        sound_group_free_0x408b70(o);
         ::operator delete(o);
     }
     while (u8* b = ptr<u8>(d, snd::kVoices)) {
-        sound_voice_free_0x409880(b);
+        sound_voice_free_0x409930(b);
         ::operator delete(b);
     }
 }
-// 0x40a1c0: slot 2 of 2D / 3D: the primary buffer and IDirectSound released
+// 0x40a5b0: slot 2 of 2D / 3D: the primary buffer and IDirectSound released
 // (the listener +0x88 never is), then the base's (whose voices are released
 // after the IDirectSound).
-inline void PUX_THISCALL sound_shutdown_0x40a1c0(void* d) {
+inline void PUX_THISCALL sound_shutdown_0x40a5b0(void* d) {
     sound_detail::release(d, snd::kPrimary);
     sound_detail::release(d, snd::kDs);
-    sound_shutdown_base_0x408700(d);
+    sound_shutdown_base_0x408790(d);
 }
-// 0x4088e0: slot 3 of the base, the start of 2D's and 3D's: false without the
-// IDirectSound or the primary buffer; else each voice updated (0x409910), then
+// 0x408970: slot 3 of the base, the start of 2D's and 3D's: false without the
+// IDirectSound or the primary buffer; else each voice updated (0x4099c0), then
 // freed when it has no DirectSound buffer, or, neither held nor halted,
 // GetStatus fails or no longer reports it playing (real playback time decides:
 // docs/dev/replay.md, 4.12). The master levels' marks cleared.
 template <class X>
-inline bool sound_update_base_0x4088e0(void* d) {
+inline bool sound_update_base_0x408970(void* d) {
     using namespace sound_detail;
     if (!at<u32>(d, snd::kDs) || !at<u32>(d, snd::kPrimary)) return false;
     for (u8* b = ptr<u8>(d, snd::kVoices); b;) {
         u8* next = ptr<u8>(b, snd::kVNext);
-        sound_voice_update_0x409910<X>(b);
+        sound_voice_update_0x4099c0<X>(b);
         bool free = true;
         if (const u32 w = word(b, snd::kVBuffer)) {
             if (at<u8>(b, snd::kVHold) || at<u8>(b, snd::kVHalted)) {
@@ -733,7 +733,7 @@ inline bool sound_update_base_0x4088e0(void* d) {
             }
         }
         if (free) {
-            sound_voice_free_0x409880(b);
+            sound_voice_free_0x409930(b);
             ::operator delete(b);
         }
         b = next;
@@ -742,20 +742,20 @@ inline bool sound_update_base_0x4088e0(void* d) {
     at<u8>(d, snd::kPitchDirty) = 0;
     return true;
 }
-// 0x40a200: slot 3 of 2D: the base's, then the listener's marks cleared.
+// 0x40a2d0: slot 3 of 2D: the base's, then the listener's marks cleared.
 template <class X>
-inline bool sound_update2d_0x40a200(void* d) {
-    if (!sound_update_base_0x4088e0<X>(d)) return false;
+inline bool sound_update2d_0x40a2d0(void* d) {
+    if (!sound_update_base_0x408970<X>(d)) return false;
     at<u8>(d, snd::kVelDirty) = 0, at<u8>(d, snd::kRotDirty) = 0, at<u8>(d, snd::kPosDirty) = 0;
     return true;
 }
-// 0x40a540: slot 3 of 3D: the base's, then the listener's changed position,
+// 0x40a5f0: slot 3 of 3D: the base's, then the listener's changed position,
 // orientation (front: row 2, top: row 1) and velocity (deferred), its marks
 // cleared, and CommitDeferredSettings every frame.
 template <class X>
-inline bool sound_update3d_0x40a540(void* d) {
+inline bool sound_update3d_0x40a5f0(void* d) {
     using namespace sound_detail;
-    if (!sound_update_base_0x4088e0<X>(d)) return false;
+    if (!sound_update_base_0x408970<X>(d)) return false;
     const auto f = [d](unsigned off) { return at<float>(d, off); };
     if (at<u8>(d, snd::kPosDirty))
         com(word(d, snd::kListener), ds::kListenerSetPosition, f(0x14), f(0x18), f(0x1c), u32(1));
@@ -767,48 +767,49 @@ inline bool sound_update3d_0x40a540(void* d) {
     com(word(d, snd::kListener), ds::kCommitDeferredSettings);
     return true;
 }
-// 0x408970 / 0x408990 (level): slots 4 and 5, the master volume +0x0c / pitch
-// +0x10 and its mark, when it changed (not equal: unordered too).
-inline void PUX_THISCALL sound_volume_0x408970(void* d, float v) {
-    if (at<float>(d, snd::kVolume) == v) return;
+// 0x408a00 / 0x408a20 (level): slots 4 and 5, the master volume +0x0c / pitch
+// +0x10 and its mark, when it changed. PUE1 (10.4.5): `test ah, 0x40`, so
+// "unchanged" is equal or unordered (a NaN changes nothing; PT-BR: `test ah, 0x44; jnp`).
+inline void PUX_THISCALL sound_volume_0x408a00(void* d, float v) {
+    if (fpu::eq_or_unordered(at<float>(d, snd::kVolume), v)) return;
     at<u8>(d, snd::kVolumeDirty) = 1;
     at<float>(d, snd::kVolume) = v;
 }
-inline void PUX_THISCALL sound_pitch_0x408990(void* d, float v) {
-    if (at<float>(d, snd::kPitch) == v) return;
+inline void PUX_THISCALL sound_pitch_0x408a20(void* d, float v) {
+    if (fpu::eq_or_unordered(at<float>(d, snd::kPitch), v)) return;
     at<u8>(d, snd::kPitchDirty) = 1;
     at<float>(d, snd::kPitch) = v;
 }
-// 0x4089b0 (CcPosition*): slot 6, the listener's position (4 dwords) when x, y
-// or z changed; 0x408a30 (velocity): slot 7, 3 dwords to +0x50.
-inline void PUX_THISCALL sound_listener_position_0x4089b0(void* d, void* p) {
-    if (at<float>(d, 0x14) == at<float>(p, 0) && at<float>(d, 0x18) == at<float>(p, 4) && at<float>(d, 0x1c) == at<float>(p, 8)) return;
+// 0x408a40 (CcPosition*): slot 6, the listener's position (4 dwords) when x, y
+// or z changed (each compare as above); 0x408ac0 (velocity): slot 7, 3 dwords to +0x50.
+inline void PUX_THISCALL sound_listener_position_0x408a40(void* d, void* p) {
+    if (fpu::eq_or_unordered(at<float>(d, 0x14), at<float>(p, 0)) && fpu::eq_or_unordered(at<float>(d, 0x18), at<float>(p, 4)) && fpu::eq_or_unordered(at<float>(d, 0x1c), at<float>(p, 8))) return;
     for (unsigned i = 0; i < 0x10; i += 4) at<u32>(d, 0x14 + i) = at<u32>(p, i);
     at<u8>(d, snd::kPosDirty) = 1;
 }
-inline void PUX_THISCALL sound_listener_velocity_0x408a30(void* d, void* v) {
-    if (at<float>(d, 0x50) == at<float>(v, 0) && at<float>(d, 0x54) == at<float>(v, 4) && at<float>(d, 0x58) == at<float>(v, 8)) return;
+inline void PUX_THISCALL sound_listener_velocity_0x408ac0(void* d, void* v) {
+    if (fpu::eq_or_unordered(at<float>(d, 0x50), at<float>(v, 0)) && fpu::eq_or_unordered(at<float>(d, 0x54), at<float>(v, 4)) && fpu::eq_or_unordered(at<float>(d, 0x58), at<float>(v, 8))) return;
     for (unsigned i = 0; i < 0xc; i += 4) at<u32>(d, 0x50 + i) = at<u32>(v, i);
     at<u8>(d, snd::kVelDirty) = 1;
 }
-// 0x408a00 (CcMatrixRot*): slot 8, the listener's rotation (0x2c bytes) unless
+// 0x408a90 (CcMatrixRot*): slot 8, the listener's rotation (0x2c bytes) unless
 // equal (CcMatrixRot::operator==).
-inline void PUX_THISCALL sound_listener_rotation_0x408a00(void* d, void* r) {
+inline void PUX_THISCALL sound_listener_rotation_0x408a90(void* d, void* r) {
     if (reinterpret_cast<CcMatrixRot*>(&at<u8>(d, snd::kListenerRot))->operator==(*static_cast<CcMatrixRot*>(r))) return;
     for (unsigned i = 0; i < 0x2c; i += 4) at<u32>(d, snd::kListenerRot + i) = at<u32>(r, i);
     at<u8>(d, snd::kRotDirty) = 1;
 }
-// 0x4087c0: slot 9, a new group (0x14: +0x00 the device, +0x04 next, +0x08
-// prev, +0x0c its names, +0x10 its samples), the name "." (0x441100) added
-// (0x408be0: vsprintf, skipped when the group has it, _stricmp; entries 0x10:
+// 0x408850: slot 9, a new group (0x14: +0x00 the device, +0x04 next, +0x08
+// prev, +0x0c its names, +0x10 its samples), the name "." (0x440100) added
+// (0x408c80: vsprintf, skipped when the group has it, _stricmp; entries 0x10:
 // +0x00 next, +0x04 prev, +0x08 the group, +0x0c the strdup'd name, at the
 // tail), at the head of the device's list +0x7c.
-inline void* PUX_THISCALL sound_new_group_0x4087c0(void* d) {
+inline void* PUX_THISCALL sound_new_group_0x408850(void* d) {
     u8* o = static_cast<u8*>(::operator new(0x14));
     if (!o) return nullptr;
     for (unsigned i = 0; i < 0x14; i += 4) at<u32>(o, i) = 0;
     char name[0x400];
-    crt::sprintf(name, exe::str(0x441100));
+    crt::sprintf(name, exe::str(0x440100));
     bool have = false;
     for (u8* e = ptr<u8>(o, 0xc); e && !have; e = ptr<u8>(e, 0x0)) have = crt::stricmp(ptr<char>(e, 0xc), name) == 0;
     if (!have) {
@@ -835,19 +836,19 @@ inline void* PUX_THISCALL sound_new_group_0x4087c0(void* d) {
     }
     return o;
 }
-// 0x408850 (id): the device's voice (+0x78, next +0x04) with that id, or null.
-inline void* sound_find_0x408850(void* d, u32 id) {
+// 0x4088e0 (id): the device's voice (+0x78, next +0x04) with that id, or null.
+inline void* sound_find_0x4088e0(void* d, u32 id) {
     for (u8* b = ptr<u8>(d, snd::kVoices); b; b = ptr<u8>(b, snd::kVNext))
         if (at<u32>(b, snd::kVId) == id) return b;
     return nullptr;
 }
-// 0x408880 (prev): the device's next voice (+0x78 first, next +0x04).
-inline void* sound_next_0x408880(void* d, void* prev) {
+// 0x408910 (prev): the device's next voice (+0x78 first, next +0x04).
+inline void* sound_next_0x408910(void* d, void* prev) {
     if (!d) return nullptr;
     return prev ? ptr<void>(prev, snd::kVNext) : ptr<void>(d, snd::kVoices);
 }
 
-// The primary buffer's format (0x40a020, 0x40a240): PCM, stereo, 22,050 Hz,
+// The primary buffer's format (0x40a0d0, 0x40a310): PCM, stereo, 22,050 Hz,
 // 16-bit (cbSize 18, as every WAVEFORMATEX of the game).
 inline void sound_primary_format(u8* wfx) {
     for (unsigned i = 0; i < 0x14; ++i) wfx[i] = 0;
@@ -859,15 +860,15 @@ inline void sound_primary_format(u8* wfx) {
     at<uint16_t>(wfx, 0xe) = 0x10;       // wBitsPerSample
     at<uint16_t>(wfx, 0x10) = 0x12;      // cbSize
 }
-// 0x40a020 (window): slot 1 of 2D: shut down (slot 2), the base's init, then
+// 0x40a0d0 (window): slot 1 of 2D: shut down (slot 2), the base's init, then
 // DirectSoundCreate (failing: false); the cooperative level EXCLUSIVE, else
 // PRIORITY (both failing: shut down, false); SetSpeakerConfig(STEREO | WIDE)
 // unchecked; the primary buffer (PRIMARYBUFFER; failing: shut down, false), its
 // format and a looping Play unchecked: true.
-inline bool PUX_THISCALL sound_init2d_0x40a020(void* d, void* wnd) {
+inline bool PUX_THISCALL sound_init2d_0x40a0d0(void* d, void* wnd) {
     using namespace sound_detail;
     vcall(d, 2);
-    if (!sound_init_none_0x4086f0(d, wnd)) return false;
+    if (!sound_init_none_0x408780(d, wnd)) return false;
     if (!ok(sys::ds_create(&at<u32>(d, snd::kDs)))) return false;
     if (!ok(com(word(d, snd::kDs), ds::kSetCooperativeLevel, wnd, u32(3))) &&
         !ok(com(word(d, snd::kDs), ds::kSetCooperativeLevel, wnd, u32(2)))) {
@@ -889,16 +890,16 @@ inline bool PUX_THISCALL sound_init2d_0x40a020(void* d, void* wnd) {
     com(word(d, snd::kPrimary), ds::kPlay, u32(0), u32(0), u32(1));
     return true;
 }
-// 0x40a240 (window): slot 1 of 3D: as 2D's, with GetCaps (failing: shut down,
+// 0x40a310 (window): slot 1 of 3D: as 2D's, with GetCaps (failing: shut down,
 // false; the free hardware 3D and mixing static buffers kept at +0x70, +0x74)
 // before the cooperative level, SetSpeakerConfig(SURROUND), a 0x24-byte
 // primary description (PRIMARYBUFFER | CTRL3D), then the listener
 // (QueryInterface; failing: shut down, false) with the rolloff, Doppler and
 // distance factors 1.0 (deferred), and an update (slot 3) to commit them.
-inline bool PUX_THISCALL sound_init3d_0x40a240(void* d, void* wnd) {
+inline bool PUX_THISCALL sound_init3d_0x40a310(void* d, void* wnd) {
     using namespace sound_detail;
     vcall(d, 2);
-    if (!sound_init_none_0x4086f0(d, wnd)) return false;
+    if (!sound_init_none_0x408780(d, wnd)) return false;
     if (!ok(sys::ds_create(&at<u32>(d, snd::kDs)))) return false;
     u32 caps[0x18] = {};
     caps[0] = 0x60;
@@ -938,9 +939,9 @@ inline bool PUX_THISCALL sound_init3d_0x40a240(void* d, void* wnd) {
     return true;
 }
 
-// 0x408590 (game): the base constructor: the listener at 0 (CcPosition, then
+// 0x408620 (game): the base constructor: the listener at 0 (CcPosition, then
 // cleared) with its rotation reset, levels 1.0, voice ids from 1, no lists.
-inline void* sound_base_ctor_0x408590(void* d, Game* g) {
+inline void* sound_base_ctor_0x408620(void* d, Game* g) {
     set_ptr(d, snd::kGame, g);
     set_vtable(d, sound_vt::base());
     at<u8>(d, 0x4) = 0, at<u8>(d, 0x5) = 0, at<u8>(d, 0x6) = 0;
@@ -954,25 +955,25 @@ inline void* sound_base_ctor_0x408590(void* d, Game* g) {
     for (unsigned off = 0x68; off <= 0x84; off += 4) at<u32>(d, off) = 0;
     return d;
 }
-// 0x40a000 / 0x40a220 (game): SoundDevice2D / SoundDevice3D: the base, the
+// 0x40a0b0 / 0x40a2f0 (game): SoundDevice2D / SoundDevice3D: the base, the
 // class's vtable, +0x05 = 0 / 1.
-inline void* sound_ctor2d_0x40a000(void* d, Game* g) {
-    sound_base_ctor_0x408590(d, g);
+inline void* sound_ctor2d_0x40a0b0(void* d, Game* g) {
+    sound_base_ctor_0x408620(d, g);
     set_vtable(d, sound_vt::two_d());
     at<u8>(d, snd::kIs3D) = 0;
     return d;
 }
-inline void* sound_ctor3d_0x40a220(void* d, Game* g) {
-    sound_base_ctor_0x408590(d, g);
+inline void* sound_ctor3d_0x40a2f0(void* d, Game* g) {
+    sound_base_ctor_0x408620(d, g);
     set_vtable(d, sound_vt::three_d());
     at<u8>(d, snd::kIs3D) = 1;
     return d;
 }
-// 0x408620: the destructor body: the base's vtable, then as 0x408700 (no
+// 0x4086b0: the destructor body: the base's vtable, then as 0x408790 (no
 // DirectSound object released).
-inline void sound_dtor_0x408620(void* d) {
+inline void sound_dtor_0x4086b0(void* d) {
     set_vtable(d, sound_vt::base());
-    sound_shutdown_base_0x408700(d);
+    sound_shutdown_base_0x408790(d);
 }
 
 }  // namespace pux::pue1::game

@@ -1,5 +1,5 @@
 // The settings object and PickupExpress.cfg (settings.h), ported from the
-// assembly 0x40e5b0-0x40f7d3.
+// assembly 0x40e410-0x40f7d3.
 #include "game/settings.h"
 
 #include "game/crt.h"
@@ -66,26 +66,26 @@ inline void replace(void* c, unsigned off, const char* s) {
     if (char* old = ptr<char>(c, off)) crt::free(old);
     set_ptr(c, off, crt::strdup(s));
 }
-// A non-empty name (the setters 0x40f150, 0x40f210, 0x40f270).
+// A non-empty name (the setters 0x40f220, 0x40f2e0, 0x40f340).
 inline void set_name(void* c, unsigned off, const char* name) {
     if (name && crt::strlen(name)) replace(c, off, name);
 }
 // The vehicle type named by `name` (or "Pop"), else "Pop", else the first
-// (0x40f000, inlined in 0x40eae0 and 0x40f0b0).
+// (0x40f050, inlined in 0x40e9e0 and 0x40f100).
 inline u8* vehicle_type(void* c, const char* name) {
-    if (!name) name = exe::str(0x441470);  // "Pop"
-    if (u8* v = game_find_vehicle_type_0x41ca30(game_of(c), name)) return v;
-    if (u8* v = game_find_vehicle_type_0x41ca30(game_of(c), exe::str(0x441470))) return v;
-    return game_next_vehicle_type_0x41c8c0(game_of(c), nullptr);
+    if (!name) name = exe::str(0x440470);  // "Pop"
+    if (u8* v = game_find_vehicle_type_0x41c310(game_of(c), name)) return v;
+    if (u8* v = game_find_vehicle_type_0x41c310(game_of(c), exe::str(0x440470))) return v;
+    return game_next_vehicle_type_0x41c1a0(game_of(c), nullptr);
 }
-// The same for the characters ("Spike"; 0x40f040).
+// The same for the characters ("Spike"; 0x40f090).
 inline u8* character(void* c, const char* name) {
-    if (!name) name = exe::str(0x441474);  // "Spike"
-    if (u8* v = game_find_character_0x41c9a0(game_of(c), name)) return v;
-    if (u8* v = game_find_character_0x41c9a0(game_of(c), exe::str(0x441474))) return v;
-    return game_next_character_0x41c8a0(game_of(c), nullptr);
+    if (!name) name = exe::str(0x44047c);  // "Spike"
+    if (u8* v = game_find_character_0x41c280(game_of(c), name)) return v;
+    if (u8* v = game_find_character_0x41c280(game_of(c), exe::str(0x44047c))) return v;
+    return game_next_character_0x41c180(game_of(c), nullptr);
 }
-// The locked item named by buf, or 0 (the walk of 0x40ef00, 0x40f3d0, 0x40f480).
+// The locked item named by buf, or 0 (the walk of 0x40ef50, 0x40f3d0, 0x40f4b0).
 inline u8* find_lock(void* c, const char* buf) {
     u8* p = nullptr;
     do p = leaf_detail::step(c, kLocks, p, kLockNext);
@@ -95,11 +95,9 @@ inline u8* find_lock(void* c, const char* buf) {
 }  // namespace cfg_detail
 using namespace cfg_detail;
 
-void* config_ctor_0x40e5b0(void* c, Game* g, const char* path) {
-    set_ptr(c, kPath, crt::strdup(path ? path : exe::str(0x44145c)));  // "Pickup.cfg"
+void* config_ctor_0x40e410(void* c, Game* g, const char* path) {
+    set_ptr(c, kPath, crt::strdup(path ? path : exe::str(0x44045c)));  // "Pickup.cfg"
     set_ptr(c, kGame, g);
-    at<u32>(c, kW24) = 1;
-    at<u8>(c, kB31) = 1;
     at<u32>(c, kRecords) = 0;
     at<u32>(c, kLocks) = 0;
     at<u32>(c, kName) = 0;
@@ -111,19 +109,16 @@ void* config_ctor_0x40e5b0(void* c, Game* g, const char* path) {
     at<u32>(c, kW18) = 0;
     at<u32>(c, kVehicle2) = 0;
     at<u32>(c, kCharacter2) = 0;
-    at<u32>(c, kVolume) = 0x3f800000;  // 1.0
-    at<u32>(c, kCdVolume) = 0x3f800000;
-    at<u8>(c, kB30) = 0;
-    config_clear_0x40e640(c);
+    config_clear_0x40e490(c);
     return c;
 }
 
-void config_dtor_0x40e620(void* c) {
-    config_clear_0x40e640(c);
+void config_dtor_0x40e470(void* c) {
+    config_clear_0x40e490(c);
     if (char* p = ptr<char>(c, kPath)) crt::free(p);
 }
 
-void config_clear_0x40e640(void* c) {
+void config_clear_0x40e490(void* c) {
     while (u8* r = ptr<u8>(c, kRecords)) {
         if (u8* n = ptr<u8>(r, kRecNext)) at<u32>(n, kRecPrev) = at<u32>(r, kRecPrev);
         if (u8* p = ptr<u8>(r, kRecPrev))
@@ -140,19 +135,21 @@ void config_clear_0x40e640(void* c) {
         }
 }
 
-bool config_load_0x40e710(void* c) {
-    crt::File* f = crt::fopen(ptr<char>(c, kPath), exe::str(0x441104));  // "rb"
+bool config_load_0x40e570(void* c) {
+    crt::File* f = crt::fopen(ptr<char>(c, kPath), exe::str(0x440104));  // "rb"
     if (!f) return false;
     crtx::fseek(f, 0, 2);
     const u32 size = u32(crtx::ftell(f));
     crtx::fseek(f, 0, 0);
-    if (size < 0x94) {
+    // PUE1's header is 0x84 bytes: no PT-BR +0x84..+0x93 (screen mode, volumes,
+    // two bytes), which its settings object lacks too.
+    if (size < 0x84) {
         crt::fclose(f);
         return false;
     }
-    u8 h[0x94];
-    crt::fread(h, 0x94, 1, f);
-    crypt(h, 0x94, u8(size));
+    u8 h[0x84];
+    crt::fread(h, 0x84, 1, f);
+    crypt(h, 0x84, u8(size));
     // "PCF3", the bytes sign-extended (movsx) and shifted in.
     u32 magic = u32(int32_t(int8_t(h[0])));
     for (int i = 1; i < 4; ++i) magic = (magic << 8) + u32(int32_t(int8_t(h[i])));
@@ -172,11 +169,6 @@ bool config_load_0x40e710(void* c) {
     at<u32>(c, kW18) = at<u32>(h, 0x58);
     replace(c, kCharacter2, hs + 0x14);
     replace(c, kVehicle2, hs + 0x24);
-    at<u32>(c, kVolume) = at<u32>(h, 0x88);  // fld / fstp of a float
-    at<u8>(c, kB30) = h[0x90];
-    at<u8>(c, kB31) = h[0x91];
-    at<u32>(c, kCdVolume) = at<u32>(h, 0x8c);
-    at<u32>(c, kW24) = at<u32>(h, 0x84);
     const u32 records = at<u32>(h, 0x7c), locks = at<u32>(h, 0x80);
     if (records) {
         u32 n = records;
@@ -185,7 +177,7 @@ bool config_load_0x40e710(void* c) {
             crt::fread(b, 0x164, 1, f);
             crypt(b, 0x164, u8(size));
             void* p = ::operator new(kRecordSize);
-            u8* r = static_cast<u8*>(p ? record_ctor_0x40f520(p, c, nullptr, 0) : nullptr);
+            u8* r = static_cast<u8*>(p ? record_ctor_0x40f550(p, c, nullptr, 0) : nullptr);
             crt::strcpy(reinterpret_cast<char*>(r + kRecName), reinterpret_cast<char*>(b));
             at<u32>(r, kRecNumber) = at<u32>(b, 0x10);
             for (unsigned k = 0; k < 6; ++k) {
@@ -220,47 +212,42 @@ bool config_load_0x40e710(void* c) {
     return true;
 }
 
-bool config_save_0x40eae0(void* c) {
-    crt::File* f = crt::fopen(ptr<char>(c, kPath), exe::str(0x441484));  // "wb"
+bool config_save_0x40e9e0(void* c) {
+    crt::File* f = crt::fopen(ptr<char>(c, kPath), exe::str(0x44048c));  // "wb"
     if (!f) return false;
-    u32 size = 0x94, records = 0, locks = 0;
+    u32 size = 0x84, records = 0, locks = 0;  // PUE1's header: 0x84 bytes
     for (u8* r = leaf_detail::step(c, kRecords, nullptr, kRecNext); r; r = leaf_detail::step(c, kRecords, r, kRecNext))
         size += 0x164, ++records;
     for (u8* l = leaf_detail::step(c, kLocks, nullptr, kLockNext); l; l = leaf_detail::step(c, kLocks, l, kLockNext))
         size += 0x40, ++locks;
     // The header. The original clears only the name fields and writes the
     // rest of its stack as it finds it; cleared here.
-    u8 h[0x94] = {};
+    u8 h[0x84] = {};
     char* hs = reinterpret_cast<char*>(h);
     h[0] = 'P', h[1] = 'C', h[2] = 'F', h[3] = '3';
     const char* name = ptr<char>(c, kName);
-    crt::strcpy(hs + 0x4, name ? name : exe::str(0x44147c));  // "Player"
+    crt::strcpy(hs + 0x4, name ? name : exe::str(0x440484));  // "Player"
     crt::strcpy(hs + 0x14, ptr<char>(character(c, ptr<char>(c, kCharacter)), 0xc));
     crt::strcpy(hs + 0x24, ptr<char>(vehicle_type(c, ptr<char>(c, kVehicle)), 0x14));
     const char* cname = ptr<char>(c, kC);
-    crt::strcpy(hs + 0x34, cname ? cname : exe::str(0x441468));  // "None"
+    crt::strcpy(hs + 0x34, cname ? cname : exe::str(0x440468));  // "None"
     h[0x44] = at<u8>(c, kB10);
     const char* name2 = ptr<char>(c, kName2);
-    if (!name2) name2 = name ? name : exe::str(0x44147c);
+    if (!name2) name2 = name ? name : exe::str(0x440484);
     crt::strcpy(hs + 0x45, name2);
     at<u32>(h, 0x58) = at<u32>(c, kW18);
     u8* ch2 = nullptr;
-    if (const char* s = ptr<char>(c, kCharacter2)) ch2 = game_find_character_0x41c9a0(game_of(c), s);
-    if (!ch2) ch2 = static_cast<u8*>(config_character_0x40f040(c));
+    if (const char* s = ptr<char>(c, kCharacter2)) ch2 = game_find_character_0x41c280(game_of(c), s);
+    if (!ch2) ch2 = static_cast<u8*>(config_character_0x40f090(c));
     crt::strcpy(hs + 0x5c, ptr<char>(ch2, 0xc));
     u8* vt2 = nullptr;
-    if (const char* s = ptr<char>(c, kVehicle2)) vt2 = game_find_vehicle_type_0x41ca30(game_of(c), s);
-    if (!vt2) vt2 = static_cast<u8*>(config_vehicle_type_0x40f000(c));
+    if (const char* s = ptr<char>(c, kVehicle2)) vt2 = game_find_vehicle_type_0x41c310(game_of(c), s);
+    if (!vt2) vt2 = static_cast<u8*>(config_vehicle_type_0x40f050(c));
     crt::strcpy(hs + 0x6c, ptr<char>(vt2, 0x14));
-    at<u32>(h, 0x84) = at<u32>(c, kW24);
-    at<u32>(h, 0x88) = at<u32>(c, kVolume);  // fld / fstp of a float
-    at<u32>(h, 0x8c) = at<u32>(c, kCdVolume);
-    h[0x90] = at<u8>(c, kB30);
-    h[0x91] = at<u8>(c, kB31);
     at<u32>(h, 0x7c) = records;
     at<u32>(h, 0x80) = locks;
-    crypt(h, 0x94, u8(size));
-    crtx::fwrite(h, 0x94, 1, f);
+    crypt(h, 0x84, u8(size));
+    crtx::fwrite(h, 0x84, 1, f);
     // One buffer for every record (the bytes after each string are the
     // previous record's, as on the original's stack).
     u8 b[0x164] = {};
@@ -289,56 +276,56 @@ bool config_save_0x40eae0(void* c) {
     return true;
 }
 
-void* config_record_0x40ef70(void* c, const char* name, u32 number) {
+void* config_record_0x40efc0(void* c, const char* name, u32 number) {
     for (u8* r = leaf_detail::step(c, kRecords, nullptr, kRecNext); r; r = leaf_detail::step(c, kRecords, r, kRecNext))
         if (crt::stricmp(reinterpret_cast<char*>(r + kRecName), name) == 0 && at<u32>(r, kRecNumber) == number) return r;
     void* p = ::operator new(kRecordSize);
-    return p ? record_ctor_0x40f520(p, c, name, number) : nullptr;
+    return p ? record_ctor_0x40f550(p, c, name, number) : nullptr;
 }
 
 // ---- getters ---------------------------------------------------------------------------
-const char* config_name_0x40eff0(void* c) {
+const char* config_name_0x40f040(void* c) {
     const char* s = ptr<char>(c, kName);
-    return s ? s : exe::str(0x44147c);  // "Player"
+    return s ? s : exe::str(0x440484);  // "Player"
 }
-void* config_vehicle_type_0x40f000(void* c) { return vehicle_type(c, ptr<char>(c, kVehicle)); }
-void* config_character_0x40f040(void* c) { return character(c, ptr<char>(c, kCharacter)); }
-const char* config_c_0x40f080(void* c) {
+void* config_vehicle_type_0x40f050(void* c) { return vehicle_type(c, ptr<char>(c, kVehicle)); }
+void* config_character_0x40f090(void* c) { return character(c, ptr<char>(c, kCharacter)); }
+const char* config_c_0x40f0d0(void* c) {
     const char* s = ptr<char>(c, kC);
-    return s ? s : exe::str(0x441468);  // "None"
+    return s ? s : exe::str(0x440468);  // "None"
 }
-const char* config_name2_0x40f090(void* c) {
+const char* config_name2_0x40f0e0(void* c) {
     if (const char* s = ptr<char>(c, kName2)) return s;
     const char* s = ptr<char>(c, kName);
-    return s ? s : exe::str(0x44147c);
+    return s ? s : exe::str(0x440484);
 }
-void* config_vehicle_type2_0x40f0b0(void* c) {
+void* config_vehicle_type2_0x40f100(void* c) {
     if (const char* s = ptr<char>(c, kVehicle2))
-        if (u8* v = game_find_vehicle_type_0x41ca30(game_of(c), s)) return v;
+        if (u8* v = game_find_vehicle_type_0x41c310(game_of(c), s)) return v;
     return vehicle_type(c, ptr<char>(c, kVehicle));
 }
-void* config_character2_0x40f100(void* c) {
+void* config_character2_0x40f190(void* c) {
     if (const char* s = ptr<char>(c, kCharacter2))
-        if (u8* v = game_find_character_0x41c9a0(game_of(c), s)) return v;
+        if (u8* v = game_find_character_0x41c280(game_of(c), s)) return v;
     return character(c, ptr<char>(c, kCharacter));
 }
 
 // ---- setters ---------------------------------------------------------------------------
-void config_set_name_0x40f150(void* c, const char* name) { set_name(c, kName, name); }
-void config_set_vehicle_type_0x40f190(void* c, void* vt) {
+void config_set_name_0x40f220(void* c, const char* name) { set_name(c, kName, name); }
+void config_set_vehicle_type_0x40f260(void* c, void* vt) {
     if (vt) replace(c, kVehicle, ptr<char>(vt, 0x14));
 }
-void config_set_character_0x40f1d0(void* c, void* ch) {
+void config_set_character_0x40f2a0(void* c, void* ch) {
     if (ch) replace(c, kCharacter, ptr<char>(ch, 0xc));
 }
-void config_set_c_0x40f210(void* c, const char* name) { set_name(c, kC, name); }
-void config_set_b10_0x40f250(void* c, u8 v) { at<u8>(c, kB10) = v; }
-void config_set_w18_0x40f260(void* c, u32 v) { at<u32>(c, kW18) = v; }
-void config_set_name2_0x40f270(void* c, const char* name) { set_name(c, kName2, name); }
-void config_set_vehicle_type2_0x40f2b0(void* c, void* vt) {
+void config_set_c_0x40f2e0(void* c, const char* name) { set_name(c, kC, name); }
+void config_set_b10_0x40f320(void* c, u8 v) { at<u8>(c, kB10) = v; }
+void config_set_w18_0x40f330(void* c, u32 v) { at<u32>(c, kW18) = v; }
+void config_set_name2_0x40f340(void* c, const char* name) { set_name(c, kName2, name); }
+void config_set_vehicle_type2_0x40f380(void* c, void* vt) {
     if (vt) replace(c, kVehicle2, ptr<char>(vt, 0x14));
 }
-void config_set_character2_0x40f2f0(void* c, void* ch) {
+void config_set_character2_0x40f3c0(void* c, void* ch) {
     if (ch) replace(c, kCharacter2, ptr<char>(ch, 0xc));
 }
 
@@ -357,7 +344,7 @@ void config_lock_0x40f3d0(void* c, const char* fmt, __builtin_va_list ap) {
     crt::strcpy(reinterpret_cast<char*>(l), buf);
 }
 
-void config_unlock_0x40f480(void* c, const char* fmt, __builtin_va_list ap) {
+void config_unlock_0x40f4b0(void* c, const char* fmt, __builtin_va_list ap) {
     char buf[0x100];
     crtx::vsprintf(buf, fmt, ap);
     u8* l = find_lock(c, buf);
@@ -379,12 +366,12 @@ void config_lockf(void* c, const char* fmt, ...) {
 void config_unlockf(void* c, const char* fmt, ...) {
     __builtin_va_list ap;
     __builtin_va_start(ap, fmt);
-    config_unlock_0x40f480(c, fmt, ap);
+    config_unlock_0x40f4b0(c, fmt, ap);
     __builtin_va_end(ap);
 }
 
 // ---- records ---------------------------------------------------------------------------
-void* record_ctor_0x40f520(void* rp, void* c, const char* name, u32 number) {
+void* record_ctor_0x40f550(void* rp, void* c, const char* name, u32 number) {
     u8* r = static_cast<u8*>(rp);
     set_ptr(r, kRecOwner, c);
     at<u32>(r, kRecNext) = at<u32>(c, kRecords);
@@ -396,11 +383,12 @@ void* record_ctor_0x40f520(void* rp, void* c, const char* name, u32 number) {
         crt::strcpy(reinterpret_cast<char*>(r + kRecName), name);
     else
         crtx::strnset(reinterpret_cast<char*>(r + kRecName), 0, 0x10);
-    // David/Benny/City, Carina/Diana/Utility, Linus/Johnny/Truck,
-    // Jenny/Sarah/Sedan, Eva/Penny/Family, Lennart/Spike/Company.
-    static constexpr u32 kDrivers[6] = {0x441504, 0x4414fc, 0x4414f4, 0x4414ec, 0x4414e8, 0x4414e0};
-    static constexpr u32 kCharacters[6] = {0x4414d8, 0x4414d0, 0x4414c8, 0x4414c0, 0x4414b8, 0x441474};
-    static constexpr u32 kVehicles[6] = {0x4414b0, 0x4414a8, 0x4414a0, 0x441498, 0x441490, 0x441488};
+    // PUE1 (0x40f5d1..): David/Biker/Avensis, Carina/Kitty/Yaris, Linus/Benny/Helux,
+    // Jenny/Penny/Prius, Eva/Cecil/YarisVerso, Lennart/Dakha/Hiace (PT-BR: its own
+    // characters and the classes City..Company).
+    static constexpr u32 kDrivers[6] = {0x440504, 0x4404fc, 0x4404f4, 0x4404ec, 0x4404e8, 0x4404e0};
+    static constexpr u32 kCharacters[6] = {0x44047c, 0x4404d8, 0x4404d0, 0x4404c8, 0x4404c0, 0x4404b8};
+    static constexpr u32 kVehicles[6] = {0x4404b0, 0x4404a8, 0x4404a0, 0x440498, 0x440470, 0x440490};
     for (unsigned k = 0; k < 6; ++k) {
         u8* e = r + 0x40 * k;
         e[0] = 0;
@@ -414,9 +402,9 @@ void* record_ctor_0x40f520(void* rp, void* c, const char* name, u32 number) {
     return r;
 }
 
-// 0x40f7e0 / 0x40f8b0 (player): the player's result entered in the record's
+// 0x40f960 / 0x40fa70 (player): the player's result entered in the record's
 // table: the six entries' flags (+0x00) cleared; the first entry the player
-// beats (0x40f7e0: points +0x38 below the player's +0x4c, _ftol; 0x40f8b0: time
+// beats (0x40f960: points +0x38 below the player's +0x4c, _ftol; 0x40fa70: time
 // +0x3c above the player's +0x48) takes it, the entries from there to the
 // fifth moving down one (whole 0x40-byte entries, the rank +0x34 with them;
 // the sixth is lost). The new entry: flag 1, the points (0 with a time), the
@@ -429,16 +417,16 @@ inline void* record_enter(u8* r, unsigned i, void* player, u32 points, u32 time)
     e[0] = 1;
     at<u32>(e, 0x38) = points;
     at<u32>(e, 0x3c) = time;
-    crt::strcpy(reinterpret_cast<char*>(e + 0x01), player_name_0x42c240(player));
-    crt::strcpy(reinterpret_cast<char*>(e + 0x11), player_character_name_0x42c250(player));
-    crt::strcpy(reinterpret_cast<char*>(e + 0x21), player_vehicle_name_0x42c270(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x01), player_name_0x42b4f0(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x11), player_character_name_0x42b500(player));
+    crt::strcpy(reinterpret_cast<char*>(e + 0x21), player_vehicle_name_0x42b520(player));
     return e;
 }
-// _ftol (0x43c9c0) of a float: truncation, the low word.
+// _ftol (0x43b960) of a float: truncation, the low word.
 inline int32_t ftol_f(float v) { return static_cast<int32_t>(static_cast<i64>(v)); }
 }  // namespace cfg_detail
 
-void* record_add_points_0x40f7e0(void* rec, void* player) {
+void* record_add_points_0x40f960(void* rec, void* player) {
     u8* r = static_cast<u8*>(rec);
     for (unsigned k = 0; k < 6; ++k) r[0x40 * k] = 0;
     const int32_t pts = cfg_detail::ftol_f(at<float>(player, 0x4c));
@@ -448,7 +436,7 @@ void* record_add_points_0x40f7e0(void* rec, void* player) {
     return cfg_detail::record_enter(r, i, player, u32(cfg_detail::ftol_f(at<float>(player, 0x4c))), 0);
 }
 
-void* record_add_time_0x40f8b0(void* rec, void* player) {
+void* record_add_time_0x40fa70(void* rec, void* player) {
     u8* r = static_cast<u8*>(rec);
     for (unsigned k = 0; k < 6; ++k) r[0x40 * k] = 0;
     const int32_t time = at<int32_t>(player, 0x48);
@@ -458,36 +446,36 @@ void* record_add_time_0x40f8b0(void* rec, void* player) {
     return cfg_detail::record_enter(r, i, player, 0, at<u32>(player, 0x48));
 }
 
-// ---- characters (0x40e3e0-0x40e5ad) ----------------------------------------------------
+// ---- characters (0x40e240-0x40e5ad) ----------------------------------------------------
 // Character (0x20; the game's list +0x1244): +0x00 next, +0x04 previous,
 // +0x08 the game, +0x0c name (_strdup), +0x10 GtTextureGroup ("Characters"),
 // +0x14 / +0x18 / +0x1c the portraits <name>32, <name>64, <name>128
 // (GtTextureReference).
-void* character_ctor_0x40e3e0(void* o, Game* g, const char* name) {
+void* character_ctor_0x40e240(void* o, Game* g, const char* name) {
     set_ptr(o, 0x8, g);
-    at<u32>(o, 0x0) = at<u32>(g, 0x1244);
+    at<u32>(o, 0x0) = at<u32>(g, 0x123c);
     if (u8* n = ptr<u8>(o, 0x0)) set_ptr(n, 0x4, o);
-    set_ptr(ptr<u8>(o, 0x8), 0x1244, o);
+    set_ptr(ptr<u8>(o, 0x8), 0x123c, o);
     at<u32>(o, 0x4) = 0;
     set_ptr(o, 0xc, name ? crt::strdup(name) : nullptr);
-    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), 0x12e8));
+    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), 0x12d8));
     set_ptr(o, 0x10, tg);
-    tg->AddSearchPath(xstr(0x441438));  // "Characters"
+    tg->AddSearchPath(xstr(0x440438));  // "Characters"
     at<u32>(o, 0x14) = 0;
     at<u32>(o, 0x18) = 0;
     at<u32>(o, 0x1c) = 0;
     return o;
 }
 
-// 0x40e470: the destructor body: out of the game's list, the portraits 128
+// 0x40e2d0: the destructor body: out of the game's list, the portraits 128
 // and 32 freed (the 64 one is left, as the original), the texture group and
 // the name freed.
-void character_dtor_0x40e470(void* o) {
+void character_dtor_0x40e2d0(void* o) {
     if (u8* n = ptr<u8>(o, 0x0)) at<u32>(n, 0x4) = at<u32>(o, 0x4);
     if (u8* p = ptr<u8>(o, 0x4))
         at<u32>(p, 0x0) = at<u32>(o, 0x0);
     else
-        at<u32>(ptr<u8>(o, 0x8), 0x1244) = at<u32>(o, 0x0);
+        at<u32>(ptr<u8>(o, 0x8), 0x123c) = at<u32>(o, 0x0);
     if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x1c)) cc_delete(r);
     at<u32>(o, 0x1c) = 0;
     if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x14)) cc_delete(r);
@@ -500,17 +488,17 @@ void character_dtor_0x40e470(void* o) {
     }
 }
 
-// 0x40e510: the portraits loaded ("%s128", "%s64", "%s32" of the name, each
+// 0x40e370: the portraits loaded ("%s128", "%s64", "%s32" of the name, each
 // the format of LoadTexture); false at the first that does not load.
-bool character_load_0x40e510(void* o) {
+bool character_load_0x40e370(void* o) {
     char b[0x20];
-    crt::sprintf(b, exe::str(0x441454), ptr<char>(o, 0xc));  // "%s128"
+    crt::sprintf(b, exe::str(0x440454), ptr<char>(o, 0xc));  // "%s128"
     set_ptr(o, 0x1c, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
     if (!at<u32>(o, 0x1c)) return false;
-    crt::sprintf(b, exe::str(0x44144c), ptr<char>(o, 0xc));  // "%s64"
+    crt::sprintf(b, exe::str(0x44044c), ptr<char>(o, 0xc));  // "%s64"
     set_ptr(o, 0x18, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
     if (!at<u32>(o, 0x18)) return false;
-    crt::sprintf(b, exe::str(0x441444), ptr<char>(o, 0xc));  // "%s32"
+    crt::sprintf(b, exe::str(0x440444), ptr<char>(o, 0xc));  // "%s32"
     set_ptr(o, 0x14, ptr<GtTextureGroup>(o, 0x10)->LoadTexture(b));
     return at<u32>(o, 0x14) != 0;
 }

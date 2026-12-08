@@ -14,11 +14,11 @@
 namespace pux::pue1::game::sys {
 
 #ifdef PUX_SUBST
-// Pickup.exe's IAT: QueryPerformanceCounter 0x43d2c0, QueryPerformanceFrequency 0x43d2ac.
-inline void qpc(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2c0))(v); }
-inline void qpf(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43d2ac))(v); }
-inline void post_quit(int code) { (**reinterpret_cast<void(__stdcall**)(int)>(0x43d41c))(code); }  // PostQuitMessage
-inline void sleep(u32 ms) { (**reinterpret_cast<void(__stdcall**)(u32)>(0x43d2bc))(ms); }  // Sleep
+// Pickup.exe's IAT: QueryPerformanceCounter 0x43c2a8, QueryPerformanceFrequency 0x43c2bc.
+inline void qpc(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43c2a8))(v); }
+inline void qpf(i64* v) { (**reinterpret_cast<int(__stdcall**)(i64*)>(0x43c2bc))(v); }
+inline void post_quit(int code) { (**reinterpret_cast<void(__stdcall**)(int)>(0x43c400))(code); }  // PostQuitMessage
+inline void sleep(u32 ms) { (**reinterpret_cast<void(__stdcall**)(u32)>(0x43c2c0))(ms); }  // Sleep
 #elif defined(PUX_STANDALONE)
 inline void qpc(i64* v) { QueryPerformanceCounter(v); }
 inline void qpf(i64* v) { QueryPerformanceFrequency(v); }
@@ -35,7 +35,7 @@ inline void qpc(i64* v) { qpc_hook(v); }
 inline void qpf(i64* v) { qpf_hook(v); }
 #endif
 
-// 0x4147e0: the game's debug log, printf-like, cdecl (game object, format, ...).
+// 0x414500: the game's debug log, printf-like, cdecl (game object, format, ...).
 // Not ported yet: the original's in the substitution build; natively stderr
 // when PUX_LOG is set.
 void log(void* game, const char* fmt, ...);
@@ -101,37 +101,37 @@ inline F import_slot(u32 addr) {  // the function an import slot of Pickup.exe h
     return *reinterpret_cast<F*>(addr);
 }
 inline int peek_message(Msg* m) {  // PeekMessageA(m, 0, 0, 0, PM_REMOVE)
-    return import_slot<int(__stdcall*)(Msg*, void*, u32, u32, u32)>(0x43d414)(m, nullptr, 0, 0, 1);
+    return import_slot<int(__stdcall*)(Msg*, void*, u32, u32, u32)>(0x43c3fc)(m, nullptr, 0, 0, 1);
 }
-inline int get_message(Msg* m) { return import_slot<int(__stdcall*)(Msg*, void*, u32, u32)>(0x43d3fc)(m, nullptr, 0, 0); }
-inline void translate_message(Msg* m) { import_slot<int(__stdcall*)(Msg*)>(0x43d40c)(m); }
-inline void dispatch_message(Msg* m) { import_slot<long(__stdcall*)(Msg*)>(0x43d418)(m); }
+inline int get_message(Msg* m) { return import_slot<int(__stdcall*)(Msg*, void*, u32, u32)>(0x43c3e4)(m, nullptr, 0, 0); }
+inline void translate_message(Msg* m) { import_slot<int(__stdcall*)(Msg*)>(0x43c3f4)(m); }
+inline void dispatch_message(Msg* m) { import_slot<long(__stdcall*)(Msg*)>(0x43c3c8)(m); }
 inline long def_window_proc(void* w, u32 msg, u32 wp, u32 lp) {
-    return import_slot<long(__stdcall*)(void*, u32, u32, u32)>(0x43d3e4)(w, msg, wp, lp);
+    return import_slot<long(__stdcall*)(void*, u32, u32, u32)>(0x43c3cc)(w, msg, wp, lp);
 }
-inline void set_window_text(void* w, const char* s) { import_slot<int(__stdcall*)(void*, const char*)>(0x43d410)(w, s); }
+inline void set_window_text(void* w, const char* s) { import_slot<int(__stdcall*)(void*, const char*)>(0x43c3f8)(w, s); }
 inline void* create_dialog(void* inst, u32 id, WndProc proc) {  // CreateDialogParamA(inst, id, 0, proc, 0)
-    return import_slot<void*(__stdcall*)(void*, u32, void*, WndProc, u32)>(0x43d404)(inst, id, nullptr, proc, 0);
+    return import_slot<void*(__stdcall*)(void*, u32, void*, WndProc, u32)>(0x43c3ec)(inst, id, nullptr, proc, 0);
 }
-inline void show_window(void* w, int cmd) { import_slot<int(__stdcall*)(void*, int)>(0x43d408)(w, cmd); }
-inline void update_window(void* w) { import_slot<int(__stdcall*)(void*)>(0x43d400)(w); }
-inline void destroy_window(void* w) { import_slot<int(__stdcall*)(void*)>(0x43d3f8)(w); }
-inline int get_version(OsVersion* v) { return import_slot<int(__stdcall*)(OsVersion*)>(0x43d2e8)(v); }
-inline u32 get_drive_type(const char* root) { return import_slot<u32(__stdcall*)(const char*)>(0x43d2ec)(root); }
+inline void show_window(void* w, int cmd) { import_slot<int(__stdcall*)(void*, int)>(0x43c3f0)(w, cmd); }
+inline void update_window(void* w) { import_slot<int(__stdcall*)(void*)>(0x43c3e8)(w); }
+inline void destroy_window(void* w) { import_slot<int(__stdcall*)(void*)>(0x43c3e0)(w); }
+inline int get_version(OsVersion* v) { return import_slot<int(__stdcall*)(OsVersion*)>(0x43c2ec)(v); }
+inline u32 get_drive_type(const char* root) { return import_slot<u32(__stdcall*)(const char*)>(0x43c2f0)(root); }
 inline void set_env(const char* name, const char* value) {
-    import_slot<int(__stdcall*)(const char*, const char*)>(0x43d2f0)(name, value);
+    import_slot<int(__stdcall*)(const char*, const char*)>(0x43c2e8)(name, value);
 }
-inline void* load_icon(void* inst, u32 id) { return import_slot<void*(__stdcall*)(void*, u32)>(0x43d3f4)(inst, id); }
-inline void* load_cursor(void* inst, u32 id) { return import_slot<void*(__stdcall*)(void*, u32)>(0x43d3f0)(inst, id); }
-inline u32 register_class(const WndClassEx* c) { return import_slot<u32(__stdcall*)(const WndClassEx*)>(0x43d3ec)(c); }
+inline void* load_icon(void* inst, u32 id) { return import_slot<void*(__stdcall*)(void*, u32)>(0x43c3dc)(inst, id); }
+inline void* load_cursor(void* inst, u32 id) { return import_slot<void*(__stdcall*)(void*, u32)>(0x43c3d8)(inst, id); }
+inline u32 register_class(const WndClassEx* c) { return import_slot<u32(__stdcall*)(const WndClassEx*)>(0x43c3d4)(c); }
 inline int unregister_class(const char* name, void* inst) {
-    return import_slot<int(__stdcall*)(const char*, void*)>(0x43d3e8)(name, inst);
+    return import_slot<int(__stdcall*)(const char*, void*)>(0x43c3bc)(name, inst);
 }
-inline int get_system_metrics(int i) { return import_slot<int(__stdcall*)(int)>(0x43d3dc)(i); }
+inline int get_system_metrics(int i) { return import_slot<int(__stdcall*)(int)>(0x43c3c0)(i); }
 inline void* create_window(u32 ex, const char* cls, const char* title, u32 style, int x, int y, int w, int h, void* parent,
                            void* menu, void* inst, void* param) {
     using Fn = void*(__stdcall*)(u32, const char*, const char*, u32, int, int, int, int, void*, void*, void*, void*);
-    return import_slot<Fn>(0x43d3d8)(ex, cls, title, style, x, y, w, h, parent, menu, inst, param);
+    return import_slot<Fn>(0x43c3d0)(ex, cls, title, style, x, y, w, h, parent, menu, inst, param);
 }
 inline void* load_library(const char* name) { return import_slot<void*(__stdcall*)(const char*)>(0x43d2c4)(name); }
 inline void* get_proc_address(void* lib, const char* name) {
@@ -139,21 +139,21 @@ inline void* get_proc_address(void* lib, const char* name) {
 }
 inline void free_library(void* lib) { import_slot<int(__stdcall*)(void*)>(0x43d2e0)(lib); }
 inline u32 mixer_set_details(u32 mixer, MixerDetails* d, u32 flags) {  // mixerSetControlDetails
-    return import_slot<u32(__stdcall*)(u32, MixerDetails*, u32)>(0x43d434)(mixer, d, flags);
+    return import_slot<u32(__stdcall*)(u32, MixerDetails*, u32)>(0x43c40c)(mixer, d, flags);
 }
 inline u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags) {  // mixerGetControlDetailsA
-    return import_slot<u32(__stdcall*)(u32, MixerDetails*, u32)>(0x43d428)(mixer, d, flags);
+    return import_slot<u32(__stdcall*)(u32, MixerDetails*, u32)>(0x43c408)(mixer, d, flags);
 }
 inline u32 mixer_get_line_info(u32 mixer, void* line, u32 flags) {  // mixerGetLineInfoA (MIXERLINEA)
-    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43d430)(mixer, line, flags);
+    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43c414)(mixer, line, flags);
 }
 inline u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags) {  // mixerGetLineControlsA (MIXERLINECONTROLSA)
-    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43d42c)(mixer, controls, flags);
+    return import_slot<u32(__stdcall*)(u32, void*, u32)>(0x43c410)(mixer, controls, flags);
 }
 inline u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params) {  // mciSendCommandA
-    return import_slot<u32(__stdcall*)(u32, u32, u32, void*)>(0x43d424)(id, msg, flags, params);
+    return import_slot<u32(__stdcall*)(u32, u32, u32, void*)>(0x43c418)(id, msg, flags, params);
 }
-inline int32_t time() { return import_slot<int32_t(__cdecl*)(void*)>(0x43d39c)(nullptr); }  // msvcrt time(0)
+inline int32_t time() { return import_slot<int32_t(__cdecl*)(void*)>(0x43c388)(nullptr); }  // msvcrt time(0)
 #elif defined(PUX_STANDALONE)
 // The real window, messages and dialog. The dialog template (0x65, 0x66) is a
 // resource of the original's, loaded from PickupOriginal.exe as a data file
@@ -251,8 +251,8 @@ extern bool (*folder_path_hook)(int32_t csidl, char* out);  // out: 260 bytes
 // ---- input (area: platform; src/game/input.h) -------------------------------
 // DirectInput and the other Windows calls of the input devices and the input
 // handler. In the substitution build through Pickup.exe's import slots
-// (DirectInputCreateA 0x43d29c, GetTickCount 0x43d2dc, SetActiveWindow
-// 0x43d3e0, GetModuleHandleA 0x43d2d8, CreateDirectoryA 0x43d300), so pxrec's
+// (DirectInputCreateA 0x43c298, GetTickCount 0x43c2d8, SetActiveWindow
+// 0x43c3c4, GetModuleHandleA 0x43c2d4, CreateDirectoryA 0x43c2dc), so pxrec's
 // record and replay hooks (its DirectInput devices' GetDeviceData, the clock)
 // see the same calls as from the original. Natively DirectInput is emulated in
 // sys.cpp: COM-shaped objects (a vtable word at +0, stdcall-like methods in
@@ -289,16 +289,16 @@ namespace pux::pue1::game::sys {
 #ifdef PUX_SUBST
 // DirectInputCreateA(instance, version, out, 0): the IDirectInputA's word.
 inline int32_t di_create(void* inst, u32 version, u32* out) {
-    return (**reinterpret_cast<int32_t(__stdcall**)(void*, u32, u32*, void*)>(0x43d29c))(inst, version, out, nullptr);
+    return (**reinterpret_cast<int32_t(__stdcall**)(void*, u32, u32*, void*)>(0x43c298))(inst, version, out, nullptr);
 }
-inline u32 tick_count() { return (**reinterpret_cast<u32(__stdcall**)()>(0x43d2dc))(); }
-// DirectSoundCreate(0, out, 0) (dsound ordinal 1, slot 0x43d2a4): the IDirectSound's word.
+inline u32 tick_count() { return (**reinterpret_cast<u32(__stdcall**)()>(0x43c2d8))(); }
+// DirectSoundCreate(0, out, 0) (dsound ordinal 1, slot 0x43c2a0): the IDirectSound's word.
 inline int32_t ds_create(u32* out) {
-    return (**reinterpret_cast<int32_t(__stdcall**)(const void*, u32*, void*)>(0x43d2a4))(nullptr, out, nullptr);
+    return (**reinterpret_cast<int32_t(__stdcall**)(const void*, u32*, void*)>(0x43c2a0))(nullptr, out, nullptr);
 }
-inline void set_active_window(void* w) { (**reinterpret_cast<void*(__stdcall**)(void*)>(0x43d3e0))(w); }
-inline void* module_handle() { return (**reinterpret_cast<void*(__stdcall**)(const char*)>(0x43d2d8))(nullptr); }
-inline void create_directory(const char* path) { (**reinterpret_cast<int(__stdcall**)(const char*, void*)>(0x43d300))(path, nullptr); }
+inline void set_active_window(void* w) { (**reinterpret_cast<void*(__stdcall**)(void*)>(0x43c3c4))(w); }
+inline void* module_handle() { return (**reinterpret_cast<void*(__stdcall**)(const char*)>(0x43c2d4))(nullptr); }
+inline void create_directory(const char* path) { (**reinterpret_cast<int(__stdcall**)(const char*, void*)>(0x43c2dc))(path, nullptr); }
 #elif defined(PUX_STANDALONE)
 // The real DirectInput (dinput.dll), as the original.
 inline int32_t di_create(void* inst, u32 version, u32* out) {
@@ -347,7 +347,7 @@ bool mouse_exclusive();
 // (WSOCK32, which the original imports by ordinal), the threads that receive
 // and ping, and the critical sections that guard the links' queues. In the
 // substitution build through Pickup.exe's import slots, so pxrec's PXNETLOG
-// hooks (0x43d440..0x43d46c) log our calls as the original's; in our
+// hooks (0x43c424..0x43c450) log our calls as the original's; in our
 // standalone exe the same calls, imported by name (src/pickup/win32.h; pxrec
 // hooks them there, milestone 7.4); natively from sys_net.cpp, over BSD
 // sockets and pthreads (milestone 7.5).
@@ -365,45 +365,45 @@ constexpr int32_t kSocketError = -1;
 
 #ifdef PUX_SUBST
 inline int32_t wsa_startup(u32 version, void* data) {  // #115 (WSADATA: 0x190 bytes)
-    return import_slot<int32_t(__stdcall*)(u32, void*)>(0x43d450)(version, data);
+    return import_slot<int32_t(__stdcall*)(u32, void*)>(0x43c434)(version, data);
 }
 inline u32 net_socket(int32_t af, int32_t type, int32_t proto) {  // #23
-    return import_slot<u32(__stdcall*)(int32_t, int32_t, int32_t)>(0x43d44c)(af, type, proto);
+    return import_slot<u32(__stdcall*)(int32_t, int32_t, int32_t)>(0x43c430)(af, type, proto);
 }
 inline int32_t net_bind(u32 s, const void* addr, int32_t len) {  // #2
-    return import_slot<int32_t(__stdcall*)(u32, const void*, int32_t)>(0x43d440)(s, addr, len);
+    return import_slot<int32_t(__stdcall*)(u32, const void*, int32_t)>(0x43c424)(s, addr, len);
 }
 inline int32_t net_setsockopt(u32 s, int32_t level, int32_t name, const void* v, int32_t len) {  // #21
-    return import_slot<int32_t(__stdcall*)(u32, int32_t, int32_t, const void*, int32_t)>(0x43d444)(s, level, name, v, len);
+    return import_slot<int32_t(__stdcall*)(u32, int32_t, int32_t, const void*, int32_t)>(0x43c428)(s, level, name, v, len);
 }
 inline int32_t net_sendto(u32 s, const void* buf, int32_t len, int32_t flags, const void* to, int32_t tolen) {  // #20
     using Fn = int32_t(__stdcall*)(u32, const void*, int32_t, int32_t, const void*, int32_t);
-    return import_slot<Fn>(0x43d454)(s, buf, len, flags, to, tolen);
+    return import_slot<Fn>(0x43c438)(s, buf, len, flags, to, tolen);
 }
 inline int32_t net_recvfrom(u32 s, void* buf, int32_t len, int32_t flags, void* from, int32_t* fromlen) {  // #17
     using Fn = int32_t(__stdcall*)(u32, void*, int32_t, int32_t, void*, int32_t*);
-    return import_slot<Fn>(0x43d45c)(s, buf, len, flags, from, fromlen);
+    return import_slot<Fn>(0x43c440)(s, buf, len, flags, from, fromlen);
 }
-inline int32_t net_closesocket(u32 s) { return import_slot<int32_t(__stdcall*)(u32)>(0x43d458)(s); }  // #3
-inline u8* net_gethostbyname(const char* name) { return import_slot<u8*(__stdcall*)(const char*)>(0x43d468)(name); }  // #52
+inline int32_t net_closesocket(u32 s) { return import_slot<int32_t(__stdcall*)(u32)>(0x43c43c)(s); }  // #3
+inline u8* net_gethostbyname(const char* name) { return import_slot<u8*(__stdcall*)(const char*)>(0x43c44c)(name); }  // #52
 inline u8* net_gethostbyaddr(const void* addr, int32_t len, int32_t type) {  // #51
-    return import_slot<u8*(__stdcall*)(const void*, int32_t, int32_t)>(0x43d46c)(addr, len, type);
+    return import_slot<u8*(__stdcall*)(const void*, int32_t, int32_t)>(0x43c450)(addr, len, type);
 }
-inline u32 net_inet_addr(const char* s) { return import_slot<u32(__stdcall*)(const char*)>(0x43d464)(s); }  // #10
-inline char* net_inet_ntoa(u32 in) { return import_slot<char*(__stdcall*)(u32)>(0x43d460)(in); }  // #11
-inline u16 net_htons(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43d448)(v); }  // #9
-inline u16 net_ntohs(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43d43c)(v); }  // #15
+inline u32 net_inet_addr(const char* s) { return import_slot<u32(__stdcall*)(const char*)>(0x43c448)(s); }  // #10
+inline char* net_inet_ntoa(u32 in) { return import_slot<char*(__stdcall*)(u32)>(0x43c444)(in); }  // #11
+inline u16 net_htons(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43c42c)(v); }  // #9
+inline u16 net_ntohs(u16 v) { return import_slot<u16(__stdcall*)(u16)>(0x43c420)(v); }  // #15
 // CreateThread(0, 0, proc, param, 0, tid): the handle's word.
 inline u32 create_thread(ThreadProc proc, void* param, u32* tid) {
     using Fn = u32(__stdcall*)(void*, u32, ThreadProc, void*, u32, u32*);
-    return import_slot<Fn>(0x43d2b8)(nullptr, 0, proc, param, 0, tid);
+    return import_slot<Fn>(0x43c2b4)(nullptr, 0, proc, param, 0, tid);
 }
-inline int32_t terminate_thread(u32 h, u32 code) { return import_slot<int32_t(__stdcall*)(u32, u32)>(0x43d2cc)(h, code); }
-inline int32_t close_handle(u32 h) { return import_slot<int32_t(__stdcall*)(u32)>(0x43d2d0)(h); }
-inline void cs_init(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b0)(cs); }
-inline void cs_delete(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2b4)(cs); }
-inline void cs_enter(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2c8)(cs); }
-inline void cs_leave(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43d2e4)(cs); }
+inline int32_t terminate_thread(u32 h, u32 code) { return import_slot<int32_t(__stdcall*)(u32, u32)>(0x43c2c8)(h, code); }
+inline int32_t close_handle(u32 h) { return import_slot<int32_t(__stdcall*)(u32)>(0x43c2cc)(h); }
+inline void cs_init(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43c2ac)(cs); }
+inline void cs_delete(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43c2b0)(cs); }
+inline void cs_enter(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43c2c4)(cs); }
+inline void cs_leave(void* cs) { import_slot<void(__stdcall*)(void*)>(0x43c2e4)(cs); }
 #elif defined(PUX_STANDALONE)
 inline int32_t wsa_startup(u32 version, void* data) { return WSAStartup(u16(version), data); }
 inline u32 net_socket(int32_t af, int32_t type, int32_t proto) { return socket(af, type, proto); }

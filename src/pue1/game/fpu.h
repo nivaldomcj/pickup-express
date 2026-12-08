@@ -16,7 +16,15 @@ namespace pux::pue1::game {
 
 using pux::cc::F;
 
-// fild qword; fmul qword [0x43d548] (1e-5); fstp dword: 10 µs ticks to seconds.
+// PUE1's compare idioms (Visual C++ 6.0 build 8447; PT-BR's 9044 tests the parity
+// flag too, so there a NaN takes the other branch; 10.4.5, docs/port/pue1.md):
+// fcom/fcomp; fnstsw; `test ah, 0x40; jne/je` is "equal or unordered" (C3).
+namespace fpu {
+template <class T>
+inline bool eq_or_unordered(T a, T b) { return !(a < b) && !(a > b); }
+}  // namespace fpu
+
+// fild qword; fmul qword [0x43c528] (1e-5); fstp dword: 10 µs ticks to seconds.
 template <class X>
 float ticks_to_seconds(i64 ticks);
 // fild qword a; fild qword b; fdiv; the quotient kept in X.
@@ -53,7 +61,7 @@ inline float ratio<float>(i64 a, i64 b) {
 #endif
 
 // fldln2; fxch; fyl2x: the natural logarithm, as the sound code takes it
-// (0x409910: volumes in hundredths of a decibel, the 2D pan's log2).
+// (0x4099c0: volumes in hundredths of a decibel, the 2D pan's log2).
 template <class X>
 X ln(X v);
 #ifdef CC_PORTABLE

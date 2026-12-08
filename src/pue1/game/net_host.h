@@ -1,12 +1,12 @@
 // The network links of Pickup.exe (milestone 7.3), ported from the assembly:
-// the host side, NetHost (base, vtable 0x43d478) and UdpHost (vtable
-// 0x43d4ec, 0xfc bytes): 0x401040, 0x4010d0, 0x401320 and 0x402e70..0x403f80.
+// the host side, NetHost (base, vtable 0x43c458) and UdpHost (vtable
+// 0x43c4cc, 0xfc bytes): 0x401040, 0x401130, 0x401300 and 0x402ef0..0x404010.
 // The protocol, the fields and the quirks: docs/game/network-protocol.md; the
 // layouts and the shared helpers: net.h. Slot functions are thiscall
 // (PUX_THISCALL) so they can sit in our vtables (net_host.cpp); the thread
 // procedures are stdcall (sys::ThreadProc).
 //
-// The receive thread (0x403320) and the ping thread (0x4030b0) run our code
+// The receive thread (0x4033a0) and the ping thread (0x403130) run our code
 // on their own threads and share the host's fields with the main thread
 // under the host's three critical sections, as the original: +0xb4 the peers,
 // +0xcc the incoming queue, +0xe4 the unacknowledged queue. Datagram headers
@@ -47,7 +47,7 @@ inline u8* peer_by_id(void* h, u32 id) {
     while (p && at<u32>(p, net::kPeerId) != id) p = ptr<u8>(p, net::kPeerNext);
     return p;
 }
-// 0x403160, 0x40377d, 0x403f80 (inlined in each): a peer taken out: its host's
+// 0x4031e0, 0x40377d, 0x404010 (inlined in each): a peer taken out: its host's
 // count (+0x88) lowered, its batch buffer freed, unlinked (without a previous,
 // its host's list head becomes its next), freed.
 inline void peer_remove(u8* peer) {
@@ -62,16 +62,16 @@ inline void peer_remove(u8* peer) {
     }
     ::operator delete(peer);
 }
-// A new packet (operator new 0x38, 0x4010f0 when not null) on the host's
+// A new packet (operator new 0x38, 0x401150 when not null) on the host's
 // incoming (unacked 0) or unacknowledged queue. The original writes through
 // the result even when operator new returned null.
 inline u8* new_packet(void* h, u32 unacked) {
     void* m = ::operator new(net::kPktSize);
-    return m ? static_cast<u8*>(net_host_packet_0x4010f0(m, h, unacked)) : nullptr;
+    return m ? static_cast<u8*>(net_host_packet_0x401150(m, h, unacked)) : nullptr;
 }
-// The event 0x16 a host's game gets when a peer leaves ("Shutdown", 0x441014)
-// or times out ("Timeout", 0x44104c): type, the peer's id, the text strdup'ed
-// (msvcrt, 0x43d320) without its NUL counted. +0x4 and +0x8 stay 0.
+// The event 0x16 a host's game gets when a peer leaves ("Shutdown", 0x440014)
+// or times out ("Timeout", 0x44004c): type, the peer's id, the text strdup'ed
+// (msvcrt, 0x43c310) without its NUL counted. +0x4 and +0x8 stay 0.
 inline void event_gone(void* h, u8* peer, const char* text) {
     u8* pkt = new_packet(h, 0);
     at<u32>(pkt, net::kPktType) = net::kEvGone;
@@ -80,8 +80,8 @@ inline void event_gone(void* h, u8* peer, const char* text) {
     set_ptr(pkt, net::kPktData, s);
     at<u32>(pkt, net::kPktDataSize) = crt::strlen(s);
 }
-// The resend and timeout checks' clock (0x403cc0, 0x403f80): as net::now_ms
-// (QPF, then QPC) but with -1000.0 (0x43d498), so minus the time in ms.
+// The resend and timeout checks' clock (0x403d50, 0x404010): as net::now_ms
+// (QPF, then QPC) but with -1000.0 (0x43c478), so minus the time in ms.
 inline i64 neg_now_ms() {
     i64 f = 0, t = 0;
     sys::qpf(&f);
@@ -89,11 +89,11 @@ inline i64 neg_now_ms() {
 #ifdef CC_PORTABLE
     return f ? static_cast<i64>(static_cast<double>(t) * -1000.0 / static_cast<double>(f)) : 0;
 #else
-    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43d498)) /
+    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43c478)) /
                                          static_cast<long double>(f));
 #endif
 }
-// 0x403f80's test of a peer's age: -heard (neg, adc, neg) - -now (sub, sbb),
+// 0x404010's test of a peer's age: -heard (neg, adc, neg) - -now (sub, sbb),
 // then `js` keep, `jg` drop (on sbb's flags: overflow counts, unlike a plain
 // signed compare), else the low word unsigned above `limit`.
 inline bool sbb_older(i64 heard, i64 neg_now, u32 limit) {
@@ -116,29 +116,29 @@ inline bool sbb_older(i64 heard, i64 neg_now, u32 limit) {
 // Out of line (net_host.cpp): the IPX host (net_ipx.h) declares and calls
 // them too.
 
-// 0x401040: the base constructor: the base vtable (0x43d478) and the server
+// 0x401040: the base constructor: the base vtable (0x43c458) and the server
 // info +0x14..+0x86 cleared (0x1c dwords, a word, a byte). The counters
 // +0x4..+0x10 are never initialised by any host constructor (quirk: they
-// start with what the heap held). Called (not inlined) by 0x402e70 and 0x401240.
+// start with what the heap held). Called (not inlined) by 0x402ef0 and 0x401220.
 void* PUX_THISCALL nethost_ctor_0x401040(void* h);
-// 0x4010d0 (flags): the base's slot 3, scalar deleting destructor: the base
-// vtable, freed (operator delete 0x43c9aa) with flag 1.
-void* PUX_THISCALL nethost_delete_0x4010d0(void* h, u32 flags);
-// 0x401320 (n): the hosts' slot 4 (UdpHost and IpxHost): the peer limit +0x8c.
-void PUX_THISCALL net_host_set_max_0x401320(void* h, u32 n);
+// 0x401130 (flags): the base's slot 3, scalar deleting destructor: the base
+// vtable, freed (operator delete 0x43b94a) with flag 1.
+void* PUX_THISCALL nethost_delete_0x401130(void* h, u32 flags);
+// 0x401300 (n): the hosts' slot 4 (UdpHost and IpxHost): the peer limit +0x8c.
+void PUX_THISCALL net_host_set_max_0x401300(void* h, u32 n);
 
 // ---- UdpHost ----
 
-inline void PUX_THISCALL udphost_close_0x403160(void* h);
-inline void PUX_THISCALL udphost_recv_0x403320(void* h);
-inline void PUX_THISCALL udphost_resend_0x403cc0(void* h);
-inline void PUX_THISCALL udphost_timeout_0x403f80(void* h);
+inline void PUX_THISCALL udphost_close_0x4031e0(void* h);
+inline void PUX_THISCALL udphost_recv_0x4033a0(void* h);
+inline void PUX_THISCALL udphost_resend_0x403d50(void* h);
+inline void PUX_THISCALL udphost_timeout_0x404010(void* h);
 
-// 0x402e70: the constructor: the base's (0x401040), the lists, queues,
+// 0x402ef0: the constructor: the base's (0x401040), the lists, queues,
 // threads and buffers 0, the UdpHost vtable, peer limit 0x100, no socket
 // (-1), buffer size 0x400, the three critical sections made (+0xb4, +0xcc,
 // +0xe4).
-inline void* PUX_THISCALL udphost_ctor_0x402e70(void* h) {
+inline void* PUX_THISCALL udphost_ctor_0x402ef0(void* h) {
     using namespace net;
     nethost_ctor_0x401040(h);
     at<u32>(h, kHostPeerCount) = 0;
@@ -158,13 +158,13 @@ inline void* PUX_THISCALL udphost_ctor_0x402e70(void* h) {
     sys::cs_init(net_host_detail::cs(h, kHostCsUnacked));
     return h;
 }
-// 0x402f00 (flags): slot 3, scalar deleting destructor: the UdpHost vtable,
-// closed (0x403160, called directly), the critical sections deleted (+0xe4,
+// 0x402f80 (flags): slot 3, scalar deleting destructor: the UdpHost vtable,
+// closed (0x4031e0, called directly), the critical sections deleted (+0xe4,
 // +0xcc, +0xb4), the base vtable, freed with flag 1.
-inline void* PUX_THISCALL udphost_delete_0x402f00(void* h, u32 flags) {
+inline void* PUX_THISCALL udphost_delete_0x402f80(void* h, u32 flags) {
     using namespace net;
     set_vtable(h, vt::udphost());
-    udphost_close_0x403160(h);
+    udphost_close_0x4031e0(h);
     sys::cs_delete(net_host_detail::cs(h, kHostCsUnacked));
     sys::cs_delete(net_host_detail::cs(h, kHostCsIn));
     sys::cs_delete(net_host_detail::cs(h, kHostCsPeers));
@@ -173,15 +173,15 @@ inline void* PUX_THISCALL udphost_delete_0x402f00(void* h, u32 flags) {
     return h;
 }
 
-// 0x403090 (host): the receive thread's entry: 0x403320, then 1.
-inline u32 PUX_STDCALL udphost_recv_entry_0x403090(void* h) {
-    udphost_recv_0x403320(h);
+// 0x403110 (host): the receive thread's entry: 0x4033a0, then 1.
+inline u32 PUX_STDCALL udphost_recv_entry_0x403110(void* h) {
+    udphost_recv_0x4033a0(h);
     return 1;
 }
-// 0x4030b0 (host): the ping thread: forever, under the peers' section, a ping
+// 0x403130 (host): the ping thread: forever, under the peers' section, a ping
 // (0x13, sequence 0, unreliable; 9 bytes) to every peer, then Sleep(5000).
 // Ended only by close's TerminateThread.
-inline u32 PUX_STDCALL udphost_ping_thread_0x4030b0(void* h) {
+inline u32 PUX_STDCALL udphost_ping_thread_0x403130(void* h) {
     using namespace net;
     for (;;) {
         sys::cs_enter(net_host_detail::cs(h, kHostCsPeers));
@@ -198,14 +198,14 @@ inline u32 PUX_STDCALL udphost_ping_thread_0x4030b0(void* h) {
     }
 }
 
-// 0x402f50 (port): opened on a port (the game: 19900): WSAStartup(1.1), a UDP
+// 0x402fd0 (port): opened on a port (the game: 19900): WSAStartup(1.1), a UDP
 // socket (AF_INET, SOCK_DGRAM, IPPROTO_UDP) in +0xa4, SO_BROADCAST on (the
 // result not checked), the receive and send buffers (+0xa8 bytes each), bound
-// to INADDR_ANY:port, then the receive (0x403090) and ping (0x4030b0) threads,
+// to INADDR_ANY:port, then the receive (0x403110) and ping (0x403130) threads,
 // both given the same thread-id word, and true. WSAStartup or socket failing:
 // false with nothing undone (no WSACleanup; anywhere). bind failing: slot 5
 // (close) and false.
-inline bool PUX_THISCALL udphost_open_0x402f50(void* h, u32 port) {
+inline bool PUX_THISCALL udphost_open_0x402fd0(void* h, u32 port) {
     using namespace net;
     u8 wsa[0x190];  // WSADATA
     if (sys::wsa_startup(0x101, wsa) != 0) return false;
@@ -223,17 +223,17 @@ inline bool PUX_THISCALL udphost_open_0x402f50(void* h, u32 port) {
         return false;
     }
     u32 tid;
-    at<u32>(h, kHostThread) = sys::create_thread(&udphost_recv_entry_0x403090, h, &tid);
-    at<u32>(h, kHostPingThread) = sys::create_thread(&udphost_ping_thread_0x4030b0, h, &tid);
+    at<u32>(h, kHostThread) = sys::create_thread(&udphost_recv_entry_0x403110, h, &tid);
+    at<u32>(h, kHostPingThread) = sys::create_thread(&udphost_ping_thread_0x403130, h, &tid);
     return true;
 }
 
-// 0x403160: slot 5, closed: the ping thread, then the receive thread, killed
+// 0x4031e0: slot 5, closed: the ping thread, then the receive thread, killed
 // (TerminateThread, exit code 0) and their handles closed; every peer sent a
 // disconnect (0x11, 9 bytes) and removed; both queues' packets freed; the
 // send and receive buffers freed; the socket closed (-1). No critical section
 // is entered (the threads are dead), and no event goes to the game.
-inline void PUX_THISCALL udphost_close_0x403160(void* h) {
+inline void PUX_THISCALL udphost_close_0x4031e0(void* h) {
     using namespace net;
     if (u32 t = at<u32>(h, kHostPingThread)) {
         sys::terminate_thread(t, 0);
@@ -255,11 +255,11 @@ inline void PUX_THISCALL udphost_close_0x403160(void* h) {
         net_host_detail::peer_remove(ptr<u8>(h, kHostPeers));
     }
     while (u8* p = ptr<u8>(h, kHostIn)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402e70(p);
         ::operator delete(p);
     }
     while (u8* p = ptr<u8>(h, kHostUnacked)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402e70(p);
         ::operator delete(p);
     }
     ::operator delete(ptr<void>(h, kHostSendBuf));
@@ -272,7 +272,7 @@ inline void PUX_THISCALL udphost_close_0x403160(void* h) {
     }
 }
 
-// 0x403320: the receive thread's body: recvfrom into +0xac until it fails
+// 0x4033a0: the receive thread's body: recvfrom into +0xac until it fails
 // (then the thread ends). For each datagram, under the peers' section:
 // - the sender looked up by address and port (ntohs); a known peer's
 //   last-heard time (+0x20) refreshed;
@@ -281,7 +281,7 @@ inline void PUX_THISCALL udphost_close_0x403160(void* h) {
 //   same sequence) to any sender, known or not;
 // - then, while bytes are left (the length is tested only now: a 0-byte
 //   datagram still had its stale first header read), each message by type
-//   (jump table 0x40393c, index bytes 0x403954 for 0x11..0x22, other types
+//   (jump table 0x40393c, index bytes 0x4039d4 for 0x11..0x22, other types
 //   the default):
 //   0x12 ack (any sender): every unacknowledged packet with that sequence
 //        freed, whichever peer it was for (quirk: acks are not per peer);
@@ -312,7 +312,7 @@ inline void PUX_THISCALL udphost_close_0x403160(void* h) {
 //   After each message: a reliable one or a size of 0 ends the datagram,
 //   else the next is 9 + size bytes on while bytes are left (signed).
 // A null from operator new is written through, as the original.
-inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
+inline void PUX_THISCALL udphost_recv_0x4033a0(void* h) {
     using namespace net;
     using net_host_detail::ld32;
     using net_host_detail::st32;
@@ -348,7 +348,7 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
                     for (u8* p = ptr<u8>(h, kHostUnacked); p;) {
                         u8* next = ptr<u8>(p, kPktNext);
                         if (at<u32>(p, kPktSeq) == ld32(m + 4)) {
-                            net_packet_free_0x4011c0(p);
+                            net_packet_free_0x402e70(p);
                             ::operator delete(p);
                         }
                         p = next;
@@ -424,7 +424,7 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
                 } else if (type == kDisconnect) {
                     if (peer) {
                         sys::cs_enter(net_host_detail::cs(h, kHostCsIn));
-                        net_host_detail::event_gone(h, peer, exe::str(0x441014));  // "Shutdown"
+                        net_host_detail::event_gone(h, peer, exe::str(0x440014));  // "Shutdown"
                         sys::cs_leave(net_host_detail::cs(h, kHostCsIn));
                         net_host_detail::peer_remove(peer);  // `peer` left dangling, as the original's EBP
                     }
@@ -462,8 +462,8 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
     }
 }
 
-// 0x403970 (msg): slot 0, one message for the game: peers timed out
-// (0x403f80) and packets resent (0x403cc0) first; then, under the peers' and
+// 0x4039f0 (msg): slot 0, one message for the game: peers timed out
+// (0x404010) and packets resent (0x403d50) first; then, under the peers' and
 // incoming sections, the first packet of the incoming queue that can go:
 // unreliable at once; reliable only from a known peer (else freed) and only
 // with the peer's expected sequence (+0x14, then +1). A reliable packet of
@@ -473,10 +473,10 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
 // size, the payload (taken from the packet), the flag and the peer's id; the
 // packet is freed; +0x4 counts messages and +0x8 their bytes. True when a
 // message was handed out.
-inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
+inline bool PUX_THISCALL udphost_receive_0x4039f0(void* h, void* msg) {
     using namespace net;
-    udphost_timeout_0x403f80(h);
-    udphost_resend_0x403cc0(h);
+    udphost_timeout_0x404010(h);
+    udphost_resend_0x403d50(h);
     sys::cs_enter(net_host_detail::cs(h, kHostCsPeers));
     sys::cs_enter(net_host_detail::cs(h, kHostCsIn));
     u8* p = ptr<u8>(h, kHostIn);
@@ -485,7 +485,7 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
         if (at<u8>(p, kPktReliable)) {
             u8* peer = net_host_detail::peer_by_id(h, at<u32>(p, kPktPeer));
             if (!peer) {
-                net_packet_free_0x4011c0(p);
+                net_packet_free_0x402e70(p);
                 ::operator delete(p);
                 p = next;
                 continue;
@@ -507,7 +507,7 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
         at<u32>(msg, kMsgData) = at<u32>(p, kPktData);
         at<u32>(p, kPktData) = 0;
         at<u8>(msg, kMsgReliable) = at<u8>(p, kPktReliable);
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402e70(p);
         ::operator delete(p);
         at<u32>(h, kHostMsgs) += 1;
         at<u32>(h, kHostMsgBytes) += at<u32>(msg, kMsgSize);
@@ -518,8 +518,8 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
     return p != nullptr;
 }
 
-// 0x403a70 (msg): slot 1, one message from the game to the peer whose id is
-// the message's +0xd: packets resent (0x403cc0) and peers timed out (0x403f80)
+// 0x403b00 (msg): slot 1, one message from the game to the peer whose id is
+// the message's +0xd: packets resent (0x403d50) and peers timed out (0x404010)
 // first (the other order than slot 0). Under the peers' section: false for an
 // unknown peer or a size with its header over the buffer (+0xa8, unsigned).
 // Reliable: the send buffer gets the header (the peer's send sequence, then
@@ -529,11 +529,11 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
 // bytes. Unreliable: the peer's batch is flushed first (slot 2, every peer's)
 // if the message would not fit, then the header (flag 0) and payload are
 // appended to it. True.
-inline bool PUX_THISCALL udphost_send_0x403a70(void* h, void* msg) {
+inline bool PUX_THISCALL udphost_send_0x403b00(void* h, void* msg) {
     using namespace net;
     using net_host_detail::st32;
-    udphost_resend_0x403cc0(h);
-    udphost_timeout_0x403f80(h);
+    udphost_resend_0x403d50(h);
+    udphost_timeout_0x404010(h);
     u8* const cs_peers = net_host_detail::cs(h, kHostCsPeers);
     sys::cs_enter(cs_peers);
     u8* peer = net_host_detail::peer_by_id(h, net_host_detail::ld32(static_cast<u8*>(msg) + kMsgPeer));
@@ -584,14 +584,14 @@ inline bool PUX_THISCALL udphost_send_0x403a70(void* h, void* msg) {
     return true;
 }
 
-// 0x403cc0: the unacknowledged packets resent: under the peers' and
+// 0x403d50: the unacknowledged packets resent: under the peers' and
 // unacknowledged sections, each packet of a link (+0xc or +0x10 set; both
 // branches compute the same) older than 1000 ms (now - time as an i64, from
 // the -1000.0 clock) goes again, with its own sequence, from the send buffer
 // to its peer, and its time restarts (the +1000.0 clock); a packet whose peer
 // is gone is freed. No retry limit, and the counters +0xc / +0x10 are not
 // touched. The send buffer's address is read once, at the start.
-inline void PUX_THISCALL udphost_resend_0x403cc0(void* h) {
+inline void PUX_THISCALL udphost_resend_0x403d50(void* h) {
     using namespace net;
     u8* const buf = ptr<u8>(h, kHostSendBuf);
     u8 sa[0x10];
@@ -606,7 +606,7 @@ inline void PUX_THISCALL udphost_resend_0x403cc0(void* h) {
             if (age > 1000) {
                 u8* peer = net_host_detail::peer_by_id(h, at<u32>(p, kPktPeer));
                 if (!peer) {
-                    net_packet_free_0x4011c0(p);
+                    net_packet_free_0x402e70(p);
                     ::operator delete(p);
                 } else {
                     if (at<u32>(p, kPktHost) || at<u32>(p, kPktClient)) at<i64>(p, kPktTime) = now_ms();
@@ -626,12 +626,12 @@ inline void PUX_THISCALL udphost_resend_0x403cc0(void* h) {
     sys::cs_leave(net_host_detail::cs(h, kHostCsPeers));
 }
 
-// 0x403ee0: slot 2, every peer's batch of unreliable messages sent (one
+// 0x403f70: slot 2, every peer's batch of unreliable messages sent (one
 // datagram each, when not empty): +0xc counts it, +0x10 its bytes (headers
 // included, unlike slot 1's reliable count), the batch emptied. No critical
 // section (quirk: the game calls this on the main thread while the receive
 // thread may add or remove peers; slot 1 calls it holding the peers').
-inline void PUX_THISCALL udphost_flush_0x403ee0(void* h) {
+inline void PUX_THISCALL udphost_flush_0x403f70(void* h) {
     using namespace net;
     for (u8* peer = ptr<u8>(h, kHostPeers); peer; peer = ptr<u8>(peer, kPeerNext)) {
         if (!at<u32>(peer, kPeerBatchLen)) continue;
@@ -645,11 +645,11 @@ inline void PUX_THISCALL udphost_flush_0x403ee0(void* h) {
     }
 }
 
-// 0x403f80: the peers timed out: under the peers' section, every peer not
+// 0x404010: the peers timed out: under the peers' section, every peer not
 // heard from for more than 10,000 ms (net_host_detail::sbb_older, the -1000.0
 // clock read once per peer) gets the event 0x16 "Timeout" queued (under the
 // incoming section) and is removed. Nothing is sent to it.
-inline void PUX_THISCALL udphost_timeout_0x403f80(void* h) {
+inline void PUX_THISCALL udphost_timeout_0x404010(void* h) {
     using namespace net;
     sys::cs_enter(net_host_detail::cs(h, kHostCsPeers));
     for (u8* peer = ptr<u8>(h, kHostPeers); peer;) {
@@ -657,7 +657,7 @@ inline void PUX_THISCALL udphost_timeout_0x403f80(void* h) {
         const i64 neg = net_host_detail::neg_now_ms();
         if (net_host_detail::sbb_older(at<i64>(peer, kPeerHeard), neg, 10000)) {
             sys::cs_enter(net_host_detail::cs(h, kHostCsIn));
-            net_host_detail::event_gone(h, peer, exe::str(0x44104c));  // "Timeout"
+            net_host_detail::event_gone(h, peer, exe::str(0x44004c));  // "Timeout"
             sys::cs_leave(net_host_detail::cs(h, kHostCsIn));
             net_host_detail::peer_remove(peer);
         }

@@ -28,8 +28,8 @@ inline void avi_reset(void* a) {
     at<u32>(a, 0x10) = 0xffffffffu;
 }
 }  // namespace platform_detail
-// 0x43b1c0: constructor (then AVIFileInit: none natively).
-void* fn_0x43b1c0(void* a) {
+// 0x43a150: constructor (then AVIFileInit: none natively).
+void* fn_0x43a150(void* a) {
     at<u32>(a, 0x0) = 0;
     at<u32>(a, 0x4) = 0;
     at<u32>(a, 0x8) = 0;
@@ -39,22 +39,22 @@ void* fn_0x43b1c0(void* a) {
     at<u32>(a, 0x18) = 0;
     return a;
 }
-// 0x43b1f0: closed (the frame decoder, stream and file released: never had
+// 0x43a180: closed (the frame decoder, stream and file released: never had
 // natively), reset (then AVIFileExit: none natively).
-void obj_0x43b1f0(void* a) {
+void obj_0x43a180(void* a) {
     at<u32>(a, 0x8) = 0;
     at<u32>(a, 0x4) = 0;
     at<u32>(a, 0x0) = 0;
     platform_detail::avi_reset(a);
 }
-// 0x43b240 (path): closed and reset as 0x43b1f0, then AVIFileOpenA, which
+// 0x43a1d0 (path): closed and reset as 0x43a180, then AVIFileOpenA, which
 // fails natively: false.
-bool fn_0x43b240(void* a, const char*) {
-    obj_0x43b1f0(a);
+bool fn_0x43a1d0(void* a, const char*) {
+    obj_0x43a180(a);
     return false;
 }
-// 0x43b340 (seconds, image): without a stream (+0x04) +0x0c = 1 and false.
-bool fn_0x43b340(void* a, float, void*) {
+// 0x43a2d0 (seconds, image): without a stream (+0x04) +0x0c = 1 and false.
+bool fn_0x43a2d0(void* a, float, void*) {
     at<u8>(a, 0xc) = 1;
     return false;
 }

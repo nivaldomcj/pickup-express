@@ -1,4 +1,4 @@
-// The network links of Pickup.exe (0x401000-0x405280; milestone 7.3),
+// The network links of Pickup.exe (0x401000-0x405330; milestone 7.3),
 // ported from the assembly: what the four links share. The protocol, the
 // classes and their fields: docs/game/network-protocol.md. The system calls go
 // through sys:: (src/game/sys.h, "network"): the original's imports in the
@@ -6,13 +6,13 @@
 //
 // The files of the area:
 //   net.h         this: the layouts, the links' clock, the message the game
-//                 and a link hand each other (0x401000..0x401060), the queued
-//                 packet (0x4010f0, 0x4011c0, 0x402da0), the vtables
-//   net_host.h    NetHost and UdpHost (0x401040, 0x4010d0, 0x401320,
-//                 0x402e70..0x403f80)
-//   net_client.h  NetClient and UdpClient (0x401d80, 0x4040e0..0x405200)
-//   net_ipx.h     IpxHost and IpxClient (0x401240..0x402d10)
-//   net_input.h   the game's side: the links' messages read (0x41e030)
+//                 and a link hand each other (0x401000..0x401080), the queued
+//                 packet (0x401150, 0x402e70, 0x402da0), the vtables
+//   net_host.h    NetHost and UdpHost (0x401040, 0x401130, 0x401300,
+//                 0x402ef0..0x404010)
+//   net_client.h  NetClient and UdpClient (0x401d70, 0x404170..0x4052b0)
+//   net_ipx.h     IpxHost and IpxClient (0x401220..0x402d10)
+//   net_input.h   the game's side: the links' messages read (0x41d9e0)
 //   net.cpp       the native vtables and the platform functions the game calls
 //                 by name (src/game/pending/platform.def)
 //
@@ -33,7 +33,7 @@ namespace pux::pue1::game {
 namespace net {
 // The message a link hands the game (slot 0) or takes from it (slot 1), 0x14.
 constexpr unsigned kMsgType = 0x0, kMsgSize = 0x4, kMsgData = 0x8, kMsgReliable = 0xc, kMsgPeer = 0xd /* unaligned */;
-// A queued packet, 0x38 (0x4010f0 host, 0x402da0 client).
+// A queued packet, 0x38 (0x401150 host, 0x402da0 client).
 constexpr unsigned kPktType = 0x0, kPktSeq = 0x4 /* or size */, kPktReliable = 0x8, kPktHost = 0xc, kPktClient = 0x10,
                    kPktNext = 0x14, kPktPrev = 0x18, kPktPeer = 0x1c, kPktAcked = 0x20 /* byte: on the unacked queue */,
                    kPktData = 0x24, kPktDataSize = 0x28, kPktTime = 0x30 /* i64 ms */, kPktSize = 0x38;
@@ -64,7 +64,7 @@ constexpr u32 kEvConnect = 0x15, kEvGone = 0x16, kEvAccepted = 0x17, kEvServerGo
 
 // The links' clock: QueryPerformanceFrequency, then QueryPerformanceCounter
 // (in that order: pxrec feeds the main thread's reads back in call order),
-// counter x 1000.0 (0x43d490) / frequency on the x87, _ftol (0x43c9c0). Every
+// counter x 1000.0 (0x43c470) / frequency on the x87, _ftol (0x43b960). Every
 // link function inlines it in this order, with the result in milliseconds.
 inline i64 now_ms() {
     i64 f = 0, t = 0;
@@ -73,7 +73,7 @@ inline i64 now_ms() {
 #ifdef CC_PORTABLE
     return f ? static_cast<i64>(static_cast<double>(t) * 1000.0 / static_cast<double>(f)) : 0;
 #else
-    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43d490)) /
+    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43c470)) /
                                          static_cast<long double>(f));
 #endif
 }
@@ -90,7 +90,7 @@ inline void net_msg_clear_0x401000(void* m) {
     const u32 z = 0;
     __builtin_memcpy(static_cast<u8*>(m) + 0xd, &z, 4);  // unaligned, as the original
 }
-// 0x401010: its payload (+0x8) freed (operator delete, 0x43c9aa), then
+// 0x401010: its payload (+0x8) freed (operator delete, 0x43b94a), then
 // cleared as 0x401000.
 inline void net_msg_free_0x401010(void* m) {
     ::operator delete(ptr<void>(m, 0x8));
@@ -99,10 +99,10 @@ inline void net_msg_free_0x401010(void* m) {
 // 0x401030: the message's destructor: nothing.
 inline void net_msg_dtor_0x401030(void*) {}
 
-// 0x401060 (info): the server info copied into a host link: 16 bytes to
+// 0x401080 (info): the server info copied into a host link: 16 bytes to
 // +0x14, the bytes +0x10, +0x11 to +0x24, +0x25, the strings at +0x13, +0x33,
 // +0x53 to +0x27, +0x47, +0x67, then the byte +0x12 to +0x26.
-inline void net_set_info_0x401060(void* link, void* info) {
+inline void net_set_info_0x401080(void* link, void* info) {
     for (unsigned i = 0; i < 16; i += 4) at<u32>(link, 0x14 + i) = at<u32>(info, i);
     at<u8>(link, 0x24) = at<u8>(info, 0x10);
     at<u8>(link, 0x25) = at<u8>(info, 0x11);
@@ -139,11 +139,11 @@ inline void init(void* pkt) {
 }
 }  // namespace net_detail
 
-// 0x4010f0 (host link, unacked): a host's packet: +0xc the host, +0x20 the
+// 0x401150 (host link, unacked): a host's packet: +0xc the host, +0x20 the
 // flag, +0x10 = 0, appended to the host's unacknowledged queue (+0x98) when
 // the flag is set, else to its incoming queue (+0x94); the other fields
 // cleared; its time (+0x30) now, in ms (the host is set, so always).
-inline void* net_host_packet_0x4010f0(void* pkt, void* host, u32 unacked) {
+inline void* net_host_packet_0x401150(void* pkt, void* host, u32 unacked) {
     set_ptr(pkt, net::kPktHost, host);
     at<u8>(pkt, net::kPktAcked) = u8(unacked);
     at<u32>(pkt, net::kPktClient) = 0;
@@ -152,7 +152,7 @@ inline void* net_host_packet_0x4010f0(void* pkt, void* host, u32 unacked) {
     at<i64>(pkt, net::kPktTime) = net::now_ms();
     return pkt;
 }
-// 0x402da0 (client link, unacked): a client's packet, as 0x4010f0 with +0x10
+// 0x402da0 (client link, unacked): a client's packet, as 0x401150 with +0x10
 // the client, +0xc = 0, its queues +0x18 (unacknowledged) and +0x14.
 inline void* net_client_packet_0x402da0(void* pkt, void* client, u32 unacked) {
     set_ptr(pkt, net::kPktClient, client);
@@ -163,13 +163,13 @@ inline void* net_client_packet_0x402da0(void* pkt, void* client, u32 unacked) {
     at<i64>(pkt, net::kPktTime) = net::now_ms();
     return pkt;
 }
-// 0x4011c0: a packet unlinked from its queue and its payload (+0x24) freed
+// 0x402e70: a packet unlinked from its queue and its payload (+0x24) freed
 // (operator delete; the packet itself is its caller's to free). The next one
 // gets its previous; the previous one its next; without a previous, the head
 // of its link's queue (the host's +0x98 / +0x94 or the client's +0x18 / +0x14
 // by +0x20) becomes its next. A packet of neither link with no previous only
 // has its payload freed.
-inline void net_packet_free_0x4011c0(void* pkt) {
+inline void net_packet_free_0x402e70(void* pkt) {
     if (u8* n = ptr<u8>(pkt, net::kPktNext)) at<u32>(n, net::kPktPrev) = at<u32>(pkt, net::kPktPrev);
     if (u8* p = ptr<u8>(pkt, net::kPktPrev)) {
         at<u32>(p, net::kPktNext) = at<u32>(pkt, net::kPktNext);
@@ -188,12 +188,12 @@ inline void net_packet_free_0x4011c0(void* pkt) {
 namespace vt {
 #ifdef PUX_SUBST
 inline void* const* original(u32 a) { return reinterpret_cast<void* const*>(a); }
-inline void* const* nethost() { return original(0x43d478); }
-inline void* const* udphost() { return original(0x43d4ec); }
-inline void* const* ipxhost() { return original(0x43d4a0); }
-inline void* const* netclient() { return original(0x43d4d4); }
-inline void* const* udpclient() { return original(0x43d504); }
-inline void* const* ipxclient() { return original(0x43d4b8); }
+inline void* const* nethost() { return original(0x43c458); }
+inline void* const* udphost() { return original(0x43c4cc); }
+inline void* const* ipxhost() { return original(0x43c480); }
+inline void* const* netclient() { return original(0x43c4b4); }
+inline void* const* udpclient() { return original(0x43c4e4); }
+inline void* const* ipxclient() { return original(0x43c498); }
 #else
 extern void* const kNetHost[6];
 extern void* const kUdpHost[6];
@@ -214,9 +214,9 @@ inline void* const* ipxclient() { return kIpxClient; }
 // address"): our addition, natively and in our exe, not in the substitution
 // build. PUX_CONNECT=host[:port] (the port 19900 by default) puts that server
 // in the server list as if a broadcast had found it, which the original
-// cannot do across a router: the server query (0x4041b0) also goes to that
+// cannot do across a router: the server query (0x404240) also goes to that
 // address, its answer (0x31) gets the host as typed for its address text,
-// and the join (0x404400) with that text goes to that port. The menus are
+// and the join (0x404490) with that text goes to that port. The menus are
 // unchanged. Unset, the links behave as the original's.
 namespace net_connect {
 #ifdef PUX_SUBST

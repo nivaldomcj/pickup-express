@@ -1,10 +1,10 @@
 // The base classes of the game's objects.
 //
-// Object (ctor 0x432580, dtor 0x4325e0, vtable 0x43db9c; slot 1 pure): every
+// Object (ctor 0x431170, dtor 0x4311d0, vtable 0x43cb70; slot 1 pure): every
 // game object, in the game's list at +0x123c.
 //   +0x00 vtable  +0x04 next  +0x08 prev  +0x0c id (given, or the game's
 //   counter +0x1268, counting down)  +0x10 the game
-// Task (ctor 0x42cd90, dtor 0x42ce20, vtable 0x43db30; slots 1, 2 pure; slot 2
+// Task (ctor 0x42be80, dtor 0x42bf10, vtable 0x43cb04; slots 1, 2 pure; slot 2
 // = update): an Object the scheduler runs, also in the game's task list
 // (+0x122c).
 //   +0x14 next  +0x18 prev  +0x1c type (1 = fixed step)  +0x20 (byte) remove
@@ -26,7 +26,7 @@ constexpr unsigned kSlotDelete = 0, kSlotUpdate = 2;  // MSVC scalar deleting de
 }  // namespace task
 
 namespace game {
-constexpr unsigned kTasks = 0x122c, kObjects = 0x123c, kNextId = 0x1268;
+constexpr unsigned kTasks = 0x1224, kObjects = 0x1234, kNextId = 0x125c;
 }
 
 }  // namespace pux::pue1::game

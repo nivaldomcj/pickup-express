@@ -1,4 +1,4 @@
-// The game clock and the task scheduler: 0x41cdd0 (reset) and 0x41ceb0 (tick),
+// The game clock and the task scheduler: 0x41c6b0 (reset) and 0x41c790 (tick),
 // methods of the main game object, ported from the assembly
 // (docs/engine/engine-timing.md). Game time counts 10 µs ticks.
 //
@@ -10,7 +10,7 @@
 //   +0x1108 a countdown, lowered by each frame, never below 0
 //   +0x1118 frame time accumulated (the first 5 s feed +0x78 to the car)
 //   +0x78   (float) an analog steering value decaying at 5/s; for the first
-//           5 s it is the player's car's analog steering (0x433c40)
+//           5 s it is the player's car's analog steering (0x432850)
 //   +0x12dc the player (its +0x44: the car)
 #pragma once
 
@@ -27,7 +27,7 @@ namespace pux::pue1::game {
 
 namespace clock {
 constexpr unsigned kFrequency = 0x10c0, kZero = 0x10c8, kLast = 0x10d0, kFrameCounts = 0x10d8, kTime = 0x10e0, kFrameTicks = 0x10e8,
-                   kSeconds = 0x10f0, kFrameSeconds = 0x10f4, kCountdown = 0x1108, kWarmup = 0x1118, kSteer = 0x78, kPlayer = 0x12dc;
+                   kSeconds = 0x10f0, kFrameSeconds = 0x10f4, kCountdown = 0x1108, kWarmup = 0x1118, kSteer = 0x7c, kPlayer = 0x12d0;
 constexpr i64 kTicksPerSecond = 100000;
 }  // namespace clock
 
@@ -48,14 +48,14 @@ inline void task_times(void* t, i64 delta) {
 
 inline void analog_steer(void* car, float v) {
 #ifdef PUX_SUBST
-    orig<void(PUX_THISCALL*)(void*, float)>(0x433c40)(car, v);
+    orig<void(PUX_THISCALL*)(void*, float)>(0x432850)(car, v);
 #else
     pux::pue1::vehicle::set_analog_steer(*static_cast<pux::pue1::vehicle::Car*>(car), v);
 #endif
 }
 }  // namespace detail
 
-// 0x41cdd0: game time zero now; every task's times cleared.
+// 0x41c6b0: game time zero now; every task's times cleared.
 inline void clock_reset(Game* g) {
     using namespace clock;
     sys::qpc(&at<i64>(g, kZero));
@@ -68,12 +68,12 @@ inline void clock_reset(Game* g) {
     at<u32>(g, kFrameSeconds) = 0;
     for (u8* t = ptr<u8>(g, game::kTasks); t; t = ptr<u8>(t, task::kNext))
         for (unsigned off = task::kNextRun; off <= task::kDelta; off += 4) at<u32>(t, off) = 0;
-    for (unsigned off = 0x1628; off <= 0x1640; off += 8) at<i64>(g, off) = -100000;
+    for (unsigned off = 0x1618; off <= 0x1630; off += 8) at<i64>(g, off) = -100000;
     at<i64>(g, 0x1100) = 0;
     at<i64>(g, 0x10f8) = 0;
 }
 
-// 0x41ceb0: one frame. Paused: game time stops (the zero follows the counter).
+// 0x41c790: one frame. Paused: game time stops (the zero follows the counter).
 // Otherwise game time advances (a frame over 1 s advances by the previous
 // frame's length instead), the due fixed-step tasks run (the least overdue
 // first; one more than 5 s behind skips whole periods), then the variable
@@ -93,7 +93,7 @@ void clock_tick(Game* g, bool paused) {
     if (detail::to_ticks(d, at<i64>(g, kFrequency)) > kTicksPerSecond) {
         at<i64>(g, kZero) += d - at<i64>(g, kFrameCounts);
         at<i64>(g, kLast) = now;
-        sys::log(g, exe::str(0x442de0));  // "More then 1 second, overrun, ..."
+        sys::log(g, exe::str(0x441b7c));  // "More then 1 second, overrun, ..."
     } else {
         at<i64>(g, kFrameCounts) = d;
         at<i64>(g, kLast) = now;
@@ -102,7 +102,7 @@ void clock_tick(Game* g, bool paused) {
     at<i64>(g, kTime) = detail::to_ticks(at<i64>(g, kLast) - at<i64>(g, kZero), freq);
     const i64 frame = detail::to_ticks(at<i64>(g, kFrameCounts), freq);
     at<i64>(g, kFrameTicks) = frame;
-    if (frame == 0) sys::log(g, exe::str(0x442dbc), i64(0));  // "DeltaTime = 0, ..."; the original passes no value
+    if (frame == 0) sys::log(g, exe::str(0x441b58), i64(0));  // "DeltaTime = 0, ..."; the original passes no value
 
     at<float>(g, kSeconds) = F(ratio<X>(at<i64>(g, kLast) - at<i64>(g, kZero), freq));
     at<i64>(g, kCountdown) -= frame;
@@ -113,7 +113,7 @@ void clock_tick(Game* g, bool paused) {
         at<u32>(g, kSteer) = 0;
     else
         steer = F(X(steer) - (q * X(steer)) * X(5));
-    if (steer > -0.01f && steer < 0.01f) at<u32>(g, kSteer) = 0;  // 0x43d99c, 0x43d524
+    if (steer > -0.01f && steer < 0.01f) at<u32>(g, kSteer) = 0;  // 0x43c970, 0x43c504
     i64& warm = at<i64>(g, kWarmup);
     if (warm < 500000) {
         warm += frame;

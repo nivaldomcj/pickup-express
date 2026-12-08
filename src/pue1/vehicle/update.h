@@ -1,4 +1,4 @@
-// 0x435250, the car's 100 Hz update (vftable 0x43dbb0 slot 2), ported from the
+// 0x433f20, the car's 100 Hz update (vftable 0x43cb84 slot 2), ported from the
 // assembly (analysis/pickup-exe/vehicle/asm/435250.raw) operation by operation;
 // conventions in vehicle_impl.h. Ghidra's pseudocode of it is wrong in places
 // (docs/game/vehicle.md); the assembly was followed.
@@ -34,9 +34,9 @@
 // ---- The Env contract (members this part calls) ----------------------------
 //
 //   void  env.restart(Car& car, float mode)
-//         0x42c470(car.driver, mode), a thiscall on the driver. mode 0.0: restart
-//         now; the game handles it synchronously (0x41d470: spawn point, then
-//         the car's slot +0x14 0x4343c0 teleports the body in the middle of this
+//         0x42b720(car.driver, mode), a thiscall on the driver. mode 0.0: restart
+//         now; the game handles it synchronously (0x41cd80: spawn point, then
+//         the car's slot +0x14 0x433020 teleports the body in the middle of this
 //         update). mode 1.0 (wheels.h, kill surface): arm the countdown (driver
 //         +0x2c = 1, +0x30 = 100,000). Only mode 0 is called here.
 //   int   env.update_game_mode()
@@ -44,7 +44,7 @@
 //   float& env.update_camera_zoom()
 //         game +0x12b0, read-modify-write (every car writes it, not only the
 //         player's).
-//   int   env.update_gear_count()            .data 0x443a28 (2 in the PT-BR exe)
+//   int   env.update_gear_count()            .data 0x442568 (2 in the PT-BR exe)
 //   float env.update_gear_ratio(int i)       .data 0x443a20[i] ({0.5, 1.0})
 //         The gear table: initialised data, not seen written; read through env
 //         so the harness can supply the captured values.
@@ -58,17 +58,17 @@
 //         then CcSrtNode::NotifyChange. The wheel's own +0x18/+0x1c are already
 //         updated when it is called.
 //   void* env.update_next_pump(Car& car, void* pump)
-//         0x42e230(level, pump): pump == nullptr gives the head of the level's
+//         0x42d1e0(level, pump): pump == nullptr gives the head of the level's
 //         fuel-pump list (level +0x1c4), else the next one (pump +8); nullptr at
 //         the end. The handle is the env's.
 //   bool  env.update_pump_position(void* pump, CcPosition& out)
-//         0x431570(pump, &out): false when the pump has no node (pump +4);
+//         0x430140(pump, &out): false when the pump has no node (pump +4);
 //         else out = the node's position (+0x84) and room, true. (The original
 //         also copies 11 dwords to out+0x10: past the CcPosition, unused here.)
 //   float env.update_fuel_price(Car& car)    level (+0x60) +0x140, per fuel unit
-//   void  env.update_money_message(Car& car) 0x42c570(car.driver): the money
+//   void  env.update_money_message(Car& car) 0x42b820(car.driver): the money
 //         message (0x1c) after paying for fuel (no physics).
-//   void  env.update_camera(Car& car)        0x43a2b0(this, 0), the camera; called
+//   void  env.update_camera(Car& car)        0x4390a0(this, 0), the camera; called
 //         only when car.player (game +0x12e0 == this).
 //
 // What the update reads in the car beside its own fields: car.record (rec<>),
@@ -113,7 +113,7 @@ inline void shift_history(uint8_t* raw) {
 inline int32_t sub_ticks(int32_t a, int32_t b) { return int32_t(uint32_t(a) - uint32_t(b)); }
 inline int32_t add_ticks(int32_t a, int32_t b) { return int32_t(uint32_t(a) + uint32_t(b)); }
 
-// The car's slot +0x20 (0x433690): R (+0x11c4) as a CcMatrixRot, through
+// The car's slot +0x20 (0x4322a0): R (+0x11c4) as a CcMatrixRot, through
 // CcMatrixRot::operator=(Cc3Matrix&) (which orthonormalises it).
 inline CcMatrixRot rotation(Car& car) {
     CcMatrixRot m;
@@ -231,7 +231,7 @@ void vehicle_update(Car& car, Env& env) {
         if (f(0x1128) > 0.0f && top > X(f(0x148)) && X(f(0x148)) > X(-0.5f) * top && i32(0x140) == 0)
             drive = true;
         else
-            drive = absx(X(f(0x148))) < 10.0;  // f64 10.0 (0x43dc28)
+            drive = absx(X(f(0x148))) < 10.0;  // f64 10.0 (0x43cbf0)
         if (drive) {
             const float axis = f(0x118);
             const X fwd = (axis > 0.0f ? X(axis) : X(0.0f)) + f(0x104);
@@ -377,7 +377,7 @@ void vehicle_update(Car& car, Env& env) {
     }
 
     // ---- 15. refuelling --------------------------------------------------------
-    // The car's slot +0x18 (0x433e40): the centre of mass in the world,
+    // The car's slot +0x18 (0x432a50): the centre of mass in the world,
     // R-transposed (-rec+0x9c) + position (its room, also written, is not used).
     CcCoord3d com;
     {

@@ -78,8 +78,8 @@ inline Wheel* first_wheel(Car& c) { return word_ptr<Wheel>(&c, 0x100); }
 inline Wheel* next_wheel(Car&, Wheel& w) { return word_ptr<Wheel>(&w, 0x00); }
 inline void*& wheel_node(Wheel& w) { return *reinterpret_cast<void**>(w.raw + 0x0c); }
 inline void*& wheel_skid(Wheel& w) { return *reinterpret_cast<void**>(w.raw + 0x48); }
-// 0x433e20: game (+0x10) +0x12e0 == this.
-inline bool is_player(Car& c) { return word_ptr<uint8_t>(word_ptr<uint8_t>(&c, 0x10), 0x12e0) == reinterpret_cast<uint8_t*>(&c); }
+// 0x432a30: game (+0x10) +0x12e0 == this.
+inline bool is_player(Car& c) { return word_ptr<uint8_t>(word_ptr<uint8_t>(&c, 0x10), 0x12d4) == reinterpret_cast<uint8_t*>(&c); }
 inline void* user(Car& c) { return &c; }
 
 #else

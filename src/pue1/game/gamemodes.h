@@ -1,13 +1,13 @@
 // The game modes (docs/game/pickup-exe.md, "Game modes"; inventory step 8): enter,
 // leave and per-frame of modes 1-4, ported from the assembly. Their render
-// functions are presentation (another area). Leaving modes 3 and 4 (0x406910,
-// 0x4052f0) is in modes.h; Delivery Express's new package 0x406600 in
+// functions are presentation (another area). Leaving modes 3 and 4 (0x4069d0,
+// 0x405390) is in modes.h; Delivery Express's new package 0x4066a0 in
 // package.h. Callees not ported yet: pending/modes.def.
 //
-//   mode 1 Delivery Express   enter 0x4059a0  leave 0x405ac0  frame 0x405bd0
-//   mode 2 Formula Express    enter 0x407440  leave 0x407550  frame 0x407610
-//   mode 3 Thunder Race       enter 0x406830  leave 0x406910  frame 0x406960
-//   mode 4 attract demo       enter 0x405280  leave 0x4052f0  frame 0x405370
+//   mode 1 Delivery Express   enter 0x405a60  leave 0x405b70  frame 0x405c70
+//   mode 2 Formula Express    enter 0x4074f0  leave 0x4075e0  frame 0x4076a0
+//   mode 3 Thunder Race       enter 0x406910  leave 0x4069d0  frame 0x406a20
+//   mode 4 attract demo       enter 0x405330  leave 0x405390  frame 0x405410
 //
 // Game fields of the race (i64 in 10 µs ticks unless noted):
 //   +0x1110 race clock (mode 1: time left; 2, 4: time run)
@@ -30,7 +30,7 @@
 // The AI think methods (Driver slot 4, float frame time) read the dword
 // above their argument (docs/dev/replay.md, "The AI's stray stack read"): in the
 // original the frame functions' saved EDI, which is the EDI they were
-// entered with (the main loop's, through the tick 0x419980). ai_think hands
+// entered with (the main loop's, through the tick 0x419630). ai_think hands
 // it over: in the substitution build the AI is the original's, called with
 // that dword on the stack (gamemodes.cpp); natively the value is kept in
 // mode_frame_edi() for the AI port to take as an explicit input.
@@ -55,11 +55,11 @@
 namespace pux::pue1::game {
 
 namespace gm {
-constexpr unsigned kSettings = 0x74, kNet = 0x2a4, kHost = 0x10ac, kFrameTicks = 0x10e8, kFrameSeconds = 0x10f4, kClock = 0x1110,
+constexpr unsigned kSettings = 0x78, kNet = 0x2a4, kHost = 0x10ac, kFrameTicks = 0x10e8, kFrameSeconds = 0x10f4, kClock = 0x1110,
                    kSecond = 0x1120, kEndTimer = 0x1124, kEndDelay = 0x1128, kEndFlag = 0x112c, kPhase = 0x1130,
                    kPhaseTimer = 0x1138, kNextPackage = 0x1140, kNextBomb = 0x1150, kBombFlag = 0x1158, kNextProp = 0x1160,
-                   kEndless = 0x1168, kTimeOption = 0x116c, kMaxPackages = 0x1174, kLaps = 0x1178, kDemoTimer = 0x1288,
-                   kShot = 0x12a8, kCamPoint = 0x12b4, kTown = 0x12c8, kLocal = 0x12dc, kCamera = 0x12ec, kBeep = 0x165c;
+                   kEndless = 0x1168, kTimeOption = 0x116c, kMaxPackages = 0x1174, kLaps = 0x1178, kDemoTimer = 0x1278,
+                   kShot = 0x1298, kCamPoint = 0x12a4, kTown = 0x12bc, kLocal = 0x12d0, kCamera = 0x12dc, kBeep = 0x164c;
 // A network game (+0x2a4 = 2) on a client (not the host +0x10ac): the
 // original's "cmp eax, eax; je" skips.
 inline bool net_client(Game* g) { return at<u32>(g, kNet) == 2 && !at<u8>(g, kHost); }
@@ -67,11 +67,11 @@ inline u8* town_of(Game* g) { return ptr<u8>(g, kTown); }
 // i64 -= i64 (sub; sbb).
 inline i64 sub64(i64 a, i64 b) { return i64(uint64_t(a) - uint64_t(b)); }
 inline i64 add64(i64 a, i64 b) { return i64(uint64_t(a) + uint64_t(b)); }
-// The screen mode of the settings (game +0x74, 0x40f330): the pairs at
-// 0x43d8a8 (w) / 0x43d8ac (h).
-inline int32_t mode_w(Game* g) { return exe::ref<int32_t>(0x43d8a8 + 8 * config_get_24_0x40f330(ptr<u8>(g, kSettings))); }
-inline int32_t mode_h(Game* g) { return exe::ref<int32_t>(0x43d8ac + 8 * config_get_24_0x40f330(ptr<u8>(g, kSettings))); }
-// fild; fmul qword [0x43d548] (1e-5): ticks to seconds, kept in X for an
+// The screen mode's size: PUE1 keeps it in the game, +0x58 (w) and +0x5c (h), set
+// with the mode +0x54 (menu.cpp; PT-BR indexed 0x43d8a8 by the settings' +0x24).
+inline int32_t mode_w(Game* g) { return at<int32_t>(g, 0x58); }
+inline int32_t mode_h(Game* g) { return at<int32_t>(g, 0x5c); }
+// fild; fmul qword [0x43c528] (1e-5): ticks to seconds, kept in X for an
 // _ftol (natively the product rounded once to float, as the game's 24-bit
 // precision gives).
 template <class X>
@@ -85,26 +85,26 @@ inline long double seconds<long double>(i64 ticks) { return static_cast<long dou
 #endif
 // Each town car's +0x15a set (the "race over" flag the HUD and the cars read).
 inline void stop_cars(Game* g) {
-    for (u8* c = town_next_car_0x42e190(town_of(g), nullptr); c; c = town_next_car_0x42e190(town_of(g), c)) at<u8>(c, 0x15a) = 1;
+    for (u8* c = town_next_car_0x42d140(town_of(g), nullptr); c; c = town_next_car_0x42d140(town_of(g), c)) at<u8>(c, 0x15a) = 1;
 }
-// Restarts at once (0x42c470(0.0)) the local player and, unless a network
+// Restarts at once (0x42b720(0.0)) the local player and, unless a network
 // client, every computer driver.
 template <class X>
 void restart_all(Game* g) {
     if (u8* p = ptr<u8>(g, kLocal)) driver_restart<X>(p, 0.0f);
     if (net_client(g)) return;
-    for (u8* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) driver_restart<X>(d, 0.0f);
+    for (u8* d = game_next_driver_0x41c160(g, nullptr); d; d = game_next_driver_0x41c160(g, d)) driver_restart<X>(d, 0.0f);
 }
 // The end of a race: in a network game (on the host) message 0x10 to
-// everyone (0x40fa70), then CD track 2 (0x425150). The caller requests the
+// everyone (0x40fc90), then CD track 2 (0x424670). The caller requests the
 // next state.
 inline void race_over(Game* g) {
     if (at<u32>(g, kNet) == 2) {
         u8 msg[0x10];
         msg_init(msg, 0, 0x10);
-        msg_broadcast_0x40fa70(msg, g, 1);
+        msg_broadcast_0x40fc90(msg, g, 1);
     }
-    fn_0x425150(g, 2);
+    fn_0x424670(g, 2);
 }
 }  // namespace gm
 
@@ -118,46 +118,46 @@ u32 mode_frame_edi();
 // mode_frame_edi().
 void ai_think(void* driver, Game* g);
 
-// 0x4247e0: the race time limit (i64 ticks) from the option table 0x43d880
+// 0x423e60: the race time limit (i64 ticks) from the option table 0x43c860
 // (index +0x116c); for Thunder Race (mode 3) a quarter of it plus 30 s,
 // rounded down to whole 30 s (_allshr 2, _allrem).
-inline i64 race_time_0x4247e0(Game* g) {
-    const i64 t = exe::ref<i64>(0x43d880 + 8 * at<u32>(g, gm::kTimeOption));
+inline i64 race_time_0x423e60(Game* g) {
+    const i64 t = exe::ref<i64>(0x43c860 + 8 * at<u32>(g, gm::kTimeOption));
     if (at<u32>(g, 0x2a0) != 3) return t;
     const i64 x = gm::add64(t >> 2, 3000000);
     return gm::sub64(x, x % 3000000);
 }
 
-// 0x41beb0 (game, w, h): the screen mode (states.cpp).
-bool game_set_mode_0x41beb0(Game* g, int32_t w, int32_t h);
+// 0x41b7f0 (game, w, h): the screen mode (states.cpp).
+bool game_set_mode_0x41b7f0(Game* g, int32_t w, int32_t h);
 
 // ---- mode 4, the attract demo ----
 
-// 0x405280: entering the demo: the settings' screen mode (0x41beb0, or the
+// 0x405330: entering the demo: the settings' screen mode (0x41b7f0, or the
 // game quits), the first driver restarted, +0x161d = 0, the camera timer
 // +0x1288 = 5.0, the clock +0x1110 = 0.
 template <class X>
-void mode4_enter_0x405280(Game* g) {
-    if (!game_set_mode_0x41beb0(g, gm::mode_w(g), gm::mode_h(g))) sys::post_quit(-1);
-    driver_restart<X>(game_next_driver_0x41c880(g, nullptr), 0.0f);
-    at<u8>(g, 0x161d) = 0;
+void mode4_enter_0x405330(Game* g) {
+    if (!game_set_mode_0x41b7f0(g, gm::mode_w(g), gm::mode_h(g))) sys::post_quit(-1);
+    driver_restart<X>(game_next_driver_0x41c160(g, nullptr), 0.0f);
+    at<u8>(g, 0x160d) = 0;
     at<u32>(g, gm::kDemoTimer) = 0x40a00000;  // 5.0f
     at<i64>(g, gm::kClock) = 0;
 }
 
 namespace gm {
-// The demo camera's next point: the AI graph node (town +0x11c, 0x40dff0) of
+// The demo camera's next point: the AI graph node (town +0x11c, 0x40de40) of
 // the first driver's +0xa8 (or +0xa4 when negative), raised by rand() % 1000
-// x 0.01 (0x43d524).
+// x 0.01 (0x43c504).
 template <class X>
 void demo_point(Game* g) {
-    u8* d = game_next_driver_0x41c880(g, nullptr);
+    u8* d = game_next_driver_0x41c160(g, nullptr);
     int32_t i = at<int32_t>(d, 0xa8);
     if (i < 0) i = at<int32_t>(d, 0xa4);
-    const CcCoord3d* p = aigraph_pos_0x40dff0(ptr<u8>(town_of(g), 0x11c), i);
+    const CcCoord3d* p = aigraph_pos_0x40de40(ptr<u8>(town_of(g), 0x11c), i);
     at<CcCoord3d>(g, kCamPoint) = *p;
     const int32_t r = crt::rand() % 1000;
-    at<float>(g, kCamPoint + 4) = F(X(r) * X(exe::ref<float>(0x43d524)) + X(at<float>(g, kCamPoint + 4)));
+    at<float>(g, kCamPoint + 4) = F(X(r) * X(exe::ref<float>(0x43c504)) + X(at<float>(g, kCamPoint + 4)));
 }
 // The line from p to the camera point (PhLine start, end, room; portals
 // followed, dynamic objects not): true if the BSP blocks it.
@@ -176,7 +176,7 @@ void demo_side(void* car, CcPosition& p, u8* pos, int sign) {
     __builtin_memcpy(static_cast<void*>(&p), pos, 0x10);
     alignas(4) u8 rot[sizeof(CcMatrixRot)];
     u8* r = vcall<u8*>(car, 8, rot);
-    const X a = X(at<float>(r, 0x18)) * X(4.0f), b = X(at<float>(r, 0x1c)) * X(4.0f);  // 0x43d528
+    const X a = X(at<float>(r, 0x18)) * X(4.0f), b = X(at<float>(r, 0x1c)) * X(4.0f);  // 0x43c508
     const float c = F(X(at<float>(r, 0x20)) * X(4.0f));
     CcCoord3d v;
     v.x = F(sign > 0 ? X(at<float>(pos, 0x0)) + a : X(at<float>(pos, 0x0)) - a);
@@ -186,22 +186,22 @@ void demo_side(void* car, CcPosition& p, u8* pos, int sign) {
 }
 }  // namespace gm
 
-// 0x405370: the demo's frame. The clock +0x1110 runs; past 80 s (unless
+// 0x405410: the demo's frame. The clock +0x1110 runs; past 80 s (unless
 // +0x1168) back to the menus (sub-state 1, state 1). In shot 6 (+0x12a8) the
 // camera point must see the first driver's car: blocked from the car, from 4
 // units to its one side and to its other, a new point (gm::demo_point). The
 // shot timer +0x1288 runs down; at zero it is 5 s again and the shot moves
 // on 2 -> 5 -> 3 -> 6 (15 s, a new point) -> 2. Then the first driver thinks.
 template <class X>
-void mode4_frame_0x405370(Game* g) {
+void mode4_frame_0x405410(Game* g) {
     using namespace gm;
     at<i64>(g, kClock) = add64(at<i64>(g, kClock), at<i64>(g, kFrameTicks));
     if (!at<u8>(g, kEndless) && at<i64>(g, kClock) > 8000000) {
-        game_request_sub_0x41c470(g, 1);
-        game_request_state_0x41c460(g, 1);
+        game_request_sub_0x41bd60(g, 1);
+        game_request_state_0x41bd50(g, 1);
         return;
     }
-    u8* car = ptr<u8>(game_next_driver_0x41c880(g, nullptr), 0x44);
+    u8* car = ptr<u8>(game_next_driver_0x41c160(g, nullptr), 0x44);
     alignas(4) u8 pos[0x10];  // a CcPosition: x, y, z, room
     vcall<void*>(car, 6, pos);
     if (at<u32>(g, kShot) == 6) {
@@ -219,7 +219,7 @@ void mode4_frame_0x405370(Game* g) {
     }
     const X t = X(at<float>(g, kDemoTimer)) - X(at<float>(g, kFrameSeconds));
     at<float>(g, kDemoTimer) = F(t);
-    if (t < X(0.0f)) {  // test ah, 5; jp: less only (0x43d520)
+    if (t < X(0.0f)) {  // test ah, 5; jp: less only (0x43c500)
         const u32 shot = at<u32>(g, kShot);
         at<u32>(g, kDemoTimer) = 0x40a00000;  // 5.0f
         if (shot == 2) {
@@ -234,61 +234,61 @@ void mode4_frame_0x405370(Game* g) {
             at<u32>(g, kShot) = 2;
         }
     }
-    ai_think(game_next_driver_0x41c880(g, nullptr), g);
+    ai_think(game_next_driver_0x41c160(g, nullptr), g);
 }
 
 // ---- mode 1, Delivery Express ----
 
-// 0x4059a0: entering Delivery Express: the screen mode, the restarts
+// 0x405a60: entering Delivery Express: the screen mode, the restarts
 // (gm::restart_all); unless a network client, a first package "Aftonbladet"
-// (0x44106c) per player (0x406600) and the first random package in
-// (rand/32767 x 30 s, 0x43d53c, 0x43d538). Then the package bag emptied
-// (+0x126c, +0x1270), the clock +0x1110 the race time (0x4247e0), the
+// (0x44006c) per player (0x4066a0) and the first random package in
+// (rand/32767 x 30 s, 0x43c51c, 0x43c518). Then the package bag emptied
+// (+0x126c, +0x1270), the clock +0x1110 the race time (0x423e60), the
 // end timers +0x1128, +0x1124 0, no second announced.
 template <class X>
-void mode1_enter_0x4059a0(Game* g) {
+void mode1_enter_0x405a60(Game* g) {
     using namespace gm;
-    if (!game_set_mode_0x41beb0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
+    if (!game_set_mode_0x41b7f0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
     restart_all<X>(g);
     if (!net_client(g)) {
-        for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
-            delivery_new_package_0x406600<X>(g, exe::str(0x44106c));
+        for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p))
+            delivery_new_package_0x4066a0<X>(g, exe::str(0x44006c));
         const X r = X(crt::rand());
-        at<i64>(g, kNextPackage) = msg_detail::ftol<X>(r * X(exe::ref<float>(0x43d53c)) * X(30.0f) * X(100000.0));
+        at<i64>(g, kNextPackage) = msg_detail::ftol<X>(r * X(exe::ref<float>(0x43c51c)) * X(30.0f) * X(100000.0));
     }
-    at<u32>(g, 0x126c) = 0;
-    at<u32>(g, 0x1270) = 0;
-    at<i64>(g, kClock) = race_time_0x4247e0(g);
+    at<u32>(g, 0x1260) = 0;
+    at<u32>(g, 0x1264) = 0;
+    at<i64>(g, kClock) = race_time_0x423e60(g);
     at<u32>(g, kEndDelay) = 0;
     at<u32>(g, kEndTimer) = 0;
     at<int32_t>(g, kSecond) = -1;
 }
 
-// 0x405ac0: leaving Delivery Express: each player with a car gets +0x54 =
+// 0x405b70: leaving Delivery Express: each player with a car gets +0x54 =
 // 10,000 - 10,000 / the car's type +0xf0 -> +0x68 x (car +0x112c / car
-// +0x1130, or 0 unless +0x1130 > 0) (_ftol); then by rank (0x41c7a0) 300,
-// 150, 100 and 0 for the rest. The town unloaded (0x42dbe0), the camera
+// +0x1130, or 0 unless +0x1130 > 0) (_ftol); then by rank (0x41c080) 300,
+// 150, 100 and 0 for the rest. The town unloaded (0x42cb90), the camera
 // reset, +0x1128 = 0, the display back to 640 x 480 or the game quits.
 template <class X>
-void mode1_leave_0x405ac0(Game* g) {
-    for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p)) {
+void mode1_leave_0x405b70(Game* g) {
+    for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
         u8* car = ptr<u8>(p, 0x44);
         if (!car) continue;
         const float a = at<float>(ptr<u8>(car, 0xf0), 0x68);
         const float t = at<float>(car, 0x1130);
         const X r = X(t) > X(0.0f) ? X(at<float>(car, 0x112c)) / X(t) : X(0.0f);  // and 0x4100; jne: greater only
-        at<int32_t>(p, 0x54) = int32_t(0x2710 - u32(msg_detail::ftol<X>(X(10000.0f) / X(a) * r)));  // 0x43d540
+        at<int32_t>(p, 0x54) = int32_t(0x2710 - u32(msg_detail::ftol<X>(X(10000.0f) / X(a) * r)));  // 0x43c520
     }
     int32_t rank = 0;
-    for (u8* p = game_rank_0x41c7a0(g); p; p = ptr<u8>(p, 0xc), ++rank)
+    for (u8* p = game_rank_0x41c080(g); p; p = ptr<u8>(p, 0xc), ++rank)
         at<u32>(p, 0x54) = rank == 0 ? 300 : rank == 1 ? 150 : rank == 2 ? 100 : 0;
-    obj_0x42dbe0(gm::town_of(g));
+    obj_0x42cb90(gm::town_of(g));
     ptr<CcCamera>(g, gm::kCamera)->Reset();
     at<u32>(g, gm::kEndDelay) = 0;
-    if (!game_set_mode_0x41beb0(g, 640, 480)) sys::post_quit(-1);
+    if (!game_set_mode_0x41b7f0(g, 640, 480)) sys::post_quit(-1);
 }
 
-// 0x405bd0: Delivery Express's frame. The clock +0x1110 runs down. Half a
+// 0x405c70: Delivery Express's frame. The clock +0x1110 runs down. Half a
 // second past zero: a one-second end timer (+0x1128, +0x1124) starts; when it
 // runs out (not on a network client) the race is over: clock 0, sub-state 2
 // = 5 (results), state 2. Below zero the cars stop (+0x15a). Unless a
@@ -296,7 +296,7 @@ void mode1_leave_0x405ac0(Game* g) {
 // the town has fewer than +0x1174; the next in 1-5 s at random), the
 // countdown sound for the last 10 s, and every driver thinks.
 template <class X>
-void mode1_frame_0x405bd0(Game* g) {
+void mode1_frame_0x405c70(Game* g) {
     using namespace gm;
     at<i64>(g, kClock) = sub64(at<i64>(g, kClock), at<i64>(g, kFrameTicks));
     if (at<i64>(g, kClock) < -50000) {
@@ -312,8 +312,8 @@ void mode1_frame_0x405bd0(Game* g) {
             if (!net_client(g)) {
                 at<i64>(g, kClock) = 0;
                 race_over(g);
-                game_request_sub2_0x41c490(g, 5);
-                game_request_state_0x41c460(g, 2);
+                game_request_sub2_0x41bd80(g, 5);
+                game_request_state_0x41bd50(g, 2);
                 return;
             }
         }
@@ -323,28 +323,28 @@ void mode1_frame_0x405bd0(Game* g) {
     if (net_client(g)) return;
     at<i64>(g, kNextPackage) = sub64(at<i64>(g, kNextPackage), at<i64>(g, kFrameTicks));
     if (at<i64>(g, kNextPackage) < 0) {
-        if (int32_t(town_count_packages_0x42df50(town_of(g))) < at<int32_t>(g, kMaxPackages)) delivery_new_package_0x406600<X>(g, nullptr);
+        if (int32_t(town_count_packages_0x42cf00(town_of(g))) < at<int32_t>(g, kMaxPackages)) delivery_new_package_0x4066a0<X>(g, nullptr);
         const X r = X(crt::rand());
         at<i64>(g, kNextPackage) =
-            msg_detail::ftol<X>((r * X(exe::ref<float>(0x43d53c)) * X(4.0f) + X(1.0f)) * X(100000.0));  // 0x43d528, 0x43d550
+            msg_detail::ftol<X>((r * X(exe::ref<float>(0x43c51c)) * X(4.0f) + X(1.0f)) * X(100000.0));  // 0x43c508, 0x43c530
     }
     const int32_t s = int32_t(msg_detail::ftol<X>(seconds<X>(at<i64>(g, kClock))));
     if (s > 0 && s < 11) {
-        if (at<int32_t>(g, kSecond) != s) fn_0x409350(ptr<u8>(g, kBeep), 0, 0);
+        if (at<int32_t>(g, kSecond) != s) fn_0x409410(ptr<u8>(g, kBeep), 0, 0);
         at<int32_t>(g, kSecond) = s;
     }
-    for (u8* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) ai_think(d, g);
+    for (u8* d = game_next_driver_0x41c160(g, nullptr); d; d = game_next_driver_0x41c160(g, d)) ai_think(d, g);
 }
 
 // ---- mode 3, Thunder Race ----
 
-// 0x406830: entering Thunder Race: the screen mode, the restarts; +0x1130 =
+// 0x406910: entering Thunder Race: the screen mode, the restarts; +0x1130 =
 // 1, +0x1138 = 10 s, the first bomb in 5 s (+0x1150), the end timer +0x1124
 // = 4 s, +0x1158 = 0, +0x1128 = 0, no second announced.
 template <class X>
-void mode3_enter_0x406830(Game* g) {
+void mode3_enter_0x406910(Game* g) {
     using namespace gm;
-    if (!game_set_mode_0x41beb0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
+    if (!game_set_mode_0x41b7f0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
     restart_all<X>(g);
     at<u32>(g, kPhase) = 1;
     at<i64>(g, kPhaseTimer) = 1000000;
@@ -355,29 +355,29 @@ void mode3_enter_0x406830(Game* g) {
     at<int32_t>(g, kSecond) = -1;
 }
 
-// 0x406960: Thunder Race's frame. The end timer +0x1124 runs while at most
+// 0x406a20: Thunder Race's frame. The end timer +0x1124 runs while at most
 // one player still has a car (or, in a network game, no human has one); below
 // 2 s the cars stop; below zero (not on a network client) the race is over:
 // clock 0, sub-state +0x288 = 3, state 1. With two cars or more: the bomb.
 // Nobody holds it (+0x48 > 0): when +0x1150 runs out (not on a client) a car
-// at random (rand() % the town's cars) gets it for the race time (0x4247e0;
+// at random (rand() % the town's cars) gets it for the race time (0x423e60;
 // message 0x1d to everyone; the camera follows it if the local player has no
 // car), and the next bomb is in 6 s. The holder's +0x48 runs down (+0x58
 // counts up); at zero (not on a client) message 0x13 and its car is deleted.
-// The countdown sound when the local car (0x433e20) holds it, for its last
+// The countdown sound when the local car (0x432a30) holds it, for its last
 // 10 s. Then (not on a client) every driver thinks.
 template <class X>
-void mode3_frame_0x406960(Game* g) {
+void mode3_frame_0x406a20(Game* g) {
     using namespace gm;
     int32_t n = 0;  // EBP: the humans with a car, then the players with one
     u8* p;
-    for (p = game_next_human_0x41c850(g, nullptr); p; p = game_next_human_0x41c850(g, p))
+    for (p = game_next_human_0x41c130(g, nullptr); p; p = game_next_human_0x41c130(g, p))
         if (ptr<u8>(p, 0x44)) ++n;
     if (n < 1 && at<u32>(g, kNet) == 2) {
         at<u32>(g, kEndTimer) -= at<u32>(g, kFrameTicks);
     } else {
         n = 0;
-        for (p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
+        for (p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p))
             if (ptr<u8>(p, 0x44)) ++n;
         if (!(n > 1)) at<u32>(g, kEndTimer) -= at<u32>(g, kFrameTicks);
     }
@@ -391,14 +391,14 @@ void mode3_frame_0x406960(Game* g) {
         if (!net_client(g)) {
             at<i64>(g, kClock) = 0;
             race_over(g);
-            game_request_sub_0x41c470(g, 3);
-            game_request_state_0x41c460(g, 1);
+            game_request_sub_0x41bd60(g, 3);
+            game_request_state_0x41bd50(g, 1);
             return;
         }
     }
     if (!(n > 1)) return;
     u8* holder = nullptr;
-    for (p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
+    for (p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p))
         if (at<int32_t>(p, 0x48) > 0) {
             holder = p;
             break;
@@ -407,12 +407,12 @@ void mode3_frame_0x406960(Game* g) {
         at<i64>(g, kNextBomb) = sub64(at<i64>(g, kNextBomb), at<i64>(g, kFrameTicks));
         if (at<i64>(g, kNextBomb) < 0) {
             if (!net_client(g)) {
-                const int32_t cars = int32_t(town_count_cars_0x42ded0(town_of(g)));
+                const int32_t cars = int32_t(town_count_cars_0x42ce80(town_of(g)));
                 int32_t r = crt::rand() % cars;  // cdq; idiv
                 u8* car = nullptr;
                 bool found = r >= 0;
                 while (found) {
-                    car = town_next_car_0x42e190(town_of(g), car);
+                    car = town_next_car_0x42d140(town_of(g), car);
                     if (!car) {
                         found = false;
                         break;
@@ -421,15 +421,15 @@ void mode3_frame_0x406960(Game* g) {
                 }
                 if (found) {
                     u8* q = ptr<u8>(car, 0xf4);
-                    at<u32>(q, 0x48) = u32(race_time_0x4247e0(g));
+                    at<u32>(q, 0x48) = u32(race_time_0x423e60(g));
                     at<u32>(q, 0x58) = 0;
                     u8 msg[0x18];
                     msg_init(msg, 0, 0x1d);
                     at<u32>(msg, 0xc) = 0x18;
                     at<u32>(msg, 0x10) = at<u32>(car, 0xc);
                     at<u32>(msg, 0x14) = at<u32>(q, 0x48);
-                    msg_broadcast_0x40fa70(msg, g, 1);
-                    if (!ptr<u8>(ptr<u8>(g, kLocal), 0x44)) game_follow_car_0x4247c0<pux::cc::Real>(g, car);
+                    msg_broadcast_0x40fc90(msg, g, 1);
+                    if (!ptr<u8>(ptr<u8>(g, kLocal), 0x44)) game_follow_car_0x423e40<pux::cc::Real>(g, car);
                 }
             }
             at<i64>(g, kNextBomb) = 600000;
@@ -444,35 +444,35 @@ void mode3_frame_0x406960(Game* g) {
             msg_init(msg, 0, 0x13);
             at<u32>(msg, 0xc) = 0x14;
             at<u32>(msg, 0x10) = at<u32>(ptr<u8>(holder, 0x44), 0xc);
-            msg_broadcast_0x40fa70(msg, g, 1);
+            msg_broadcast_0x40fc90(msg, g, 1);
             if (u8* car = ptr<u8>(holder, 0x44)) vcall<void*>(car, 0, 1);
             at<u32>(holder, 0x48) = 0;
         }
         u8* car = ptr<u8>(holder, 0x44);
-        if (car && vehicle_is_player_0x433e20(car)) {
+        if (car && vehicle_is_player_0x432a30(car)) {
             const int32_t s = int32_t(msg_detail::ftol<X>(seconds<X>(at<int32_t>(holder, 0x48))));
             if (s < 11) {
-                if (at<int32_t>(g, kSecond) != s) fn_0x409350(ptr<u8>(g, kBeep), 0, 0);
+                if (at<int32_t>(g, kSecond) != s) fn_0x409410(ptr<u8>(g, kBeep), 0, 0);
                 at<int32_t>(g, kSecond) = s;
             }
         }
     }
     if (net_client(g)) return;
-    for (u8* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) ai_think(d, g);
+    for (u8* d = game_next_driver_0x41c160(g, nullptr); d; d = game_next_driver_0x41c160(g, d)) ai_think(d, g);
 }
 
 // ---- mode 2, Formula Express ----
 
-// 0x407440: entering Formula Express: the screen mode; every player's lap
+// 0x4074f0: entering Formula Express: the screen mode; every player's lap
 // record cleared (+0x5c, +0x48, +0x60, +0x74, +0x78 = 0; best and last lap
 // +0x64, +0x68 = INT_MAX; +0x6c = -1; the next AI point +0x70 the town's
 // first, +0x1dc); the restarts; phase 1 for 5 s (+0x1130, +0x1138), the
 // clock 0, the first animated prop in 2 s (+0x1160).
 template <class X>
-void mode2_enter_0x407440(Game* g) {
+void mode2_enter_0x4074f0(Game* g) {
     using namespace gm;
-    if (!game_set_mode_0x41beb0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
-    for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p)) {
+    if (!game_set_mode_0x41b7f0(g, mode_w(g), mode_h(g))) sys::post_quit(-1);
+    for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
         at<u32>(p, 0x5c) = 0;
         at<u32>(p, 0x48) = 0;
         at<u32>(p, 0x60) = 0;
@@ -490,44 +490,44 @@ void mode2_enter_0x407440(Game* g) {
     at<i64>(g, kNextProp) = 200000;
 }
 
-// 0x407550: leaving Formula Express: +0x1128 = 0; each player not finished
-// gets a finish time +0x48 = the AI points (0x42e140) x the laps (+0x1178,
+// 0x4075e0: leaving Formula Express: +0x1128 = 0; each player not finished
+// gets a finish time +0x48 = the AI points (0x42d0f0) x the laps (+0x1178,
 // imul) x the clock (_allmul) / its checkpoints +0x6c (_alldiv), or
 // 0x24004b18 with none; the town unloaded, the camera reset, 640 x 480.
-inline void mode2_leave_0x407550(Game* g) {
+inline void mode2_leave_0x4075e0(Game* g) {
     using namespace gm;
     at<u32>(g, kEndDelay) = 0;
-    for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p)) {
-        if (player_finished_0x42c1e0(p)) continue;
+    for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
+        if (player_finished_0x42b490(p)) continue;
         if (!at<u32>(p, 0x6c)) {
             at<u32>(p, 0x48) = 0x24004b18;
             continue;
         }
-        const i64 a = i64(int32_t(town_count_ai_points_0x42e140(town_of(g)))) * i64(at<int32_t>(g, kLaps));
+        const i64 a = i64(int32_t(town_count_ai_points_0x42d0f0(town_of(g)))) * i64(at<int32_t>(g, kLaps));
         const i64 m = i64(uint64_t(a) * uint64_t(at<i64>(g, kClock)));
         at<u32>(p, 0x48) = u32(m / i64(at<int32_t>(p, 0x6c)));
     }
-    obj_0x42dbe0(town_of(g));
+    obj_0x42cb90(town_of(g));
     ptr<CcCamera>(g, kCamera)->Reset();
-    if (!game_set_mode_0x41beb0(g, 640, 480)) sys::post_quit(-1);
+    if (!game_set_mode_0x41b7f0(g, 640, 480)) sys::post_quit(-1);
 }
 
-// 0x407610: Formula Express's frame. Phase +0x1130: 1 the start (its timer
+// 0x4076a0: Formula Express's frame. Phase +0x1130: 1 the start (its timer
 // +0x1138, then 2; the cars held, +0x15a, and nothing else this frame); 2
-// racing until every human has finished (0x42c1e0), then 3 for 4 s; 4 the
+// racing until every human has finished (0x42b490), then 3 for 4 s; 4 the
 // end timer +0x1124 (3 s) and then (not on a client) message 0x10, CD track
 // 2, sub-state +0x28c = 6, state 2. Every frame: the clock +0x1110 runs;
 // every 6 s (+0x1160) a random animated prop of the town not yet used
-// (+0xf4) is triggered (0x42bd00); each car's +0x15a = its player finished.
+// (+0xf4) is triggered (0x42afa0); each car's +0x15a = its player finished.
 // Each racing player: its lap time +0x60 runs; past its next AI point
 // (+0x70; its car in that point's room or one of its last two), when (car -
 // point) . (point +0x14 - point +0x10, x and z) < 0: at the first point
 // (town +0x1dc) after the start a lap (+0x5c, best +0x68, last +0x64), then
 // the next point (+0x10) and a checkpoint more (+0x6c). Not on a network
-// client: finished at +0x1178 laps (0x42c1f0 with the clock); a computer
+// client: finished at +0x1178 laps (0x42b4a0 with the clock); a computer
 // driver (slot 1) thinks.
 template <class X>
-void mode2_frame_0x407610(Game* g) {
+void mode2_frame_0x4076a0(Game* g) {
     using namespace gm;
     switch (at<u32>(g, kPhase)) {
     case 1:
@@ -537,8 +537,8 @@ void mode2_frame_0x407610(Game* g) {
         return;
     case 2: {
         bool all = true;
-        for (u8* h = game_next_human_0x41c850(g, nullptr); h; h = game_next_human_0x41c850(g, h))
-            all = player_finished_0x42c1e0(h) && all;  // and bl, al (each tested)
+        for (u8* h = game_next_human_0x41c130(g, nullptr); h; h = game_next_human_0x41c130(g, h))
+            all = player_finished_0x42b490(h) && all;  // and bl, al (each tested)
         if (all) {
             at<u32>(g, kPhase) = 3;
             at<i64>(g, kPhaseTimer) = 400000;
@@ -561,8 +561,8 @@ void mode2_frame_0x407610(Game* g) {
             at<u32>(g, kEndTimer) = 0;
             if (!net_client(g)) {
                 race_over(g);
-                game_request_sub2_0x41c490(g, 6);
-                game_request_state_0x41c460(g, 2);
+                game_request_sub2_0x41bd80(g, 6);
+                game_request_state_0x41bd50(g, 2);
             }
         }
         break;
@@ -574,39 +574,39 @@ void mode2_frame_0x407610(Game* g) {
     at<i64>(g, kNextProp) = sub64(at<i64>(g, kNextProp), at<i64>(g, kFrameTicks));
     if (at<i64>(g, kNextProp) < 0) {
         at<i64>(g, kNextProp) = 600000;
-        const int32_t props = int32_t(town_count_0x42df90(town_of(g)));
+        const int32_t props = int32_t(town_count_0x42cf40(town_of(g)));
         if (props > 0) {
             int32_t r = crt::rand() % props;
-            u8* a = town_next_0x42e1f0(town_of(g), nullptr);
-            while (a && at<u8>(a, 0xf4)) a = town_next_0x42e1f0(town_of(g), a);
+            u8* a = town_next_0x42d1a0(town_of(g), nullptr);
+            while (a && at<u8>(a, 0xf4)) a = town_next_0x42d1a0(town_of(g), a);
             for (; r; ) {
                 if (!a) break;
-                a = town_next_0x42e1f0(town_of(g), a);
+                a = town_next_0x42d1a0(town_of(g), a);
                 if (a && !at<u8>(a, 0xf4)) --r;
             }
-            if (!r && a) prop_show_0x42bd00(a);
+            if (!r && a) prop_show_0x42afa0(a);
         }
     }
-    for (u8* c = town_next_car_0x42e190(town_of(g), nullptr); c; c = town_next_car_0x42e190(town_of(g), c))
-        at<u8>(c, 0x15a) = player_finished_0x42c1e0(ptr<u8>(c, 0xf4)) ? 1 : 0;
-    for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p)) {
-        if (!ptr<u8>(p, 0x44) || player_finished_0x42c1e0(p)) continue;
+    for (u8* c = town_next_car_0x42d140(town_of(g), nullptr); c; c = town_next_car_0x42d140(town_of(g), c))
+        at<u8>(c, 0x15a) = player_finished_0x42b490(ptr<u8>(c, 0xf4)) ? 1 : 0;
+    for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
+        if (!ptr<u8>(p, 0x44) || player_finished_0x42b490(p)) continue;
         at<u32>(p, 0x60) += at<u32>(g, kFrameTicks);
         alignas(4) u8 pos[0x10];  // a CcPosition: x, y, z, room
         vcall<void*>(ptr<u8>(p, 0x44), 6, pos);
         const u32 room = at<u32>(pos, 0xc);
-        const u32 here = leaf_detail::bits(marker_room_0x431540(ptr<u8>(p, 0x70)));
+        const u32 here = leaf_detail::bits(marker_room_0x430110(ptr<u8>(p, 0x70)));
         if (here == room || here == at<u32>(p, 0x74) || here == at<u32>(p, 0x78)) {
             u8* m = ptr<u8>(p, 0x70);
-            const CcCoord3d* a = marker_pos_0x4315d0(ptr<u8>(m, 0x10));
-            const CcCoord3d* b = marker_pos_0x4315d0(ptr<u8>(m, 0x14));
+            const CcCoord3d* a = marker_pos_0x4301a0(ptr<u8>(m, 0x10));
+            const CcCoord3d* b = marker_pos_0x4301a0(ptr<u8>(m, 0x14));
             const float dx = F(X(b->x) - X(a->x));
             const float dz = F(X(b->z) - X(a->z));
-            const CcCoord3d* c = marker_pos_0x4315d0(m);
+            const CcCoord3d* c = marker_pos_0x4301a0(m);
             const X px = X(at<float>(pos, 0x0)) - X(c->x);
             const X pz = X(at<float>(pos, 0x8)) - X(c->z);
             const X dot = X(dz) * pz + px * X(dx);
-            if (dot < X(0.0f)) {  // test ah, 5; jp: less only (0x43d520)
+            if (dot < X(0.0f)) {  // test ah, 5; jp: less only (0x43c500)
                 if (at<u32>(p, 0x70) == at<u32>(town_of(g), 0x1dc) && at<int32_t>(p, 0x6c) > 0) {
                     ++at<u32>(p, 0x5c);
                     const int32_t lap = at<int32_t>(p, 0x60);
@@ -623,8 +623,8 @@ void mode2_frame_0x407610(Game* g) {
             at<u32>(p, 0x74) = room;
         }
         if (net_client(g)) continue;
-        if (!player_finished_0x42c1e0(p) && at<int32_t>(p, 0x5c) >= at<int32_t>(g, kLaps))
-            player_set_48_0x42c1f0(p, at<u32>(g, kClock));
+        if (!player_finished_0x42b490(p) && at<int32_t>(p, 0x5c) >= at<int32_t>(g, kLaps))
+            player_set_48_0x42b4a0(p, at<u32>(g, kClock));
         if (u8* d = vcall<u8*>(p, 1)) ai_think(d, g);
     }
 }

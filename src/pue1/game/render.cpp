@@ -1,4 +1,4 @@
-// 0x414960, the frame render, ported from the assembly (docs/game/pickup-exe.md,
+// 0x4146a0, the frame render, ported from the assembly (docs/game/pickup-exe.md,
 // "Frame rendering, HUD & frontend screens"; docs/engine/engine-cc.md, the frame).
 // Declared in render.h; defined here for the build's value type
 // (pux::cc::Real: long double in the substitution build, float natively).
@@ -221,19 +221,19 @@ void wheel_line(CcCamera* cam, void* w, const CcCoord3d& pos, const CcMatrixRot&
 }
 
 // A package's line (slot 9's PhOBB, 0x41643b..0x4165fc): from its centre
-// (plus the rows times 0.0, 0x43d520) to the centre less half extent y
+// (plus the rows times 0.0, 0x43c500) to the centre less half extent y
 // along the second row, red.
 template <class X>
 void package_line(CcCamera* cam, const PhOBB* ob) {
     const X x1 = -X(ob->ext.y);
-    const X x2 = X(ob->rows[7]) * X(0.0f) /* 0x43d520 */;
-    const X x3 = X(ob->rows[1]) * X(0.0f) /* 0x43d520 */;
-    const float f7 = F((((X(ob->rows[4]) * X(0.0f) /* 0x43d520 */) + x3) + x2));
-    const float f9 = F((X(ob->rows[8]) * X(0.0f) /* 0x43d520 */));
-    const float f11 = F((X(ob->rows[2]) * X(0.0f) /* 0x43d520 */));
-    const float f15 = F((((X(ob->rows[5]) * X(0.0f) /* 0x43d520 */) + X(f11)) + X(f9)));
-    const float f18 = F(((X(ob->rows[6]) + X(ob->rows[0])) * X(0.0f) /* 0x43d520 */));
-    const float f21 = F(((X(ob->rows[3]) * X(0.0f) /* 0x43d520 */) + X(f18)));
+    const X x2 = X(ob->rows[7]) * X(0.0f) /* 0x43c500 */;
+    const X x3 = X(ob->rows[1]) * X(0.0f) /* 0x43c500 */;
+    const float f7 = F((((X(ob->rows[4]) * X(0.0f) /* 0x43c500 */) + x3) + x2));
+    const float f9 = F((X(ob->rows[8]) * X(0.0f) /* 0x43c500 */));
+    const float f11 = F((X(ob->rows[2]) * X(0.0f) /* 0x43c500 */));
+    const float f15 = F((((X(ob->rows[5]) * X(0.0f) /* 0x43c500 */) + X(f11)) + X(f9)));
+    const float f18 = F(((X(ob->rows[6]) + X(ob->rows[0])) * X(0.0f) /* 0x43c500 */));
+    const float f21 = F(((X(ob->rows[3]) * X(0.0f) /* 0x43c500 */) + X(f18)));
     const float f28 = F((((x1 * X(ob->rows[5])) + X(f11)) + X(f9)));
     const float f32 = F((((x1 * X(ob->rows[3])) + X(f18)) + X(ob->center.x)));
     const float f34 = F(((x2 + ((x1 * X(ob->rows[4])) + x3)) + X(ob->center.y)));
@@ -258,36 +258,36 @@ template <class X>
 void debug_boxes(Game* g) {
     ObbBuf buf;
     PhOBB* ob = buf.get();
-    for (u8* b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), nullptr); b; b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), b)) {
+    for (u8* b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), nullptr); b; b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), b)) {
         vcall<void*>(b, 9, static_cast<void*>(ob));
-        body_box<X>(ptr<CcCamera>(g, 0x12ec), ob);
+        body_box<X>(ptr<CcCamera>(g, 0x12dc), ob);
         ob->PhOBB::~PhOBB();
     }
-    for (u8* c = town_next_car_0x42e190(ptr<u8>(g, 0x12c8), nullptr); c; c = town_next_car_0x42e190(ptr<u8>(g, 0x12c8), c)) {
+    for (u8* c = town_next_car_0x42d140(ptr<u8>(g, 0x12bc), nullptr); c; c = town_next_car_0x42d140(ptr<u8>(g, 0x12bc), c)) {
         vcall<void*>(c, 20, static_cast<void*>(ob));
-        car_box<X>(ptr<CcCamera>(g, 0x12ec), ob);
+        car_box<X>(ptr<CcCamera>(g, 0x12dc), ob);
         ob->PhOBB::~PhOBB();
         u32 pbuf[4];
         const float* p = vcall<float*>(c, 6, static_cast<void*>(pbuf));
         const CcCoord3d pos{p[0], p[1], p[2]};
         CcMatrixRot rot;
         vcall<void*>(c, 8, static_cast<void*>(&rot));
-        for (u8* w = static_cast<u8*>(vehicle_next_wheel_0x43b0f0(c, nullptr)); w; w = static_cast<u8*>(vehicle_next_wheel_0x43b0f0(c, w)))
-            wheel_line<X>(ptr<CcCamera>(g, 0x12ec), w, pos, rot, at<u8>(w, 0x14) ? 0xffff0000u : 0xff0000ffu);
+        for (u8* w = static_cast<u8*>(vehicle_next_wheel_0x43a080(c, nullptr)); w; w = static_cast<u8*>(vehicle_next_wheel_0x43a080(c, w)))
+            wheel_line<X>(ptr<CcCamera>(g, 0x12dc), w, pos, rot, at<u8>(w, 0x14) ? 0xffff0000u : 0xff0000ffu);
     }
-    for (u8* k = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), nullptr); k; k = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), k)) {
+    for (u8* k = town_next_package_0x42d200(ptr<u8>(g, 0x12bc), nullptr); k; k = town_next_package_0x42d200(ptr<u8>(g, 0x12bc), k)) {
         vcall<void*>(k, 9, static_cast<void*>(ob));
-        package_line<X>(ptr<CcCamera>(g, 0x12ec), ob);
+        package_line<X>(ptr<CcCamera>(g, 0x12dc), ob);
         ob->PhOBB::~PhOBB();
     }
 }
 
 // +0x12f9: the frames-per-second graph. Now in ticks (QPC less the zero,
-// x 100,000 / frequency: _allmul 0x43cb40, _alldiv 0x43ca90), the rate
-// 100,000 (0x43d938) / the ticks since the last frame. When time went
+// x 100,000 / frequency: _allmul 0x43bae0, _alldiv 0x43ba30), the rate
+// 100,000 (0x43c908) / the ticks since the last frame. When time went
 // forward: the 200 rates moved down one (rep movsd), the new one last;
 // each drawn as a 1-pixel bar from the bottom, half its value high, its
-// colour from the rate clamped to 100 (0x43d714): red (25 - c) x 0.04
+// colour from the rate clamped to 100 (0x43c6f4): red (25 - c) x 0.04
 // below 25, green c x 0.02 below 50 (else 1), blue 0, alpha 0.75; then
 // "FPS: %.3f" at the bottom left (font +0x1654). The last tick is kept
 // either way.
@@ -297,84 +297,84 @@ void fps_graph(Game* g) {
     sys::qpc(&counter);
     const i64 now = detail::to_ticks(counter - at<i64>(g, clock::kZero), at<i64>(g, clock::kFrequency));
     const i64 d = now - at<i64>(g, 0x1100);
-    const float fps = F(X(100000.0f) / X(d));  // fild qword; fdivr 0x43d938
+    const float fps = F(X(100000.0f) / X(d));  // fild qword; fdivr 0x43c908
     if (now > at<i64>(g, 0x1100)) {
-        for (unsigned i = 0; i < 199; ++i) at<u32>(g, 0x12fc + 4 * i) = at<u32>(g, 0x1300 + 4 * i);
-        at<float>(g, 0x1618) = fps;
+        for (unsigned i = 0; i < 199; ++i) at<u32>(g, 0x12ec + 4 * i) = at<u32>(g, 0x12f0 + 4 * i);
+        at<float>(g, 0x1608) = fps;
         for (int32_t i = 0; i < 200; ++i) {
-            const float v = at<float>(g, 0x12fc + 4 * unsigned(i));
-            const X c = X(v) < X(100.0f) ? X(v) : X(100.0f);  // 0x43d714
+            const float v = at<float>(g, 0x12ec + 4 * unsigned(i));
+            const X c = X(v) < X(100.0f) ? X(v) : X(100.0f);  // 0x43c6f4
             float col[4];
             col[3] = 0.75f;  // 0x3f400000
-            col[0] = c < X(25.0f) ? F((X(25.0f) - c) * X(0.04f)) : 0.0f;  // 0x43d578, 0x43d934
-            col[1] = c < X(50.0f) ? F(c * X(0.02f)) : 1.0f;              // 0x43d828, 0x43d930
+            col[0] = c < X(25.0f) ? F((X(25.0f) - c) * X(0.04f)) : 0.0f;  // 0x43c558, 0x43c904
+            col[1] = c < X(50.0f) ? F(c * X(0.02f)) : 1.0f;              // 0x43c808, 0x43cc40
             col[2] = 0.0f;
-            GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
-            const float h = F(X(v) * X(0.5f));  // 0x43d52c
+            GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
+            const float h = F(X(v) * X(0.5f));  // 0x43c50c
             const float y = F(X(dev->screen_h) - X(h));
             const float x = F(X(i));  // fild dword
             u32 colour;
-            word_set_0x417050(&colour, colour_argb_0x417000<X>(col));
+            word_set_0x416cb0(&colour, colour_argb_0x416c60<X>(col));
             dev->Fill(CcColorInt{colour}, x, y, 1.0f, h, GT_ALPHA_BLEND, false);
         }
-        GtFont* f = ptr<GtFont>(g, 0x1654);
+        GtFont* f = ptr<GtFont>(g, 0x1644);
         f->halign = GTFONTALIGN_START;
         f->valign = GTFONTALIGN_END;
-        f->Printf(0.0f, ptr<GtDevice>(g, 0x12e8)->screen_h, exe::ptr<char>(0x442bf0), double(fps));  // "FPS: %.3f"
+        f->Printf(0.0f, ptr<GtDevice>(g, 0x12d8)->screen_h, exe::ptr<char>(0x441a20), double(fps));  // "FPS: %.3f"
     }
     at<i64>(g, 0x1100) = now;
 }
 
 // The countdown text (+0x2c9) while +0x1108 > 0: centred, its scale fading
-// out from 1 over ticks 280,000..300,000 (x 5e-5, 0x43d92c), its alpha over
-// the last 50,000 (x 2e-5, 0x43d594); behind it a black box 1.2 (0x43d788)
-// times the text's size, alpha x 127 (0x43d79c); the text alpha x 255
-// (0x43d574), subpixel.
+// out from 1 over ticks 280,000..300,000 (x 5e-5, 0x43c8fc), its alpha over
+// the last 50,000 (x 2e-5, 0x43c574); behind it a black box 1.2 (0x43c768)
+// times the text's size, alpha x 127 (0x43c77c); the text alpha x 255
+// (0x43c554), subpixel.
 template <class X>
 void countdown(Game* g) {
     using msg_detail::ftol;
     const i64 c = at<i64>(g, clock::kCountdown);
     float s1 = 1.0f;
-    if (c > 0x445bf && c < 0x493e0) s1 = F(X(1.0f) - X(c - 0x445bf) * X(4.999999873689376e-05f));  // 0x43d550 - fild x 0x43d92c
-    GtFont* f = ptr<GtFont>(g, 0x1654);
+    if (c > 0x445bf && c < 0x493e0) s1 = F(X(1.0f) - X(c - 0x445bf) * X(4.999999873689376e-05f));  // 0x43c530 - fild x 0x43c8fc
+    GtFont* f = ptr<GtFont>(g, 0x1644);
     char* text = &at<char>(g, 0x2c9);
     const float ws = F(X(gtfont_string_width(f, text)) * X(s1));
-    const X hs = X(gtfont_string_height(ptr<GtFont>(g, 0x1654), text)) * X(s1);
+    const X hs = X(gtfont_string_height(ptr<GtFont>(g, 0x1644), text)) * X(s1);
     float s2 = 1.0f;
-    if (c < 50000) s2 = F(X(1.0f) - X(i64(50000) - c) * X(1.9999999494757503e-05f));  // 0x43d594
-    GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
-    const float bh = F(X(1.2000000476837158f) * hs);  // 0x43d788
+    if (c < 50000) s2 = F(X(1.0f) - X(i64(50000) - c) * X(1.9999999494757503e-05f));  // 0x43c574
+    GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
+    const float bh = F(X(1.2000000476837158f) * hs);  // 0x43c768
     const float bw = F(X(ws) * X(1.2000000476837158f));
-    const float by = F(X(dev->screen_h) * X(0.5f) - hs * X(0.6000000238418579f));  // 0x43d52c, 0x43d928
+    const float by = F(X(dev->screen_h) * X(0.5f) - hs * X(0.6000000238418579f));  // 0x43c50c, 0x43c8f8
     const float bx = F(X(dev->screen_w) * X(0.5f) - X(ws) * X(0.6000000238418579f));
     u32 box;
-    word_set_0x417050(&box, u32(ftol<X>(X(s2) * X(127.0f))) << 24);
+    word_set_0x416cb0(&box, u32(ftol<X>(X(s2) * X(127.0f))) << 24);
     dev->Fill(CcColorInt{box}, bx, by, bw, bh, GT_ALPHA_BLEND, false);
-    const u32 a = u32(ftol<X>(X(s2) * X(255.0f))) << 24;  // 0x43d574
-    f = ptr<GtFont>(g, 0x1654);
+    const u32 a = u32(ftol<X>(X(s2) * X(255.0f))) << 24;  // 0x43c554
+    f = ptr<GtFont>(g, 0x1644);
     f->halign = GTFONTALIGN_CENTRE;
     f->valign = GTFONTALIGN_CENTRE;
-    ptr<GtFont>(g, 0x1654)->SetColor(CcColorInt{a | 0xffffff});
-    ptr<GtFont>(g, 0x1654)->scale = s1;
-    f = ptr<GtFont>(g, 0x1654);
+    ptr<GtFont>(g, 0x1644)->SetColor(CcColorInt{a | 0xffffff});
+    ptr<GtFont>(g, 0x1644)->scale = s1;
+    f = ptr<GtFont>(g, 0x1644);
     f->subpixel = true;
-    dev = ptr<GtDevice>(g, 0x12e8);
+    dev = ptr<GtDevice>(g, 0x12d8);
     f->Print(F(X(dev->screen_w) * X(0.5f)), F(X(dev->screen_h) * X(0.5f)), text);
 }
 
 }  // namespace frame_detail
 
-// 0x414960 (game): a frame. Nothing unless the device is ready (+0x26) and
+// 0x4146a0 (game): a frame. Nothing unless the device is ready (+0x26) and
 // the window active (+0x25).
-//   1. With a town: its props turned (0x42e590), every body's per-frame
+//   1. With a town: its props turned (0x42d530), every body's per-frame
 //      visual update (slot 3). The input devices' slot 2.
 //   2. Unless a state change is pending (+0x284): the state's screen
-//      (1: 0x417060, 2: 0x417be0, 3: the mode's render).
+//      (1: 0x416cc0, 2: 0x417960, 3: the mode's render).
 //   3. Debug overlays: boxes (+0x12f4).
-//   4. With a town: every body's slot 4, then the town's overlay 0x42e5f0.
+//   4. With a town: every body's slot 4, then the town's overlay 0x42d590.
 //   5. In a race with the frontend object +0x94: when paused, the pause
 //      text (string 0x6f, font +0x1654 at scale 4, centred at 0.5 / 0.3 of
-//      the screen, colour 0x7fffffff); the pause menu (0x429a40) 260 x 120
+//      the screen, colour 0x7fffffff); the pause menu (0x428c60) 260 x 120
 //      centred.
 //   6. Debug text (font +0x1648, 10 pixels a line): the followed car's
 //      location and room (+0x12f6), the players (+0x12f5), the sounds
@@ -389,12 +389,12 @@ void countdown(Game* g) {
 //      docs/game/sound.md), the sound device's update; Present unless
 //      +0x27; the CD track restarted when MCI reports it stopped.
 template <class X>
-void frame_render_0x414960(Game* g) {
+void frame_render_0x4146a0(Game* g) {
     using namespace frame_detail;
-    if (!at<u8>(g, 0x26) || !at<u8>(g, 0x25)) return;
-    if (ptr<u8>(g, 0x12c8)) {
-        town_spin_props_0x42e590(ptr<u8>(g, 0x12c8));
-        for (u8* b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), nullptr); b; b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), b))
+    if (!at<u8>(g, 0x24) || !at<u8>(g, 0x23)) return;
+    if (ptr<u8>(g, 0x12bc)) {
+        town_spin_props_0x42d530(ptr<u8>(g, 0x12bc));
+        for (u8* b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), nullptr); b; b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), b))
             vcall(b, 3);
     }
     vcall(ptr<u8>(g, 0x10b8), 2);
@@ -403,157 +403,160 @@ void frame_render_0x414960(Game* g) {
     vcall(ptr<u8>(g, 0x10b4), 2);
     if (!at<u32>(g, 0x284)) {
         switch (at<u32>(g, 0x294)) {
-        case 1: frontend_render_state1_0x417060<pux::cc::Real>(g); break;
-        case 2: frontend_render_state2_0x417be0<pux::cc::Real>(g); break;
+        case 1: frontend_render_state1_0x416cc0<pux::cc::Real>(g); break;
+        case 2: frontend_render_state2_0x417960<pux::cc::Real>(g); break;
         case 3:
             switch (at<u32>(g, 0x2a0)) {
-            case 1: mode1_render_0x405e10<X>(g); break;
-            case 3: mode3_render_0x406ce0<X>(g); break;
-            case 2: mode2_render_0x407a90<X>(g); break;
-            case 4: mode4_render_0x4057f0<X>(g); break;
+            case 1: mode1_render_0x405ec0<X>(g); break;
+            case 3: mode3_render_0x406db0<X>(g); break;
+            case 2: mode2_render_0x407b40<X>(g); break;
+            case 4: mode4_render_0x4058c0<X>(g); break;
             default: break;
             }
             break;
         default: break;
         }
     }
-    if (at<u8>(g, 0x12f4)) debug_boxes<X>(g);
-    if (ptr<u8>(g, 0x12c8)) {
-        for (u8* b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), nullptr); b; b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), b))
+    if (at<u8>(g, 0x12e4)) debug_boxes<X>(g);
+    if (ptr<u8>(g, 0x12bc)) {
+        for (u8* b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), nullptr); b; b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), b))
             vcall(b, 4);
-        town_overlay_0x42e5f0<X>(ptr<u8>(g, 0x12c8));
+        town_overlay_0x42d590<X>(ptr<u8>(g, 0x12bc));
     }
-    if (at<u32>(g, 0x294) == 3 && ptr<u8>(g, 0x94)) {
-        if (at<u8>(g, 0x161c)) {
-            GtFont* f = ptr<GtFont>(g, 0x1654);
+    if (at<u32>(g, 0x294) == 3 && ptr<u8>(g, 0x98)) {
+        if (at<u8>(g, 0x160c)) {
+            GtFont* f = ptr<GtFont>(g, 0x1644);
             f->scale = 4.0f;  // 0x40800000
             f->halign = GTFONTALIGN_CENTRE;
             f->valign = GTFONTALIGN_CENTRE;
             f->SetColor(CcColorInt{0x7fffffff});
-            GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
-            char* s = lang_get_0x411b50(ptr<u8>(g, 0x12c4), 0x6f);
-            const float y = F(X(dev->screen_h) * X(0.30000001192092896f));  // 0x43d640
-            ptr<GtFont>(g, 0x1654)->Print(F(X(dev->screen_w) * X(0.5f)), y, s);
+            GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
+            char* s = lang_get_0x411de0(ptr<u8>(g, 0x12b8), 0x6d);
+            const float y = F(X(dev->screen_h) * X(0.30000001192092896f));  // 0x43c620
+            ptr<GtFont>(g, 0x1644)->Print(F(X(dev->screen_w) * X(0.5f)), y, s);
         }
-        GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
-        const float y = F(X(dev->screen_h) * X(0.5f) - X(60.0f));   // 0x43d52c, 0x43d944
-        const float x = F(X(dev->screen_w) * X(0.5f) - X(130.0f));  // 0x43d940
-        menu_draw_0x429a40<pux::cc::Real>(ptr<u8>(g, 0x94), x, y, 260.0f, 120.0f);          // 0x43820000, 0x42f00000
+        GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
+        const float y = F(X(dev->screen_h) * X(0.5f) - X(60.0f));   // 0x43c50c, 0x43c914
+        const float x = F(X(dev->screen_w) * X(0.5f) - X(130.0f));  // 0x43c910
+        menu_draw_0x428c60<pux::cc::Real>(ptr<u8>(g, 0x98), x, y, 260.0f, 120.0f);          // 0x43820000, 0x42f00000
     }
-    if (at<u8>(g, 0x12f6)) {
+    // PUE1 has no location display (PT-BR's +0x12f6, Ctrl+L; its five flags are boxes
+    // +0x12e4, players +0x12e5, sounds +0x12e6, bodies +0x12e7, FPS +0x12e8, 10.4.5):
+    // kept off until the render area is read against PUE1's 0x4146a0.
+    if (false) {
         // "Current Location - Pos: %.3f %.3f %.3f, Room: %s": the followed
         // car's position (slot 6) and its room's +0x48 (name) and +0x4c (a
         // second word pushed, not in the format).
         u32 pbuf[4];
-        vcall<void*>(ptr<u8>(g, 0x12e0), 6, static_cast<void*>(pbuf));
+        vcall<void*>(ptr<u8>(g, 0x12d4), 6, static_cast<void*>(pbuf));
         const float* p = reinterpret_cast<const float*>(pbuf);
         CcRoom* room = pux::cc::ptr_from_bits<CcRoom>(pbuf[3]);
-        ptr<GtFont>(g, 0x1648)->Printf(0.0f, 0.0f, exe::ptr<char>(0x442c88), double(p[0]), double(p[1]), double(p[2]),
+        ptr<GtFont>(g, 0x1638)->Printf(0.0f, 0.0f, exe::ptr<char>(0x442c88), double(p[0]), double(p[1]), double(p[2]),
                                        pux::cc::ptr_from_bits<char>(pux::cc::vfield<u32>(room, 0x48)), pux::cc::vfield<u32>(room, 0x4c));
     }
-    if (at<u8>(g, 0x12f5)) {
+    if (at<u8>(g, 0x12e5)) {
         // "Player %d - Id: %08x, Name: %s - VehicleType: %s" per player
         // (+0x34 id, +0x40 vehicle type: its +0x14 name, or "[None]").
         int32_t i = 0;
-        for (u8* p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p), ++i) {
-            char* type = ptr<u8>(p, 0x40) ? ptr<char>(ptr<u8>(p, 0x40), 0x14) : exe::ptr<char>(0x442c80);
+        for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p), ++i) {
+            char* type = ptr<u8>(p, 0x40) ? ptr<char>(ptr<u8>(p, 0x40), 0x14) : exe::ptr<char>(0x441ab0);
             const u32 id = at<u32>(p, 0x34);
-            char* name = player_name_0x42c240(p);
-            ptr<GtFont>(g, 0x1648)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x442c4c), i, id, name, type);  // 0x43d564
+            char* name = player_name_0x42b4f0(p);
+            ptr<GtFont>(g, 0x1638)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x441a7c), i, id, name, type);  // 0x43c544
         }
     }
-    if (at<u8>(g, 0x12f7)) {
+    if (at<u8>(g, 0x12e6)) {
         // "%s (%d/%d) %s" per sound of the sound device (+0x12f0).
         int32_t i = 0;
-        for (u8* s = static_cast<u8*>(fn_0x408880(ptr<u8>(g, 0x12f0), nullptr)); s;
-             s = static_cast<u8*>(fn_0x408880(ptr<u8>(g, 0x12f0), s)), ++i) {
-            char* state = exe::ptr<char>(fn_0x409f70(s) ? 0x442c44 : 0x442c3c);  // "Playing", "Stopped"
-            const int32_t a = fn_0x408e50(fn_0x409ff0(s));
-            const int32_t b = fn_0x409fc0(s);
-            char* name = fn_0x408e40(fn_0x409ff0(s));
-            ptr<GtFont>(g, 0x1648)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x442c2c), name, b, a, state);
+        for (u8* s = static_cast<u8*>(fn_0x408910(ptr<u8>(g, 0x12e0), nullptr)); s;
+             s = static_cast<u8*>(fn_0x408910(ptr<u8>(g, 0x12e0), s)), ++i) {
+            char* state = exe::ptr<char>(fn_0x40a020(s) ? 0x441a74 : 0x441a6c);  // "Playing", "Stopped"
+            const int32_t a = fn_0x408ef0(fn_0x40a0a0(s));
+            const int32_t b = fn_0x40a070(s);
+            char* name = fn_0x408ee0(fn_0x40a0a0(s));
+            ptr<GtFont>(g, 0x1638)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x441a5c), name, b, a, state);
         }
     }
-    if (at<u8>(g, 0x12f8) && ptr<u8>(g, 0x12c8)) {
+    if (at<u8>(g, 0x12e7) && ptr<u8>(g, 0x12bc)) {
         // "Item %08x - Pos: %.3f %.3f %.3f" per body (+0x0c id): x, z and y
         // each from its own slot 6 call (in the order x, z, y).
         int32_t i = 0;
-        for (u8* b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), nullptr); b; b = town_next_body_0x42e170(ptr<u8>(g, 0x12c8), b), ++i) {
+        for (u8* b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), nullptr); b; b = town_next_body_0x42d120(ptr<u8>(g, 0x12bc), b), ++i) {
             const u32 id = at<u32>(b, 0xc);
             u32 b1[4], b2[4], b3[4];
             const float* p1 = vcall<float*>(b, 6, static_cast<void*>(b1));
             const float* p2 = vcall<float*>(b, 6, static_cast<void*>(b2));
             const double z = p2[2];
             const float* p3 = vcall<float*>(b, 6, static_cast<void*>(b3));
-            ptr<GtFont>(g, 0x1648)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x442c0c), id, double(p1[0]), double(p3[1]), z);
+            ptr<GtFont>(g, 0x1638)->Printf(0.0f, F(X(i) * X(10.0f)), exe::ptr<char>(0x441a3c), id, double(p1[0]), double(p3[1]), z);
         }
     }
     if (at<u8>(g, 0x309)) {
         // The console: "Console Active" at the top left; the lines from the
-        // bottom up, 12 pixels apart (0x43d93c), while y + 12 > 0.
-        ptr<GtFont>(g, 0x1648)->Print(0.0f, 0.0f, exe::ptr<char>(0x442bfc));
-        const X y0 = X(ptr<GtDevice>(g, 0x12e8)->screen_h) - X(12.0f);
+        // bottom up, 12 pixels apart (0x43c90c), while y + 12 > 0.
+        ptr<GtFont>(g, 0x1638)->Print(0.0f, 0.0f, exe::ptr<char>(0x441a2c));
+        const X y0 = X(ptr<GtDevice>(g, 0x12d8)->screen_h) - X(12.0f);
         float y = F(y0);
-        if (y0 + X(12.0f) > X(0.0f)) {  // fcomp 0x43d520; C0 | C3 out (NaN too)
+        if (y0 + X(12.0f) > X(0.0f)) {  // fcomp 0x43c500; C0 | C3 out (NaN too)
             for (unsigned off = 0x30c;; off += 4) {
-                if (char* s = ptr<char>(g, off)) ptr<GtFont>(g, 0x1648)->Print(0.0f, y, s);
+                if (char* s = ptr<char>(g, off)) ptr<GtFont>(g, 0x1638)->Print(0.0f, y, s);
                 y = F(X(y) - X(12.0f));
                 if (!(X(y) + X(12.0f) > X(0.0f))) break;
             }
         }
     }
-    if (at<u8>(g, 0x12f9)) fps_graph<X>(g);
+    if (at<u8>(g, 0x12e8)) fps_graph<X>(g);
     if (at<i64>(g, clock::kCountdown) > 0) countdown<X>(g);
     if (const int32_t len = at<int32_t>(g, 0x1128)) {
         const int32_t step = at<u8>(g, 0x112c) ? at<int32_t>(g, 0x1124) : len - at<int32_t>(g, 0x1124);
         const int32_t a = int32_t((u32(step) << 8) - u32(step)) / len;  // shl 8; sub; cdq; idiv
-        GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
+        GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
         dev->Fill(CcColorInt{u32(a) << 24}, 0.0f, 0.0f, dev->screen_w, dev->screen_h, GT_ALPHA_BLEND, false);
     }
-    if (ptr<u8>(g, 0x70) && config_get_30_0x40f390(ptr<u8>(g, 0x74))) {
-        // The wheel's force feedback: 0x4110d0(joystick, side x 0.2 + r, forward x r x
+    if (ptr<u8>(g, 0x70) && config_get_30_0x40f390(ptr<u8>(g, 0x78))) {
+        // The wheel's force feedback: 0x411330(joystick, side x 0.2 + r, forward x r x
         // 0.1 + side x 0.2, frame seconds), r the car's +0x154 (unidentified),
-        // forward and side the car's velocity along its axes (0x4351b0,
-        // 0x435200).
-        u8* p = ptr<u8>(g, 0x12dc);
+        // forward and side the car's velocity along its axes (0x433e40,
+        // 0x433eb0).
+        u8* p = ptr<u8>(g, 0x12d0);
         if (p && ptr<u8>(p, 0x44) && at<u32>(g, 0x2a0) != 4) {
             u8* car = ptr<u8>(p, 0x44);
             const float r = at<float>(car, 0x154);
-            const float fwd = F(car_forward_speed_0x4351b0<X>(car));
-            const X side = car_side_speed_0x435200<X>(ptr<u8>(ptr<u8>(g, 0x12dc), 0x44)) * X(0.20000000298023224f);  // 0x43d924
-            const X t = X(fwd) * X(r) * X(0.10000000149011612f);                                                   // 0x43d5d0
+            const float fwd = F(car_forward_speed_0x433e40<X>(car));
+            const X side = car_side_speed_0x433eb0<X>(ptr<u8>(ptr<u8>(g, 0x12d0), 0x44)) * X(0.20000000298023224f);  // 0x43c8f4
+            const X t = X(fwd) * X(r) * X(0.10000000149011612f);                                                   // 0x43c5b0
             const float b = F(t + side);
             const float a = F(side + X(r));
-            joystick_force_0x4110d0<X>(ptr<u8>(g, 0x70), a, b, at<float>(g, 0x10f0));
+            joystick_force_0x411330<X>(ptr<u8>(g, 0x70), a, b, at<float>(g, 0x10f0));
         }
     }
     // The sound listener: the camera's world position and room, its world
     // rotation (the SRT's first 11 dwords).
     CcPosition lp;
-    CcCamera* cam = ptr<CcCamera>(g, 0x12ec);
+    CcCamera* cam = ptr<CcCamera>(g, 0x12dc);
     cam->GetWorldRelation();
-    lp = ptr<CcCamera>(g, 0x12ec)->world.t;
-    lp.room = ptr<CcCamera>(g, 0x12ec)->GetRoom();
+    lp = ptr<CcCamera>(g, 0x12dc)->world.t;
+    lp.room = ptr<CcCamera>(g, 0x12dc)->GetRoom();
     CcMatrixRot rot;
-    crt::memcpy(static_cast<void*>(&rot), &ptr<CcCamera>(g, 0x12ec)->world, 11 * 4);
-    vcall(ptr<u8>(g, 0x12f0), 6, static_cast<void*>(&lp));
-    vcall(ptr<u8>(g, 0x12f0), 8, static_cast<void*>(&rot));
-    vcall(ptr<u8>(g, 0x12f0), 5, at<u8>(g, 0x161c) ? 0.0f : 1.0f);
-    vcall(ptr<u8>(g, 0x12f0), 3);
-    if (!at<u8>(g, 0x27)) ptr<GtDevice>(g, 0x12e8)->Present();
-    at<u8>(g, 0x27) = 0;
+    crt::memcpy(static_cast<void*>(&rot), &ptr<CcCamera>(g, 0x12dc)->world, 11 * 4);
+    vcall(ptr<u8>(g, 0x12e0), 6, static_cast<void*>(&lp));
+    vcall(ptr<u8>(g, 0x12e0), 8, static_cast<void*>(&rot));
+    vcall(ptr<u8>(g, 0x12e0), 5, at<u8>(g, 0x160c) ? 0.0f : 1.0f);
+    vcall(ptr<u8>(g, 0x12e0), 3);
+    if (!at<u8>(g, 0x25)) ptr<GtDevice>(g, 0x12d8)->Present();
+    at<u8>(g, 0x25) = 0;
     if (at<u8>(g, 0x21) || !at<u32>(g, 0x8) || !at<u32>(g, 0xc)) return;
     // MCI_STATUS (0x814) MCI_STATUS_ITEM (0x100) of MCI_STATUS_MODE (4), in
     // the listener position's buffer (its first word the unused callback);
-    // stopped (MCI_MODE_STOP 0x20d): the track again (0x425150).
+    // stopped (MCI_MODE_STOP 0x20d): the track again (0x424670).
     u32 parms[4];
     crt::memcpy(parms, &lp, 16);
     parms[2] = 4;
     if (sys::mci_send_command(at<u32>(g, 0x8), 0x814, 0x100, parms)) return;
     if (parms[1] != 0x20d) return;
-    fn_0x425150(g, at<u32>(g, 0xc));
+    fn_0x424670(g, at<u32>(g, 0xc));
 }
 
-template void frame_render_0x414960<pux::cc::Real>(Game*);
+template void frame_render_0x4146a0<pux::cc::Real>(Game*);
 
 }  // namespace pux::pue1::game

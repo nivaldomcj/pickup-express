@@ -8,4 +8,4 @@ template PhSphere* pux::pue1::game::body_sphere<float>(void*, PhSphere*);
 template void pux::pue1::game::body_contact<float>(void*, PhCollidedPolyList*);
 template void pux::pue1::game::body_move<float>(void*, const CcCoord3d*);
 template float pux::pue1::game::spawn_distance<float>(void*);
-template void pux::pue1::game::game_message_0x41d470<float>(pux::pue1::game::Game*, pux::pue1::game::u8*);
+template void pux::pue1::game::game_message_0x41cd80<float>(pux::pue1::game::Game*, pux::pue1::game::u8*);

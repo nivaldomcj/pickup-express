@@ -1,7 +1,7 @@
 // The game's camera, ported from the assembly (docs/game/pickup-exe.md,
 // "Camera"): GameCamera (a CcCamera with its own vtable; the game's +0x12ec),
-// the chase camera of a car 0x43a2b0 with its vector helpers 0x43af50-
-// 0x43b0a0, and the small helpers around it. Callees not ported yet:
+// the chase camera of a car 0x4390a0 with its vector helpers 0x439ed0-
+// 0x43a030, and the small helpers around it. Callees not ported yet:
 // pending/present.def.
 //
 // The game's camera fields:
@@ -30,22 +30,22 @@
 namespace pux::pue1::game {
 
 namespace camera {
-constexpr unsigned kMode = 0x12a8, kBackApplied = 0x12ac, kBack = 0x12ad, kOverhead = 0x12ae, kZoom = 0x12b0, kFixedEye = 0x12b4,
-                   kFollowed = 0x12e0, kCamera = 0x12ec;
+constexpr unsigned kMode = 0x1298, kBackApplied = 0x129c, kBack = 0x129d, kOverhead = 0x129e, kZoom = 0x12a0, kFixedEye = 0x12a4,
+                   kFollowed = 0x12d4, kCamera = 0x12dc;
 constexpr unsigned kCarGame = 0x10, kCarTime = 0x4c, kCarDelta = 0x50, kCarRecord = 0xf0, kCarPos = 0x1190, kCarRoom = 0x123c;
 constexpr unsigned kSlotPosition = 6, kSlotRotation = 8;
 }  // namespace camera
 
 // GameCamera: the game's CcCamera (0x9e4 bytes, nothing added); its vtable's
-// slot 0 is 0x413480.
+// slot 0 is 0x4134d0.
 class GameCamera : public CcCamera {
 public:
     ~GameCamera() override {}
 };
 
-// 0x413480: GameCamera's scalar deleting destructor: ~CcCamera (called
+// 0x4134d0: GameCamera's scalar deleting destructor: ~CcCamera (called
 // directly, not through the vtable), then freed when flags bit 0 is set.
-inline void* gamecamera_delete_0x413480(void* cam, u32 flags) {
+inline void* gamecamera_delete_0x4134d0(void* cam, u32 flags) {
     static_cast<CcCamera*>(cam)->CcCamera::~CcCamera();
     if (flags & 1) ::operator delete(cam);
     return cam;
@@ -53,11 +53,11 @@ inline void* gamecamera_delete_0x413480(void* cam, u32 flags) {
 
 // ---- vector helpers (thiscall on a CcCoord3d) ----
 
-// 0x43af50 (v, m): v = the rows of the rotation m applied by column,
+// 0x439ed0 (v, m): v = the rows of the rotation m applied by column,
 // x = (m6 z + m3 y) + m0 x, y = (m7 z + m1 x) + m4 y, z = (m8 z + m2 x) + m5 y,
 // in place.
 template <class X>
-inline void vec_rotate_0x43af50(CcCoord3d* v, const CcMatrixRot* r) {
+inline void vec_rotate_0x439ed0(CcCoord3d* v, const CcMatrixRot* r) {
     const float* m = r->m;
     const X y = (X(m[7]) * v->z + X(m[1]) * v->x) + X(m[4]) * v->y;
     const X z = (X(m[8]) * v->z + X(m[2]) * v->x) + X(m[5]) * v->y;
@@ -66,38 +66,38 @@ inline void vec_rotate_0x43af50(CcCoord3d* v, const CcMatrixRot* r) {
     v->y = F(y);
     v->z = F(z);
 }
-// 0x43afa0 (v, a): v += a (a + v).
+// 0x439f30 (v, a): v += a (a + v).
 template <class X>
-inline void vec_add_0x43afa0(CcCoord3d* v, const CcCoord3d* a) {
+inline void vec_add_0x439f30(CcCoord3d* v, const CcCoord3d* a) {
     v->x = F(X(a->x) + X(v->x));
     v->y = F(X(a->y) + X(v->y));
     v->z = F(X(a->z) + X(v->z));
 }
-// 0x43afc0 (v, out, b): out = b + v.
+// 0x439f50 (v, out, b): out = b + v.
 template <class X>
-inline CcCoord3d* vec_plus_0x43afc0(const CcCoord3d* v, CcCoord3d* out, const CcCoord3d* b) {
+inline CcCoord3d* vec_plus_0x439f50(const CcCoord3d* v, CcCoord3d* out, const CcCoord3d* b) {
     const float x = F(X(b->x) + X(v->x)), y = F(X(b->y) + X(v->y)), z = F(X(b->z) + X(v->z));
     out->x = x, out->y = y, out->z = z;
     return out;
 }
-// 0x43b010 (v, out, b): out = v - b.
+// 0x439fa0 (v, out, b): out = v - b.
 template <class X>
-inline CcCoord3d* vec_minus_0x43b010(const CcCoord3d* v, CcCoord3d* out, const CcCoord3d* b) {
+inline CcCoord3d* vec_minus_0x439fa0(const CcCoord3d* v, CcCoord3d* out, const CcCoord3d* b) {
     const float x = F(X(v->x) - X(b->x)), y = F(X(v->y) - X(b->y)), z = F(X(v->z) - X(b->z));
     out->x = x, out->y = y, out->z = z;
     return out;
 }
-// 0x43b060 (v, out): out = -v (fchs).
+// 0x439ff0 (v, out): out = -v (fchs).
 template <class X>
-inline CcCoord3d* vec_neg_0x43b060(const CcCoord3d* v, CcCoord3d* out) {
+inline CcCoord3d* vec_neg_0x439ff0(const CcCoord3d* v, CcCoord3d* out) {
     using Fp = pux::cc::Fpu<X>;
     const float x = F(Fp::neg(X(v->x))), y = F(Fp::neg(X(v->y))), z = F(Fp::neg(X(v->z)));
     out->x = x, out->y = y, out->z = z;
     return out;
 }
-// 0x43b0a0 (v, out, s): out = s * v.
+// 0x43a030 (v, out, s): out = s * v.
 template <class X>
-inline CcCoord3d* vec_scale_0x43b0a0(const CcCoord3d* v, CcCoord3d* out, float s) {
+inline CcCoord3d* vec_scale_0x43a030(const CcCoord3d* v, CcCoord3d* out, float s) {
     const float x = F(X(s) * X(v->x)), y = F(X(s) * X(v->y)), z = F(X(s) * X(v->z));
     out->x = x, out->y = y, out->z = z;
     return out;
@@ -131,7 +131,7 @@ inline void flatten(CcMatrixRot& m) {
 
 // Modes 0-2's easing of the eye e towards v (0x43a5a8 with rate 10, 0x43a935
 // with rate 8): the step d = v - e taken into the car's frame (the transpose
-// of m), its x scaled by 0.75 (0x43dc48), back to the world, times the
+// of m), its x scaled by 0.75 (0x43cc04), back to the world, times the
 // frame's seconds and the rate, added to e.
 template <class X>
 inline void ease(CcCoord3d& e, const CcCoord3d& v, CcMatrixRot& m, float seconds, float rate) {
@@ -162,8 +162,8 @@ inline void ease(CcCoord3d& e, const CcCoord3d& v, CcMatrixRot& m, float seconds
 
 }  // namespace camera_detail
 
-// 0x43a2b0 (car, snap): the game's camera follows the car (the player's car
-// calls it every frame with snap 0, 0x4247c0 with 1).
+// 0x4390a0 (car, snap): the game's camera follows the car (the player's car
+// calls it every frame with snap 0, 0x423e40 with 1).
 //
 // Overhead camera (game +0x12ae): the camera at the car's position (slot 6)
 // raised by the zoom (+0x12b0), in its room, looking straight down (axis
@@ -191,7 +191,7 @@ inline void ease(CcCoord3d& e, const CcCoord3d& v, CcMatrixRot& m, float seconds
 // pulls E to 0.98 of the hit; then the camera is put at the car's position
 // and moved to E. Then it points at L (roll 0) and its FOV is 70.
 template <class X>
-void car_camera_0x43a2b0(void* car, bool snap) {
+void car_camera_0x4390a0(void* car, bool snap) {
     using namespace camera;
     using namespace camera_detail;
     Game* g = ptr<Game>(car, kCarGame);
@@ -235,10 +235,10 @@ void car_camera_0x43a2b0(void* car, bool snap) {
     }
     if (at<u8>(g, kBack) != at<u8>(g, kBackApplied)) {
         CcCoord3d t, r;
-        vec_minus_0x43b010<X>(&e, &t, &l);
+        vec_minus_0x439fa0<X>(&e, &t, &l);
         t.x = F(Fpu<X>::neg(X(t.x)));
         t.z = F(Fpu<X>::neg(X(t.z)));
-        e = *vec_plus_0x43afc0<X>(&l, &r, &t);
+        e = *vec_plus_0x439f50<X>(&l, &r, &t);
         at<u8>(ptr<Game>(car, kCarGame), kBackApplied) = at<u8>(ptr<Game>(car, kCarGame), kBack);
     } else {
         switch (at<u32>(g, kMode)) {
@@ -252,16 +252,16 @@ void car_camera_0x43a2b0(void* car, bool snap) {
             const bool back = at<u8>(ptr<Game>(car, kCarGame), kBack) != 0;
             X vz;
             if (mode == 0) {
-                v.y = F(X(v.y) + X(5.0f));                              // 0x43d588
-                vz = back ? X(v.z) + X(8.0f) : X(v.z) - X(2.0f);        // 0x43d968, 0x43d760
+                v.y = F(X(v.y) + X(5.0f));                              // 0x43c568
+                vz = back ? X(v.z) + X(8.0f) : X(v.z) - X(2.0f);        // 0x43c940, 0x43c740
             } else if (mode == 1) {
-                v.y = F(X(v.y) + X(3.0f));                              // 0x43d57c
+                v.y = F(X(v.y) + X(3.0f));                              // 0x43c55c
                 const X w = at<float>(car, 0xdc);
-                vz = back ? X(10.0f) - (w + w) + X(v.z)                 // 0x43d564
-                          : X(v.z) - ((w + X(1.0f)) + (w + X(1.0f)));   // 0x43d550
+                vz = back ? X(10.0f) - (w + w) + X(v.z)                 // 0x43c544
+                          : X(v.z) - ((w + X(1.0f)) + (w + X(1.0f)));   // 0x43c530
             } else {
-                v.y = F(X(v.y) + X(2.0f));                              // 0x43d760
-                vz = back ? X(v.z) + X(9.0f) : X(v.z) - X(5.0f);        // 0x43d764, 0x43d588
+                v.y = F(X(v.y) + X(2.0f));                              // 0x43c740
+                vz = back ? X(v.z) + X(9.0f) : X(v.z) - X(5.0f);        // 0x43c744, 0x43c568
             }
             const float* a = m.m;
             const X y = (X(v.x) * a[1] + vz * a[7]) + X(v.y) * a[4];
@@ -276,7 +276,7 @@ void car_camera_0x43a2b0(void* car, bool snap) {
                 e = v;
                 break;
             }
-            ease<X>(e, v, m, at<float>(car, kCarDelta), mode == 0 ? 10.0f : 8.0f);  // 0x43d564, 0x43d968
+            ease<X>(e, v, m, at<float>(car, kCarDelta), mode == 0 ? 10.0f : 8.0f);  // 0x43c544, 0x43c940
             goto trace;
         }
         case 3:
@@ -291,7 +291,7 @@ void car_camera_0x43a2b0(void* car, bool snap) {
             l.y = F(y + X(pos.y));
             l.z = F(z + X(pos.z));
             e = l;
-            e.x = F(X(l.x) - X(5.0f));  // 0x43d588
+            e.x = F(X(l.x) - X(5.0f));  // 0x43c568
             break;
         }
         case 5: {
@@ -303,18 +303,18 @@ void car_camera_0x43a2b0(void* car, bool snap) {
             l.x = F(x);
             l.y = F(y);
             l.z = F(z);
-            vec_add_0x43afa0<X>(&l, &pos);
-            const X angle = X(at<float>(car, kCarTime)) * X(0.1f);  // 0x43d5d0
+            vec_add_0x439f30<X>(&l, &pos);
+            const X angle = X(at<float>(car, kCarTime)) * X(0.1f);  // 0x43c5b0
             e = l;
-            e.x = F(Fpu<X>::trig_mul(X(5.0f), Fpu<X>::sin_t(angle)) + X(l.x));  // 0x43d588
+            e.x = F(Fpu<X>::trig_mul(X(5.0f), Fpu<X>::sin_t(angle)) + X(l.x));  // 0x43c568
             e.z = F(Fpu<X>::trig_mul(X(5.0f), Fpu<X>::cos_t(angle)) + X(l.z));
             break;
         }
         case 6: {
             CcCoord3d r;
-            l = *vec_neg_0x43b060<X>(&at<CcCoord3d>(rec, 0x9c), &r);
-            vec_rotate_0x43af50<X>(&l, &m);
-            vec_add_0x43afa0<X>(&l, &pos);
+            l = *vec_neg_0x439ff0<X>(&at<CcCoord3d>(rec, 0x9c), &r);
+            vec_rotate_0x439ed0<X>(&l, &m);
+            vec_add_0x439f30<X>(&l, &pos);
             if (!snap) goto trace;
             e = at<CcCoord3d>(ptr<Game>(car, kCarGame), kFixedEye);
             break;
@@ -339,9 +339,9 @@ trace: {
     if (line.GetBspCollision()) {
         // E = L + ((E - L) t) 0.98
         CcCoord3d d, s, h;
-        vec_scale_0x43b0a0<X>(vec_scale_0x43b0a0<X>(vec_minus_0x43b010<X>(&e, &d, &l), &s, line.t), &h, 0.98f);  // 0x3f7ae148
+        vec_scale_0x43a030<X>(vec_scale_0x43a030<X>(vec_minus_0x439fa0<X>(&e, &d, &l), &s, line.t), &h, 0.98f);  // 0x3f7ae148
         CcCoord3d n;
-        e = *vec_plus_0x43afc0<X>(&l, &n, &h);
+        e = *vec_plus_0x439f50<X>(&l, &n, &h);
     } else {
         line.room = cam->GetRoom();
         line.start = e;
@@ -349,9 +349,9 @@ trace: {
         if (line.GetBspCollision()) {
             // E = E + ((L - E) t) 0.98
             CcCoord3d d, s, h;
-            vec_scale_0x43b0a0<X>(vec_scale_0x43b0a0<X>(vec_minus_0x43b010<X>(&l, &d, &e), &s, line.t), &h, 0.98f);
+            vec_scale_0x43a030<X>(vec_scale_0x43a030<X>(vec_minus_0x439fa0<X>(&l, &d, &e), &s, line.t), &h, 0.98f);
             CcCoord3d n;
-            e = *vec_plus_0x43afc0<X>(&e, &n, &h);
+            e = *vec_plus_0x439f50<X>(&e, &n, &h);
         }
     }
     cam->pos = pos;
@@ -367,30 +367,30 @@ place:
     cam->SetFov(70.0f);  // 0x428c0000
 }
 
-// 0x4247c0 (game, car): the camera follows the car (+0x12e0) from now on,
-// placed at once (0x43a2b0 with snap); nothing for no car.
+// 0x423e40 (game, car): the camera follows the car (+0x12e0) from now on,
+// placed at once (0x4390a0 with snap); nothing for no car.
 template <class X>
-inline void game_follow_car_0x4247c0(Game* g, void* car) {
+inline void game_follow_car_0x423e40(Game* g, void* car) {
     if (!car) return;
     set_ptr(g, camera::kFollowed, car);
-    car_camera_0x43a2b0<X>(car, true);
+    car_camera_0x4390a0<X>(car, true);
 }
 
-// 0x4351b0 (car): the car's velocity (slot 11) along its forward axis: in
+// 0x433e40 (car): the car's velocity (slot 11) along its forward axis: in
 // the car's frame through the transpose of its rotation (slot 8),
 // (v.y mt5 + mt2 v.x) + mt8 v.z, returned in ST0 (docs/game/pickup-exe.md had
 // these two as camera matrices).
 template <class X>
-inline X car_forward_speed_0x4351b0(void* car) {
+inline X car_forward_speed_0x433e40(void* car) {
     CcMatrixRot m;
     const CcMatrixRot mt = vcall<CcMatrixRot*>(car, camera::kSlotRotation, &m)->Transpose();
     CcCoord3d v;
     vcall<void*>(car, 11, &v);
     return (X(v.y) * mt.m[5] + X(mt.m[2]) * v.x) + X(mt.m[8]) * v.z;
 }
-// 0x435200 (car): the same along its side axis: (v.z mt6 + v.y mt3) + mt0 v.x.
+// 0x433eb0 (car): the same along its side axis: (v.z mt6 + v.y mt3) + mt0 v.x.
 template <class X>
-inline X car_side_speed_0x435200(void* car) {
+inline X car_side_speed_0x433eb0(void* car) {
     CcMatrixRot m;
     const CcMatrixRot mt = vcall<CcMatrixRot*>(car, camera::kSlotRotation, &m)->Transpose();
     CcCoord3d v;
@@ -398,12 +398,12 @@ inline X car_side_speed_0x435200(void* car) {
     return (X(v.z) * mt.m[6] + X(v.y) * mt.m[3]) + X(mt.m[0]) * v.x;
 }
 
-// 0x42e590 (town): when the town is the game's current one (+0x12c8), every
+// 0x42d530 (town): when the town is the game's current one (+0x12c8), every
 // ANIMSF reference's node (list +0x19c, next +0x04; node +0x10, skipped when
 // 0) turned to the town's game time (+0x4c) about y: SetAxisRotation, axis
 // angle y (+0xd4) = the time, NotifyChange.
-inline void town_spin_props_0x42e590(void* town) {
-    if (ptr<void>(ptr<Game>(town, 0x118), 0x12c8) != town) return;
+inline void town_spin_props_0x42d530(void* town) {
+    if (ptr<void>(ptr<Game>(town, 0x118), 0x12bc) != town) return;
     for (u8* a = nullptr;;) {
         a = a ? ptr<u8>(a, 0x4) : ptr<u8>(town, 0x19c);
         if (!a) return;

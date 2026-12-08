@@ -10,9 +10,9 @@
 
 namespace pux::pue1::game {
 namespace {
-// _purecall (0x43c9b0): the Driver's slots 3 (reset) and 4 (think).
+// _purecall (0x43b950): the Driver's slots 3 (reset) and 4 (think).
 [[noreturn]] void PUX_THISCALL ai_purecall(void*) {
-    std::fprintf(stderr, "pure virtual call (Pickup.exe 0x43c9b0)\n");
+    std::fprintf(stderr, "pure virtual call (Pickup.exe 0x43b950)\n");
     std::abort();
 }
 template <class F>
@@ -23,24 +23,24 @@ void* fp(F f) {
 
 namespace vt {
 void* const kDriver[7] = {
-    fp(&driver_vdelete_0x40a690), fp(&ret_this_0x40a680), fp(&ret0_0x42bee0), fp(&ai_purecall), fp(&ai_purecall),
-    fp(&driver_bump_0x40ab20<pux::cc::Real>), fp(&driver_touch_0x40ac90<pux::cc::Real>),
+    fp(&driver_vdelete_0x40a730), fp(&ret_this_0x42acf0), fp(&ret0_0x4116b0), fp(&ai_purecall), fp(&ai_purecall),
+    fp(&driver_bump_0x40ac00<pux::cc::Real>), fp(&driver_touch_0x40ada0<pux::cc::Real>),
 };
 void* const kThunderAi[7] = {
-    fp(&thunderai_vdelete_0x40ae00), fp(&ret_this_0x40a680), fp(&ret0_0x42bee0), fp(&thunderai_reset_0x40ae30),
-    fp(&thunderai_think_0x40ae60<pux::cc::Real>), fp(&driver_bump_0x40ab20<pux::cc::Real>), fp(&driver_touch_0x40ac90<pux::cc::Real>),
+    fp(&thunderai_vdelete_0x40af20), fp(&ret_this_0x42acf0), fp(&ret0_0x4116b0), fp(&thunderai_reset_0x40af50),
+    fp(&thunderai_think_0x40af80<pux::cc::Real>), fp(&driver_bump_0x40ac00<pux::cc::Real>), fp(&driver_touch_0x40ada0<pux::cc::Real>),
 };
 void* const kDemoAi[7] = {
-    fp(&demoai_vdelete_0x40be20), fp(&ret_this_0x40a680), fp(&ret0_0x42bee0), fp(&demoai_reset_0x40be50),
-    fp(&demoai_think_0x40bf40<pux::cc::Real>), fp(&driver_bump_0x40ab20<pux::cc::Real>), fp(&driver_touch_0x40ac90<pux::cc::Real>),
+    fp(&demoai_vdelete_0x40bd30), fp(&ret_this_0x42acf0), fp(&ret0_0x4116b0), fp(&demoai_reset_0x40bd60),
+    fp(&demoai_think_0x40be50<pux::cc::Real>), fp(&driver_bump_0x40ac00<pux::cc::Real>), fp(&driver_touch_0x40ada0<pux::cc::Real>),
 };
 void* const kDeliveryAi[7] = {
-    fp(&deliveryai_vdelete_0x40c880), fp(&ret_this_0x40a680), fp(&ret0_0x42bee0), fp(&deliveryai_reset_0x40c8b0),
-    fp(&deliveryai_think_0x40cc80<pux::cc::Real>), fp(&driver_bump_0x40ab20<pux::cc::Real>), fp(&driver_touch_0x40ac90<pux::cc::Real>),
+    fp(&deliveryai_vdelete_0x40c6f0), fp(&ret_this_0x42acf0), fp(&ret0_0x4116b0), fp(&deliveryai_reset_0x40c720),
+    fp(&deliveryai_think_0x40cae0<pux::cc::Real>), fp(&driver_bump_0x40ac00<pux::cc::Real>), fp(&driver_touch_0x40ada0<pux::cc::Real>),
 };
 void* const kFormulaAi[7] = {
-    fp(&formulaai_vdelete_0x40d610), fp(&ret_this_0x40a680), fp(&ret0_0x42bee0), fp(&formulaai_reset_0x40d640),
-    fp(&formulaai_think_0x40d660<pux::cc::Real>), fp(&driver_bump_0x40ab20<pux::cc::Real>), fp(&driver_touch_0x40ac90<pux::cc::Real>),
+    fp(&formulaai_vdelete_0x40d460), fp(&ret_this_0x42acf0), fp(&ret0_0x4116b0), fp(&formulaai_reset_0x40d490),
+    fp(&formulaai_think_0x40d4b0<pux::cc::Real>), fp(&driver_bump_0x40ac00<pux::cc::Real>), fp(&driver_touch_0x40ada0<pux::cc::Real>),
 };
 }  // namespace vt
 }  // namespace pux::pue1::game

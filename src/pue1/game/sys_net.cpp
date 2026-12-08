@@ -788,7 +788,7 @@ char* net_inet_ntoa(u32 in) {
 }
 
 // A link's lost thread (decided in 7.7): when the server list's join opens a
-// second socket and receive thread for the same link (0x404230 from 0x404400),
+// second socket and receive thread for the same link (0x4042c0 from 0x404490),
 // the link keeps only the new handle, and the first thread lives on, blocked on
 // the first socket. On XP it stays there (net9, net11: a handful of reads on
 // the old socket, the rest on the new one by the new thread). But a datagram

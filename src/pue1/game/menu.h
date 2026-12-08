@@ -1,11 +1,11 @@
 // The menus of Pickup.exe (docs/game/pickup-exe.md, "Menus"), ported from the
-// assembly: the Menu / MenuItem classes (0x4298b0..0x42a744), the server-list
-// entry (0x429750, 0x4297f0), the building of every menu (0x425330), the
-// game's menu action handler (0x4204b0, menu.cpp) and the loading-progress
-// callback (0x420340). Callees not ported yet: pending/menu.def.
+// assembly: the Menu / MenuItem classes (0x428ad0..0x42a744), the server-list
+// entry (0x428970, 0x428a10), the building of every menu (0x424850), the
+// game's menu action handler (0x420010, menu.cpp) and the loading-progress
+// callback (0x41fea0). Callees not ported yet: pending/menu.def.
 //
-// MenuItem (0x44, vtable 0x43d9e4 = {0x42a220 delete, 0x40a680 enter,
-// 0x42a580 back, 0x40a680, 0x40a680, 0x42a410 draw}):
+// MenuItem (0x44, vtable 0x43c9bc = {0x429460 delete, 0x42acf0 enter,
+// 0x429830 back, 0x42acf0, 0x42acf0, 0x4297b0 draw}):
 //   +0x00 vtable  +0x04 next  +0x08 prev (siblings)  +0x0c parent
 //   +0x10 the root menu (the parent's root, or the parent itself)
 //   +0x14 first child
@@ -17,18 +17,18 @@
 //   (1)  +0x22 (byte) left/right play Select.wav (0)
 //   +0x24 (float) fixed height (0: the font's height of the text)
 //   +0x28 the object told of the item's actions (the Game: its vtable slot
-//   0 = 0x4204b0, called (code, item)), +0x2c its action id, +0x30 its data
+//   0 = 0x420010, called (code, item)), +0x2c its action id, +0x30 its data
 //   +0x34 x  +0x38 y  +0x3c width  +0x40 height + 1 (set by the menu's draw)
 // Its kinds (the same 0x44 bytes unless said):
-//   kind 2 (0x48, vtable 0x43d9fc, draw 0x42a4e0): a text, not selectable,
+//   kind 2 (0x48, vtable 0x43d9fc, draw 0x429730): a text, not selectable,
 //     in its own colour +0x44; tabs are line breaks, its height the lines
 //     times the menu's line height
-//   kind 3 (0x43da14, enter 0x42a550): a submenu (Enter goes to its first
+//   kind 3 (0x43c9ec, enter 0x4297a0): a submenu (Enter goes to its first
 //     child)
-//   kind 4 (0x43da2c, enter 0x42a580): "back" (Enter goes to the parent)
-//   MenuValueItem (0x48, 0x43da44, delete 0x42a5d0, draw 0x42a610): a text
+//   kind 4 (0x43ca04, enter 0x429830): "back" (Enter goes to the parent)
+//   MenuValueItem (0x48, 0x43ca1c, delete 0x429880, draw 0x4298c0): a text
 //     and a value (+0x44, _strdup) drawn "%s = %s" (selected) or "%s   %s"
-// Menu (0x88, vtable 0x43d9cc: the MenuItem's with delete 0x4299d0): the
+// Menu (0x88, vtable 0x43c9a4: the MenuItem's with delete 0x428bf0): the
 // root MenuItem of a menu (its items its children, submenus their children)
 //   +0x44 (byte) active  +0x45 (byte) centred  +0x48 +0x4c (floats) the mouse
 //   position, kept on the screen  +0x50 the item under the cursor
@@ -76,32 +76,34 @@ constexpr unsigned kSize = 0x88, kActive = 0x44, kCentred = 0x45, kMouseX = 0x48
 // The action codes (the item's object's slot 0).
 constexpr u32 kEnter = 1, kBack = 2, kLeft = 3, kRight = 4, kUp = 5, kDown = 6, kFocus = 7, kDraw = 8;
 }  // namespace menu
-// The game's menus (built by 0x425330) and the one shown (+0x94).
+// The game's menus (built by 0x424850) and the one shown (+0x94).
 namespace game {
-constexpr unsigned kMenu = 0x94, kMainMenu = 0x98, kServerMenu = 0x9c, kExpressMenu = 0xa0, kBombMenu = 0xa4, kStuntMenu = 0xa8,
-                   kClientMenu = 0xac, kChampMenu = 0xb0, kServerIngame = 0xb4, kClientIngame = 0xb8, kChampIngame = 0xbc,
-                   kRetryMenu = 0xc0, kSaveMenu = 0xc4, kContinueMenu = 0xc8, kQuitMenu = 0xcc, kGlobalfunMenu = 0xd0,
-                   kLang = 0x12c4, kServers = 0x1254, kLocalPlayer = 0x12dc;
+// PUE1 (10.4.5): every menu 4 bytes on from PT-BR's, and no Global Fun menu (PT-BR +0xd0):
+// kGlobalfunMenu is past the object until the code that uses it is removed.
+constexpr unsigned kMenu = 0x98, kMainMenu = 0x9c, kServerMenu = 0xa0, kExpressMenu = 0xa4, kBombMenu = 0xa8, kStuntMenu = 0xac,
+                   kClientMenu = 0xb0, kChampMenu = 0xb4, kServerIngame = 0xb8, kClientIngame = 0xbc, kChampIngame = 0xc0,
+                   kRetryMenu = 0xc4, kSaveMenu = 0xc8, kContinueMenu = 0xcc, kQuitMenu = 0xd0, kGlobalfunMenu = 0x10008,
+                   kLang = 0x12b8, kServers = 0x1248, kLocalPlayer = 0x12d0;
 }
 
 // ---- vtables -------------------------------------------------------------------
 
-void* PUX_THISCALL menu_delete_0x4299d0(void* m, u32 flags);
-void* PUX_THISCALL menuitem_delete_0x42a220(void* it, u32 flags);
-void* PUX_THISCALL menuitem_first_0x42a550(void* it);
-void* PUX_THISCALL menuitem_parent_0x42a580(void* it);
-void* PUX_THISCALL menuvalue_delete_0x42a5d0(void* it, u32 flags);
-void PUX_THISCALL menuitem_draw_0x42a410(void* it);
-void PUX_THISCALL menutext_draw_0x42a4e0(void* it);
-void PUX_THISCALL menuvalue_draw_0x42a610(void* it);
+void* PUX_THISCALL menu_delete_0x428bf0(void* m, u32 flags);
+void* PUX_THISCALL menuitem_delete_0x429460(void* it, u32 flags);
+void* PUX_THISCALL menuitem_first_0x4297a0(void* it);
+void* PUX_THISCALL menuitem_parent_0x429830(void* it);
+void* PUX_THISCALL menuvalue_delete_0x429880(void* it, u32 flags);
+void PUX_THISCALL menuitem_draw_0x4297b0(void* it);
+void PUX_THISCALL menutext_draw_0x429730(void* it);
+void PUX_THISCALL menuvalue_draw_0x4298c0(void* it);
 namespace vt {
 #ifdef PUX_SUBST
-inline void* const* menu() { return reinterpret_cast<void* const*>(0x43d9cc); }
-inline void* const* menuitem() { return reinterpret_cast<void* const*>(0x43d9e4); }
-inline void* const* menutext() { return reinterpret_cast<void* const*>(0x43d9fc); }
-inline void* const* menusub() { return reinterpret_cast<void* const*>(0x43da14); }
-inline void* const* menuback() { return reinterpret_cast<void* const*>(0x43da2c); }
-inline void* const* menuvalue() { return reinterpret_cast<void* const*>(0x43da44); }
+inline void* const* menu() { return reinterpret_cast<void* const*>(0x43c9a4); }
+inline void* const* menuitem() { return reinterpret_cast<void* const*>(0x43c9bc); }
+inline void* const* menutext() { return reinterpret_cast<void* const*>(0x43c9d4); }
+inline void* const* menusub() { return reinterpret_cast<void* const*>(0x43c9ec); }
+inline void* const* menuback() { return reinterpret_cast<void* const*>(0x43ca04); }
+inline void* const* menuvalue() { return reinterpret_cast<void* const*>(0x43ca1c); }
 #else
 extern void* const kMenu[6];
 extern void* const kMenuItem[6];
@@ -124,19 +126,19 @@ inline bool eligible(u8* it) {
     return at<u8>(it, mitem::kSelectable) && !at<u8>(it, mitem::kDisabled) && !at<u8>(it, mitem::kHidden);
 }
 inline GtFont* font(void* m) { return ptr<GtFont>(m, menu::kFont); }
-inline void play(void* m, unsigned snd) { fn_0x409350(ptr<void>(m, snd), 0, 0); }
+inline void play(void* m, unsigned snd) { fn_0x409410(ptr<void>(m, snd), 0, 0); }
 // The item's object told of an action (slot 0: code, item).
 inline void tell(void* it, u32 code) {
     if (void* t = ptr<void>(it, mitem::kTarget)) vcall<void>(t, 0, code, it);
 }
 }  // namespace menu_detail
 
-// ---- MenuItem (0x42a170..0x42a610) ---------------------------------------------
+// ---- MenuItem (0x4293b0..0x4298c0) ---------------------------------------------
 
-// 0x42a170 (parent, text): no links, the parent and its root (the parent
+// 0x4293b0 (parent, text): no links, the parent and its root (the parent
 // itself when it has none), selectable, the text _strdup'd, Enter and Esc
 // sounds on; appended to the parent's children.
-inline void* menuitem_ctor_0x42a170(void* it, void* parent, const char* text) {
+inline void* menuitem_ctor_0x4293b0(void* it, void* parent, const char* text) {
     using namespace mitem;
     set_vtable(it, vt::menuitem());
     at<u32>(it, kNext) = 0;
@@ -168,10 +170,10 @@ inline void* menuitem_ctor_0x42a170(void* it, void* parent, const char* text) {
     return it;
 }
 
-// 0x42a240: the destructor body: the root's cursor moves off the item (to
+// 0x429480: the destructor body: the root's cursor moves off the item (to
 // its previous sibling, else the next, else the parent), the children
 // deleted (slot 0, each unlinks itself), the item unlinked, its text freed.
-inline void menuitem_dtor_0x42a240(void* it) {
+inline void menuitem_dtor_0x429480(void* it) {
     using namespace mitem;
     set_vtable(it, vt::menuitem());
     if (u8* r = ptr<u8>(it, kRoot); r && ptr<void>(r, menu::kSel) == it) {
@@ -188,66 +190,66 @@ inline void menuitem_dtor_0x42a240(void* it) {
     if (char* s = ptr<char>(it, kText)) crt::free(s);
 }
 
-// 0x42a220 (slot 0, flags): the scalar deleting destructor.
-inline void* PUX_THISCALL menuitem_delete_0x42a220(void* it, u32 flags) {
-    menuitem_dtor_0x42a240(it);
+// 0x429460 (slot 0, flags): the scalar deleting destructor.
+inline void* PUX_THISCALL menuitem_delete_0x429460(void* it, u32 flags) {
+    menuitem_dtor_0x429480(it);
     if (flags & 1) ::operator delete(it);
     return it;
 }
 
-// 0x42a2d0: the item is under its menu's cursor.
-inline bool menuitem_selected_0x42a2d0(void* it) {
+// 0x429510: the item is under its menu's cursor.
+inline bool menuitem_selected_0x429510(void* it) {
     return ptr<void>(ptr<u8>(it, mitem::kRoot), menu::kSel) == it;
 }
 
-// 0x42a2f0 (text): replaces the text (the old one freed, the new _strdup'd).
-inline void menuitem_set_text_0x42a2f0(void* it, const char* text) {
+// 0x429530 (text): replaces the text (the old one freed, the new _strdup'd).
+inline void menuitem_set_text_0x429530(void* it, const char* text) {
     if (char* s = ptr<char>(it, mitem::kText)) crt::free(s);
     set_ptr(it, mitem::kText, text ? crt::strdup(text) : nullptr);
 }
 
-// 0x42a330: the width of the text in the root's font (ST(0) unrounded).
+// 0x429570: the width of the text in the root's font (ST(0) unrounded).
 template <class X>
-X menuitem_width_0x42a330(void* it) {
+X menuitem_width_0x429570(void* it) {
     return X(gtfont_string_width(menu_detail::font(ptr<u8>(it, mitem::kRoot)), ptr<char>(it, mitem::kText)));
 }
 
-// 0x42a350: the fixed height, or (0) the text's height in the root's font.
+// 0x429590: the fixed height, or (0) the text's height in the root's font.
 template <class X>
-X menuitem_height_0x42a350(void* it) {
+X menuitem_height_0x429590(void* it) {
     const float h = at<float>(it, mitem::kHeight);
-    if (!(h == 0.0f)) return X(h);  // 0x43d520 (fcomp; NaN keeps it)
+    if (!fpu::eq_or_unordered(h, 0.0f)) return X(h);  // 0x43c500; PUE1: test ah, 0x40: a NaN takes the font's (PT-BR keeps it)
     return X(gtfont_string_height(menu_detail::font(ptr<u8>(it, mitem::kRoot)), ptr<char>(it, mitem::kText)));
 }
 
-// 0x42a380 (object, action, data): who is told of the item's actions.
-inline void menuitem_set_target_0x42a380(void* it, void* target, u32 action, u32 data) {
+// 0x4295c0 (object, action, data): who is told of the item's actions.
+inline void menuitem_set_target_0x4295c0(void* it, void* target, u32 action, u32 data) {
     set_ptr(it, mitem::kTarget, target);
     at<u32>(it, mitem::kAction) = action;
     at<u32>(it, mitem::kData) = data;
 }
 
-// 0x42a3a0 (name, deep): the child whose text is name (_stricmp); with deep,
+// 0x4295e0 (name, deep): the child whose text is name (_stricmp); with deep,
 // then each child's children (one level: the recursion passes 0). Null if
 // none.
-inline void* menuitem_find_0x42a3a0(void* it, const char* name, bool deep) {
+inline void* menuitem_find_0x4295e0(void* it, const char* name, bool deep) {
     for (u8* c = ptr<u8>(it, mitem::kFirst); c; c = ptr<u8>(c, mitem::kNext))
         if (crt::stricmp(ptr<char>(c, mitem::kText), name) == 0) return c;
     if (!deep) return nullptr;
     for (u8* c = ptr<u8>(it, mitem::kFirst); c; c = ptr<u8>(c, mitem::kNext))
-        if (void* f = menuitem_find_0x42a3a0(c, name, false)) return f;
+        if (void* f = menuitem_find_0x4295e0(c, name, false)) return f;
     return nullptr;
 }
 
-// 0x42a410 (slot 5): the text in the root's font at (x + 3, y + 1), in the
+// 0x4297b0 (slot 5): the text in the root's font at (x + 3, y + 1), in the
 // selected colour, else the disabled or the normal one.
-inline void PUX_THISCALL menuitem_draw_0x42a410(void* it) {
+inline void PUX_THISCALL menuitem_draw_0x4297b0(void* it) {
     using namespace mitem;
     u8* r = ptr<u8>(it, kRoot);
     const unsigned col = ptr<void>(r, menu::kSel) == it ? menu::kColSel : at<u8>(it, kDisabled) ? menu::kColDisabled : menu::kColNormal;
     menu_detail::font(r)->SetColor(at<CcColorInt>(r, col));
     if (char* s = ptr<char>(it, kText)) {
-        // fld; fadd 1.0 (0x43d550) / 3.0 (0x43d57c); fstp: the float sum
+        // fld; fadd 1.0 (0x43c530) / 3.0 (0x43c55c); fstp: the float sum
         // rounded once, as float arithmetic gives
         const float y = at<float>(it, kY) + 1.0f;
         const float x = at<float>(it, kX) + 3.0f;
@@ -255,20 +257,20 @@ inline void PUX_THISCALL menuitem_draw_0x42a410(void* it) {
     }
 }
 
-// 0x42a550 (kind 3, slot 1): Enter goes to the first child (or stays).
-inline void* PUX_THISCALL menuitem_first_0x42a550(void* it) {
+// 0x4297a0 (kind 3, slot 1): Enter goes to the first child (or stays).
+inline void* PUX_THISCALL menuitem_first_0x4297a0(void* it) {
     if (void* c = ptr<void>(it, mitem::kFirst)) return c;
     return it;
 }
-// 0x42a580 (slot 2; kind 4's slot 1): the parent.
-inline void* PUX_THISCALL menuitem_parent_0x42a580(void* it) { return ptr<void>(it, mitem::kParent); }
+// 0x429830 (slot 2; kind 4's slot 1): the parent.
+inline void* PUX_THISCALL menuitem_parent_0x429830(void* it) { return ptr<void>(it, mitem::kParent); }
 
-// 0x42a470 (parent, text, colour): kind 2, a text not selectable in its own
+// 0x429650 (parent, text, colour): kind 2, a text not selectable in its own
 // colour; in the copy of the text a tab becomes a line break and a line
 // break a space; the height is the lines times the menu's line height.
 template <class X>
-void* menutext_ctor_0x42a470(void* it, void* parent, const char* text, u32 colour) {
-    menuitem_ctor_0x42a170(it, parent, text);
+void* menutext_ctor_0x429650(void* it, void* parent, const char* text, u32 colour) {
+    menuitem_ctor_0x4293b0(it, parent, text);
     set_vtable(it, vt::menutext());
     at<u8>(it, mitem::kSelectable) = 0;
     at<u32>(it, mitem::kExtra) = colour;
@@ -285,8 +287,8 @@ void* menutext_ctor_0x42a470(void* it, void* parent, const char* text, u32 colou
     return it;
 }
 
-// 0x42a4e0 (kind 2, slot 5): the text in the item's colour.
-inline void PUX_THISCALL menutext_draw_0x42a4e0(void* it) {
+// 0x429730 (kind 2, slot 5): the text in the item's colour.
+inline void PUX_THISCALL menutext_draw_0x429730(void* it) {
     using namespace mitem;
     menu_detail::font(ptr<u8>(it, kRoot))->SetColor(at<CcColorInt>(it, kExtra));
     if (char* s = ptr<char>(it, kText)) {
@@ -296,37 +298,37 @@ inline void PUX_THISCALL menutext_draw_0x42a4e0(void* it) {
     }
 }
 
-// 0x42a530 (parent, text): kind 3, a submenu.
-inline void* menusub_ctor_0x42a530(void* it, void* parent, const char* text) {
-    menuitem_ctor_0x42a170(it, parent, text);
+// 0x429780 (parent, text): kind 3, a submenu.
+inline void* menusub_ctor_0x429780(void* it, void* parent, const char* text) {
+    menuitem_ctor_0x4293b0(it, parent, text);
     set_vtable(it, vt::menusub());
     return it;
 }
-// 0x42a560 (parent, text): kind 4, back to the parent.
-inline void* menuback_ctor_0x42a560(void* it, void* parent, const char* text) {
-    menuitem_ctor_0x42a170(it, parent, text);
+// 0x429810 (parent, text): kind 4, back to the parent.
+inline void* menuback_ctor_0x429810(void* it, void* parent, const char* text) {
+    menuitem_ctor_0x4293b0(it, parent, text);
     set_vtable(it, vt::menuback());
     return it;
 }
 
-// 0x42a590 (parent, text, value): a MenuValueItem, the value _strdup'd.
-inline void* menuvalue_ctor_0x42a590(void* it, void* parent, const char* text, const char* value) {
-    menuitem_ctor_0x42a170(it, parent, text);
+// 0x429840 (parent, text, value): a MenuValueItem, the value _strdup'd.
+inline void* menuvalue_ctor_0x429840(void* it, void* parent, const char* text, const char* value) {
+    menuitem_ctor_0x4293b0(it, parent, text);
     set_vtable(it, vt::menuvalue());
     set_ptr(it, mitem::kExtra, value ? crt::strdup(value) : nullptr);
     return it;
 }
-// 0x42a5d0 (slot 0, flags): the value freed, then as a MenuItem.
-inline void* PUX_THISCALL menuvalue_delete_0x42a5d0(void* it, u32 flags) {
+// 0x429880 (slot 0, flags): the value freed, then as a MenuItem.
+inline void* PUX_THISCALL menuvalue_delete_0x429880(void* it, u32 flags) {
     set_vtable(it, vt::menuvalue());
     if (char* v = ptr<char>(it, mitem::kExtra)) crt::free(v);
-    menuitem_dtor_0x42a240(it);
+    menuitem_dtor_0x429480(it);
     if (flags & 1) ::operator delete(it);
     return it;
 }
-// 0x42a610 (slot 5): "%s = %s" (selected) or "%s   %s" (text, value), or
-// the text alone ("%s") without a value; colours as 0x42a410.
-inline void PUX_THISCALL menuvalue_draw_0x42a610(void* it) {
+// 0x4298c0 (slot 5): "%s = %s" (selected) or "%s   %s" (text, value), or
+// the text alone ("%s") without a value; colours as 0x4297b0.
+inline void PUX_THISCALL menuvalue_draw_0x4298c0(void* it) {
     using namespace mitem;
     u8* r = ptr<u8>(it, kRoot);
     const bool sel = ptr<void>(r, menu::kSel) == it;
@@ -337,34 +339,34 @@ inline void PUX_THISCALL menuvalue_draw_0x42a610(void* it) {
     const float y = at<float>(it, kY) + 1.0f;
     const float x = at<float>(it, kX) + 3.0f;
     if (char* v = ptr<char>(it, kExtra))
-        menu_detail::font(ptr<u8>(it, kRoot))->Printf(x, y, xstr(sel ? 0x44350c : 0x443504), s, v);
+        menu_detail::font(ptr<u8>(it, kRoot))->Printf(x, y, xstr(sel ? 0x442224 : 0x442218), s, v);
     else
-        menu_detail::font(ptr<u8>(it, kRoot))->Printf(x, y, xstr(0x442ff0), s);
+        menu_detail::font(ptr<u8>(it, kRoot))->Printf(x, y, xstr(0x442220), s);
 }
 
-// ---- Menu (0x4298b0..0x42a130) ---------------------------------------------------
+// ---- Menu (0x428ad0..0x429370) ---------------------------------------------------
 
-// 0x4298b0 (device, sound device, name): a root MenuItem named name; the
+// 0x428ad0 (device, sound device, name): a root MenuItem named name; the
 // sound object (the sound device's slot 9), font150 (Fonts), the four menu
 // sounds, the line height (the height of the characters 1..255 in one
 // string), the colours; inactive, not centred, no cursor.
 template <class X>
-void* menu_ctor_0x4298b0(void* m, GtDevice* dev, void* sound, const char* name) {
+void* menu_ctor_0x428ad0(void* m, GtDevice* dev, void* sound, const char* name) {
     using namespace menu;
-    menuitem_ctor_0x42a170(m, nullptr, name);
+    menuitem_ctor_0x4293b0(m, nullptr, name);
     set_vtable(m, vt::menu());
     set_ptr(m, kDevice, dev);
     set_ptr(m, kSoundDev, sound);
     set_ptr(m, kSounds, vcall<void*>(sound, 9));
     at<u8>(m, kActive) = 0;
     at<u8>(m, kCentred) = 0;
-    set_ptr(m, kFont, cc_new<GtFont>(ptr<GtDevice>(m, kDevice), xstr(0x442810)));  // "Fonts"
+    set_ptr(m, kFont, cc_new<GtFont>(ptr<GtDevice>(m, kDevice), xstr(0x441704)));  // "Fonts"
     at<u32>(m, kSel) = 0;
-    menu_detail::font(m)->Load(xstr(0x4427fc));  // "Fonts\font150.fnt"
-    set_ptr(m, kSndSelect, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434f4), nullptr, nullptr));  // "Menu\Select.wav"
-    set_ptr(m, kSndEnter, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434e4), nullptr, nullptr));   // "Menu\Enter.wav"
-    set_ptr(m, kSndExit, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434d4), nullptr, nullptr));    // "Menu\Exit.wav"
-    set_ptr(m, kSndError, sound_load_0x408c90(ptr<void>(m, kSounds), exe::str(0x4434c4), nullptr, nullptr));   // "Menu\Error.wav"
+    menu_detail::font(m)->Load(xstr(0x4416f0));  // "Fonts\font150.fnt"
+    set_ptr(m, kSndSelect, sound_load_0x408d30(ptr<void>(m, kSounds), exe::str(0x442208), nullptr, nullptr));  // "Menu\Select.wav"
+    set_ptr(m, kSndEnter, sound_load_0x408d30(ptr<void>(m, kSounds), exe::str(0x4421f8), nullptr, nullptr));   // "Menu\Enter.wav"
+    set_ptr(m, kSndExit, sound_load_0x408d30(ptr<void>(m, kSounds), exe::str(0x4421e8), nullptr, nullptr));    // "Menu\Exit.wav"
+    set_ptr(m, kSndError, sound_load_0x408d30(ptr<void>(m, kSounds), exe::str(0x4421d8), nullptr, nullptr));   // "Menu\Error.wav"
     char chars[0x100];
     for (int32_t i = 0; i < 0x100; ++i) chars[i] = char(i + 1);  // 1..255, then 0
     at<float>(m, kLineHeight) = F(X(gtfont_string_height(menu_detail::font(m), chars)));
@@ -375,24 +377,24 @@ void* menu_ctor_0x4298b0(void* m, GtDevice* dev, void* sound, const char* name) 
     return m;
 }
 
-// 0x4299d0 (slot 0, flags): font150 and the sound object deleted, then as a
+// 0x428bf0 (slot 0, flags): font150 and the sound object deleted, then as a
 // MenuItem.
-inline void* PUX_THISCALL menu_delete_0x4299d0(void* m, u32 flags) {
+inline void* PUX_THISCALL menu_delete_0x428bf0(void* m, u32 flags) {
     using namespace menu;
     set_vtable(m, vt::menu());
     if (GtFont* f = ptr<GtFont>(m, kFont)) cc_delete(f);
     at<u32>(m, kFont) = 0;
     if (u8* s = ptr<u8>(m, kSounds)) {
-        fn_0x408ae0(s);
+        fn_0x408b70(s);
         ::operator delete(s);
     }
     at<u32>(m, kSounds) = 0;
-    menuitem_dtor_0x42a240(m);
+    menuitem_dtor_0x429480(m);
     if (flags & 1) ::operator delete(m);
     return m;
 }
 
-// 0x429a40 (x, y, width, unused): draws an active menu. The cursor goes to
+// 0x428c60 (x, y, width, unused): draws an active menu. The cursor goes to
 // the first item if it has none, then to the first item from it on that it
 // can stop on (unchanged if none). Each shown item (from the first sibling
 // of the cursor's) gets its place: x (or centred in width), y, width, and
@@ -400,7 +402,7 @@ inline void* PUX_THISCALL menu_delete_0x4299d0(void* m, u32 flags) {
 // itself (slot 5), and y moves down by that height. Then the mouse position
 // is kept within the screen.
 template <class X>
-void menu_draw_0x429a40(void* m, float x, float y, float w, float) {
+void menu_draw_0x428c60(void* m, float x, float y, float w, float) {
     using namespace menu;
     if (!at<u8>(m, kActive)) return;
     if (!at<u32>(m, kSel)) at<u32>(m, kSel) = at<u32>(m, mitem::kFirst);
@@ -417,7 +419,7 @@ void menu_draw_0x429a40(void* m, float x, float y, float w, float) {
     for (u8* e = head; e; e = ptr<u8>(e, mitem::kNext)) {
         if (at<u8>(e, mitem::kHidden)) continue;
         if (at<u8>(m, kCentred)) {
-            const float cx = F(X(w) * X(0.5f) + X(x));  // 0x43d52c
+            const float cx = F(X(w) * X(0.5f) + X(x));  // 0x43c50c
             const X tw = X(gtfont_string_width(menu_detail::font(m), ptr<char>(e, mitem::kText)));
             at<float>(e, mitem::kX) = F(X(cx) - tw * X(0.5f));
         } else {
@@ -426,18 +428,18 @@ void menu_draw_0x429a40(void* m, float x, float y, float w, float) {
         at<float>(e, mitem::kY) = y;
         at<float>(e, mitem::kW) = w;
         const float fixed = at<float>(e, mitem::kHeight);
-        const X h = !(fixed == 0.0f) ? X(fixed) : X(gtfont_string_height(menu_detail::font(m), ptr<char>(e, mitem::kText)));
+        const X h = !fpu::eq_or_unordered(fixed, 0.0f) ? X(fixed) : X(gtfont_string_height(menu_detail::font(m), ptr<char>(e, mitem::kText)));  // PUE1: test ah, 0x40
         at<float>(e, mitem::kH) = F(h + X(1.0f));
         menu_detail::tell(e, kDraw);
         vcall<void>(e, mitem::kSlotDraw);
         y = F(X(y) + X(at<float>(e, mitem::kH)));
     }
     GtDevice* dev = ptr<GtDevice>(m, kDevice);
-    if (at<float>(m, kMouseX) < 0.0f)
+    if (!(at<float>(m, kMouseX) >= 0.0f))  // PUE1: test ah, 1; je: below 0 or NaN (PT-BR: jp)
         at<float>(m, kMouseX) = 0.0f;
     else if (at<float>(m, kMouseX) >= dev->screen_w)
         at<float>(m, kMouseX) = F(X(dev->screen_w) - X(1.0f));
-    if (at<float>(m, kMouseY) < 0.0f)
+    if (!(at<float>(m, kMouseY) >= 0.0f))
         at<float>(m, kMouseY) = 0.0f;
     else if (at<float>(m, kMouseY) >= dev->screen_h)
         at<float>(m, kMouseY) = F(X(dev->screen_h) - X(1.0f));
@@ -445,17 +447,17 @@ void menu_draw_0x429a40(void* m, float x, float y, float w, float) {
     (void)unused;
 }
 
-// 0x429c10: shows the menu with the mouse at (0, 0).
-inline void menu_activate_0x429c10(void* m) {
+// 0x428e30: shows the menu with the mouse at (0, 0).
+inline void menu_activate_0x428e30(void* m) {
     at<u8>(m, menu::kActive) = 1;
     at<u32>(m, menu::kMouseX) = 0;
     at<u32>(m, menu::kMouseY) = 0;
 }
 
-// 0x42a0e0 (item, any): the item before (null: the last child), or with
+// 0x429320 (item, any): the item before (null: the last child), or with
 // !any the first one before it (from the last child itself) the cursor can
 // stop on; null if none.
-inline void* menu_prev_0x42a0e0(void* m, void* item, bool any) {
+inline void* menu_prev_0x429320(void* m, void* item, bool any) {
     u8* e;
     if (!item) {
         e = ptr<u8>(m, mitem::kFirst);
@@ -470,9 +472,9 @@ inline void* menu_prev_0x42a0e0(void* m, void* item, bool any) {
     return nullptr;
 }
 
-// 0x42a130 (item, any): the item after (null: the first child), or with
+// 0x429370 (item, any): the item after (null: the first child), or with
 // !any the first one after it the cursor can stop on.
-inline void* menu_next_0x42a130(void* m, void* item, bool any) {
+inline void* menu_next_0x429370(void* m, void* item, bool any) {
     u8* e = item ? ptr<u8>(item, mitem::kNext) : ptr<u8>(m, mitem::kFirst);
     if (!e || any) return e;
     for (; e; e = ptr<u8>(e, mitem::kNext))
@@ -480,10 +482,10 @@ inline void* menu_next_0x42a130(void* m, void* item, bool any) {
     return nullptr;
 }
 
-// 0x429fb0: the cursor up: its object told (5); to the previous item it can
+// 0x4291f0: the cursor up: its object told (5); to the previous item it can
 // stop on (none: nothing); the same item (the object moved the cursor)
 // plays Error.wav, another is told (7) and plays Select.wav.
-inline void menu_up_0x429fb0(void* m) {
+inline void menu_up_0x4291f0(void* m) {
     u8* cur = ptr<u8>(m, menu::kSel);
     if (!cur) return;
     menu_detail::tell(cur, menu::kUp);
@@ -499,8 +501,8 @@ inline void menu_up_0x429fb0(void* m) {
     menu_detail::play(m, menu::kSndSelect);
 }
 
-// 0x42a030: the cursor down (6), as 0x429fb0.
-inline void menu_down_0x42a030(void* m) {
+// 0x429270: the cursor down (6), as 0x4291f0.
+inline void menu_down_0x429270(void* m) {
     u8* cur = ptr<u8>(m, menu::kSel);
     if (!cur) return;
     menu_detail::tell(cur, menu::kDown);
@@ -516,9 +518,9 @@ inline void menu_down_0x42a030(void* m) {
     menu_detail::play(m, menu::kSndSelect);
 }
 
-// 0x42a0b0: right on the cursor's item: its object told (4); Select.wav if
+// 0x4292f0: right on the cursor's item: its object told (4); Select.wav if
 // the item (as the cursor is now) has its side sound.
-inline void menu_right_0x42a0b0(void* m) {
+inline void menu_right_0x4292f0(void* m) {
     u8* cur = ptr<u8>(m, menu::kSel);
     if (!cur) return;
     menu_detail::tell(cur, menu::kRight);
@@ -526,7 +528,7 @@ inline void menu_right_0x42a0b0(void* m) {
 }
 
 namespace menu_detail {
-// Enter (code 1, slot 1) and Esc (code 2, slot 2), inlined in 0x429c20: the
+// Enter (code 1, slot 1) and Esc (code 2, slot 2), inlined in 0x428e40: the
 // object told, the cursor to what the item's slot gives (from the cursor as
 // it is then); none, or the menu itself, keeps the item and hides the menu;
 // the item's sound.
@@ -542,7 +544,7 @@ inline void go(void* m, u32 code, unsigned slot, unsigned flag, unsigned snd) {
     }
     if (at<u8>(cur, flag)) play(m, snd);
 }
-// Left (code 3), inlined: as 0x42a0b0.
+// Left (code 3), inlined: as 0x4292f0.
 inline void left(void* m) {
     u8* cur = ptr<u8>(m, menu::kSel);
     if (!cur) return;
@@ -551,13 +553,13 @@ inline void left(void* m) {
 }
 }  // namespace menu_detail
 
-// 0x429c20 (event): an input event (+0x10 type, +0x14 value) for the menu.
+// 0x428e40 (event): an input event (+0x10 type, +0x14 value) for the menu.
 //   type 1 (a DirectInput key): Esc back, Enter / keypad Enter in, arrows
 //   type 3 (a window key, VK_): Return in, Escape back, arrows (right as
-//   0x42a0b0)
+//   0x4292f0)
 //   type 7, 8: the mouse moved by the value (x, y)
 template <class X>
-void menu_key_0x429c20(void* m, void* ev) {
+void menu_key_0x428e40(void* m, void* ev) {
     using namespace menu;
     const int32_t v = at<int32_t>(ev, 0x14);
     switch (at<u32>(ev, 0x10)) {
@@ -568,10 +570,10 @@ void menu_key_0x429c20(void* m, void* ev) {
         case 0x01: menu_detail::go(m, kBack, mitem::kSlotBack, mitem::kBackSound, kSndExit); break;  // Escape
         case 0x1c:                                                                                  // Return
         case 0x9c: menu_detail::go(m, kEnter, mitem::kSlotEnter, mitem::kEnterSound, kSndEnter); break;  // keypad Enter
-        case 0xc8: menu_up_0x429fb0(m); break;
+        case 0xc8: menu_up_0x4291f0(m); break;
         case 0xcb: menu_detail::left(m); break;
-        case 0xcd: menu_right_0x42a0b0(m); break;  // (inlined as the same code)
-        case 0xd0: menu_down_0x42a030(m); break;
+        case 0xcd: menu_right_0x4292f0(m); break;  // (inlined as the same code)
+        case 0xd0: menu_down_0x429270(m); break;
         default: break;
         }
         break;
@@ -580,9 +582,9 @@ void menu_key_0x429c20(void* m, void* ev) {
         case 0x0d: menu_detail::go(m, kEnter, mitem::kSlotEnter, mitem::kEnterSound, kSndEnter); break;
         case 0x1b: menu_detail::go(m, kBack, mitem::kSlotBack, mitem::kBackSound, kSndExit); break;
         case 0x25: menu_detail::left(m); break;
-        case 0x26: menu_up_0x429fb0(m); break;
-        case 0x27: menu_right_0x42a0b0(m); break;
-        case 0x28: menu_down_0x42a030(m); break;
+        case 0x26: menu_up_0x4291f0(m); break;
+        case 0x27: menu_right_0x4292f0(m); break;
+        case 0x28: menu_down_0x429270(m); break;
         default: break;
         }
         break;
@@ -590,12 +592,12 @@ void menu_key_0x429c20(void* m, void* ev) {
     }
 }
 
-// ---- the server list (0x429750, 0x4297f0) ------------------------------------------
+// ---- the server list (0x428970, 0x428a10) ------------------------------------------
 
-// 0x429750 (game, address): an entry appended to the game's list +0x1254,
+// 0x428970 (game, address): an entry appended to the game's list +0x1254,
 // with a MenuItem (no text) in the Server menu +0x9c that tells the game
 // (action 0x14, the entry as data).
-inline void* server_ctor_0x429750(void* s, Game* g, u32 address) {
+inline void* server_ctor_0x428970(void* s, Game* g, u32 address) {
     set_ptr(s, 0x8, g);
     at<u32>(s, 0x4) = at<u32>(g, game::kServers);
     if (ptr<u8>(s, 0x4)) {
@@ -611,15 +613,15 @@ inline void* server_ctor_0x429750(void* s, Game* g, u32 address) {
     for (unsigned off = 0x38; off <= 0x44; off += 4) at<u32>(s, off) = 0;
     for (unsigned off = 0x20; off <= 0x2c; off += 4) at<u32>(s, off) = 0;
     void* it = ::operator new(mitem::kSize);
-    if (it) it = menuitem_ctor_0x42a170(it, ptr<u8>(ptr<u8>(s, 0x8), game::kServerMenu), nullptr);
+    if (it) it = menuitem_ctor_0x4293b0(it, ptr<u8>(ptr<u8>(s, 0x8), game::kServerMenu), nullptr);
     set_ptr(s, 0x1c, it);
-    menuitem_set_target_0x42a380(it, ptr<u8>(s, 0x8), 0x14, pux::cc::ptr_bits(s));
+    menuitem_set_target_0x4295c0(it, ptr<u8>(s, 0x8), 0x14, pux::cc::ptr_bits(s));
     return s;
 }
 
-// 0x4297f0: an entry's destructor body: unlinked, its strings freed, its
+// 0x428a10: an entry's destructor body: unlinked, its strings freed, its
 // menu item deleted.
-inline void server_dtor_0x4297f0(void* s) {
+inline void server_dtor_0x428a10(void* s) {
     if (u8* n = ptr<u8>(s, 0x0)) at<u32>(n, 0x4) = at<u32>(s, 0x4);
     if (u8* p = ptr<u8>(s, 0x4))
         at<u32>(p, 0x0) = at<u32>(s, 0x0);
@@ -633,17 +635,17 @@ inline void server_dtor_0x4297f0(void* s) {
 
 // ---- the game's side (menu.cpp) ----------------------------------------------------
 
-// 0x425330: (re)builds every menu of the game (+0x98..+0xd0).
-void menus_build_0x425330(Game* g);
-// 0x427640: the menus' pictures and textures, each unless the game has it.
-void menu_graphics_0x427640(Game* g);
-// 0x427da0: the general sounds (game +0x165c..+0x1690), each unless the game has it.
-void general_sounds_0x427da0(Game* g);
-// 0x4204b0 (Game vtable slot 0; code, item): the action of a menu item.
+// 0x424850: (re)builds every menu of the game (+0x98..+0xd0).
+void menus_build_0x424850(Game* g);
+// 0x426a00: the menus' pictures and textures, each unless the game has it.
+void menu_graphics_0x426a00(Game* g);
+// 0x4270e0: the general sounds (game +0x165c..+0x1690), each unless the game has it.
+void general_sounds_0x4270e0(Game* g);
+// 0x420010 (Game vtable slot 0; code, item): the action of a menu item.
 template <class X>
-void PUX_THISCALL menu_action_0x4204b0(Game* g, u32 code, void* item);
-// 0x420340 (Game +4 vtable slot 0; percent, text): the loading progress.
+void PUX_THISCALL menu_action_0x420010(Game* g, u32 code, void* item);
+// 0x41fea0 (Game +4 vtable slot 0; percent, text): the loading progress.
 template <class X>
-void PUX_THISCALL loading_progress_0x420340(void* self, float percent, const char* text);
+void PUX_THISCALL loading_progress_0x41fea0(void* self, float percent, const char* text);
 
 }  // namespace pux::pue1::game

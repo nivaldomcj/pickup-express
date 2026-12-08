@@ -7,7 +7,7 @@
 
 namespace pux::pue1::game {
 
-// 0x42ceb0 (game, town, variant): the Task base (0x42cd90, id 0), the id by
+// 0x42bfa0 (game, town, variant): the Task base (0x42be80, id 0), the id by
 // name (_stricmp: Country 1, Downtown 2, Chinatown 3, Docks 4, UpnDown 5,
 // else 6), linked into the game's town list (+0x1240) before the first town
 // with a higher id; the names _strdup'd ("<town>-<variant>", credits ""), a
@@ -15,21 +15,19 @@ namespace pux::pue1::game {
 // "."), the images' group (Towns\<t>\Images-<v>: icon256, icon128,
 // preview), the .tcfg defaults and lists cleared, then
 // Towns\<t>\<t>-<v>.tcfg read field by field when its magic is PET0.
-void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant) {
+void* town_ctor_0x42bfa0(void* t, Game* g, const char* name, const char* variant) {
     task_ctor(t, g, 0);
-    set_vtable(t, vtable_of(kTownVtable, 0x43db3c));
-    if (!crt::stricmp(name, exe::str(0x44370c)))  // "Country"
+    set_vtable(t, vtable_of(kTownVtable, 0x43cb10));
+    if (!crt::stricmp(name, exe::str(0x4423d8)))  // "Suburb" (PT-BR's "Country")
         at<int32_t>(t, town::kId) = 1;
-    else if (!crt::stricmp(name, exe::str(0x443700)))  // "Downtown"
+    else if (!crt::stricmp(name, exe::str(0x4423cc)))  // "Downtown"
         at<int32_t>(t, town::kId) = 2;
-    else if (!crt::stricmp(name, exe::str(0x4436f4)))  // "Chinatown"
+    else if (!crt::stricmp(name, exe::str(0x4423c0)))  // "Chinatown"
         at<int32_t>(t, town::kId) = 3;
-    else if (!crt::stricmp(name, exe::str(0x4436ec)))  // "Docks"
+    else if (!crt::stricmp(name, exe::str(0x4423b8)))  // "Docks"
         at<int32_t>(t, town::kId) = 4;
-    else if (!crt::stricmp(name, exe::str(0x4436e4)))  // "UpnDown"
+    else  // PUE1 has no UpnDown: the others are 5 (PT-BR: UpnDown 5, the others 6)
         at<int32_t>(t, town::kId) = 5;
-    else
-        at<int32_t>(t, town::kId) = 6;
     set_ptr(t, town::kGame, g);
     at<u32>(t, town::kNext) = at<u32>(g, game::kTowns);
     at<u32>(t, town::kPrev) = 0;
@@ -47,28 +45,29 @@ void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant
     set_ptr(t, town::kName, crt::strdup(name));
     char* const v = crt::strdup(variant);
     char buf[0x100];
-    crt::sprintf(buf, exe::str(0x4436dc), ptr<char>(t, town::kName), v);  // "%s-%s"
+    crt::sprintf(buf, exe::str(0x4423b0), ptr<char>(t, town::kName), v);  // "%s-%s"
     set_ptr(t, town::kVariant, v);
     set_ptr(t, town::kFullName, crt::strdup(buf));
-    set_ptr(t, town::kCredits, crt::strdup(exe::str(0x443b10)));  // ""
+    set_ptr(t, town::kCredits, crt::strdup(exe::str(0x44264c)));  // ""
     set_ptr(t, town::kWorld, cc_new<CcWorld>());
     at<u32>(t, town::kScene) = 0;
     GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(t, town::kGame), game::kDevice));
     set_ptr(t, town::kTextures, tg);
-    tg->AddSearchPath(xstr(0x4436c8), ptr<char>(t, town::kName));  // "Towns\%s\Textures"
-    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x4436c0));  // "Posters"
-    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x4436ac));  // "General\Textures"
-    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x441100));  // "."
+    // PUE1 (0x42c18d..): "Posters" first, then the town's textures (PT-BR: the town's first)
+    tg->AddSearchPath(xstr(0x4423a8));  // "Posters"
+    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x442394), ptr<char>(t, town::kName));  // "Towns\%s\Textures"
+    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x442380));  // "General\Textures"
+    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x440100));  // "."
     at<u32>(t, 0x168) = 0;
     at<u32>(t, 0x16c) = 0;
     at<u32>(t, 0x170) = 0;
     GtTextureGroup* im = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(t, town::kGame), game::kDevice));
     set_ptr(t, town::kImages, im);
-    im->AddSearchPath(xstr(0x443698), ptr<char>(t, town::kName), ptr<char>(t, town::kVariant));  // "Towns\%s\Images-%s"
+    im->AddSearchPath(xstr(0x44236c), ptr<char>(t, town::kName), ptr<char>(t, town::kVariant));  // "Towns\%s\Images-%s"
     // "icon256", "icon128", "preview", each given the town name as an unused argument
-    set_ptr(t, 0x178, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x443690), ptr<char>(t, town::kName)));
-    set_ptr(t, 0x17c, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x443688), ptr<char>(t, town::kName)));
-    set_ptr(t, 0x180, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x443680), ptr<char>(t, town::kName)));
+    set_ptr(t, 0x178, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x442364), ptr<char>(t, town::kName)));  // "icon256"
+    set_ptr(t, 0x17c, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x44235c), ptr<char>(t, town::kName)));  // "icon128"
+    set_ptr(t, 0x180, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x442354), ptr<char>(t, town::kName)));
     // the .tcfg defaults (immediates of the code)
     at<float>(t, 0x124) = 0.0f;
     at<float>(t, 0x128) = 0.0f;
@@ -89,9 +88,9 @@ void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant
                                  0x1cc, 0x1d0, 0x1d4, 0x1d8, 0x194, 0x198, 0x11c, 0x1dc, 0x1e0, 0x1e4, 0x1e8};
     for (unsigned off : kCleared) at<u32>(t, off) = 0;
     char path[0x100];
-    crt::sprintf(path, exe::str(0x44366c), ptr<char>(t, town::kName), ptr<char>(t, town::kName),
+    crt::sprintf(path, exe::str(0x442340), ptr<char>(t, town::kName), ptr<char>(t, town::kName),
                  ptr<char>(t, town::kVariant));  // "Towns\%s\%s-%s.tcfg"
-    crt::File* f = crt::fopen(path, exe::str(0x441104));  // "rb"
+    crt::File* f = crt::fopen(path, exe::str(0x440104));  // "rb"
     if (!f) return t;
     u32 magic = 0;
     crt::fread(&magic, 4, 1, f);
@@ -120,13 +119,13 @@ void* town_ctor_0x42ceb0(void* t, Game* g, const char* name, const char* variant
     return t;
 }
 
-// 0x42d440: the scene unloaded (0x42dbe0), the images' group deleted (the
+// 0x42c510: the scene unloaded (0x42cb90), the images' group deleted (the
 // other group +0x164 and the world are not: leaked, as the original), out
 // of the game's town list, the four strings freed, then the Task's
-// destructor (0x42ce70).
-void town_dtor_0x42d440(void* t) {
-    set_vtable(t, vtable_of(kTownVtable, 0x43db3c));
-    obj_0x42dbe0(t);
+// destructor (0x42bf60).
+void town_dtor_0x42c510(void* t) {
+    set_vtable(t, vtable_of(kTownVtable, 0x43cb10));
+    obj_0x42cb90(t);
     if (GtTextureGroup* im = ptr<GtTextureGroup>(t, town::kImages)) cc_delete(im);
     if (u8* n = ptr<u8>(t, town::kNext)) at<u32>(n, town::kPrev) = at<u32>(t, town::kPrev);
     if (u8* p = ptr<u8>(t, town::kPrev))
@@ -139,9 +138,9 @@ void town_dtor_0x42d440(void* t) {
     task_dtor(t);
 }
 
-// 0x42d420 (flags), slot 0: the destructor, operator delete with flag 1.
-void* PUX_THISCALL town_delete_0x42d420(void* t, u32 flags) {
-    town_dtor_0x42d440(t);
+// 0x42c4f0 (flags), slot 0: the destructor, operator delete with flag 1.
+void* PUX_THISCALL town_delete_0x42c4f0(void* t, u32 flags) {
+    town_dtor_0x42c510(t);
     if (flags & 1) ::operator delete(t);
     return t;
 }
@@ -157,14 +156,14 @@ void delete_all(void* t, unsigned head, unsigned count) {
 }
 }  // namespace
 
-// 0x42dbe0: the cars and package bodies deleted; each skid mark (+0x1e4)
+// 0x42cb90: the cars and package bodies deleted; each skid mark (+0x1e4)
 // unlinked from its town's list (count +0x1e0 lowered), its texture layers
-// released and its reference chain deleted (0x432280), freed; the objects
+// released and its reference chain deleted (0x430e90), freed; the objects
 // of +0x1d4 and of the marker lists deleted (their counts cleared); the
 // three textures, the scene, the world and the AI graph freed; a new
 // CcWorld, the texture group flushed, the blueprints, instances, room and
 // backdrop cleared, +0x1dc = 0 and the scene marked unloaded.
-void obj_0x42dbe0(void* t) {
+void obj_0x42cb90(void* t) {
     delete_all(t, town::kCars, 0);
     delete_all(t, town::kPackages, 0);
     while (u8* e = ptr<u8>(t, 0x1e4)) {
@@ -178,7 +177,7 @@ void obj_0x42dbe0(void* t) {
         }
         --at<int32_t>(ptr<u8>(e, 4), 0x1e0);
         for (CcTexLayerReference* r = ptr<CcTexLayerReference>(e, 0x10); r; r = r->next) static_cast<CcTexLayer*>(r->layer)->Release();
-        if (void* r = ptr<void>(e, 0x10)) skidseg_delete_0x432280(r, 1);
+        if (void* r = ptr<void>(e, 0x10)) skidseg_delete_0x430e90(r, 1);
         at<u32>(e, 0x10) = 0;
         ::operator delete(e);
     }
@@ -201,7 +200,7 @@ void obj_0x42dbe0(void* t) {
     if (CcWorld* w = ptr<CcWorld>(t, town::kWorld)) cc_delete(w);
     at<u32>(t, town::kWorld) = 0;
     if (void* gr = ptr<void>(t, town::kGraph)) {
-        aigraph_free_0x40df30(gr);
+        aigraph_free_0x40dd70(gr);
         ::operator delete(gr);
     }
     at<u32>(t, town::kGraph) = 0;
