@@ -180,7 +180,7 @@ void skid_paint_0x4309c0(void* self, const void* p, float w) {
     using Fp = pux::cc::Fpu<X>;
     if (w > 1.0f) {  // 0x43c530
         w = 1.0f;
-    } else if (w < 0.0f) {  // 0x43c500
+    } else if (!(w >= 0.0f)) {  // 0x43c500; PUE1: below or NaN
         w = 0.0f;
     }
     copy_words(&at<u8>(self, kPoint), p, 4);
@@ -203,7 +203,7 @@ void skid_paint_0x4309c0(void* self, const void* p, float w) {
     n[2] = F(X(s[2]) - X(q[2]));
     {
         const X sq = (X(n[2]) * X(n[2]) + X(n[1]) * X(n[1])) + X(n[0]) * X(n[0]);
-        if (!(sq == X(1.0f))) {  // test ah, 0x44; jp
+        if (!fpu::eq_or_unordered(sq, X(1.0f))) {  // PUE1: test ah, 0x40; je: equal or NaN skips
             const X inv = X(1.0f) / Fp::sqrt(sq);
             n[0] = F(X(n[0]) * inv);
             n[1] = F(X(n[1]) * inv);
@@ -211,7 +211,7 @@ void skid_paint_0x4309c0(void* self, const void* p, float w) {
         }
     }
     float* dir = &at<float>(self, kDir);
-    if (dir[0] == 0.0f && dir[1] == 0.0f && dir[2] == 0.0f) {
+    if (fpu::eq_or_unordered(dir[0], 0.0f) && fpu::eq_or_unordered(dir[1], 0.0f) && fpu::eq_or_unordered(dir[2], 0.0f)) {  // PUE1: test ah, 0x40
         copy_words(dir, n, 3);
         return;
     }
@@ -222,7 +222,7 @@ void skid_paint_0x4309c0(void* self, const void* p, float w) {
     release_refs(self, kRefs);
     if (turn > 0.1f && dist > 0.5f) goto new_segment;  // 0x43c5b0, 0x43c50c
     if (dist > 5.0f) goto new_segment;                 // 0x43c568
-    if (dist < at<float>(self, kLastDist) && dist > 0.1f) goto new_segment;
+    if (!(dist >= at<float>(self, kLastDist)) && dist > 0.1f) goto new_segment;  // PUE1: below or NaN
     {
         CcProjector* pr = ptr<CcProjector>(ptr<u8>(self, kLevel), kLevelProjector);
         const X sum = X(w) + X(at<float>(self, kSum));
@@ -266,21 +266,18 @@ inline void* skidseg_delete_0x430e90(void* self, u32 flags) {
     return self;
 }
 
-// 0x430eb0: ends the mark: unless its last point is its start, the open
-// segment's layers released and, with a positive average, a finished segment
+// 0x430eb0: ends the mark: the open segment's layers released (PT-BR: unless
+// its last point is its start) and, with a positive average, a finished segment
 // from the last point (0x430f30). The mark closes.
 template <class X>
 void skid_end_0x430eb0(void* self) {
     using namespace skid;
-    if (at<u8>(self, kOpen)) {
-        if (!(at<float>(self, kPoint) == at<float>(self, kStart) && at<float>(self, kPoint + 4) == at<float>(self, kStart + 4) &&
-              at<float>(self, kPoint + 8) == at<float>(self, kStart + 8))) {
-            skid_detail::release_refs(self, kRefs);
-            if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43c500
-                if (void* seg = ::operator new(kSegSize))
-                    skidseg_ctor_0x430f30<X>(seg, self, &at<u8>(self, kPoint),
-                                             F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
-            }
+    if (at<u8>(self, kOpen)) {  // (PUE1 has no PT-BR test "last point is the start")
+        skid_detail::release_refs(self, kRefs);
+        if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43c500
+            if (void* seg = ::operator new(kSegSize))
+                skidseg_ctor_0x430f30<X>(seg, self, &at<u8>(self, kPoint),
+                                         F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
         }
     }
     at<u8>(self, kOpen) = 0;

@@ -134,6 +134,13 @@ void vehicle_update(Car& car, Env& env) {
     auto u8 = [&car](unsigned off) -> uint8_t& { return field<uint8_t>(car, off); };
     auto r = [&car](unsigned off) -> float { return rec<float>(car, off); };
     Driver& driver = *pux::pue1::vehicle::driver(car);
+    // PUE1's equality tests (test ah, 0x40): equal or unordered.
+    const auto equ = [](float a, float b) { return X(a) == X(b) || a != a || b != b; };
+    // No throttle, brake or steering input (0x4343b9 and 0x43463b): PUE1 takes a
+    // NaN throttle or brake as zero, a NaN steer as off-centre.
+    const auto idle_input = [&](Car&) {
+        return equ(f(0x104), 0.0f) && equ(f(0x108), 0.0f) && f(0x118) > -0.1f && !(f(0x118) >= 0.1f);
+    };
 
     // ---- 1. entry state (dword copies) and the forward speed ---------------
     uint32_t pos0[3], rot0[4];                          // [esp+0x38], [esp+0x44]
@@ -144,18 +151,18 @@ void vehicle_update(Car& car, Env& env) {
     {
         const float r6 = f(0x11dc), r8 = f(0x11e4);     // [esp+0x28], [esp+0x30]
         const float vx = f(0x120c), vz = f(0x1214);     // [esp+0x1c], [esp+0x24]
-        const X speed = X(vx) * r6 + X(r8) * vz;        // stays on the stack (fst)
-        f(0x148) = F(speed);
+        f(0x148) = F(X(r8) * vz + X(vx) * r6);  // PUE1: fstp, the stored speed compared below
+        const X speed = X(f(0x148));
 
         // ---- 2. +0x113c decay ------------------------------------------------
         if (f(0x113c) > 0.0f) f(0x113c) = F(X(f(0x113c)) - X(f(0x50)) * X(10.0f));
-        if (f(0x113c) < 0.0f) u32(0x113c) = 0;
+        if (!(f(0x113c) >= 0.0f)) u32(0x113c) = 0;  // PUE1: below or NaN
 
-        // ---- 3. gearbox (compares the unrounded speed) -----------------------
+        // ---- 3. gearbox ------------------------------------------------------
         if (i32(0x140) == 0) {
             const X thr = X(r(0x6c)) * f(0x138);
             bool up = false;
-            if (speed > thr) {
+            if (!(thr >= speed)) {  // PUE1: fcom; test ah, 1: a NaN shifts up too
                 const int32_t g = i32(0x134) + 1;
                 if (g < env.update_gear_count()) {
                     i32(0x134) = g;
@@ -165,7 +172,7 @@ void vehicle_update(Car& car, Env& env) {
                     up = true;
                 }
             }
-            if (!up && speed < X(0.3f) * thr) {  // also reached when the top gear blocks the shift up
+            if (!up && thr * X(0.3f) > speed) {  // also reached when the top gear blocks the shift up
                 const int32_t g = i32(0x134);
                 if (g > 0) {
                     i32(0x134) = g - 1;
@@ -188,14 +195,14 @@ void vehicle_update(Car& car, Env& env) {
     }
 
     // ---- 5. fuel -------------------------------------------------------------
-    X load = f(0x104) < f(0x108) ? X(f(0x108)) : X(f(0x104));  // the larger; NaN: throttle
+    X load = !(f(0x104) >= f(0x108)) ? X(f(0x108)) : X(f(0x104));  // the larger; PUE1: NaN brake
     load = load + absx(X(f(0x118)));
     if (load > X(1.0f))
         load = X(1.0f);
-    else if (load < X(0.0f))
+    else if (!(load >= X(0.0f)))  // PUE1: below or NaN
         load = X(0.0f);
-    const float dist = F(absx(X(f(0x148))) * f(0x50));          // [esp+0x34]
-    const float term = F(X(((X(dist) * r(0x68)) * load) * 1.1));  // [esp+0xc]; f64 1.1 (0x43dc38)
+    const float dist = F(absx(X(f(0x148))) * f(0x50));   // [esp+0x20]
+    const float term = F((X(dist) * r(0x68)) * load);      // [esp+0x1c]; PUE1: no PT-BR x 1.1
     f(0x1130) = F(X(dist) + f(0x1130));
     if (env.update_game_mode() == 1 && (field<uint8_t>(driver, 0x2c) | u8(0x15a)) == 0) {
         if (f(0x1128) > 0.0f) {
@@ -212,7 +219,7 @@ void vehicle_update(Car& car, Env& env) {
     {
         float& zoom = env.update_camera_zoom();
         zoom = F((X(f(0x11c)) * f(0x50) - X(f(0x120)) * f(0x50)) * X(10.0f) + zoom);
-        if (zoom < 5.0f)
+        if (!(zoom >= 5.0f))  // PUE1: below or NaN
             zoom = 5.0f;
         else if (zoom > 75.0f)
             zoom = 75.0f;
@@ -228,14 +235,15 @@ void vehicle_update(Car& car, Env& env) {
         X top = X(r(0x6c));
         if (boost != 0) top = top * X(1.2f);
         bool drive;
-        if (f(0x1128) > 0.0f && top > X(f(0x148)) && X(f(0x148)) > X(-0.5f) * top && i32(0x140) == 0)
+        // PUE1: the reverse limit and the 10 m/s test below or NaN
+        if (f(0x1128) > 0.0f && top > X(f(0x148)) && !(top * X(-0.5f) >= X(f(0x148))) && i32(0x140) == 0)
             drive = true;
         else
-            drive = absx(X(f(0x148))) < 10.0;  // f64 10.0 (0x43cbf0)
+            drive = !(absx(X(f(0x148))) >= 10.0);  // f64 10.0 (0x43cbf0)
         if (drive) {
             const float axis = f(0x118);
             const X fwd = (axis > 0.0f ? X(axis) : X(0.0f)) + f(0x104);
-            const X back = axis < 0.0f ? X(axis) : X(0.0f);
+            const X back = !(axis >= 0.0f) ? X(axis) : X(0.0f);  // PUE1: below or NaN
             f(0x144) = F(fwd * r(0xdc) - (X(f(0x108)) - back) * r(0xe0));
         } else {
             u32(0x144) = 0;
@@ -249,11 +257,11 @@ void vehicle_update(Car& car, Env& env) {
             }
             f(0x144) = F(X(f(0x144)) * X(1.2f));
         }
-        u8(0x158) = (f(0x104) == 0.0f && f(0x108) == 0.0f && f(0x118) > -0.1f && f(0x118) < 0.1f) ? 1 : 0;
-        bool braking;
-        if (f(0x148) > 0.0f && (f(0x108) > f(0x104) || f(0x118) < 0.0f))
+        u8(0x158) = idle_input(car) ? 1 : 0;
+        bool braking;  // PUE1: the reverse tests below or NaN
+        if (f(0x148) > 0.0f && (f(0x108) > f(0x104) || !(f(0x118) >= 0.0f)))
             braking = true;
-        else if (f(0x148) < 0.0f && (f(0x104) > f(0x108) || f(0x118) > 0.0f))
+        else if (!(f(0x148) >= 0.0f) && (f(0x104) > f(0x108) || f(0x118) > 0.0f))
             braking = true;
         else
             braking = false;
@@ -261,10 +269,10 @@ void vehicle_update(Car& car, Env& env) {
     }
 
     // ---- 8. steering ---------------------------------------------------------
-    if (f(0x114) == 0.0f) {
+    if (equ(f(0x114), 0.0f)) {  // PUE1: equal or unordered
         const X target = (X(f(0x110)) - f(0x10c)) * X(0.5f);
         f(0x150) = F(target);
-        if (target < X(-0.5f))  // compared unrounded (fcom before fst)
+        if (!(target >= X(-0.5f)))  // compared unrounded (fcom before fst); PUE1: below or NaN
             f(0x150) = -0.5f;
         else if (target > X(0.5f))
             f(0x150) = 0.5f;
@@ -272,14 +280,12 @@ void vehicle_update(Car& car, Env& env) {
         X k = X(0.0f);
         if (fast) {
             k = X(1.0f) - (X(f(0x148)) - r(0x70)) / (X(r(0x74)) - r(0x70));
-            if (k < X(0.3f)) k = X(0.3f);
+            if (!(k >= X(0.3f))) k = X(0.3f);  // PUE1: below or NaN
         }
-        const X d = absx(X(f(0x150))) - absx(X(f(0x154)));
         X e = (X(f(0x150)) - f(0x154)) * r(0xe4);
-        if (fast) e = e * k;
-        if (d < 0.0) e = e * X(5.0f);  // back towards the centre: 5 times faster (d against f64 0.0)
+        if (fast) e = e * k;  // (PUE1 has no PT-BR 5x return towards the centre)
         f(0x154) = F(e + f(0x154));
-        if (f(0x154) < -0.5f)
+        if (!(f(0x154) >= -0.5f))  // PUE1: below or NaN
             f(0x154) = -0.5f;
         else if (f(0x154) > 0.5f)
             f(0x154) = 0.5f;
@@ -300,60 +306,65 @@ void vehicle_update(Car& car, Env& env) {
     p5[1] = F(X(f(0x11b0)) * X(5.0f));
     p5[2] = f(0x11b4);
 
-    // ---- 10. the step and the room trace -------------------------------------
-    car.body.EulerODE(f(0x50));
-    car.body.CalcAuxiliary();
-    car.body.ResetForceAndTorque();
-    {
-        PhLine line;
-        detail::copy(&line.start, pos0, sizeof pos0);
-        detail::copy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
-        line.room = room(car);
-        line.dynamic = false;
-        line.follow = true;
-        room(car) = line.GetPortalBspCollision();
+    // ---- 10. PUE1 (0x43462d): the rest snap before the step ----------------
+    // At rest (no input, or +0x15a; not +0x15c; every wheel down; |v5| < 0.5 and
+    // |p5| < 2000, both below or NaN), the entry state is put back, v = 0,
+    // +0x15d = +0x15c = 0, +0x124 = 0, and the step, gravity and collision are
+    // skipped (PT-BR steps and collides first, then snaps back).
+    bool rest = (u8(0x15a) || idle_input(car)) && !u8(0x15c) && all_down;
+    if (rest) {
+        const X vm = Fp::sqrt((X(v5[1]) * v5[1] + X(v5[2]) * v5[2]) + X(v5[0]) * v5[0]);
+        rest = !(vm >= X(0.5f));
     }
-
-    // ---- 11. gravity, then the collision -------------------------------------
-    {
-        CcCoord3d force;
-        force.x = 0.0f;
-        force.y = F(X(r(0x60)) * f(0xe0));
-        force.z = 0.0f;
-        const float px = r(0xa8), py = r(0xac), pz = r(0xb0);
-        const CcMatrixRot m = update_detail::rotation(car);
-        const X ry = (X(py) * m.m[4] + X(pz) * m.m[7]) + X(px) * m.m[1];
-        const X rz = (X(py) * m.m[5] + X(pz) * m.m[8]) + X(px) * m.m[2];
-        const X rx = (X(py) * m.m[3] + X(pz) * m.m[6]) + X(px) * m.m[0];
-        CcCoord3d at;
-        at.x = F(rx);
-        at.y = F(ry);
-        at.z = F(rz);
-        car.body.ApplyForce(force, at, 0);
+    if (rest) {
+        const X pm = Fp::sqrt((X(p5[1]) * p5[1] + X(p5[2]) * p5[2]) + X(p5[0]) * p5[0]);
+        rest = !(pm >= X(2000.0f));
     }
-    u8(0x15d) = 0;
-    u8(0x15c) = 0;
-    vehicle_collide<X>(car, env);
-
-    // ---- 12. the rest snap ---------------------------------------------------
-    {
-        bool idle = true;
-        if (!u8(0x15a))
-            idle = f(0x104) == 0.0f && f(0x108) == 0.0f && f(0x118) > -0.1f && f(0x118) < 0.1f;
-        if (idle && !u8(0x15c) && all_down) {
-            const X vm = Fp::sqrt((X(v5[2]) * v5[2] + X(v5[0]) * v5[0]) + X(v5[1]) * v5[1]);
-            if (vm < X(0.5f)) {
-                const X pm = Fp::sqrt((X(p5[2]) * p5[2] + X(p5[0]) * p5[0]) + X(p5[1]) * p5[1]);
-                if (pm < X(2000.0f)) {
-                    detail::copy(&field<uint32_t>(car, 0x1190), pos0, sizeof pos0);
-                    detail::copy(&field<uint32_t>(car, 0x119c), rot0, sizeof rot0);
-                    field<Cc3Matrix>(car, 0x11c4) = R0;  // Cc3Matrix::operator=
-                    u32(0x120c) = 0;
-                    u32(0x1210) = 0;
-                    u32(0x1214) = 0;
-                }
-            }
+    if (rest) {
+        detail::copy(&field<uint32_t>(car, 0x1190), pos0, sizeof pos0);
+        detail::copy(&field<uint32_t>(car, 0x119c), rot0, sizeof rot0);
+        field<Cc3Matrix>(car, 0x11c4) = R0;  // Cc3Matrix::operator=
+        u32(0x120c) = 0;
+        u32(0x1210) = 0;
+        u32(0x1214) = 0;
+        u8(0x15d) = 0;
+        u8(0x15c) = 0;
+        i32(0x124) = 0;
+    } else {
+        // ---- 11. the step and the room trace ---------------------------------
+        car.body.EulerODE(f(0x50));
+        car.body.CalcAuxiliary();
+        car.body.ResetForceAndTorque();
+        {
+            PhLine line;
+            detail::copy(&line.start, pos0, sizeof pos0);
+            detail::copy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
+            line.room = room(car);
+            line.dynamic = false;
+            line.follow = true;
+            room(car) = line.GetPortalBspCollision();
         }
+
+        // ---- 12. gravity, then the collision ---------------------------------
+        {
+            CcCoord3d force;
+            force.x = 0.0f;
+            force.y = F(X(r(0x60)) * f(0xe0));
+            force.z = 0.0f;
+            const float px = r(0xa8), py = r(0xac), pz = r(0xb0);
+            const CcMatrixRot m = update_detail::rotation(car);
+            const X ry = (X(py) * m.m[4] + X(pz) * m.m[7]) + X(px) * m.m[1];
+            const X rz = (X(py) * m.m[5] + X(pz) * m.m[8]) + X(px) * m.m[2];
+            const X rx = (X(py) * m.m[3] + X(pz) * m.m[6]) + X(px) * m.m[0];
+            CcCoord3d at;
+            at.x = F(rx);
+            at.y = F(ry);
+            at.z = F(rz);
+            car.body.ApplyForce(force, at, 0);
+        }
+        u8(0x15d) = 0;
+        u8(0x15c) = 0;
+        vehicle_collide<X>(car, env);
     }
 
     // ---- 13. consumption history ---------------------------------------------
@@ -410,7 +421,7 @@ void vehicle_update(Car& car, Env& env) {
         const float affordable = F(X(money) / price);  // [esp+0xc]
         if (amount > X(affordable)) amount = X(affordable);
         if (amount + f(0x1128) > X(100.0f)) amount = X(100.0f) - f(0x1128);
-        if (amount == X(0.0f)) break;  // negative amounts go through
+        if (amount == X(0.0f) || amount != amount) break;  // PUE1: equal or unordered; negative amounts go through
         f(0x1128) = F(amount + f(0x1128));
         money = F(X(money) - X(price) * amount);
         env.update_money_message(car);

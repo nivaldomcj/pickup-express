@@ -80,8 +80,8 @@ void settle(Game* g, unsigned off) {
     if (v > X(0.0f)) {  // and 0x4100; jne: greater only
         const X t = v - X(at<float>(g, gm::kFrameSeconds));
         at<float>(g, off) = F(t);
-        if (t < X(0.0f)) at<u32>(g, off) = 0;
-    } else if (v < X(0.0f)) {  // test ah, 5; jp: less only
+        if (!(t >= X(0.0f))) at<u32>(g, off) = 0;  // PUE1: test ah, 1; je: below or NaN
+    } else if (!(v >= X(0.0f))) {  // PUE1: below or NaN
         const X t = X(at<float>(g, gm::kFrameSeconds)) + v;
         at<float>(g, off) = F(t);
         if (t > X(0.0f)) at<u32>(g, off) = 0;
@@ -296,13 +296,16 @@ void state1_frame_0x41a920(Game* g) {
         settle<X>(g, 0x126c);
         settle<X>(g, 0x1270);
         settle<X>(g, 0x1274);
-        if (X(at<float>(g, 0x60)) > X(-80.0f))  // 0x43d990; and 0x4100; jne: greater only
-            at<float>(g, 0x60) = F(X(at<float>(g, 0x60)) - (X(at<float>(g, 0x60)) + X(85.0f)) * dt * X(5.0f));  // 0x43d98c, 0x43c568
-        if (X(at<float>(g, 0x60)) < X(-80.0f)) at<u32>(g, 0x60) = 0xc2a00000;  // test ah, 5; jp: less only; -80.0f
+        // PUE1 (0x41aa6b): above -80, x + 2 (x - 78) dt; then below -80 (or a NaN) -80.
+        if (X(at<float>(g, 0x60)) > X(-80.0f)) {  // 0x43c964; test ah, 0x41; jne
+            const X k = (X(at<float>(g, 0x60)) - X(78.0f)) * dt;  // 0x43c960
+            at<float>(g, 0x60) = F((k + k) + X(at<float>(g, 0x60)));
+        }
+        if (!(X(at<float>(g, 0x60)) >= X(-80.0f))) at<u32>(g, 0x60) = 0xc2a00000;  // test ah, 1; je; -80.0f
     } else {
-        if (sub == 1) settle<X>(g, 0x127c);
-        if (X(at<float>(g, 0x60)) < X(0.0f))
-            at<float>(g, 0x60) = F(X(at<float>(g, 0x60)) - (X(at<float>(g, 0x60)) - X(5.0f)) * dt * X(5.0f));
+        // PUE1: below -1 (or a NaN), x - (dt x) 5; above 0, 0 (no PT-BR settle of +0x127c).
+        if (!(X(at<float>(g, 0x60)) >= X(-1.0f)))  // 0x43c778
+            at<float>(g, 0x60) = F(X(at<float>(g, 0x60)) - (dt * X(at<float>(g, 0x60))) * X(5.0f));  // 0x43c568
         if (X(at<float>(g, 0x60)) > X(0.0f)) at<u32>(g, 0x60) = 0;
     }
     switch (sub) {
@@ -313,7 +316,7 @@ void state1_frame_0x41a920(Game* g) {
             if (!at<u8>(ptr<u8>(g, kMenu), 0x44)) menu_activate_0x428e30(ptr<u8>(g, kMenu));
             break;
         }
-        if (t < X(300.0f)) at<u8>(g, gm::kEndless) = 0;  // 0x43c958; test ah, 5; jp
+        if (!(t >= X(300.0f))) at<u8>(g, gm::kEndless) = 0;  // 0x43c958; PUE1: test ah, 1: below or NaN
         int32_t n = 0;
         for (u8* t2 = game_next_town_0x41c1c0(g, nullptr); t2; t2 = game_next_town_0x41c1c0(g, t2))
             if (at<u8>(t2, 0x145)) ++n;
@@ -416,12 +419,7 @@ void state1_frame_0x41a920(Game* g) {
         at<u8>(g, 0x1611) = at<u8>(g, 0x1612) = n > 1;
         return;
     }
-    if (item_is(g, item, 0x2d) || item_is(g, item, 0x2e) || item_is(g, item, 0x2f)) {  // a value
-        u8* v = ptr<u8>(item, 0x30);
-        at<u8>(g, 0x1611) = at<int32_t>(v, 0x20) > 0;
-        at<u8>(g, 0x1612) = int32_t(at<u32>(v, 0x20) + 4) < at<int32_t>(v, 0x24);
-        return;
-    }
+    // (PUE1 has no PT-BR value-item branch here)
     if (item_is(g, item, 0x19)) {  // the computer drivers
         int32_t n = 0;
         for (u8* d = game_next_driver_0x41c160(g, nullptr); d; d = game_next_driver_0x41c160(g, d)) ++n;
@@ -442,12 +440,12 @@ void state1_frame_0x41a920(Game* g) {
         level = X(i64(value)) * X(exe::ref<float>(0x43c954));  // fild qword: 0..65535 / 65535
     } else {  // an on/off choice
         bool any = false;
-        static const u32 ids[] = {0x13, 0x12, 0x2a, 0x15, 0x16, 0x17, 0x29};  // PUE1 ids; 0x2a (PT-BR Sponsors) PUE1 lacks
+        static const u32 ids[] = {0x13, 0x12, 0x15, 0x16, 0x17, 0x29};  // PUE1's (no sponsors)
         for (u32 id : ids) any = item_is(g, item, id) || any;
         at<u8>(g, 0x1612) = at<u8>(g, 0x1611) = any;
         return;
     }
-    at<u8>(g, 0x1612) = level < X(1.0f);  // 0x43c530; test ah, 5; jp
+    at<u8>(g, 0x1612) = !(level >= X(1.0f));  // 0x43c530; PUE1: below or NaN
     at<u8>(g, 0x1611) = level > X(0.0f);  // and 0x4100; jne
 }
 
@@ -522,7 +520,6 @@ void state2_enter_0x419c40(Game* g) {
             }
             at<u32>(g, 0x1170) = at<u32>(race, 0x24);
             at<u32>(g, 0x1174) = at<u32>(race, 0x28);
-            at<u8>(g, 0x24) = 0;
             game_create_drivers_0x41c4a0(g);
             for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
                 at<u32>(p, 0x4c) = 0;
@@ -533,7 +530,7 @@ void state2_enter_0x419c40(Game* g) {
         }
         for (int frame = 2; frame; --frame) {
             device(g)->Clear();
-            loading_screen(g, at<u32>(g, kMode) == 4 ? 0x3c : 0x3b);
+            loading_screen(g, at<u32>(g, kMode) == 4 ? 0x3a : 0x39);
             if (at<u32>(g, kNet) == 3) {
                 const int32_t n = int32_t(game_count_players_0x41c1e0(g));
                 float x = F(X(device(g)->screen_w) * X(0.5f) - X(n) * X(74.0f) * X(0.5f));  // 0x43c50c, 0x43c950
@@ -557,7 +554,7 @@ void state2_enter_0x419c40(Game* g) {
             at<u8>(h, 0x1a) = 0;
             at<u32>(h, 0x20) = 0xbf800000;  // -1.0f
         }
-        if (!game_load_town_0x424a00<X>(g)) {
+        if (!game_load_town<X>(g)) {
             at<u32>(g, 0x288) = at<u32>(g, kMode) == 4 ? 1 : 3;
             at<u32>(g, 0x284) = at<u32>(g, kState);
             at<u32>(g, 0x284) = 1;
@@ -578,7 +575,7 @@ void state2_enter_0x419c40(Game* g) {
     }
     case 2:
         for (int frame = 2; frame; --frame) {
-            loading_screen(g, 0x4c);
+            loading_screen(g, 0x4a);
             const float w = F(X(device(g)->screen_w) - X(255.0f));  // 0x43c554
             device(g)->Fill(CcColorInt{0xff2e4851u}, 255.0f, 250.0f, w, 16.0f, GT_ALPHA_BLEND, false);
             u8* font = ptr<u8>(g, 0x163c);
@@ -590,7 +587,7 @@ void state2_enter_0x419c40(Game* g) {
         return;
     case 3: {
         for (int frame = 2; frame; --frame) {
-            loading_screen(g, 0x3d);
+            loading_screen(g, 0x3b);
             device(g)->Present();
         }
         u8 msg[0x10];
@@ -602,15 +599,7 @@ void state2_enter_0x419c40(Game* g) {
     case 6:
         if (u8* p = ptr<u8>(g, kLocal)) at<float>(p, 0x50) = F(X(at<float>(p, 0x4c)) + X(at<float>(p, 0x50)));
         return;
-    case 7: {
-        crt::output_debug_string(exe::str(0x442d44));  // "running yes\n"
-        char line[0x100];
-        at<u32>(g, 0x12c0) = 0;
-        at<u32>(g, 0x12c4) = 0;
-        at<u32>(g, 0x12c8) = 1;
-        at<u32>(g, 0x12cc) = 3;
-        crt::sprintf(line, exe::str(0x442d20), at<u32>(g, kNet), at<u32>(g, kMode));  // "playermode: %ld, game-mode: %ld\n"
-        crt::output_debug_string(line);
+    case 7: {  // (PUE1: no debug lines, nothing reset first)
         if (at<u32>(g, kNet) != 0 || (at<u32>(g, kMode) != 1 && at<u32>(g, kMode) != 2)) return;
         u8* t = nullptr;
         do t = game_next_town_0x41c1c0(g, t);  // past the end it starts again
@@ -621,28 +610,13 @@ void state2_enter_0x419c40(Game* g) {
         return;
     }
     case 9: at<u32>(g, 0x64) = 0xc1c80000; return;  // -25.0f
-    case 10:
-        at<u8>(g, 0x64) = 0;
-        at<u8>(g, 0x65) = 0;
-        at<u32>(g, 0x5c) = 0;
-        return;
-    case 11: open_menu(g, 0xc4); return;
-    case 12: open_menu(g, 0xc8); return;
+    // PUE1 has no help screen (PT-BR's 10) nor Globalfun (15): its 10-13 are PT-BR's 11-14.
+    case 10: open_menu(g, 0xc4); return;
+    case 11: open_menu(g, 0xc8); return;
+    case 12: open_menu(g, 0xcc); return;  // (no PT-BR score reset)
     case 13:
-        for (u8* p = game_next_player_0x41c110(g, nullptr); p; p = game_next_player_0x41c110(g, p)) {
-            at<u32>(p, 0x4c) = 0;
-            at<u32>(p, 0x50) = 0;
-            at<u32>(p, 0x48) = 0;
-        }
-        open_menu(g, 0xcc);
-        return;
-    case 14:
         open_menu(g, 0xd0);
         load_image(g, 0x11b4, 0x441b24);  // "Menu\quit.gti"
-        return;
-    case 15:
-        open_menu(g, 0xd0);
-        load_image(g, 0x11bc, 0x442d68);  // "Menu\info-gfun.gti"
         return;
     default: return;
     }

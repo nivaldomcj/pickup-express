@@ -316,7 +316,7 @@ void town_overlay_0x42d590(void* t) {
                 const float u1 = F(X(u0) + X(at<float>(t, 0xb8)));
                 const float v0 = at<float>(t, 0xb4), y = pt[1];
                 const float v1 = F(X(v0) + X(at<float>(t, 0xbc)));
-                if (package_since_pickup_0x42a320<X>(p) < X(5.0f)) {  // fcomp 0x43c568; test ah, 5; jp
+                if (!(package_since_pickup_0x42a320<X>(p) >= X(5.0f))) {  // PUE1: below or NaN; PT-BR fcomp 0x43c568; test ah, 5; jp
                     const X a = fabs(Fp::sin(package_since_pickup_0x42a320<X>(p) * X(5.0f)));
                     const X s = (a + a) + X(1.0f);
                     const float w = F((X(u1) - X(u0)) * s);
@@ -328,7 +328,7 @@ void town_overlay_0x42d590(void* t) {
                     device(ptr<Game>(t, 0x118))->Blit(points, x, by, u0, v0, u1, v1, false);
                 }
             }
-            if (at<float>(car, 0x1128) < 10.0f) {  // fcomp 0x43c544; test ah, 5; jp
+            if (!(at<float>(car, 0x1128) >= 10.0f)) {  // PUE1: below or NaN; PT-BR fcomp 0x43c544; test ah, 5; jp
                 const X a = fabs(Fp::sin(X(at<float>(t, 0x4c)) * X(5.0f)));
                 const float u0 = at<float>(t, 0xc0), v0 = at<float>(t, 0xc4);
                 const float size = F((X(1.0f) + a) * X(0.5f));
@@ -345,7 +345,7 @@ void town_overlay_0x42d590(void* t) {
                     at<u32>(spot.rest, 0x2c) = 0, at<u32>(spot.rest, 0x30) = 0, at<u32>(spot.rest, 0x34) = 0;
                     float pt[2];
                     town_map_point_0x42eab0<X>(t, pt, &spot.pos.pos.x);
-                    if (blink == 1.0f) {  // fcomp 0x43c530; test ah, 0x44; jp
+                    if (fpu::eq_or_unordered(blink, 1.0f)) {  // PUE1: equal or NaN; PT-BR fcomp 0x43c530; test ah, 0x44; jp
                         const float h = F((X(v1) - X(v0)) * X(size));
                         const float w = F((X(u1) - X(u0)) * X(size));
                         const float y = F(X(pt[1]) - X(h) * X(0.5f));
@@ -406,13 +406,13 @@ void town_overlay_0x42d590(void* t) {
         }
         X a = X(d0);
         const X len2 = a * a + b * b;
-        if (!(len2 == X(1.0f))) {  // fcom 0x43c530; test ah, 0x44; jnp
+        if (!fpu::eq_or_unordered(len2, X(1.0f))) {  // PUE1: equal or NaN skips; PT-BR fcom 0x43c530; test ah, 0x44; jnp
             const X inv = X(1.0f) / Fp::sqrt(len2);
             a = a * inv;
             b = b * inv;
         }
         float ty, hw;
-        if (alpha == 1.0f) {  // fcomp 0x43c530; test ah, 0x44; jp
+        if (fpu::eq_or_unordered(alpha, 1.0f)) {  // PUE1: equal or NaN; PT-BR fcomp 0x43c530; test ah, 0x44; jp
             ty = F(X(py) - (X(v1) - X(v0)) * X(0.5f));
             hw = F((X(u1) - X(u0)) * X(0.5f));
             const float angle = F(Fp::atan2(Fp::neg(b), Fp::neg(a)));
@@ -484,7 +484,7 @@ void town_overlay_0x42d590(void* t) {
         for (u8* p = nullptr; (p = step(t, 0x18c, p, 0xe8));) {
             if (at<u32>(p, 0xf8)) continue;
             if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
-            if (at<float>(p, 0x48) < 2.0f) continue;  // fcomp 0x43c740; test ah, 5; jnp
+            if (!(at<float>(p, 0x48) >= 2.0f)) continue;  // PUE1: test ah, 1; jne: below or NaN; PT-BR fcomp 0x43c740; test ah, 5; jnp
             u32 buf[4];
             float pt[2];
             add_point(pts, n, town_map_point_0x42eab0<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
@@ -521,7 +521,7 @@ void town_overlay_0x42d590(void* t) {
     case 6: {
         u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12d4);
         if (!car) return;
-        if (!(at<float>(car, 0x1128) < 10.0f)) return;  // fcomp 0x43c544; test ah, 5; jp
+        if (at<float>(car, 0x1128) >= 10.0f) return;  // PUE1: below or NaN goes on; PT-BR fcomp 0x43c544; test ah, 5; jp
         for (u8* f = nullptr; (f = step(t, 0x1c4, f, 0x8));) {
             package_detail::Spot spot;
             CcSrtNode* node = ptr<CcSrtNode>(f, 0x4);
@@ -535,8 +535,8 @@ void town_overlay_0x42d590(void* t) {
             ++n;
         }
         u32 id;
-        if (at<float>(car, 0x1128) == 0.0f) {  // fcomp 0x43c500; test ah, 0x44; jp
-            if (at<float>(ptr<u8>(car, 0xf4), 0x4c) < 0.5f) {  // fcomp 0x43c50c; test ah, 5; jp
+        if (fpu::eq_or_unordered(at<float>(car, 0x1128), 0.0f)) {  // PUE1: equal or NaN; PT-BR fcomp 0x43c500; test ah, 0x44; jp
+            if (!(at<float>(ptr<u8>(car, 0xf4), 0x4c) >= 0.5f)) {  // PUE1: below or NaN; PT-BR fcomp 0x43c50c; test ah, 5; jp
                 if (vehicle_package_count_0x437070(car) > 1) id = 0x65;
                 else if (vehicle_package_count_0x437070(car) == 1) id = 0x66;
                 else id = 0x67;
@@ -611,7 +611,7 @@ void town_overlay_0x42d590(void* t) {
     word_set_0x416cb0(&box, u32(ftol<X>(X(fade) * X(127.0f))) << 24);  // 0x43c77c
     device(ptr<Game>(t, 0x118))->Fill(box, bx, by, bw, bh, GT_ALPHA_BLEND, false);
     font->SetColor(colour(white<X>(fade)));
-    if (!(scale == 1.0f)) font->subpixel = true;  // fcomp 0x43c530; test ah, 0x44; jnp
+    if (!fpu::eq_or_unordered(scale, 1.0f)) font->subpixel = true;  // PUE1: equal or NaN skips; PT-BR fcomp 0x43c530; test ah, 0x44; jnp
     font->halign = GTFONTALIGN(2);
     font->valign = GTFONTALIGN(2);
     font->scale = scale;

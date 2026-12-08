@@ -27,6 +27,10 @@ namespace pux::pue1::game {
 namespace frame {
 constexpr unsigned kActive = 0x23, kPaused = 0x160c, kRequest = 0x284, kSubRequest = 0x288, kSub2Request = 0x28c, kModeRequest = 0x290,
                    kState = 0x294, kSub = 0x298, kSub2 = 0x29c, kMode = 0x2a0, kHeld = 0x98, kDrivers = 0x1228;
+// The EDI the tick is called with (it keeps it): the main loop's, or the loading
+// callback's this (game + 4, 0x41fea0). With ESI = the game it is what the clock's
+// "DeltaTime" log line formats (clock::stray_edi; batch 6, 10.4.5).
+inline u32 caller_edi = 0;
 }
 
 template <class X>
@@ -40,6 +44,8 @@ void frame_tick(Game* g) {
     net_poll(g, at<u32>(g, 0x10bc));
     net_poll(g, at<u32>(g, 0x10b0));
     net_poll(g, at<u32>(g, 0x10b4));
+    clock::stray_edi = caller_edi;  // 0x41c790 is called with the tick's EDI and ESI = the game
+    clock::stray_esi = pux::cc::ptr_bits(g);
     clock_tick<X>(g, at<u8>(g, kPaused) != 0);
     game_update_0x41e040(g, at<u32>(g, 0x6c));
     game_update_0x41e040(g, at<u32>(g, 0x68));

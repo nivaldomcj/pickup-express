@@ -29,6 +29,12 @@ namespace clock {
 constexpr unsigned kFrequency = 0x10c0, kZero = 0x10c8, kLast = 0x10d0, kFrameCounts = 0x10d8, kTime = 0x10e0, kFrameTicks = 0x10e8,
                    kSeconds = 0x10f0, kFrameSeconds = 0x10f4, kCountdown = 0x1108, kWarmup = 0x1118, kSteer = 0x7c, kPlayer = 0x12d0;
 constexpr i64 kTicksPerSecond = 100000;
+// The "DeltaTime = 0, DeltaCounter = %I64d" line: the original pushes no value, so
+// its log formats the 8 bytes above its two arguments, the tick's saved EDI and ESI
+// (its caller's registers). The substitution build's entry thunk keeps them here
+// (src/pxgame/subst-pue1/core.inc): the line's length is a heap block's size, and a
+// replay's heap must match the recording's. Natively 0.
+inline u32 stray_edi = 0, stray_esi = 0;
 }  // namespace clock
 
 namespace detail {
@@ -102,7 +108,7 @@ void clock_tick(Game* g, bool paused) {
     at<i64>(g, kTime) = detail::to_ticks(at<i64>(g, kLast) - at<i64>(g, kZero), freq);
     const i64 frame = detail::to_ticks(at<i64>(g, kFrameCounts), freq);
     at<i64>(g, kFrameTicks) = frame;
-    if (frame == 0) sys::log(g, exe::str(0x441b58), i64(0));  // "DeltaTime = 0, ..."; the original passes no value
+    if (frame == 0) sys::log(g, exe::str(0x441b58), i64((u64(clock::stray_esi) << 32) | clock::stray_edi));  // "DeltaTime = 0, ..."; the original passes no value
 
     at<float>(g, kSeconds) = F(ratio<X>(at<i64>(g, kLast) - at<i64>(g, kZero), freq));
     at<i64>(g, kCountdown) -= frame;

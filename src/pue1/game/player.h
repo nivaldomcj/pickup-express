@@ -441,7 +441,7 @@ void game_message_0x41cd80(Game* g, u8* m) {
                 chosen = s;
             }
         }
-        if (!chosen || far == 3.40282347e+38f) {  // fcomp 0x43c550; test ah, 0x44; jp
+        if (!chosen || fpu::eq_or_unordered(far, 3.40282347e+38f)) {  // fcomp 0x43c550; PUE1: test ah, 0x40: equal or NaN
             const int n = town_count_spawns_0x42cf70(ptr<void>(g, body::kGameTown));
             if (n < 1) {
                 sys::log(g, exe::str(0x441be4));  // "Error, no spawn points"

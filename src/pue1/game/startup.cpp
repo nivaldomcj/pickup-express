@@ -335,30 +335,19 @@ void load_credits(Game* g) {
 bool game_init_0x412840(Game* g) {
     game_shutdown_0x4134f0(g);
     at<u8>(g, 0x23) = 1;
-    // The settings file in the user's Local Settings\Application Data
-    // (SHGetFolderPathA, CSIDL_LOCAL_APPDATA), else C:\.
-    char path[0x104] = {};  // (left as the stack when SHGetFolderPathA fails, in the original)
-    void* lib = sys::load_library(exe::str(0x44298c));  // "shfolder.dll"
-    sys::FolderPathFn folder = nullptr;
-    if (lib && (folder = reinterpret_cast<sys::FolderPathFn>(sys::get_proc_address(lib, exe::str(0x442978)))))  // "SHGetFolderPathA"
-        folder(nullptr, 0x1c, nullptr, 0, path);
-    else
-        crt::sprintf(path, exe::str(0x442974));  // "C:\"
-    if (lib) sys::free_library(lib);
-    const u32 n = crt::strlen(path);
-    const char last = n ? path[n - 1] : 0;  // (the original reads the byte before an empty path)
-    crt::strcat(path, last == '\\' ? exe::str(0x44294c) : exe::str(0x442960));  // "PickupExpress.cfg", "\PickupExpress.cfg"
+    // The settings: PUE1's fixed C:\Pickup.cfg (PT-BR: PickupExpress.cfg in the
+    // user's Local Settings\Application Data).
     void* cp = ::operator new(cfg::kSize);
-    set_ptr(g, 0x78, cp ? config_ctor_0x40e410(cp, g, path) : nullptr);
+    set_ptr(g, 0x78, cp ? config_ctor_0x40e410(cp, g, exe::str(0x4417e4)) : nullptr);  // "C:\Pickup.cfg"
     if (!config_load_0x40e570(settings(g))) {
-        // The locked items of a first run.
-        for (u32 item : Words<0x442934u, 0x44291cu, 0x442908u, 0x4428f4u, 0x4428d8u, 0x4428c0u, 0x4428a8u, 0x442894u, 0x442880u, 0x44286cu, 0x44285cu, 0x442848u>::v)
-            config_lockf(settings(g), exe::str(item));
+        // The locked items of a first run (0x40f400).
+        for (u32 item : Words<0x4417ccu, 0x4417b4u, 0x4417a0u, 0x44178cu, 0x441774u, 0x441760u, 0x44174cu, 0x441738u>::v)
+            config_lockf(settings(g), exe::str(item));  // Chinatown and Docks (express, bomb), Medium, Hard, Stuntrace, Hotgoods
     }
     // The renderer: -driver or gtSoftware, + ".dll".
     char buf[0x100];
     const char* drv = ptr<char>(g, 0x30);
-    crt::strcpy(buf, drv && crt::strlen(drv) >= 1 ? drv : exe::str(0x44283c));  // "gtSoftware"
+    crt::strcpy(buf, drv && crt::strlen(drv) >= 1 ? drv : exe::str(0x44172c));  // "gtSoftware"
     crt::strcat(buf, exe::str(0x441724));                                     // ".dll"
     set_ptr(g, 0x12d8, GtOpenDevice(buf, ptr<HWND__>(g, 0x2c)));
     if (!device(g)) return false;
@@ -372,9 +361,9 @@ bool game_init_0x412840(Game* g) {
     tg->AddSearchPath(xstr(0x44171c));                               // "Menu"
     ptr<GtTextureGroup>(g, 0x117c)->AddSearchPath(xstr(0x440100));  // "."
     at<u8>(g, 0x24) = 1;
-    // The language: -language or portuguese, its first letter capitalised, + ".lang".
+    // The language: -language or swedish, its first letter capitalised, + ".lang".
     const char* language = ptr<char>(g, 0x34);
-    crt::strcpy(buf, language ? language : exe::str(0x442820));  // "portuguese"
+    crt::strcpy(buf, language ? language : exe::str(0x44170c));  // "swedish"
     buf[0] = static_cast<char>(crtx::toupper(static_cast<int8_t>(buf[0])));
     if (void* t = ptr<void>(g, 0x12b8)) {
         lang_free_0x411b00(t);
@@ -463,7 +452,7 @@ bool game_init_0x412840(Game* g) {
             msg = vcall<u8>(ptr<void>(g, 0x12e0), 1, wnd_of(g)) ? 0x44167c : 0x441670;  // "Sound - Using 2D", "Sound - Off"
         }
         sys::log(g, exe::str(msg));
-        if (void* s = ptr<void>(g, 0x12e0)) vcall<void>(s, 4, config_get_28_0x40f350(settings(g)));  // the volume
+        // (PUE1 sets no volume from the settings: they hold none)
         set_ptr(g, 0x1180, vcall<void*>(ptr<void>(g, 0x12e0), 9));
     }
     // The input devices: mouse, keyboard (window messages with -stdkeyboard,
@@ -481,7 +470,7 @@ bool game_init_0x412840(Game* g) {
         at<u32>(g, 0x7c) = 0;
         at<u32>(g, 0x80) = 0;
         at<u32>(g, 0x84) = 0;
-        for (unsigned off = 0x84; off <= 0x90; ++off) at<u8>(g, off) = 0;
+        for (unsigned off = 0x88; off <= 0x94; ++off) at<u8>(g, off) = 0;  // the keys (PUE1 +0x88..+0x94)
         if (!vcall<u8>(ptr<void>(g, 0x68), 1)) return false;
     }
     // The network links.
@@ -496,8 +485,8 @@ bool game_init_0x412840(Game* g) {
         set_ptr(g, 0x10bc, p ? fn_0x401c90(p) : nullptr);  // IpxClient
     }
     // The portraits; one that does not load is freed.
-    for (u32 name : Words<0x4414d8u, 0x442760u, 0x4414c8u, 0x442758u, 0x4414d0u, 0x4414b8u, 0x441474u, 0x4414c0u>::v) {
-        // Benny, Biker, Johnny, Dakha, Diana, Penny, Spike, Sarah
+    for (u32 name : Words<0x441654u, 0x44164cu, 0x4404c8u, 0x4404d8u, 0x4404b8u, 0x4404c0u, 0x44047cu, 0x4404d0u>::v) {
+        // PUE1's: Sarah, Preac, Penny, Kitty, Dakha, Cecil, Biker, Benny
         void* p = ::operator new(0x20);
         void* o = p ? character_ctor_0x40e240(p, g, exe::str(name)) : nullptr;
         if (!character_load_0x40e370(o) && o) {
@@ -509,8 +498,7 @@ bool game_init_0x412840(Game* g) {
     if (int32_t(leaf_detail::count(g, 0x123c, 0x0)) < 1) return false;  // characters
     vehicles_scan_0x4242a0(g);
     if (int32_t(leaf_detail::count(g, 0x1240, 0x4)) < 1) return false;
-    sponsors_scan_0x424df0(g);
-    packages_scan_0x424430(g);
+    packages_scan_0x424430(g);  // (PUE1 has no sponsors to scan)
     if (free_package_types(g) < 1) return false;
     towns_scan_0x4240a0(g);
     if (int32_t(leaf_detail::count(g, 0x1238, 0x110)) < 1) return false;
@@ -518,16 +506,9 @@ bool game_init_0x412840(Game* g) {
     menu_graphics_0x426a00(g);
     general_sounds_0x4270e0(g);
     set_ptr(g, 0x1268, ::operator new(u32(free_package_types(g)) << 2));
-    load_help(g);
-    load_credits(g);
-    // CD audio, its mixer volume unless -disablemusic, the first track.
+    load_credits(g);  // (PUE1 has no help file)
+    // CD audio and the first track (PUE1 sets no mixer volume).
     fn_0x4244e0(g);
-    const float cd_volume = config_get_2c_0x40f370(settings(g));
-    if (!at<u8>(g, 0x21)) {
-        u32 value = u32(static_cast<int32_t>(static_cast<i64>(X(cd_volume) * X(65535.0f))));  // 0x43c978, _ftol
-        sys::MixerDetails d = {0x18, at<u32>(g, 0x1c), 1, 0, 4, &value};
-        sys::mixer_set_details(0, &d, 0);
-    }
     fn_0x424670(g, 2);
     clock_reset(g);
     sys::set_window_text(wnd_of(g), text(g, 0));
@@ -537,18 +518,8 @@ bool game_init_0x412840(Game* g) {
 
 // ---- 0x4134f0: shutdown --------------------------------------------------------------
 void game_shutdown_0x4134f0(Game* g) {
-    // The CD volume read back from the mixer (0 with -disablemusic or when
-    // the mixer fails).
-    if (settings(g)) {
-        float v = 0.0f;
-        if (!at<u8>(g, 0x21)) {
-            u32 value = 0;
-            sys::MixerDetails d = {0x18, at<u32>(g, 0x1c), 1, 0, 4, &value};
-            if (sys::mixer_get_details(0, &d, 0) == 0)
-                v = F(X(static_cast<i64>(value)) * X(__builtin_bit_cast(float, 0x37800080u)));  // 1/65535 (0x43c954)
-        }
-        config_set_2c_0x40f380(settings(g), v);
-    }
+    // (PUE1 reads no CD volume back from the mixer, saves no effects volume, has
+    // no help lines and no sponsors to free.)
     if (!at<u8>(g, 0x21)) {
         if (const u32 id = at<u32>(g, 0x8)) {
             u32 params[4];  // MCI_GENERIC_PARMS, not filled (as the original's stack)
@@ -565,20 +536,13 @@ void game_shutdown_0x4134f0(Game* g) {
         at<u32>(g, 0x12bc) = 0;
     }
     while (void* p = ptr<void>(g, 0x1228)) vcall<void*>(p, 0, 1u);  // the players
-    if (settings(g))
-        if (u8* s = ptr<u8>(g, 0x12e0)) config_set_28_0x40f360(settings(g), at<float>(s, 0xc));  // the effects volume
     if (settings(g) && at<u8>(g, 0x160e) && int32_t(leaf_detail::count(g, 0x123c, 0x0)) > 1) config_save_0x40e9e0(settings(g));
     ::operator delete(ptr<void>(g, 0x1268));
     at<u32>(g, 0x1268) = 0;
-    // The help and credit lines (the tables are not cleared).
-    for (u32 i = 0; line_word(kHelpLines, i); ++i) ::operator delete(pux::cc::ptr_from_bits<void>(line_word(kHelpLines, i)));
+    // The credit lines (the table is not cleared).
     for (u32 i = 0; line_word(kCreditLines, i); ++i) ::operator delete(pux::cc::ptr_from_bits<void>(line_word(kCreditLines, i)));
     for (unsigned list : Words<0x1238u, 0x1224u, 0x1240u, 0x1244u>::v)  // towns, tasks, vehicle types, package types
         while (void* p = ptr<void>(g, list)) vcall<void*>(p, 0, 1u);
-    while (void* p = ptr<void>(g, 0x1248)) {
-        sponsor_dtor_0x42c730(p);
-        ::operator delete(p);
-    }
     for (unsigned off : Words<0x10bcu, 0x10b8u, 0x10b4u, 0x10b0u>::v) {  // the network links (slot 3: delete)
         if (void* p = ptr<void>(g, off)) vcall<void*>(p, 3, 1u);
         at<u32>(g, off) = 0;
@@ -606,8 +570,8 @@ void game_shutdown_0x4134f0(Game* g) {
     if (void* cam = ptr<void>(g, 0x12dc)) gamecamera_delete_0x4134d0(cam, 1);  // a C++ object natively
     at<u32>(g, 0x12dc) = 0;
 #endif
-    for (unsigned off : Words<0xccu, 0xd0u, 0xc8u, 0xc4u, 0xc0u, 0xbcu, 0xb8u, 0xb4u, 0xb0u, 0xacu, 0xa8u, 0xa4u, 0xa0u, 0x9cu, 0x98u>::v)
-        vdelete(g, off);  // the menus (+0x94, the active one, is one of them)
+    for (unsigned off : Words<0xd0u, 0xccu, 0xc8u, 0xc4u, 0xc0u, 0xbcu, 0xb8u, 0xb4u, 0xb0u, 0xacu, 0xa8u, 0xa4u, 0xa0u, 0x9cu>::v)
+        vdelete(g, off);  // the menus (+0x98, the active one, is one of them)
     if (void* t = ptr<void>(g, 0x12b8)) {
         lang_free_0x411b00(t);
         ::operator delete(t);
@@ -632,8 +596,8 @@ void game_shutdown_0x4134f0(Game* g) {
 
 // ---- 0x413fa0: the window messages ----------------------------------------------------
 void game_window_message_0x413fa0(Game* g, void* wnd, u32 msg, u32 wparam, u32 lparam) {
-    if (msg == 0x6) {  // WM_ACTIVATE: WA_ACTIVE or WA_CLICKACTIVE
-        const u8 active = (wparam == 1 || wparam == 2) ? 1 : 0;
+    if (msg == 0x6) {  // WM_ACTIVATE: PUE1 takes any non-zero wparam (PT-BR: WA_ACTIVE or WA_CLICKACTIVE)
+        const u8 active = wparam != 0 ? 1 : 0;
         at<u8>(g, 0x23) = active;
         if (GtDevice* d = device(g)) {
             if (active)
@@ -645,7 +609,7 @@ void game_window_message_0x413fa0(Game* g, void* wnd, u32 msg, u32 wparam, u32 l
         if (void* k = ptr<void>(g, 0x68)) {
             if (at<u8>(g, 0x23)) {
                 vcall<void>(k, 2);
-                for (unsigned off = 0x84; off <= 0x90; ++off) at<u8>(g, off) = 0;  // the keys
+                for (unsigned off = 0x88; off <= 0x94; ++off) at<u8>(g, off) = 0;  // the keys (PUE1's +0x88..+0x94)
             } else {
                 vcall<void>(k, 3);
             }
@@ -663,49 +627,52 @@ void game_window_message_0x413fa0(Game* g, void* wnd, u32 msg, u32 wparam, u32 l
         for (unsigned i = 0; i < 0x1f; ++i) at<u8>(g, 0x2a9 + i) = at<u8>(g, 0x2aa + i);  // rep movsb
         at<u8>(g, 0x2c8) = u8(ch);
         void* c = settings(g);
-        // NOT YET PUE1's (10.4.5, 0x413fa0's review): PT-BR's Portuguese cheat words and
-        // unlocks, remapped by position onto other strings; PUE1 has its own Swedish words
-        // (docs/original/cheats.md): re-derive from PUE1's 0x413fa0.
-        if (typed(g, 0x4419fc)) {  // "viagem"
-            config_unlockf(c, exe::str(0x442848));  // "Vehicle: Utility"
-            message(g, 0x442bb4);
-        } else if (typed(g, 0x4419dc)) {  // "futebol"
-            config_unlockf(c, exe::str(0x4419c8));  // "Vehicle: Sport"
-            message(g, 0x442b90);
-        } else if (typed(g, 0x442b88)) {  // "turismo": the bus
-            at<u8>(g, 0x12b2) = 1;
-            message(g, 0x442b64);
-        } else if (typed(g, 0x442b5c)) {  // "cinema"
-            config_unlockf(c, exe::str(0x4417cc));
-            config_unlockf(settings(g), exe::str(0x4417b4));
-            message(g, 0x442b3c);
-        } else if (typed(g, 0x442b34)) {  // "gaivota"
-            config_unlockf(c, exe::str(0x4417a0));
-            config_unlockf(settings(g), exe::str(0x44178c));
-            message(g, 0x442b18);
-        } else if (typed(g, 0x442b0c)) {  // "internet"
-            config_unlockf(c, exe::str(0x441774));
-            config_unlockf(settings(g), exe::str(0x441760));
-            message(g, 0x442aec);
-        } else if (typed(g, 0x442ae0)) {  // "gugugames"
-            config_unlockf(c, exe::str(0x441990));  // "Gamemode: Express"
-            config_unlockf(settings(g), exe::str(0x44174c));
-            config_unlockf(settings(g), exe::str(0x441738));
-            message(g, 0x442a98);
-        } else if (typed(g, 0x441968)) {  // "copa"
-            config_unlockf(c, exe::str(0x441990));  // "Championship: Easy"
-            config_unlockf(settings(g), exe::str(0x441774));
-            config_unlockf(settings(g), exe::str(0x441760));
-            message(g, 0x442a48);
-        } else if (typed(g, 0x442a40)) {  // "filme": the aerial view toggled
+        // PUE1's words (docs/original/cheats.md), in its order.
+        if (typed(g, 0x4419fc)) {  // "norrkoping": every town ("Town: %s", its +0x154)
+            for (u8* t = ptr<u8>(g, game::kTowns); t; t = ptr<u8>(t, town::kNext))
+                config_unlockf(c, exe::str(0x4419f0), ptr<char>(t, town::kFullName));
+            message(g, 0x4419dc);  // "All Towns Unlocked"
+        } else if (typed(g, 0x4419d4)) {  // "toyota": every vehicle type ("Vehicle: %s", its +0x14)
+            for (u8* v = ptr<u8>(g, game::kVehicleTypes); v; v = ptr<u8>(v, vtype::kNext))
+                config_unlockf(c, exe::str(0x4419c8), ptr<char>(v, 0x14));
+            message(g, 0x4419b0);  // "All Vehicles Unlocked"
+        } else if (typed(g, 0x4419a4)) {  // "champion"
+            config_unlockf(c, exe::str(0x441990));            // "Championship: Easy"
+            config_unlockf(settings(g), exe::str(0x441774));  // "Championship: Medium"
+            config_unlockf(settings(g), exe::str(0x441760));  // "Championship: Hard"
+            message(g, 0x441974);
+        } else if (typed(g, 0x441968)) {  // "globalfun"
+            config_unlockf(c, exe::str(0x441954));            // "Gamemode: Express"
+            config_unlockf(settings(g), exe::str(0x44174c));  // "Gamemode: Stuntrace"
+            config_unlockf(settings(g), exe::str(0x441738));  // "Gamemode: Hotgoods"
+            message(g, 0x44193c);
+        } else if (typed(g, 0x441934)) {  // "statoil": the followed car's fuel 100 (not in Formula)
+            if (at<int32_t>(g, game::kMode) == 2) return;
+            u8* car = ptr<u8>(g, 0x12d4);
+            if (!car) return;
+            at<u32>(car, 0x1128) = 0x42c80000;  // 100.0
+            message(g, 0x44191c);
+        } else if (typed(g, 0x44190c)) {  // "grandtheftauto": the aerial view toggled
             at<u8>(g, 0x129e) = !at<u8>(g, 0x129e);
-            message(g, at<u8>(g, 0x129e) ? 0x442a24 : 0x44264c);
+            message(g, at<u8>(g, 0x129e) ? 0x4418f4 : 0x4418e4);
+        } else if (typed(g, 0x4418d8)) {  // "aftonbladet": the followed car's map (not in Formula)
+            if (at<int32_t>(g, game::kMode) == 2) return;
+            u8* car = ptr<u8>(g, 0x12d4);
+            if (!car) return;
+            at<u8>(car, 0x160) = 1;
+            message(g, 0x4418cc);
         } else if (typed(g, 0x4418c0)) {  // "showpoints"
             at<u8>(g, 0x12b0) = !at<u8>(g, 0x12b0);
             message(g, at<u8>(g, 0x12b0) ? 0x44189c : 0x441878);
         } else if (typed(g, 0x44186c)) {  // "showlines"
             at<u8>(g, 0x12b1) = !at<u8>(g, 0x12b1);
             message(g, at<u8>(g, 0x12b1) ? 0x441858 : 0x441844);
+        } else if (typed(g, 0x441838)) {  // "prototype": hidden vehicles
+            at<u8>(g, 0x12b2) = 1;
+            message(g, 0x44181c);
+        } else if (typed(g, 0x441810)) {  // "atlantis": hidden towns
+            at<u8>(g, 0x12b3) = 1;
+            message(g, 0x4417f4);
         } else {
             return;
         }

@@ -11,7 +11,7 @@ template int32_t pathfinder_nearest_0x40e1b0<float>(void*, const CcCoord3d*);
 template void rect_scale_0x428aa0<float>(void*, float, float);
 template void town_update_0x42d220<float>(void*);
 template bool town_load_0x42c5d0<float>(void*);
-template bool game_load_town_0x424a00<float>(Game*);
+template bool game_load_town<float>(Game*);
 template float spawnpoint_distance_0x430250<float>(void*);
 template void droppoint_animate_0x430710<float>(void*, float);
 template bool marker_link_graph<float>(void*);

@@ -182,7 +182,7 @@ void mode1_render_0x405ec0(Game* g) {
                 const float* q = body_pos(p, buf);
                 const X d = dist<X>(q, from);
                 const float df = F(d);
-                if (!(d < X(best))) continue;  // fcomp; test ah, 5; jp
+                if (d >= X(best)) continue;  // PUE1: test ah, 1; je: below or NaN takes it
                 const float* r = body_pos(p, buf2);
                 target[0] = r[0], target[1] = r[1], target[2] = r[2];
                 best = df;
@@ -197,7 +197,7 @@ void mode1_render_0x405ec0(Game* g) {
                     const float* q = body_pos(p, buf);
                     const X d = dist<X>(q, c);
                     const float df = F(d);
-                    if (!(d < X(best))) continue;
+                    if (d >= X(best)) continue;
                     const float* r = body_pos(p, buf3);
                     target[0] = r[0], target[1] = r[1], target[2] = r[2];
                     best = df;
@@ -213,7 +213,7 @@ void mode1_render_0x405ec0(Game* g) {
                     const float* m = &marker_pos_0x4301a0(ptr<u8>(q, 0x10c))->x;
                     const X d = dist<X>(m, cp);
                     const float df = F(d);
-                    if (!(d < X(best))) continue;
+                    if (d >= X(best)) continue;
                     m = &marker_pos_0x4301a0(ptr<u8>(q, 0x10c))->x;
                     target[0] = m[0], target[1] = m[1], target[2] = m[2];
                     best = df;
@@ -221,7 +221,7 @@ void mode1_render_0x405ec0(Game* g) {
             }
         }
         // fcomp FLT_MAX (0x43c550); test ah, 0x44; jnp: skipped only when equal.
-        if (search && !(X(best) == X(3.40282346638528859812e+38f)) && marker) {
+        if (search && !fpu::eq_or_unordered(X(best), X(3.40282346638528859812e+38f)) && marker) {
             const float* c = body_pos(ptr<u8>(g, 0x12d4), buf3);
             const float dx = F(X(target[0]) - X(c[0]));
             const float dz = F(X(target[2]) - X(c[2]));
@@ -389,7 +389,7 @@ void mode3_render_0x406db0(Game* g) {
     if (int32_t(at<u32>(g, 0x54)) < 1) f = font(g, 0x163c);
     if (n > 1 && !holder) {
         // fild qword +0x1150; fmul 1e-5 (0x43c528); below 3.0 (0x43c55c).
-        if (X(ticks_to_seconds<X>(at<i64>(g, 0x1150))) < X(3.0f)) {
+        if (!(X(ticks_to_seconds<X>(at<i64>(g, 0x1150))) >= X(3.0f))) {  // PUE1: below or NaN
             align(f, 1, 1);
             GtDevice* d = ptr<GtDevice>(g, 0x12d8);
             char* s = text(g, 0x33);

@@ -158,9 +158,9 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
     using pux::cc::F;
     using pux::cc::ptr_as;
 
-    // R[4] < 0.1 (ordered; a NaN resets): upside down.
+    // R[4] below 0.1 (PUE1: test ah, 1; je: a NaN counts too): upside down.
     int32_t& upside = field<int32_t>(car, 0x128);
-    if (X(field<float>(car, 0x11d4)) < X(0.1f)) {
+    if (!(X(field<float>(car, 0x11d4)) >= X(0.1f))) {
         upside = static_cast<int32_t>(static_cast<uint32_t>(upside) + static_cast<uint32_t>(field<int32_t>(car, 0x40)));
         if (upside > 300000) {
             upside = 0;
@@ -234,14 +234,14 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
                         const CcCoord3d& v = field<CcCoord3d>(car, 0x120c);
                         const X vn = (X(v.z) * L.dir_max.z + X(v.y) * L.dir_max.y) + X(L.dir_max.x) * v.x;
                         if (vn > X(peak)) peak = F(vn);  // ordered >
-                        if (X(rest) < X(0.99f)) {  // ordered: a NaN restitution skips it
+                        if (!(X(rest) >= X(0.99f))) {  // PUE1: below or NaN (PT-BR: a NaN skips it)
                             const pux::cc::CollidedPoly& q = *L.poly_max;
                             const X tx = X(q.contact.x) - obb.center.x;
-                            const X ty = X(q.contact.y) - obb.center.y;
+                            const float ty = F(X(q.contact.y) - obb.center.y);  // PUE1 stores it (PT-BR: kept)
                             const float tz = F(X(q.contact.z) - obb.center.z);
                             CcCoord3d rp;  // the contact relative to the body's origin
                             rp.x = F(tx + off.x);
-                            rp.y = F(ty + off.y);
+                            rp.y = F(X(ty) + off.y);
                             rp.z = F(X(tz) + off.z);
                             CcCoord3d nn;
                             nn.x = F(Fp::neg(X(q.free_dir.x)));
@@ -255,12 +255,14 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
                     }
                 } while (L.count != 0);
             }
-            // 0x438d2e: the body follows the box: move by box centre - (off + pos).
+            // PUE1 (the end of 0x437670): the body follows the box: move by box centre - (off + pos);
+            // the y and z sums are stored (fstp) before the subtraction, x stays on
+            // the x87 stack (PT-BR keeps y there too).
             const X wx = X(off.x) + field<float>(car, 0x1190);
-            const X wy = X(off.y) + field<float>(car, 0x1194);
+            const float wy = F(X(off.y) + field<float>(car, 0x1194));
             const float wz = F(X(off.z) + field<float>(car, 0x1198));
             const float dx = F(wx - obb.center.x);
-            const X dy = wy - obb.center.y;
+            const X dy = X(wy) - obb.center.y;
             const X dz = X(wz) - obb.center.z;
             CcCoord3d mv;
             mv.x = F(Fp::neg(X(dx)));

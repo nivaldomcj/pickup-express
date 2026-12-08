@@ -513,7 +513,7 @@ void frame_render_0x4146a0(Game* g) {
         GtDevice* dev = ptr<GtDevice>(g, 0x12d8);
         dev->Fill(CcColorInt{u32(a) << 24}, 0.0f, 0.0f, dev->screen_w, dev->screen_h, GT_ALPHA_BLEND, false);
     }
-    if (ptr<u8>(g, 0x70) && config_get_30_0x40f390(ptr<u8>(g, 0x78))) {
+    if (ptr<u8>(g, 0x70) && at<u8>(g, 0x74)) {  // PUE1: the game's +0x74 (PT-BR: setting 0x40f390)
         // The wheel's force feedback: 0x411330(joystick, side x 0.2 + r, forward x r x
         // 0.1 + side x 0.2, frame seconds), r the car's +0x154 (unidentified),
         // forward and side the car's velocity along its axes (0x433e40,

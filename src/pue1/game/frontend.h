@@ -4,7 +4,7 @@
 // (0x4272e0..0x428780). Definitions in frontend.cpp. Callees not ported yet:
 // pending/menu.def.
 //
-// The game fields they use (the game object, 0x1698 bytes):
+// The game fields they use (the game object, 0x1688 bytes):
 //   +0x25 (byte) the window is active   +0x27 (byte) set while the intro
 //     video waits for its next frame
 //   +0x54 (float) y of the header strip  +0x58 (float) the credits' scroll
@@ -66,10 +66,10 @@ void frontend_name_entry_0x427940(Game* g);
 // 0x427a90: the local player's character portrait (+0x3c, its +0x1c).
 template <class X>
 void frontend_character_panel_0x427a90(Game* g);
-// 0x4287d0: the sponsor's image and, if it has a link, the blinking
-// string 0x82.
+// 0x4273c0 (PUE1 only): the quit screen's backdrop, the screen filled in blue
+// and the image +0x11b4 centred above the middle.
 template <class X>
-void frontend_sponsor_panel_0x4287d0(Game* g);
+void frontend_backdrop_0x4273c0(Game* g);
 // 0x427bd0: the vehicle: picture (faded by its slide, halved when locked
 // or not loaded), logo, capacity icons, folder picture, the video text,
 // four handling bars with their labels (0x3e..0x41), and the lock or

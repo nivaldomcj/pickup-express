@@ -155,7 +155,7 @@ struct Sense {
     void done() { obb->PhOBB::~PhOBB(); }  // ~PhOBB (0x43c1b0), at every exit after slot 9
 };
 
-// `half`: y = (y - ext.y) + 0.5 (all but DeliveryAI). `xfirst`: the speed
+// `half`: PT-BR's y = (y - ext.y) + 0.5 (all but DeliveryAI); PUE1 adds none. `xfirst`: the speed
 // summed as (vx fx + vy fy) + vz fz (ThunderRaceAI), else (vy fy + vz fz) +
 // vx fx.
 template <class X>
@@ -173,7 +173,8 @@ inline void sense(void* car, Sense& s, bool half, bool xfirst) {
     vcall<CcPosition*>(car, 6, &s.pos());
     CcPosition& p = s.pos();
     const X y = X(p.pos.y) - X(s.obb->ext.y);
-    p.pos.y = half ? F(y + X(0.5f)) : F(y);  // 0x43c50c
+    (void)half;  // PUE1 adds no 0.5 in any AI (PT-BR: all but DeliveryAI)
+    p.pos.y = F(y);
     CcPosition& a = s.ahead();
     a.pos = p.pos;
     a.room = p.room;
@@ -187,20 +188,8 @@ inline void sense(void* car, Sense& s, bool half, bool xfirst) {
     a.SetPosAndTracePortals(to, 0.0f);
 }
 
-// A node's direction from `from` (x, y, z), each difference stored as a
-// float, and its slope dy / |d| (dy itself when |d|^2 is exactly 1): the
-// test for "the next node is not too steep" (-0.5 < slope < 0.5).
-template <class X>
-inline bool gentle(const CcCoord3d& p, const CcCoord3d& from) {
-    const float dx = F(X(p.x) - X(from.x)), dy = F(X(p.y) - X(from.y)), dz = F(X(p.z) - X(from.z));
-    const X l = (X(dz) * X(dz) + X(dy) * X(dy)) + X(dx) * X(dx);
-    X s;
-    if (l == X(1.0f))  // fcom [0x43c530]; test ah, 0x44; jnp
-        s = X(dy);
-    else
-        s = X(1.0f) / pux::cc::Fpu<X>::sqrt(l) * X(dy);
-    return s < X(0.5f) && s > X(-0.5f);  // 0x43c50c, 0x43c69c
-}
+// (PT-BR's "gentle" slope test before skipping to the next node: PUE1 has
+// none, only the line of sight.)
 
 // A segment from `a` (its room) to `to`, portals followed, no dynamic BSPs:
 // true if it hits nothing.
@@ -230,7 +219,7 @@ inline void speed_to(void* car, X tgt, float max, float speed) {
     const X diff = tgt - X(speed);
     if (diff > X(1.1111112f))  // 0x43c684
         throttle(car, F(diff * X(0.17999999f)));  // 0x43c680 (0x3e3851eb)
-    else if (diff < X(-1.1111112f))  // 0x43c67c
+    else if (!(diff >= X(-1.1111112f)))  // 0x43c67c; PUE1: below or NaN brakes
         brake(car, F(X(0.1f) - diff * X(0.21599999f)));  // 0x43c5b0, 0x43c678 (0x3e5d2f1a)
 }
 
@@ -242,22 +231,22 @@ inline void speed_to(void* car, X tgt, float max, float speed) {
 template <class X>
 inline void steer(void* car, u8* vt, float cosine, bool to_left, float speed, X limit) {
     X a = X(0.0f);  // 0x43c500
-    if (X(cosine) < limit) {
+    if (!(X(cosine) >= limit)) {  // PUE1: below or NaN
         const X c = X(cosine);
         a = ((c * X(-464.14001f) + X(1281.33f)) * c - X(1180.84f)) * c + X(363.67801f);  // 0x43c668, 0x43c664, 0x43c660, 0x43c65c
-        if (a < X(0.0f)) a = X(0.0f);
+        if (!(a >= X(0.0f))) a = X(0.0f);
         if (to_left) a = pux::cc::Fpu<X>::neg(a);  // fchs
     }
     X e = X(at<float>(vt, 0xe4));
     if (X(speed) > X(at<float>(vt, 0x70))) {  // fcomp; and 0x4100; jne
         X k = X(1.0f) - (X(speed) - X(at<float>(vt, 0x70))) / (X(at<float>(vt, 0x74)) - X(at<float>(vt, 0x70)));
-        if (k < X(0.3f)) k = X(0.3f);  // 0x43c620
+        if (!(k >= X(0.3f))) k = X(0.3f);  // 0x43c620
         e = e * k;
     }
     float s = 0.0f;
-    if (!(e == X(0.0f))) {  // test ah, 0x44; jnp: equal
+    if (!fpu::eq_or_unordered(e, X(0.0f))) {  // PUE1: test ah, 0x40: equal or NaN skips
         s = F((a - (X(1.0f) - e) * X(at<float>(car, 0x154))) / e);
-        if (s < 0.0f) {
+        if (!(s >= 0.0f)) {
             left(car, F(X(s) * X(-2.0f)));  // 0x43c658
             return;
         }
@@ -272,7 +261,7 @@ template <class X>
 inline X leg_speed(const CcCoord3d& a, const CcCoord3d& b, float fx, float fz, float hl) {
     const X ex = X(b.x) - X(a.x), ez = X(b.z) - X(a.z);
     const X dot = X(fz) * ez + ex * X(fx);
-    if (dot < X(0.0f)) return X(8.333334f);  // 0x43c694
+    if (!(dot >= X(0.0f))) return X(8.333334f);  // 0x43c694; PUE1: below or NaN
     const X r = dot * dot / ((ez * ez + ex * ex) * X(hl));
     return r * r * X(27.777779f) + X(8.333334f);  // 0x43c690, 0x43c694
 }
@@ -415,7 +404,7 @@ void PUX_THISCALL driver_bump_0x40ac00(void* d, void* o) {
     alignas(4) u8 rb[sizeof(CcMatrixRot)];
     CcMatrixRot* r = vcall<CcMatrixRot*>(car(d), 8, reinterpret_cast<CcMatrixRot*>(rb));
     const X fwd = (X(v->z) * X(r->m[8]) + X(v->y) * X(r->m[7])) + X(r->m[6]) * X(v->x);
-    if (!(fabs(fwd) < X(5.6f))) return;  // 0x43c624
+    if (fabs(fwd) >= X(5.6f)) return;  // 0x43c624; PUE1: test ah, 1; je: below or NaN go on (PT-BR jp: below only)
     alignas(4) u8 pb[sizeof(CcPosition)];
     const CcPosition* p = vcall<CcPosition*>(car(d), 6, reinterpret_cast<CcPosition*>(pb));
     const float dx = F(X(at<float>(o, 0x74)) - X(p->pos.x));
@@ -432,7 +421,7 @@ void PUX_THISCALL driver_bump_0x40ac00(void* d, void* o) {
     const X lx = (X(dy) * X(m[3]) + X(m[0]) * X(dx)) + X(m[6]) * X(dz);
     const X side = fabs(lz * X(ext.x));
     const X ahead = fabs((X(ext.z) - X(0.3f)) * lx);  // 0x43c620
-    if (!(ahead < side)) return;
+    if (ahead >= side) return;  // fcompp; PUE1: test ah, 1; je: below or NaN go on
     at<u8>(d, ai::kBumped) = 1;
     at<u32>(d, ai::kMove) = 1;
 }
@@ -520,7 +509,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
     sense<X>(car(d), s, true, true);
     CcPosition& ah = s.ahead();
     at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e1b0<X>(gr, &ah.pos);
-    if (at<int32_t>(d, 0xa4) == -1) at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e1b0<X>(gr, &ah.pos);
+    // (PUE1 asks once: no PT-BR second try when -1)
     float dx, dy, dz;  // the way, each a float (v178, v174, v170)
     auto toward = [&](const CcCoord3d& p) {
         dx = F(X(p.x) - X(ah.pos.x));
@@ -542,7 +531,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
                 const X ex = X(q->pos.x) - X(ah.pos.x), ey = X(q->pos.y) - X(ah.pos.y), ez = X(q->pos.z) - X(ah.pos.z);
                 X d2 = (ez * ez + ey * ey) + ex * ex;
                 if (at<u8>(ptr<u8>(c, 0xf4), 0x18)) d2 = d2 * X(2.25f);  // 0x43c6a8
-                if (d2 < X(best)) {
+                if (!(d2 >= X(best))) {
                     best = F(d2);
                     quarry = c;
                 }
@@ -559,8 +548,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
         }
         at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
         if (at<int32_t>(d, 0xa4) != at<int32_t>(d, 0xa8)) {
-            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)))) {
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
                 at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
             }
@@ -587,7 +575,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
         }
         const X t = X(dt) + X(f(d, 0xbc));
         f(d, 0xbc) = F(t);
-        if (t < X(15.0f)) {  // 0x43c6a4
+        if (!(t >= X(15.0f))) {  // 0x43c6a4; PUE1: below or NaN flees
             at<u32>(d, ai::kGoal) = 8;
             const CcCoord3d& p = *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa4));
             float ax = F(X(p.x) - X(f(d, 0xac)));
@@ -595,7 +583,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
             float az = F(X(p.z) - X(f(d, 0xb4)));
             {
                 const X l = (X(az) * X(az) + X(ay) * X(ay)) + X(ax) * X(ax);
-                if (!(l == X(1.0f))) {  // test ah, 0x44; jnp: equal skips
+                if (!fpu::eq_or_unordered(l, X(1.0f))) {  // PUE1: test ah, 0x40: equal or NaN skips
                     const X inv = X(1.0f) / pux::cc::Fpu<X>::sqrt(l);
                     ax = F(X(ax) * inv);
                     ay = F(X(ay) * inv);
@@ -610,7 +598,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
                 const float uz = F(X(q.z) - X(p.z));
                 const X l = (X(uz) * X(uz) + X(uy) * X(uy)) + X(ux) * X(ux);
                 X nz;
-                if (l == X(1.0f)) {
+                if (fpu::eq_or_unordered(l, X(1.0f))) {
                     nz = X(uz);
                 } else {
                     const X inv = X(1.0f) / pux::cc::Fpu<X>::sqrt(l);
@@ -627,8 +615,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
                     best = F(score);
                 }
             }
-            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)), ah.pos))
+            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8))))
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
         } else {
             if (at<u32>(d, ai::kGoal) != 9 || at<int32_t>(d, 0xa4) == at<int32_t>(d, 0xa0)) {
@@ -637,8 +624,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
             }
             at<u32>(d, ai::kGoal) = 9;
             at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
-            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+            if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)))) {
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
                 at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
             }
@@ -651,13 +637,13 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
     const float hl = F(X(s.fz) * X(s.fz) + X(s.fx) * X(s.fx));
     const X dot = X(s.fz) * X(dz) + X(s.fx) * X(dx);
     const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((X(dz) * X(dz) + X(dx) * X(dx)) * X(hl)));
-    bool lft = X(s.fz) * X(dx) < X(dz) * X(s.fx);
+    bool lft = !(X(s.fz) * X(dx) >= X(dz) * X(s.fx));  // PUE1: below or NaN
     u8* vt = vtype_of(d);
     if (at<u32>(d, ai::kMove) == 1) {
         if (at<u8>(d, ai::kBumped)) {
             at<u8>(d, ai::kBumped) = 0;
             const X b = (X(s.fy) * X(f(d, 0x94)) + X(s.fz) * X(f(d, 0x98))) + X(s.fx) * X(f(d, 0x90));
-            if (b < X(0.0f))
+            if (!(b >= X(0.0f)))
                 at<u32>(d, ai::kMove) = 2;
             else
                 at<u32>(d, ai::kMove) = cosine > 0.8f ? 4 : 3;  // 0x43c6a0
@@ -681,7 +667,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
             at<u32>(d, ai::kMove) = 2;
         } else {
             brake(car(d), 1.0f);
-            if (s.speed < 0.0f) lft = !lft;
+            if (!(s.speed >= 0.0f)) lft = !lft;
             if (lft) left(car(d), 1.0f);
             else right(car(d), 1.0f);
         }
@@ -694,7 +680,7 @@ void PUX_THISCALL thunderai_think_0x40af80(void* d, float dt) {
             at<u32>(d, ai::kMove) = 5;
         } else {
             brake(car(d), 0.8f);  // 0x3f4ccccd
-            if (s.speed < 0.0f) lft = !lft;
+            if (!(s.speed >= 0.0f)) lft = !lft;
             if (lft) right(car(d), 1.0f);
             else left(car(d), 1.0f);
         }
@@ -806,10 +792,9 @@ void PUX_THISCALL demoai_think_0x40be50(void* d, float dt) {
         }
     }
     at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e1b0<X>(gr, &ah.pos);
-    if (at<int32_t>(d, 0xa4) == -1) at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e1b0<X>(gr, &ah.pos);
+    // (PUE1 asks once: no PT-BR second try when -1)
     at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
-    if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8))) &&
-        gentle<X>(*aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+    if (clear_line(ah, *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa8)))) {
         at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
         at<int32_t>(d, 0xa8) = pathfinder_next_0x40e170(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
     }
@@ -817,17 +802,21 @@ void PUX_THISCALL demoai_think_0x40be50(void* d, float dt) {
     const CcCoord3d& q = *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa4));
     const X dx = X(q.x) - X(ah.pos.x), dy = X(q.y) - X(ah.pos.y), dz = X(q.z) - X(ah.pos.z);
     bool lft = true;
-    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + dx * dx) + dz * dz));
+    // PUE1 (0x40c1b0..), as DeliveryAI's turn: dz stored as a float (fst), and dz * F(dz)
+    // and dx * dx too (PT-BR keeps all three unrounded).
+    const float dzf = F(dz);
+    const float zz = F(dz * X(dzf)), xx = F(dx * dx);
+    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + X(xx)) + X(zz)));
     const float hl = F(X(s.fz) * X(s.fz) + X(s.fx) * X(s.fx));
-    const X dot = dz * X(s.fz) + dx * X(s.fx);
-    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((dx * dx + dz * dz) * X(hl)));
-    if (!(dx * X(s.fz) < X(s.fx) * dz)) lft = false;
+    const X dot = X(dzf) * X(s.fz) + dx * X(s.fx);
+    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((X(xx) + X(zz)) * X(hl)));
+    if (dx * X(s.fz) >= X(dzf) * X(s.fx)) lft = false;  // PUE1: test ah, 1; jne: below or NaN keeps left
     u8* vt = vtype_of(d);
     if (at<u32>(d, ai::kMove) == 1) {
         if (at<u8>(d, ai::kBumped)) {
             at<u8>(d, ai::kBumped) = 0;
             const X b = (X(s.fy) * X(f(d, 0x94)) + X(s.fz) * X(f(d, 0x98))) + X(s.fx) * X(f(d, 0x90));
-            if (b < X(0.0f))
+            if (!(b >= X(0.0f)))
                 at<u32>(d, ai::kMove) = 2;
             else
                 at<u32>(d, ai::kMove) = cosine > 0.8f ? 4 : 3;
@@ -851,7 +840,7 @@ void PUX_THISCALL demoai_think_0x40be50(void* d, float dt) {
             at<u32>(d, ai::kMove) = 2;
         } else {
             brake(car(d), 1.0f);
-            if (s.speed < 0.0f) lft = !lft;  // kept
+            if (!(s.speed >= 0.0f)) lft = !lft;  // kept
             if (lft) left(car(d), 1.0f);
             else right(car(d), 1.0f);
         }
@@ -864,7 +853,7 @@ void PUX_THISCALL demoai_think_0x40be50(void* d, float dt) {
             at<u32>(d, ai::kMove) = 5;
         } else {
             brake(car(d), 0.8f);
-            const bool l = s.speed < 0.0f ? !lft : lft;  // not kept
+            const bool l = !(s.speed >= 0.0f) ? !lft : lft;  // not kept
             if (l) right(car(d), 1.0f);
             else left(car(d), 1.0f);
         }
@@ -968,7 +957,7 @@ int32_t deliveryai_choose_target_0x40c860(void* d, const CcCoord3d* p) {
     auto nearer = [&](CcCoord3d* q) {
         const X ex = X(q->x) - X(p->x), ey = X(q->y) - X(p->y), ez = X(q->z) - X(p->z);
         const X d2 = (ez * ez + ey * ey) + ex * ex;
-        if (d2 < X(best)) {
+        if (!(d2 >= X(best))) {  // fcom; PUE1: test ah, 1; je: below or NaN (PT-BR jp: below)
             best = F(d2);
             target = q;
             return true;
@@ -976,12 +965,14 @@ int32_t deliveryai_choose_target_0x40c860(void* d, const CcCoord3d* p) {
         return false;
     };
     const i64 time_left = at<i64>(g, 0x1110);  // the race time left (ticks)
-    if (!(f(car(d), 0x1128) > 20.0f) && !(f(d, player::kMoney) < 100.0f) && time_left >= 4000000) {  // 0x43c6f8, 0x43c6f4
+    // 0x43c6f8, 0x43c6f4; PUE1: fuel: test ah, 0x41; je (greater skips); money: test ah, 1;
+    // jne (below or NaN skips)
+    if (!(f(car(d), 0x1128) > 20.0f) && f(d, player::kMoney) >= 100.0f && time_left >= 4000000) {
         bool found = false;
         for (u8* fp = town_next_fuel_0x42d1e0(tw, nullptr); fp; fp = town_next_fuel_0x42d1e0(town_of(d), fp))
             if (nearer(marker_pos_0x4301a0(fp))) found = true;
         if (found) at<u32>(d, ai::kGoal) = 5;
-        if (f(car(d), 0x1128) < 5.0f && target) return pathfinder_nearest_0x40e1b0<X>(ptr<void>(d, 0xa0), target);  // 0x43c568
+        if (!(f(car(d), 0x1128) >= 5.0f) && target) return pathfinder_nearest_0x40e1b0<X>(ptr<void>(d, 0xa0), target);  // 0x43c568; PUE1: test ah, 1; je: below or NaN
     }
     if (at<u32>(car(d), 0xf8)) {
         bool found = false;
@@ -1022,7 +1013,7 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
     {
         const X t = X(f(d, ai::kHorn)) - X(dt);
         f(d, ai::kHorn) = F(t);
-        if (t < X(0.0f)) at<u32>(d, ai::kHorn) = 0;
+        if (!(t >= X(0.0f))) at<u32>(d, ai::kHorn) = 0;
     }
     Sense s;
     sense<X>(car(d), s, false, false);
@@ -1032,15 +1023,15 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
     if (at<u32>(d, ai::kGoal) == 5) {
         X need = X(at<i64>(g, 0x1110)) * X(at<float>(vtype_of(d), 0x6c)) * X(at<float>(vtype_of(d), 0x68)) * X(9.9999997e-06f);  // 0x43c748
         if (need > X(100.0f)) need = X(100.0f);  // 0x43c6f4
-        if (need <= X(f(car(d), 0x1128)) || X(f(d, player::kMoney)) == X(0.0f)) at<u32>(d, ai::kGoal) = 2;
+        if (!(need > X(f(car(d), 0x1128))) || fpu::eq_or_unordered(X(f(d, player::kMoney)), X(0.0f)))  /* PUE1: NaN on both */ at<u32>(d, ai::kGoal) = 2;
     } else {
-        if (f(car(d), 0x1128) < 5.0f && !(f(car(d), 0x1128) > 20.0f) && !(f(d, player::kMoney) < 100.0f) && at<i64>(g, 0x1110) >= 4000000)
+        if (!(f(car(d), 0x1128) >= 5.0f) && !(f(car(d), 0x1128) > 20.0f) && f(d, player::kMoney) >= 100.0f && at<i64>(g, 0x1110) >= 4000000)
             at<u32>(d, ai::kGoal) = 2;
     }
     if (at<u32>(d, ai::kGoal) == 6) {
         const CcCoord3d& q = *aigraph_pos_0x40de40(gr, at<int32_t>(d, 0xa4));
         const X ex = X(p.pos.x) - X(q.x), ey = X(p.pos.y) - X(q.y), ez = X(p.pos.z) - X(q.z);
-        if ((ez * ez + ey * ey) + ex * ex < X(9.0f)) at<u32>(d, ai::kGoal) = 2;  // 0x43c744
+        if (!((ez * ez + ey * ey) + ex * ex >= X(9.0f))) at<u32>(d, ai::kGoal) = 2;  // 0x43c744
     }
     if (at<u32>(d, ai::kGoal) == 2) {
         at<int32_t>(d, 0xa4) = deliveryai_choose_target_0x40c860<X>(d, &ah.pos);
@@ -1056,16 +1047,19 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
     const CcCoord3d& q = *aigraph_pos_0x40de40(ptr<void>(d, 0xa0), at<int32_t>(d, 0xa8));
     const X dx = X(q.x) - X(ah.pos.x), dy = X(q.y) - X(ah.pos.y), dz = X(q.z) - X(ah.pos.z);
     bool lft = true;
-    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + dx * dx) + dz * dz));
+    // PUE1 (0x40ced0..): dz stored as a float (fst), and dz * F(dz) and dx * dx too.
+    const float dzf = F(dz);
+    const float zz = F(dz * X(dzf)), xx = F(dx * dx);
+    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + X(xx)) + X(zz)));
     const float hl = F(X(s.fz) * X(s.fz) + X(s.fx) * X(s.fx));
-    const X dot = dz * X(s.fz) + dx * X(s.fx);
-    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((dx * dx + dz * dz) * X(hl)));
-    if (!(dx * X(s.fz) < X(s.fx) * dz)) lft = false;
+    const X dot = X(dzf) * X(s.fz) + dx * X(s.fx);
+    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((X(xx) + X(zz)) * X(hl)));
+    if (dx * X(s.fz) >= X(dzf) * X(s.fx)) lft = false;  // PUE1: test ah, 1; jne: below or NaN keeps left
     if (at<u32>(d, ai::kMove) == 1) {
         if (at<u8>(d, ai::kBumped)) {
             at<u8>(d, ai::kBumped) = 0;
             const X b = (X(s.fy) * X(f(d, 0x94)) + X(s.fz) * X(f(d, 0x98))) + X(s.fx) * X(f(d, 0x90));
-            if (b < X(0.0f))
+            if (!(b >= X(0.0f)))
                 at<u32>(d, ai::kMove) = 2;
             else
                 at<u32>(d, ai::kMove) = cosine > 0.8f ? 4 : 3;
@@ -1077,9 +1071,9 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
         X tgt;
         if (at<int32_t>(d, 0xa8) == at<int32_t>(d, 0xa4)) {
             if (at<u32>(d, ai::kGoal) == 5) {
-                if (dist < 5.0f)
+                if (!(dist >= 5.0f))
                     tgt = X(0.0f);
-                else if (dist < 10.0f)  // 0x43c544
+                else if (!(dist >= 10.0f))  // 0x43c544
                     tgt = X(2.0f);      // 0x43c740
                 else
                     tgt = X(8.3f);  // 0x43c738
@@ -1091,7 +1085,7 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
             const CcCoord3d& b = *aigraph_pos_0x40de40(ptr<void>(d, 0xa0), at<int32_t>(d, 0xac));
             const X ex = X(b.x) - X(a.x), ez = X(b.z) - X(a.z);
             const X dot2 = X(s.fz) * ez + ex * X(s.fx);
-            if (dot2 < X(0.0f)) {
+            if (!(dot2 >= X(0.0f))) {
                 tgt = X(8.3f);
             } else {
                 const X r = dot2 * dot2 / ((ez * ez + ex * ex) * X(hl));
@@ -1111,11 +1105,11 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
             throttle(car(d), 0.5f);
         else if (df > 1.4f)  // 0x43d744
             throttle(car(d), 0.25f);
-        else if (df < -4.2f)  // 0x43c624
+        else if (!(df >= -4.2f))  // 0x43c624
             brake(car(d), 1.0f);
-        else if (df < -1.9f)  // 0x43c71c
+        else if (!(df >= -1.9f))  // 0x43c71c
             brake(car(d), 0.75f);
-        else if (df < -0.83f)  // 0x43c718
+        else if (!(df >= -0.83f))  // 0x43c718
             brake(car(d), 0.5f);
         float st;
         if (X(cosine) > X(0.996))  // 0x43c670 (double)
@@ -1128,7 +1122,7 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
             st = X(cosine) > X(0.829) ? 0.8f : 1.0f;  // 0x43c700
         if (at<int32_t>(d, 0xa8) != at<int32_t>(d, 0xa4) && s.speed > 10.0f && s.speed > dist)
             st = F(X(dist) / (X(s.speed) + X(1.0f)) * X(st));
-        if (s.speed < 0.0f) lft = !lft;
+        if (!(s.speed >= 0.0f)) lft = !lft;
         if (lft) left(car(d), st);
         else right(car(d), st);
     }
@@ -1137,7 +1131,7 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
             at<u32>(d, ai::kMove) = 2;
         } else {
             brake(car(d), f(d, 0xb0));
-            if (s.speed < 0.0f) lft = !lft;
+            if (!(s.speed >= 0.0f)) lft = !lft;
             if (lft) left(car(d), 1.0f);
             else right(car(d), 1.0f);
         }
@@ -1150,7 +1144,7 @@ void PUX_THISCALL deliveryai_think_0x40cae0(void* d, float dt) {
             at<u32>(d, ai::kMove) = 5;
         } else {
             brake(car(d), F(X(f(d, 0xb0)) * X(0.8f)));  // 0x43c6a0
-            const bool l = s.speed < 0.0f ? !lft : lft;
+            const bool l = !(s.speed >= 0.0f) ? !lft : lft;
             if (l) right(car(d), 1.0f);
             else left(car(d), 1.0f);
         }
@@ -1213,7 +1207,7 @@ inline void formula_points(u8* cp, const CcPosition& p, float fx, float fz, X co
         const X h = dz * dz + dx * dx;
         if (!(X(dot) * X(dot) / ((X(fz) * X(fz) + X(fx) * X(fx)) * h) > cone)) continue;
         const X d2 = h + X(dy) * X(dy);
-        if (d2 < X(best)) {
+        if (!(d2 >= X(best))) {  // PUE1: test ah, 1; je: below or NaN
             best = F(d2);
             pick = m;
         }
@@ -1251,18 +1245,22 @@ void PUX_THISCALL formulaai_think_0x40d4b0(void* d, float dt) {
     }
     bool lft = true;
     const X dx = X(f(d, 0xa0)) - X(ah.pos.x), dy = X(f(d, 0xa4)) - X(ah.pos.y), dz = X(f(d, 0xa8)) - X(ah.pos.z);
-    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + dx * dx) + dz * dz));
+    // PUE1 (0x40d875..), as DeliveryAI's turn: dz stored as a float (fst), and dz * F(dz)
+    // and dx * dx too (PT-BR keeps all three unrounded).
+    const float dzf = F(dz);
+    const float zz = F(dz * X(dzf)), xx = F(dx * dx);
+    const float dist = F(pux::cc::Fpu<X>::sqrt((dy * dy + X(xx)) + X(zz)));
     const float hl = F(X(s.fz) * X(s.fz) + X(s.fx) * X(s.fx));
-    const X dot = dz * X(s.fz) + dx * X(s.fx);
-    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((dx * dx + dz * dz) * X(hl)));
-    if (!(dx * X(s.fz) < X(s.fx) * dz)) lft = false;
-    if (s.speed < 0.0f) lft = !lft;
+    const X dot = X(dzf) * X(s.fz) + dx * X(s.fx);
+    const float cosine = F(dot / pux::cc::Fpu<X>::sqrt((X(xx) + X(zz)) * X(hl)));
+    if (dx * X(s.fz) >= X(dzf) * X(s.fx)) lft = false;  // PUE1: below or NaN keeps left
+    if (!(s.speed >= 0.0f)) lft = !lft;
     u8* vt = vtype_of(d);
     if (at<u32>(d, ai::kMove) == 1) {
         if (at<u8>(d, ai::kBumped)) {
             at<u8>(d, ai::kBumped) = 0;
             const X b = (X(s.fy) * X(f(d, 0x94)) + X(s.fz) * X(f(d, 0x98))) + X(s.fx) * X(f(d, 0x90));
-            if (b < X(0.0f))
+            if (!(b >= X(0.0f)))
                 at<u32>(d, ai::kMove) = 2;
             else
                 at<u32>(d, ai::kMove) = cosine > 0.8f ? 4 : 3;

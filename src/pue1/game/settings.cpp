@@ -330,7 +330,7 @@ void config_set_character2_0x40f3c0(void* c, void* ch) {
 }
 
 // ---- locked items ----------------------------------------------------------------------
-void config_lock_0x40f3d0(void* c, const char* fmt, __builtin_va_list ap) {
+void config_lock_0x40f400(void* c, const char* fmt, __builtin_va_list ap) {
     char buf[0x100];
     crtx::vsprintf(buf, fmt, ap);
     if (find_lock(c, buf)) return;
@@ -360,7 +360,7 @@ void config_unlock_0x40f4b0(void* c, const char* fmt, __builtin_va_list ap) {
 void config_lockf(void* c, const char* fmt, ...) {
     __builtin_va_list ap;
     __builtin_va_start(ap, fmt);
-    config_lock_0x40f3d0(c, fmt, ap);
+    config_lock_0x40f400(c, fmt, ap);
     __builtin_va_end(ap);
 }
 void config_unlockf(void* c, const char* fmt, ...) {

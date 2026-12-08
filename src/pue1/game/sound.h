@@ -304,8 +304,10 @@ inline void sound_voice_update_0x4099c0(void* b) {
 }
 
 // The voice setters (0x409e40..0x409fd0): nothing without the voice or its
-// DirectSound buffer; each level stored and marked when it changed (not equal:
-// unordered too).
+// DirectSound buffer; each level stored and marked when it changed. PUE1: a NaN
+// compares as unchanged (fcomp; test ah, 0x40 / 0x41: equal or unordered keeps
+// the old value; PT-BR's jp counts it as changed).
+inline bool equ(float a, float b) { return !(a < b || a > b); }
 // 0x409e40 (loop): +0x28, a Play pending; true when set.
 inline bool sound_voice_play_0x409e40(void* b, u32 loop) {
     if (!b || !at<u32>(b, snd::kVBuffer)) return false;
@@ -326,10 +328,10 @@ inline void sound_voice_pause_0x409e70(void* b, u32 resume) {
 // 0x409ea0 / the volume of 0x409450, 0x409650: above 1.0 stored as 1.0, below
 // 0 as 0, both without marking it (0x43c530, 0x43c500).
 inline void sound_voice_volume(void* b, float v) {
-    if (at<float>(b, snd::kVVolume) == v) return;
+    if (equ(at<float>(b, snd::kVVolume), v)) return;
     if (v > 1.0f) {
         at<float>(b, snd::kVVolume) = 1.0f;
-    } else if (v < 0.0f) {
+    } else if (!(v >= 0.0f)) {  // PUE1: below or NaN
         at<float>(b, snd::kVVolume) = 0.0f;
     } else {
         at<u8>(b, snd::kVVolDirty) = 1;
@@ -341,7 +343,7 @@ inline void sound_voice_volume_0x409ea0(void* b, float v) {
     sound_voice_volume(b, v);
 }
 inline void sound_voice_pitch(void* b, float v) {
-    if (at<float>(b, snd::kVPitch) == v) return;
+    if (equ(at<float>(b, snd::kVPitch), v)) return;
     at<u8>(b, snd::kVPitchDirty) = 1;
     at<float>(b, snd::kVPitch) = v;
 }
@@ -350,7 +352,7 @@ inline void sound_voice_pitch_0x409f00(void* b, float v) {
     sound_voice_pitch(b, v);
 }
 inline void sound_voice_distances(void* b, float dmin, float dmax) {
-    if (at<float>(b, snd::kVMin) == dmin && at<float>(b, snd::kVMax) == dmax) return;
+    if (equ(at<float>(b, snd::kVMin), dmin) && equ(at<float>(b, snd::kVMax), dmax)) return;
     at<float>(b, snd::kVMin) = dmin;
     at<float>(b, snd::kVMax) = dmax;
     at<u8>(b, snd::kVDistDirty) = 1;
@@ -361,15 +363,15 @@ inline void sound_voice_distances_0x409f30(void* b, float dmin, float dmax) {
 }
 // A position (4 dwords copied: a CcPosition) or a velocity (3), when x, y or z changed.
 inline void sound_voice_position(void* b, void* p) {
-    if (at<float>(b, snd::kVPos) == at<float>(p, 0) && at<float>(b, snd::kVPos + 4) == at<float>(p, 4) &&
-        at<float>(b, snd::kVPos + 8) == at<float>(p, 8))
+    if (equ(at<float>(b, snd::kVPos), at<float>(p, 0)) && equ(at<float>(b, snd::kVPos + 4), at<float>(p, 4)) &&
+        equ(at<float>(b, snd::kVPos + 8), at<float>(p, 8)))
         return;
     for (unsigned i = 0; i < 0x10; i += 4) at<u32>(b, snd::kVPos + i) = at<u32>(p, i);
     at<u8>(b, snd::kVPosDirty) = 1;
 }
 inline void sound_voice_velocity(void* b, void* v) {
-    if (at<float>(b, snd::kVVel) == at<float>(v, 0) && at<float>(b, snd::kVVel + 4) == at<float>(v, 4) &&
-        at<float>(b, snd::kVVel + 8) == at<float>(v, 8))
+    if (equ(at<float>(b, snd::kVVel), at<float>(v, 0)) && equ(at<float>(b, snd::kVVel + 4), at<float>(v, 4)) &&
+        equ(at<float>(b, snd::kVVel + 8), at<float>(v, 8)))
         return;
     for (unsigned i = 0; i < 0xc; i += 4) at<u32>(b, snd::kVVel + i) = at<u32>(v, i);
     at<u8>(b, snd::kVVelDirty) = 1;

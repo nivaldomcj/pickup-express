@@ -1,6 +1,6 @@
 // PUE1's substitutes of this area (ROADMAP 10.4.5): PT-BR's src/pxgame/subst/menu.inc
 // by tools/re/pue1_subst.py, with PUE1's addresses and only the functions
-// ported for PUE1 (docs/port/pue1.md); 33 of PT-BR's 47.
+// ported for PUE1 (docs/port/pue1.md); 46 of PT-BR's 47.
 // The menus and the frontend screens (src/game/menu.h, menu.cpp, frontend.h,
 // frontend.cpp): the substitutes, with the originals' conventions (thiscall;
 // the x87 values in long double). 0x428e20 (the cursor cleared) is
@@ -13,6 +13,7 @@ namespace {
 using X87 = long double;
 
 // ---- Menu / MenuItem ----
+void* PUX_THISCALL s_0x428ad0(void* m, GtDevice* d, void* snd, const char* n) { return menu_ctor_0x428ad0<X87>(m, d, snd, n); }
 void* PUX_THISCALL s_0x428bf0(void* m, u32 f) { return menu_delete_0x428bf0(m, f); }
 void PUX_THISCALL s_0x428c60(void* m, float x, float y, float w, float a) { menu_draw_0x428c60<X87>(m, x, y, w, a); }
 void PUX_THISCALL s_0x428e30(void* m) { menu_activate_0x428e30(m); }
@@ -33,6 +34,7 @@ X87 PUX_THISCALL s_0x429590(void* it) { return menuitem_height_0x429590<X87>(it)
 void PUX_THISCALL s_0x4295c0(void* it, void* t, u32 a, u32 d) { menuitem_set_target_0x4295c0(it, t, a, d); }
 void* PUX_THISCALL s_0x4295e0(void* it, const char* n, u32 deep) { return menuitem_find_0x4295e0(it, n, u8(deep) != 0); }
 void PUX_THISCALL s_0x4297b0(void* it) { menuitem_draw_0x4297b0(it); }
+void* PUX_THISCALL s_0x429650(void* it, void* p, const char* t, u32 c) { return menutext_ctor_0x429650<X87>(it, p, t, c); }
 void PUX_THISCALL s_0x429730(void* it) { menutext_draw_0x429730(it); }
 void* PUX_THISCALL s_0x429780(void* it, void* p, const char* t) { return menusub_ctor_0x429780(it, p, t); }
 void* PUX_THISCALL s_0x4297a0(void* it) { return menuitem_first_0x4297a0(it); }
@@ -43,16 +45,28 @@ void* PUX_THISCALL s_0x429880(void* it, u32 f) { return menuvalue_delete_0x42988
 void PUX_THISCALL s_0x4298c0(void* it) { menuvalue_draw_0x4298c0(it); }
 void* PUX_THISCALL s_0x428970(void* s, Game* g, u32 a) { return server_ctor_0x428970(s, g, a); }
 void PUX_THISCALL s_0x428a10(void* s) { server_dtor_0x428a10(s); }
+void PUX_THISCALL s_0x41fea0(void* self, float p, const char* t) { loading_progress_0x41fea0<X87>(self, p, t); }
 // BUILD-WRAPPERS
+void PUX_THISCALL s_0x424850(Game* g) { menus_build_0x424850(g); }
+void PUX_THISCALL s_0x426a00(Game* g) { menu_graphics_0x426a00(g); }
+void PUX_THISCALL s_0x4270e0(Game* g) { general_sounds_0x4270e0(g); }
 // HANDLER-WRAPPERS
+void PUX_THISCALL s_0x420010(Game* g, u32 code, void* it) { menu_action_0x420010<X87>(g, code, it); }
 // FRONTEND-WRAPPERS
 // ---- the frontend screens (frontend.h) ----
 void PUX_THISCALL s_0x4272e0(Game* g) { frontend_header_0x4272e0<X87>(g); }
+void PUX_THISCALL s_0x427490(Game* g) { frontend_players_0x427490<X87>(g); }
 void PUX_THISCALL s_0x427800(Game* g) { frontend_time_limit_0x427800<X87>(g); }
 void PUX_THISCALL s_0x427940(Game* g) { frontend_name_entry_0x427940<X87>(g); }
+void PUX_THISCALL s_0x427a90(Game* g) { frontend_character_panel_0x427a90<X87>(g); }
+void PUX_THISCALL s_0x427bd0(Game* g) { frontend_vehicle_panel_0x427bd0<X87>(g); }
+void PUX_THISCALL s_0x4283e0(Game* g) { frontend_town_panel_0x4283e0<X87>(g); }
 void PUX_THISCALL s_0x428780(Game* g) { frontend_times_0x428780<X87>(g); }
+void PUX_THISCALL s_0x416cc0(Game* g) { frontend_render_state1_0x416cc0<X87>(g); }
+void PUX_THISCALL s_0x417960(Game* g) { frontend_render_state2_0x417960<X87>(g); }
 
 const Entry kTable_menu[] = {
+    {0x428ad0, reinterpret_cast<void*>(&s_0x428ad0), "Menu constructor"},
     {0x428bf0, reinterpret_cast<void*>(&s_0x428bf0), "Menu delete"},
     {0x428c60, reinterpret_cast<void*>(&s_0x428c60), "Menu draw"},
     {0x428e30, reinterpret_cast<void*>(&s_0x428e30), "Menu activate"},
@@ -72,6 +86,7 @@ const Entry kTable_menu[] = {
     {0x4295c0, reinterpret_cast<void*>(&s_0x4295c0), "MenuItem set target"},
     {0x4295e0, reinterpret_cast<void*>(&s_0x4295e0), "MenuItem find"},
     {0x4297b0, reinterpret_cast<void*>(&s_0x4297b0), "MenuItem draw"},
+    {0x429650, reinterpret_cast<void*>(&s_0x429650), "MenuText constructor"},
     {0x429730, reinterpret_cast<void*>(&s_0x429730), "MenuText draw"},
     {0x429780, reinterpret_cast<void*>(&s_0x429780), "MenuSub constructor"},
     {0x4297a0, reinterpret_cast<void*>(&s_0x4297a0), "MenuSub enter"},
@@ -82,11 +97,22 @@ const Entry kTable_menu[] = {
     {0x4298c0, reinterpret_cast<void*>(&s_0x4298c0), "MenuValueItem draw"},
     {0x428970, reinterpret_cast<void*>(&s_0x428970), "server entry constructor"},
     {0x428a10, reinterpret_cast<void*>(&s_0x428a10), "server entry destructor"},
+    {0x41fea0, reinterpret_cast<void*>(&s_0x41fea0), "loading progress"},
     // BUILD-ENTRIES
+    {0x424850, reinterpret_cast<void*>(&s_0x424850), "build the menus"},
+    {0x426a00, reinterpret_cast<void*>(&s_0x426a00), "load the menu graphics"},
+    {0x4270e0, reinterpret_cast<void*>(&s_0x4270e0), "load the general sounds"},
     // HANDLER-ENTRIES
+    {0x420010, reinterpret_cast<void*>(&s_0x420010), "menu action handler"},
     // FRONTEND-ENTRIES
     {0x4272e0, reinterpret_cast<void*>(&s_0x4272e0), "frontend header strip"},
+    {0x427490, reinterpret_cast<void*>(&s_0x427490), "frontend players"},
     {0x427800, reinterpret_cast<void*>(&s_0x427800), "frontend time limit"},
     {0x427940, reinterpret_cast<void*>(&s_0x427940), "frontend name entry"},
+    {0x427a90, reinterpret_cast<void*>(&s_0x427a90), "frontend character panel"},
+    {0x427bd0, reinterpret_cast<void*>(&s_0x427bd0), "frontend vehicle panel"},
+    {0x4283e0, reinterpret_cast<void*>(&s_0x4283e0), "frontend town panel"},
     {0x428780, reinterpret_cast<void*>(&s_0x428780), "frontend times"},
+    {0x416cc0, reinterpret_cast<void*>(&s_0x416cc0), "render state 1 (menus)"},
+    {0x417960, reinterpret_cast<void*>(&s_0x417960), "render state 2 (screens)"},
 };

@@ -1,10 +1,10 @@
 // The settings object and PickupExpress.cfg (docs/formats/pickupexpress-cfg.md),
 // ported from the assembly (docs/game/pickup-exe.md, "Settings, records, unlocks &
 // cheats"): constructor 0x40e410, load 0x40e570, save 0x40e9e0, the getters
-// and setters 0x40f040-0x40f3c0, the locked items 0x40f3d0 / 0x40f4b0 and the
-// records (0x40efc0, constructor 0x40f550). The numeric getters/setters
-// 0x40f330-0x40f3c0 and the lock test 0x40ef50 are leaf.h's. Definitions in
-// settings.cpp.
+// and setters 0x40f040-0x40f3c0, the locked items 0x40f400 / 0x40f4b0 and the
+// records (0x40efc0, constructor 0x40f550). The lock test 0x40ef50 is
+// leaf.h's (PUE1 keeps no volumes, input or tutorial in its settings, 0x34
+// bytes; its file is C:\Pickup.cfg). Definitions in settings.cpp.
 //
 // Settings (0x44; the game's +0x74):
 //   +0x00 player name  +0x04 character name  +0x08 vehicle name  +0x0c a name
@@ -83,10 +83,10 @@ void config_set_name2_0x40f340(void* c, const char* name);
 void config_set_vehicle_type2_0x40f380(void* c, void* vehicle_type);
 void config_set_character2_0x40f3c0(void* c, void* character);
 
-// 0x40f3d0 (cdecl: settings, format, ...): the item named by the format
+// 0x40f400 (cdecl: settings, format, ...; PT-BR 0x40f3d0): the item named by the format
 // (vsprintf into 0x100 bytes) is added at the head of the locked list unless
 // it is there already (_stricmp).
-void config_lock_0x40f3d0(void* c, const char* fmt, __builtin_va_list ap);
+void config_lock_0x40f400(void* c, const char* fmt, __builtin_va_list ap);
 // 0x40f4b0 (cdecl: settings, format, ...): the item named by the format is
 // unlinked and deleted.
 void config_unlock_0x40f4b0(void* c, const char* fmt, __builtin_va_list ap);

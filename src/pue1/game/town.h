@@ -739,10 +739,10 @@ inline void marker_anim_objects(void* t) {
 
 // The links of the Delivery and Thunder graphs (inline in both): every
 // ordered pair of nodes whose PhLine (portals followed, dynamic objects off)
-// hits nothing either way, and whose slope dy / distance is strictly between
-// -0.5 and 0.5, gets an edge i -> j; else, for two names that differ,
-// "warning: angle too high from <j> to: <i>" to the debug output. Then the
-// next-hop table, whose result the loader returns.
+// hits nothing either way gets an edge i -> j (PT-BR also wants the slope
+// dy / distance strictly between -0.5 and 0.5, and warns "angle too high"
+// otherwise; PUE1 has neither). Then the next-hop table, whose result the
+// loader returns.
 template <class X>
 inline bool marker_link_graph(void* t) {
     aigraph_alloc_0x40de60(ptr<void>(t, town::kGraph));
@@ -763,27 +763,7 @@ inline bool marker_link_graph(void* t) {
             line.dynamic = false;
             line.end = ni->world.t;
             if (line.GetBspCollision()) continue;
-            const CcCoord3d& a = nj->world.t;
-            const CcCoord3d& b = ni->world.t;
-            const float dx = F(X(a.x) - X(b.x));
-            const float dy = F(X(a.y) - X(b.y));
-            const float dz = F(X(a.z) - X(b.z));
-            const X sum = X(dz) * X(dz) + X(dy) * X(dy) + X(dx) * X(dx);
-            X s;
-            if (sum == X(1.0f))  // fcom [0x43c530]; test ah, 0x44; jnp: equal (a NaN takes the root)
-                s = X(dy);
-            else
-                s = X(1.0f) / pux::cc::Fpu<X>::sqrt(sum) * X(dy);
-            if (s < X(0.5f) && s > X(-0.5f)) {  // 0x43c50c, 0x43c69c
-                aigraph_link_0x40deb0<X>(ptr<void>(t, town::kGraph), i, j);
-                continue;
-            }
-            char* from = ni->name().GetName();
-            char* to = nj->name().GetName();
-            if (!crt::strcmp(to, from)) continue;
-            char buf[256];
-            crt::sprintf(buf, exe::str(0x44381c), nj->name().GetName(), ni->name().GetName());  // "warning: angle too high from %s to: %s\n"
-            crt::output_debug_string(buf);
+            aigraph_link_0x40deb0<X>(ptr<void>(t, town::kGraph), i, j);  // (PUE1: no PT-BR slope test, no warning)
         }
     }
     return pathfinder_build_0x40e020<X>(ptr<void>(t, town::kGraph));
@@ -994,7 +974,7 @@ bool town_markers_formula_0x42f660(void* t) {
             const X dy = X(a->y) - X(ref->y);
             const X dz = X(a->z) - X(ref->z);
             const X d = dz * dz + dy * dy + dx * dx;
-            if (d < X(min)) {
+            if (!(d >= X(min))) {  // PUE1: test ah, 1; je: below or NaN
                 min = F(d);
                 best = p;
             }
@@ -1046,7 +1026,7 @@ bool town_markers_formula_0x42f660(void* t) {
             const X bzx = X(q[2]) - X(c->z);
             const float bz = F(bzx);
             const X d = bzx * X(bz) + by * by + bx * bx;
-            if (!(d < X(len2))) continue;  // test ah, 5; jp
+            if (d >= X(len2)) continue;  // PUE1: test ah, 1; je: below or NaN goes on
             const X dot = X(bz) * X(dz) + bx * X(dx);
             if (!(dot > X(0.0f))) continue;  // and 0x4100: below, equal or unordered
             if (u8* l = ptr<u8>(cur, marker::kAiProps)) {
@@ -1126,8 +1106,7 @@ inline void rect_scale_0x428aa0(void* r, float sx, float sy) {
 // direction instances (hidden) and the Delivery markers, 4 the Delivery
 // markers, 2 Formula, 3 Thunder Race (false if they fail). Then the
 // camera's far distance (+0x13c), a partial grey projector added to the
-// world (+0x1e8, disabled), and the scene's rooms and static BSP nodes
-// written to the debug output.
+// world (+0x1e8, disabled).
 template <class X>
 inline bool town_load_0x42c5d0(void* t) {
     if (at<u8>(t, town::kLoaded)) return true;
@@ -1159,11 +1138,12 @@ inline bool town_load_0x42c5d0(void* t) {
         set_ptr(t, 0x58, s->GetNullByName(xstr(0x442470)));
         cc_delete(s);
     }
-    // General\Arrow.ccf, pyramid.ccf, direction.ccf twice: blueprints only (0x2000)
+    // General\Arrow.ccf, pyramid.ccf, direction.ccf, green_pil.ccf (PUE1; PT-BR loads
+    // direction.ccf twice): blueprints only (0x2000)
     const struct {
         u32 file;
         unsigned field;
-    } kBlueprints[] = {{0x44245c, 0x5c}, {0x442448, 0x60}, {0x442430, 0x68}, {0x442430, 0x6c}};
+    } kBlueprints[] = {{0x44245c, 0x5c}, {0x442448, 0x60}, {0x442430, 0x68}, {0x442418, 0x6c}};
     for (const auto& b : kBlueprints)
         if (CcLoadedScene* s = ptr<CcWorld>(t, town::kWorld)->LoadScene(xstr(b.file), ptr<GtTextureGroup>(t, town::kTextures), 0x2000, nullptr)) {
             set_ptr(t, b.field, s->GetNextBlueprint(nullptr));
@@ -1182,7 +1162,7 @@ inline bool town_load_0x42c5d0(void* t) {
     rect_set_0x428a80(&at<u8>(t, 0xe0), 193.0f, 66.0f, 62.0f, 62.0f);
     rect_set_0x428a80(&at<u8>(t, 0xf0), 142.0f, 22.0f, 31.0f, 18.0f);
     rect_set_0x428a80(&at<u8>(t, 0x100), 193.0f, 1.0f, 62.0f, 62.0f);
-    if (at<u32>(g, 0x54) < 1) {
+    if (at<int32_t>(g, 0x54) < 1) {
         const unsigned kTextureFields[] = {0x168, 0x16c, 0x170};
         for (unsigned f : kTextureFields)
             if (GtTexture* tex = ptr<GtTextureReference>(t, f)->GetTexture()) tex->Scale(0.5f);  // slot 2
@@ -1219,22 +1199,7 @@ inline bool town_load_0x42c5d0(void* t) {
         set_ptr(t, 0x1e8, p);
         p->enabled = 0;
     }
-    crt::output_debug_string(exe::str(0x443760));  // "Bsp tree:\n"
-    char line[0x100];
-    for (CcRoom* r = ptr<CcLoadedScene>(t, town::kScene)->GetNextRoom(nullptr); r;
-         r = ptr<CcLoadedScene>(t, town::kScene)->GetNextRoom(r)) {
-        // "room: %s\n" with the name and (unused) prefix words of the room's CcName
-        crt::sprintf(line, exe::str(0x443754), static_cast<char*>(r->name().name), static_cast<char*>(r->name().prefix));
-        crt::output_debug_string(line);
-        for (CcBspTree* b = r->static_bsp; b; b = b->next) {
-            CcBspNode* n = b->root;
-            const CcCoord3d p = n->point, nn = n->normal;  // copied to the stack first, as the original
-            crt::sprintf(line, exe::str(0x443734), double(p.x), double(p.y), double(p.z));  // "bsp node pos ..."
-            crt::output_debug_string(line);
-            crt::sprintf(line, exe::str(0x443714), double(nn.x), double(nn.y), double(nn.z));  // "bsp node normal ..."
-            crt::output_debug_string(line);
-        }
-    }
+    // (PUE1 writes no "Bsp tree" listing to the debug output.)
     at<u8>(t, town::kLoaded) = 1;
     return true;
 }
@@ -1323,7 +1288,7 @@ inline void PUX_THISCALL town_update_0x42d220(void* t) {
     }
     case 5:
         if (!(car = ptr<u8>(g, 0x12d4))) return;
-        if (!(at<float>(ptr<u8>(car, 0xf4), 0x4c) == 0.0f)) {  // test ah, 0x44; jnp: only "equal" waits
+        if (!fpu::eq_or_unordered(at<float>(ptr<u8>(car, 0xf4), 0x4c), 0.0f)) {  // PUE1: test ah, 0x40; jne: equal or NaN waits
             at<int32_t>(t, 0x7c) = 0;
             at<int32_t>(t, 0x78) = 6;
             return;
@@ -1331,7 +1296,7 @@ inline void PUX_THISCALL town_update_0x42d220(void* t) {
         break;
     case 6:
         if (!(car = ptr<u8>(g, 0x12d4))) return;
-        if (!(at<float>(car, 0x1128) < 10.0f)) return;  // 0x43c544; test ah, 5; jp
+        if (at<float>(car, 0x1128) >= 10.0f) return;  // 0x43c544; PUE1: test ah, 1; je: below or NaN goes on
         break;
     default:
         return;
@@ -1347,12 +1312,13 @@ inline void* const kTownVtable[] = {slot(&town_delete_0x42c4f0), slot(&nop_0x411
                                     slot(&town_update_0x42d220<pux::cc::Real>)};
 #endif
 
-// 0x424a00 (game): loads the selected town (+0x12c8): the clock reset, the
-// scene (unloaded again if it fails: false), the tutorial step +0x78 = 1
-// when the setting 0x40f3b0 is on in Delivery Express (the setting then
-// cleared), +0x7c = 0, the camera's rotation mode set and changed.
+// The selected town's load (+0x12c8), inline in PUE1's state 2 enter 0x419c40
+// (PT-BR's own function 0x424a00): the clock reset, the scene (unloaded again
+// if it fails: false), the tutorial step +0x78 = 1 when the game's +0x12b4 is
+// set in Delivery Express (then cleared; PT-BR keeps it in the settings), +0x7c
+// = 0, the camera's rotation mode set and changed.
 template <class X>
-inline bool game_load_town_0x424a00(Game* g) {
+inline bool game_load_town(Game* g) {
     if (!at<u32>(g, game::kTown)) return false;
     clock_reset(g);
     if (!town_load_0x42c5d0<X>(ptr<void>(g, game::kTown))) {
@@ -1360,9 +1326,9 @@ inline bool game_load_town_0x424a00(Game* g) {
         return false;
     }
     at<u32>(ptr<u8>(g, game::kTown), 0x78) = 0;
-    if (config_get_31_0x40f3b0(ptr<void>(g, game::kSettings)) && at<int32_t>(g, game::kMode) == 1) {
+    if (at<u8>(g, 0x12b4) && at<int32_t>(g, game::kMode) == 1) {  // PUE1: the flag in the game (PT-BR: setting +0x31)
         at<u32>(ptr<u8>(g, game::kTown), 0x78) = 1;
-        config_set_31_0x40f3c0(ptr<void>(g, game::kSettings), 0);
+        at<u8>(g, 0x12b4) = 0;
     }
     at<u32>(ptr<u8>(g, game::kTown), 0x7c) = 0;
     ptr<CcCamera>(g, game::kCamera)->SetMatrixRotation();

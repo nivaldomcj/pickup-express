@@ -43,7 +43,7 @@ namespace pux::pue1::game {
 struct Game;
 
 namespace startup {
-constexpr unsigned kGameSize = 0x1698;
+constexpr unsigned kGameSize = 0x1688;  // PUE1 (0x42bb5c: push 0x1688; PT-BR 0x1698)
 constexpr u32 kGlobalGame = 0x442a54, kHelpLines = 0x442654, kCreditLines = 0x442654;
 }  // namespace startup
 

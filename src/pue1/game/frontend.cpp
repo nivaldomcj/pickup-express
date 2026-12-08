@@ -221,16 +221,7 @@ void frontend_character_panel_0x427a90(Game* g) {
     dev(g)->ResetClipWindow();
 }
 
-template <class X>
-void frontend_sponsor_panel_0x4287d0(Game* g) {
-    u8* s = ptr<u8>(g, 0x12e4);
-    if (!s) return;
-    const float off = F(X(f(g, 0x127c)) * X(300.0f));
-    clip_panel(g);
-    if (GtTexture* t = tex(ptr<u8>(g, 0x12e4), 0x18)) panel_image<X>(g, t, off);
-    if (at<u32>(ptr<u8>(g, 0x12e4), 0x10)) blink_text(g, 0x82);
-    dev(g)->ResetClipWindow();
-}
+// (PUE1 has no sponsors: no counterpart of PT-BR 0x4287d0, the sponsor panel)
 
 template <class X>
 void frontend_vehicle_panel_0x427bd0(Game* g) {
@@ -420,8 +411,8 @@ template <class X>
 void frontend_render_state1_0x416cc0(Game* g) {
     GtDevice* d;
     if (at<u32>(g, 0x127c)) {
-        // The intro video (AVI +0x128c into the texture +0x1290 or the image
-        // +0x1294; +0x12a0 i64 its time, -1: start; +0x1298 its sound).
+        // The intro video (+0x127c, into the texture +0x1280 or the image
+        // +0x1284; +0x1290 i64 its time, -1: start; +0x1288 its sound).
         if ((at<u32>(g, 0x1290) & at<u32>(g, 0x1294)) == 0xffffffffu) {
             if (void* s = ptr<void>(g, 0x1288)) fn_0x409450(s, 1.0f, 1.0f, 0);
             at<u32>(g, 0x1290) = 0;
@@ -452,6 +443,10 @@ void frontend_render_state1_0x416cc0(Game* g) {
         }
         if (shown) {
             dev(g)->Fill(CcColorInt{0}, 0.0f, 0.0f, 40.0f, 10.0f, GT_ALPHA_NONE, false);  // (0x416cb0)
+            // PUE1 only: the video's time over that box, "%02d:%02d" (0x440078): seconds
+            // (mod 60), hundredths (mod 100); _alldiv, _allrem: signed.
+            const i64 vt = at<i64>(g, 0x1290);
+            font(g, 0x1640)->Printf(1.0f, 1.0f, xstr(0x440078), int32_t(vt / 100000 % 60), int32_t(vt / 1000 % 100));
             return;
         }
         if (!at<u8>(ptr<u8>(g, 0x127c), 0xc)) {  // not at its end yet
@@ -464,11 +459,7 @@ void frontend_render_state1_0x416cc0(Game* g) {
     }
     dev(g)->WriteScreen(ptr<GtImage>(g, 0x119c), 0, 0);  // the background
     const u32 sub = at<u32>(g, frame::kSub);
-    if (sub == 1) {
-        void* sel = ptr<void>(ptr<u8>(g, game::kMenu), menu::kSel);
-        void* item = menuitem_find_0x4295e0(ptr<u8>(g, game::kMenu), lang(g, 0x2a), false);
-        if (sel && sel == item) frontend_sponsor_panel_0x4287d0<X>(g);
-    } else if (sub == 3) {
+    if (sub == 3) {  // (PUE1 has no sponsors: no PT-BR sub-state 1 panel)
         frontend_players_0x427490<X>(g);
         if (at<u32>(g, 0x2a4) == 3) {
             if (GtTexture* t = tex(g, 0x11d8)) {
@@ -549,6 +540,18 @@ void frontend_render_state1_0x416cc0(Game* g) {
         }
     }
     if (void* m = ptr<void>(g, game::kMenu)) menu_draw_0x428c60<X>(m, f(g, 0xd4), f(g, 0xd8), f(g, 0xdc), f(g, 0xe0));
+    // PUE1 only (0x417634): on the root menu (+0x9c) with its own item selected, the
+    // image +0x11a4 (Menu\DarkInfo) in the bottom-right corner.
+    if (u8* m = ptr<u8>(g, game::kMenu); m && m == ptr<u8>(g, 0x9c)) {
+        u8* sel = ptr<u8>(m, menu::kSel);
+        if (sel && ptr<u8>(sel, 0xc) == m) {
+            if (GtImage* im = ptr<GtImage>(g, 0x11a4)) {
+                const int32_t y = ftol(X(dev(g)->screen_h) - X(im->GetHeight(0)));
+                const int32_t x = ftol(X(dev(g)->screen_w) - X(im->GetWidth(0)));
+                dev(g)->WriteScreen(im, x, y);
+            }
+        }
+    }
     new_mark(g, 0x160f, 0x1618, 0x1200, 0x1210, -2.0f, 248.0f);
     new_mark(g, 0x1610, 0x1620, 0x1204, 0x1214, -2.0f, 300.0f);
     new_mark(g, 0x1611, 0x1628, 0x1208, 0x1218, 425.0f, 180.0f);
@@ -559,10 +562,10 @@ void frontend_render_state1_0x416cc0(Game* g) {
 // ---- the screens between races (0x417960) ------------------------------------------
 
 namespace fe {
-// A player's loading percent (+0x20), below 0 as 0 (fcomp; test ah, 5; jp).
+// A player's loading percent (+0x20), below 0 (or a NaN: PUE1's test ah, 1; je) as 0.
 inline float percent(u8* p) {
     const float v = at<float>(p, 0x20);
-    return v < 0.0f ? 0.0f : v;
+    return !(v >= 0.0f) ? 0.0f : v;
 }
 // The loading bars of the players without +0x18 (cases 1 and 3): a black
 // box, then per player a bar (the local player's in another colour) of its
@@ -710,6 +713,22 @@ void credits_grid(Game* g) {
     dev(g)->End();
 }
 }  // namespace fe
+
+// 0x4273c0 (PUE1 only): the whole screen filled with (0x7b, 0x40, 0x0e) (the
+// fourth byte is the original's uninitialised stack; Fill's blend is off), then
+// the image +0x11b4 centred across, its bottom at mid-height.
+template <class X>
+void frontend_backdrop_0x4273c0(Game* g) {
+    GtDevice* d = dev(g);
+    d->Fill(CcColorInt{0x000e407bu}, 0.0f, 0.0f, d->screen_w, d->screen_h, false);
+    if (GtImage* im = ptr<GtImage>(g, 0x11b4)) {
+        const float hw = F(X(dev(g)->screen_w) * X(0.5f));
+        const int32_t x = ftol(X(hw) - X(im->GetWidth(0)) * X(0.5f));
+        const float hh = F(X(dev(g)->screen_h) * X(0.5f));
+        const int32_t y = ftol(X(hh) - X(im->GetHeight(0)));
+        dev(g)->WriteScreen(im, x, y);
+    }
+}
 
 template <class X>
 void frontend_render_state2_0x417960(Game* g) {
@@ -944,7 +963,7 @@ void frontend_render_state2_0x417960(Game* g) {
             ++i;
             font(g, 0x1644)->Print(x, y, line);
         }
-        if ((X(i) * X(20.0f) + X(dev(g)->screen_h)) - X(at<float>(g, 0x64)) < X(0.0f)) {
+        if (!((X(i) * X(20.0f) + X(dev(g)->screen_h)) - X(at<float>(g, 0x64)) >= X(0.0f))) {  // PUE1: below or NaN
             // all gone above the top: back to the main menu
             obj_0x428e20(ptr<u8>(g, game::kMainMenu));
             at<u32>(g, frame::kSubRequest) = 1;
@@ -952,56 +971,31 @@ void frontend_render_state2_0x417960(Game* g) {
         }
         return;
     }
-    case 10: {  // the help text: 33 lines of 0x442654 (char*[10000]) from +0x5c / 15
-        dev(g)->WriteScreen(ptr<GtImage>(g, 0x11a4), 0, 0);
-        GtFont* fo = font(g, 0x163c);
-        fo->halign = GTFONTALIGN_START;
-        fo->valign = GTFONTALIGN_START;
-        u8* e = exe::ptr<u8>(0x442654) + 4 * (ftol(X(at<float>(g, 0x5c))) / 15);
-        for (int32_t i = 0; i < 0x21; ++i, e += 4) {
-            char* line = ptr<char>(e, 0);
-            const int32_t r = ftol(X(at<float>(g, 0x5c))) % 15;
-            font(g, 0x163c)->Print(80.0f, F(X(i) * X(15.0f) - X(r)), line);  // 0x43c6a4; fisub
-        }
-        return;
-    }
+    // PUE1 has no help screen (PT-BR's 10): its 10-13 are PT-BR's 11-14/15.
+    case 10:
     case 11:
-    case 12:
-    case 13: {
+    case 12: {
         dev(g)->WriteScreen(ptr<GtImage>(g, 0x11a0), 0, 0);
         d = dev(g);
-        const X hh = X(d->screen_h) * X(0.5f), hw = X(d->screen_w) * X(0.5f);
-        menu_draw_0x428c60<X>(ptr<void>(g, game::kMenu), F(hw - X(200.0f)), F(hh - X(100.0f)), F(X(200.0f) + hw),
+        const X hh = X(d->screen_h) * X(0.5f);
+        const float hw = F(X(d->screen_w) * X(0.5f));  // stored (fstp)
+        menu_draw_0x428c60<X>(ptr<void>(g, game::kMenu), F(X(hw) - X(200.0f)), F(hh - X(100.0f)), F(X(hw) + X(200.0f)),
                               F(hh + X(100.0f)));  // 0x43c94c, 0x43c6f4
         return;
     }
-    case 14: {
-        if (GtImage* img = ptr<GtImage>(g, 0x11b4)) dev(g)->WriteScreen(img, 0, 0);
-        lang(g, 0x77);  // (its text is not used)
-        d = dev(g);
-        const float y = F(X(d->screen_h) * X(0.5f) + X(10.0f));  // 0x43c544
-        GtFont* fo = font(g, 0x1644);
-        fo->halign = GTFONTALIGN_CENTRE;
-        fo->valign = GTFONTALIGN_START;
-        d = dev(g);
-        const float h = F(X(d->screen_h) - X(y) - X(15.0f));  // 0x43c6a4
-        const float w = F(X(d->screen_w) - X(375.0f));         // 0x43d97c
-        menu_draw_0x428c60<X>(ptr<void>(g, game::kMenu), 0.0f, y, w, h);
-        return;
-    }
-    case 15: {
-        dev(g)->WriteScreen(ptr<GtImage>(g, 0x11bc), 0, 0);
-        char* s = lang(g, 0x7f);
+    case 13: {  // (0x417983) the backdrop, UI text 0x77 and the menu under it, the full width
+        frontend_backdrop_0x4273c0<X>(g);
+        char* s = lang(g, 0x77);
         const X th = X(gtfont_string_height(font(g, 0x1644), s));
         d = dev(g);
         GtFont* fo = font(g, 0x1644);
         fo->halign = GTFONTALIGN_CENTRE;
         fo->valign = GTFONTALIGN_START;
-        const float y0 = F((th + X(d->screen_h) * X(0.5f)) + X(10.0f));
+        const float y0 = F((X(d->screen_h) * X(0.5f) + th) + X(10.0f));  // 0x43c544
         d = dev(g);
-        font(g, 0x1644)->Print(F(X(d->screen_w) * X(0.5f) - X(180.0f)), F(X(d->screen_h) * X(0.5f) + X(5.0f)), s);  // 0x43d978
+        font(g, 0x1644)->Print(F(X(d->screen_w) * X(0.5f)), F(X(d->screen_h) * X(0.5f) + X(5.0f)), s);  // 0x43c568
         d = dev(g);
-        menu_draw_0x428c60<X>(ptr<void>(g, game::kMenu), 0.0f, y0, F(X(d->screen_w) - X(360.0f)), F(X(d->screen_h) - X(y0)));
+        menu_draw_0x428c60<X>(ptr<void>(g, game::kMenu), 0.0f, y0, d->screen_w, F(X(d->screen_h) - X(y0)));
         return;
     }
     default: return;
@@ -1014,7 +1008,7 @@ void frontend_render_state2_0x417960(Game* g) {
     template void frontend_time_limit_0x427800<X>(Game*);       \
     template void frontend_name_entry_0x427940<X>(Game*);       \
     template void frontend_character_panel_0x427a90<X>(Game*);  \
-    template void frontend_sponsor_panel_0x4287d0<X>(Game*);    \
+    template void frontend_backdrop_0x4273c0<X>(Game*);         \
     template void frontend_vehicle_panel_0x427bd0<X>(Game*);    \
     template void frontend_town_panel_0x4283e0<X>(Game*);       \
     template void frontend_times_0x428780<X>(Game*);            \

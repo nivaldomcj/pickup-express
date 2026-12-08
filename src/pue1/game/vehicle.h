@@ -719,9 +719,10 @@ void PUX_THISCALL vehicle_visual_0x4331d0(void* o) {
         for (unsigned i = 0; i < 3; ++i) at<u32>(&p, 4 * i) = at<u32>(c, 4 * i);
         alignas(4) u8 rb[sizeof(CcMatrixRot)];
         const float* M = vcall<CcMatrixRot*>(o, 8, reinterpret_cast<CcMatrixRot*>(rb))->m;
-        const X s1 = (X(M[7]) * X(p.z) + X(M[1]) * X(p.x)) + X(M[4]) * X(p.y);
-        const X s2 = (X(M[8]) * X(p.z) + X(M[2]) * X(p.x)) + X(M[5]) * X(p.y);
-        const X s3 = (X(M[6]) * X(p.z) + X(M[3]) * X(p.y)) + X(p.x) * X(M[0]);
+        // PUE1's order (0x433235): y and z summed as (y, x) + z, x as (y + z) + x
+        const X s1 = (X(M[4]) * X(p.y) + X(M[1]) * X(p.x)) + X(M[7]) * X(p.z);
+        const X s2 = (X(M[5]) * X(p.y) + X(M[2]) * X(p.x)) + X(M[8]) * X(p.z);
+        const X s3 = (X(M[3]) * X(p.y) + X(M[6]) * X(p.z)) + X(p.x) * X(M[0]);
         p.x = F(s3);
         p.y = F(s1);
         p.z = F(s2);
@@ -857,7 +858,7 @@ void PUX_THISCALL vehicle_visual_0x4331d0(void* o) {
                 cam->NotifyChange();
                 const X sp = X(f(0x148));
                 float fov = F(sp * sp * X(0.01f) + X(70.0f));  // 0x43c504, 0x43cbe8
-                if (X(fov) < X(70.0f))
+                if (!(X(fov) >= X(70.0f)))  // PUE1: below or NaN
                     fov = 70.0f;
                 else if (X(fov) > X(100.0f))  // 0x43c6f4 (a NaN stays)
                     fov = 100.0f;
@@ -1175,11 +1176,11 @@ void PUX_THISCALL vehicle_frame_0x434b40(void* o) {
         if (smp) {
             if (X(vol) > X(1.0f))
                 vol = 1.0f;
-            else if (X(vol) < X(0.0f))
+            else if (!(X(vol) >= X(0.0f)))  // PUE1: below or NaN
                 vol = 0.0f;
             if (X(pitch) > X(1.1f))  // 0x43cbe4
                 pitch = 1.1f;
-            else if (X(pitch) < X(0.9f))  // 0x43cc2c
+            else if (!(X(pitch) >= X(0.9f)))  // 0x43cc2c; PUE1: below or NaN
                 pitch = 0.9f;
             u32 zero[3] = {0, 0, 0};  // [esp+0x38]: no velocity
             CcPosition* p = position(vb);
@@ -1210,7 +1211,7 @@ void PUX_THISCALL vehicle_frame_0x434b40(void* o) {
             if (GtTexture* bomb = ptr<GtTextureReference>(game(), 0x11e4)->GetTexture()) {
                 float scale = 1.0f;  // [esp+0x2c]
                 const X n = X(at<int32_t>(drv(), 0x58));
-                if (X(1e-5f) * n < X(5.0f))  // 0x43c748, 0x43c568; test ah, 5; jp
+                if (!(X(1e-5f) * n >= X(5.0f)))  // 0x43c748, 0x43c568; PUE1: test ah, 1: below or NaN
                     scale = F(absx(Fp::sin(n * X(5e-5f))) + X(1.0f));  // 0x43c8fc
                 const int32_t w = bomb->GetOriginalWidth(0);
                 const float W = F(X(w) * X(scale));
@@ -1220,11 +1221,11 @@ void PUX_THISCALL vehicle_frame_0x434b40(void* o) {
                 if (X(P.z) > X(25.0f)) {  // 0x43c558; and 0x4100
                     const X a = (X(100.0f) - (X(P.z) - X(25.0f))) * X(0.01f);  // 0x43c6f4, 0x43c504
                     alpha = F(a);
-                    if (a < X(0.0f)) alpha = 0.0f;
+                    if (!(a >= X(0.0f))) alpha = 0.0f;  // PUE1: below or NaN
                 }
                 device(o)->EnableBlitDepth(P.z, depth);
                 const u32 c = white<X>(X(alpha) * X(255.0f));  // 0x43c554
-                if (X(scale) == X(1.0f)) {  // fcomp 0x43c530; test ah, 0x44; jnp
+                if (fpu::eq_or_unordered(X(scale), X(1.0f))) {  // fcomp 0x43c530; PUE1: test ah, 0x40: equal or NaN
                     const float y = F(X(P.y) - (X(H) + X(10.0f)));  // 0x43c544
                     const float x = F(X(P.x) - X(W) * X(0.5f));
                     device(o)->Blit(bomb, x, y, colour(c), false);
@@ -1255,9 +1256,9 @@ void PUX_THISCALL vehicle_frame_0x434b40(void* o) {
         int32_t n = 0;
         for (u8* p = nullptr; (p = next_package(o, p));) {
             if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
-            if (since_pickup(p) < X(2.0f)) continue;    // 0x43c740; test ah, 5; jnp
+            if (!(since_pickup(p) >= X(2.0f))) continue;  // 0x43c740; PUE1: test ah, 1: below or NaN
             if (since_delivery(p) > X(0.5f)) continue;  // 0x43c50c; and 0x4100; je
-            if (since_pickup(p) < X(2.5f)) {            // 0x43ca98
+            if (!(since_pickup(p) >= X(2.5f))) {  // 0x43ca98; PUE1: below or NaN
                 const float k = small ? 32.0f : 70.0f;
                 ++n;
                 const X d = (since_pickup(p) - X(2.0f)) * X(k);
@@ -1562,7 +1563,7 @@ void PUX_THISCALL vehicle_frame_0x434b40(void* o) {
         const float sc = scale_of();
         device(o)->Blit(pts, x, y0, u0, v0, u1, v1, false);
         GtTexture* warn = ptr<GtTextureReference>(rec(), 0x34)->GetTexture();
-        if (X(f(0x1128)) < X(10.0f) && (msg_detail::ftol<X>(X(at<float>(o, 0x4c))) & 1) && warn) {  // 0x43c544
+        if (!(X(f(0x1128)) >= X(10.0f)) &&  /* PUE1: below or NaN */ (msg_detail::ftol<X>(X(at<float>(o, 0x4c))) & 1) && warn) {  // 0x43c544
             if (!at<u8>(o, 0x15f)) fn_0x409410(ptr<void>(game(), 0x1664), 0, 0);
             const float wy = F(X(device(o)->screen_h) - X(17.0f));  // 0x43c938
             const float wx = F(X(x) + X(25.0f));                    // 0x43c558

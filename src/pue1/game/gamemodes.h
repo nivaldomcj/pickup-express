@@ -187,10 +187,10 @@ void demo_side(void* car, CcPosition& p, u8* pos, int sign) {
 }  // namespace gm
 
 // 0x405410: the demo's frame. The clock +0x1110 runs; past 80 s (unless
-// +0x1168) back to the menus (sub-state 1, state 1). In shot 6 (+0x12a8) the
+// +0x1168) bk to the menus (sub-state 1, state 1). In shot 6 (+0x12a8) the
 // camera point must see the first driver's car: blocked from the car, from 4
 // units to its one side and to its other, a new point (gm::demo_point). The
-// shot timer +0x1288 runs down; at zero it is 5 s again and the shot moves
+// shot timer +0x1288 runs down; at zero it is 5 s again and the shot moaves
 // on 2 -> 5 -> 3 -> 6 (15 s, a new point) -> 2. Then the first driver thinks.
 template <class X>
 void mode4_frame_0x405410(Game* g) {
@@ -219,7 +219,7 @@ void mode4_frame_0x405410(Game* g) {
     }
     const X t = X(at<float>(g, kDemoTimer)) - X(at<float>(g, kFrameSeconds));
     at<float>(g, kDemoTimer) = F(t);
-    if (t < X(0.0f)) {  // test ah, 5; jp: less only (0x43c500)
+    if (!(t >= X(0.0f))) {  // PUE1: test ah, 1; je: less or NaN (0x43c500)
         const u32 shot = at<u32>(g, kShot);
         at<u32>(g, kDemoTimer) = 0x40a00000;  // 5.0f
         if (shot == 2) {
@@ -606,7 +606,7 @@ void mode2_frame_0x4076a0(Game* g) {
             const X px = X(at<float>(pos, 0x0)) - X(c->x);
             const X pz = X(at<float>(pos, 0x8)) - X(c->z);
             const X dot = X(dz) * pz + px * X(dx);
-            if (dot < X(0.0f)) {  // test ah, 5; jp: less only (0x43c500)
+            if (!(dot >= X(0.0f))) {  // PUE1: test ah, 1; je: less or NaN (0x43c500)
                 if (at<u32>(p, 0x70) == at<u32>(town_of(g), 0x1dc) && at<int32_t>(p, 0x6c) > 0) {
                     ++at<u32>(p, 0x5c);
                     const int32_t lap = at<int32_t>(p, 0x60);

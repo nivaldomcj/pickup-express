@@ -1,6 +1,6 @@
 // PUE1's substitutes of this area (ROADMAP 10.4.5): PT-BR's src/pxgame/subst/input.inc
 // by tools/re/pue1_subst.py, with PUE1's addresses and only the functions
-// ported for PUE1 (docs/port/pue1.md); 32 of PT-BR's 34.
+// ported for PUE1 (docs/port/pue1.md); 34 of PT-BR's 34.
 // The input devices and handlers (src/game/input.h): the substitutes, with the
 // originals' conventions (thiscall; the EnumDevices callback stdcall; the
 // x87 values in long double). The other platform functions (sound, CD audio,
@@ -47,6 +47,8 @@ bool PUX_THISCALL s_0x411080(void* j) { return dijoy_unacquire_0x411080(j); }
 bool PUX_THISCALL s_0x4110b0(void* j, void* ev) { return dijoy_next_0x4110b0(j, ev); }
 void PUX_THISCALL s_0x411330(void* j, float a, float b, float s) { joystick_force_0x411330<X87In>(j, a, b, s); }
 // ---- the handlers ----
+void PUX_THISCALL s_0x41e040(Game* g, void* dev) { input_events_0x41e040<X87In>(g, dev); }
+void PUX_THISCALL s_0x41f590(Game* g, void* ev) { driving_keys_0x41f590<X87In>(g, ev); }
 
 #define PUX_IN(a, n) {a, reinterpret_cast<void*>(&s_##a), n}
 const Entry kTable_input[] = {
@@ -82,5 +84,7 @@ const Entry kTable_input[] = {
     PUX_IN(0x411080, "DIJoystick unacquire"),
     PUX_IN(0x4110b0, "DIJoystick next event"),
     PUX_IN(0x411330, "DIJoystick force"),
+    PUX_IN(0x41e040, "input events"),
+    PUX_IN(0x41f590, "driving controls"),
 };
 #undef PUX_IN

@@ -1,6 +1,6 @@
 // PUE1's substitutes of this area (ROADMAP 10.4.5): PT-BR's src/pxgame/subst/entity.inc
 // by tools/re/pue1_subst.py, with PUE1's addresses and only the functions
-// ported for PUE1 (docs/port/pue1.md); 33 of PT-BR's 36.
+// ported for PUE1 (docs/port/pue1.md); 36 of PT-BR's 36.
 // Substitutes of the area entity (src/game/entity.h, player.h): the Entity,
 // Task and PhysicsBody bases with the body's slots, the players, the game's
 // message handler for no object and the spawn distance. Included inside
@@ -84,7 +84,10 @@ const Entry kTable_entity[] = {
     E(0x42b5e0, "Player set vehicle type"),
     E(0x42b680, "Player set name"),
     E(0x42b7a0, "Player broadcast"),
+    E(0x42b820, "Player money message"),
+    E(0x42b890, "HumanPlayer ctor"),
     E(0x42b8f0, "HumanPlayer delete"),
+    E(0x41cd80, "game message (spawn)"),
     E(0x430250, "spawn distance"),
 };
 #undef E

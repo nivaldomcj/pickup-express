@@ -507,21 +507,11 @@ inline char* player_vehicle_name_0x42b520(void* p) {
     return c ? ptr<char>(c, 0x14) : exe::ptr<char>(0x442294);
 }
 
-// ---- the settings object (0x40ef50, 0x40f330-0x40f3c0) -------------------------------
-// +0x24 a word, +0x28 and +0x2c floats (the volumes?), +0x30 and +0x31 bytes;
-// +0x40 the list of locked items (each its name inline at +0x0, next +0x40).
-
-inline u32 config_get_24_0x40f330(void* c) { return at<u32>(c, 0x24); }
-inline void config_set_24_0x40f340(void* c, u32 v) { at<u32>(c, 0x24) = v; }
-inline float config_get_28_0x40f350(void* c) { return at<float>(c, 0x28); }
-// The float setters copy the argument's dword (no FPU load).
-inline void config_set_28_0x40f360(void* c, float v) { at<u32>(c, 0x28) = __builtin_bit_cast(u32, v); }
-inline float config_get_2c_0x40f370(void* c) { return at<float>(c, 0x2c); }
-inline void config_set_2c_0x40f380(void* c, float v) { at<u32>(c, 0x2c) = __builtin_bit_cast(u32, v); }
-inline u8 config_get_30_0x40f390(void* c) { return at<u8>(c, 0x30); }
-inline void config_set_30_0x40f3a0(void* c, u8 v) { at<u8>(c, 0x30) = v; }
-inline u8 config_get_31_0x40f3b0(void* c) { return at<u8>(c, 0x31); }
-inline void config_set_31_0x40f3c0(void* c, u8 v) { at<u8>(c, 0x31) = v; }
+// ---- the settings object (0x40ef50) -----------------------------------------------------
+// (PUE1's settings, 0x34 bytes, hold no resolution, volumes, input or tutorial
+// fields: PT-BR's getters and setters 0x40f330-0x40f3c0 for them have no PUE1
+// counterpart; PUE1 keeps those in the game object: the screen mode +0x54, the
+// joystick flag +0x74, the tutorial flag +0x12b4.)
 
 namespace leaf_detail {
 int vsprintf(char* d, const char* fmt, __builtin_va_list ap);  // msvcrt's (leaf.cpp)
