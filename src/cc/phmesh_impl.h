@@ -358,16 +358,16 @@ struct MeshColl {
     }
 
     // Separated along an axis: every projection beyond +R, or every one
-    // beyond -R (strictly; NaN never separates).
+    // beyond -R (strictly; NaN never separates; in PUE1 a NaN is beyond -R).
     static bool beyond3(X a, X b, X c, float R) {
         if (a > X(R) && b > X(R) && c > X(R)) return true;
         const float nR = -R;
-        return a < X(nR) && b < X(nR) && c < X(nR);
+        return nf::lt(a, X(nR)) && nf::lt(b, X(nR)) && nf::lt(c, X(nR));
     }
     static bool beyond2(X a, X b, float R) {
         if (a > X(R) && b > X(R)) return true;
         const float nR = -R;
-        return a < X(nR) && b < X(nR);
+        return nf::lt(a, X(nR)) && nf::lt(b, X(nR));
     }
 
     // The axes from the SRT's rows: unrounded z of the first two rows, the
@@ -409,6 +409,53 @@ struct MeshColl {
         B.L[1] = F(Fp::sqrt((az[1] * az[1] + X(A[1][1]) * A[1][1]) + X(A[1][0]) * A[1][0]));
         B.L[2] = F(Fp::sqrt((X(A[2][2]) * A[2][2] + X(A[2][1]) * A[2][1]) + X(A[2][0]) * A[2][0]));
         box_normalize(B, A[0], az[0], A[1], az[1], A[2]);
+        return true;
+    }
+
+    // PUE1 0x1002a900's setup: the centre's z and the bounding test unrounded (a
+    // NaN misses), the rows' y and z summed in other orders, the second row's z
+    // stored.
+    static bool box_setup_test_pue1(MeshView& m, const CcSRT& s, Box& B) { return box_setup_pue1(m, s, B, false); }
+    // PUE1 0x1002b9b0's: the same centre and test; the first row's y summed as
+    // the second's, and L0, L1 summed (z, y) + x and (z, x) + y.
+    static bool box_setup_list_pue1(MeshView& m, const CcSRT& s, Box& B) { return box_setup_pue1(m, s, B, true); }
+    static bool box_setup_pue1(MeshView& m, const CcSRT& s, Box& B, bool list) {
+        refresh(m);
+        const X dx = X(s.t.x) - m.pos.x, dy = X(s.t.y) - m.pos.y, dz = X(s.t.z) - m.pos.z;
+        const float* M = m.rot;
+        const float k = m.inv_scale2;
+        B.c.x = F(((dz * M[2] + dy * M[1]) + dx * M[0]) * k);
+        B.c.y = F(((dz * M[5] + dy * M[4]) + dx * M[3]) * k);
+        const X cz = ((dz * M[8] + dy * M[7]) + dx * M[6]) * k;
+        B.c.z = F(cz);
+        const X D = Fp::sqrt((X(B.c.y) * B.c.y + cz * cz) + X(B.c.x) * B.c.x);
+        const float* r = s.m;
+        const X S0 = (X(r[0]) * r[0] + X(r[1]) * r[1]) + X(r[2]) * r[2];
+        const X S1 = (X(r[3]) * r[3] + X(r[4]) * r[4]) + X(r[5]) * r[5];
+        const X S2 = (X(r[6]) * r[6] + X(r[7]) * r[7]) + X(r[8]) * r[8];
+        if (nf::lt(Fp::sqrt((S2 + S1) + S0) + m.radius, D)) return false;
+        float A[3][3];
+        for (int i = 0; i < 3; ++i) {
+            const float* v = r + 3 * i;
+            A[i][0] = F(((X(v[2]) * M[2] + X(v[1]) * M[1]) + X(v[0]) * M[0]) * k);
+            A[i][1] = i == 1 || list ? F(((X(v[0]) * M[3] + X(v[2]) * M[5]) + X(v[1]) * M[4]) * k)
+                             : F(((X(v[1]) * M[4] + X(v[2]) * M[5]) + X(v[0]) * M[3]) * k);
+        }
+        const float* v = r;
+        const X az0 = ((X(v[2]) * M[8] + X(v[1]) * M[7]) + X(v[0]) * M[6]) * k;
+        for (int i = 1; i < 3; ++i) {
+            v = r + 3 * i;
+            A[i][2] = F(((X(v[1]) * M[7] + X(v[2]) * M[8]) + X(v[0]) * M[6]) * k);
+        }
+        B.L[0] = F(Fp::sqrt((az0 * az0 + X(A[0][1]) * A[0][1]) + X(A[0][0]) * A[0][0]));
+        if (list) {
+            B.L[1] = F(Fp::sqrt((X(A[1][2]) * A[1][2] + X(A[1][0]) * A[1][0]) + X(A[1][1]) * A[1][1]));
+            B.L[2] = F(Fp::sqrt((X(A[2][0]) * A[2][0] + X(A[2][2]) * A[2][2]) + X(A[2][1]) * A[2][1]));
+        } else {
+            B.L[1] = F(Fp::sqrt((X(A[1][2]) * A[1][2] + X(A[1][1]) * A[1][1]) + X(A[1][0]) * A[1][0]));
+            B.L[2] = F(Fp::sqrt((X(A[2][2]) * A[2][2] + X(A[2][1]) * A[2][1]) + X(A[2][0]) * A[2][0]));
+        }
+        box_normalize(B, A[0], az0, A[1], X(A[1][2]), A[2]);
         return true;
     }
 
@@ -469,6 +516,7 @@ struct MeshColl {
     // poly, by the 13 separating axes (the poly's normal, the box axes, the
     // box axes crossed with the edges E1, E2, E3 = E2 - E1); 1 at the first.
     static int mesh_box(MeshView& m, const CcSRT& s) {
+        if (pue1()) return mesh_box_pue1(m, s);
         Box B;
         if (!box_setup_test(m, s, B)) return 0;
         const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
@@ -565,12 +613,106 @@ struct MeshColl {
         return 0;
     }
 
+    // PUE1 0x1002a900: mesh_box as 8447 compiled it. The box axes' dot products
+    // with E1 and E2 keep their y and z terms and store the x one (U2's with D
+    // and N summed z, y, x), the U1 x E1 cross is inline and unrounded; the
+    // axes after it are PT-BR's (the same helpers).
+    static int mesh_box_pue1(MeshView& m, const CcSRT& s) {
+        Box B;
+        if (!box_setup_test_pue1(m, s, B)) return 0;
+        const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
+        const float L0 = B.L[0], L1 = B.L[1], L2 = B.L[2];
+        // u.(z, y, x) with u's x product stored
+        auto zyx = [](const float* u, const float* e, float xf) { return (X(u[2]) * e[2] + X(u[1]) * e[1]) + xf; };
+        for (MeshPoly* q = m.polys; q; q = q->next) {
+            Tri T;
+            tri(*q, B, T);
+            const float *D = T.D, *E1 = T.E1, *E2 = T.E2, *N = T.N;
+            // the plane
+            const X dist = (X(N[2]) * D[2] + X(N[1]) * D[1]) + X(N[0]) * D[0];
+            const float nU0 = F((X(N[0]) * U0[0] + X(U0[2]) * N[2]) + X(U0[1]) * N[1]);
+            const X nU2 = (X(U2[2]) * N[2] + X(U2[1]) * N[1]) + X(N[0]) * U2[0];
+            const X nU1 = (X(N[0]) * U1[0] + X(U1[2]) * N[2]) + X(U1[1]) * N[1];
+            const X R = (fabsx(nU2) * L2 + fabsx(nU1) * L1) + fabsx(X(nU0)) * L0;
+            if (sep_note(dist > R || nf::lt(dist, Fp::neg(R)), 4)) continue;
+            // box axis 0
+            const X p0 = (X(D[0]) * U0[0] + X(U0[2]) * D[2]) + X(U0[1]) * D[1];
+            const X e1u0 = zyx(U0, E1, F(X(E1[0]) * U0[0]));
+            const X e2u0 = (X(E2[0]) * U0[0] + X(U0[2]) * E2[2]) + X(U0[1]) * E2[1];
+            if (sep_note(beyond3(p0, X(F(e1u0 + p0)), X(F(e2u0 + p0)), L0), 5)) continue;
+            // box axis 1
+            const X q0 = (X(D[0]) * U1[0] + X(U1[2]) * D[2]) + X(U1[1]) * D[1];
+            const X e1u1 = zyx(U1, E1, F(X(E1[0]) * U1[0]));
+            const X e2u1 = zyx(U1, E2, F(X(E2[0]) * U1[0]));
+            if (sep_note(beyond3(q0, X(F(e1u1 + q0)), X(F(e2u1 + q0)), L1), 6)) continue;
+            // box axis 2
+            const X r0 = (X(U2[2]) * D[2] + X(U2[1]) * D[1]) + X(D[0]) * U2[0];
+            const X e1u2 = zyx(U2, E1, F(X(E1[0]) * U2[0]));
+            const X e2u2 = zyx(U2, E2, F(X(E2[0]) * U2[0]));
+            if (sep_note(beyond3(r0, X(F(e1u2 + r0)), X(F(e2u2 + r0)), L2), 7)) continue;
+            // U0 x E1, U0 x E2, U0 x E3
+            const float ae1u2 = F(fabsx(e1u2));
+            X cr[3];
+            {
+                const float R1 = F(fabsx(e1u1) * L2 + X(ae1u2) * L1);
+                cross_x(U0, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(X(nU0) + qq)), R1), 8)) continue;
+            }
+            {
+                const float R2 = F(fabsx(e2u1) * L2 + fabsx(e2u2) * L1);
+                cross_x(U0, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R2), 9)) continue;
+            }
+            const float E3[3] = {F(X(E2[0]) - E1[0]), F(X(E2[1]) - E1[1]), F(X(E2[2]) - E1[2])};
+            {
+                const X a = fabsx((X(U1[2]) * E3[2] + X(U1[1]) * E3[1]) + X(E3[0]) * U1[0]) * L2;
+                const float R3 = F(a + fabsx((X(U2[2]) * E3[2] + X(U2[1]) * E3[1]) + X(E3[0]) * U2[0]) * L1);
+                cross_x(U0, E3, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R3), 10)) continue;
+            }
+            // U1 x E1 inline and unrounded
+            {
+                const float R4 = F(fabsx(e1u0) * L2 + X(ae1u2) * L0);
+                const X c0 = X(U1[1]) * E1[2] - X(U1[2]) * E1[1];
+                const X c1 = X(U1[2]) * E1[0] - X(E1[2]) * U1[0];
+                const X c2 = X(E1[1]) * U1[0] - X(U1[1]) * E1[0];
+                const float qf = F((c2 * D[2] + c1 * D[1]) + c0 * D[0]);
+                if (sep_note(beyond2(X(qf), CL::dot(U1, N) + qf, R4), 11)) continue;
+            }
+            const float* const E[3] = {E1, E2, E3};
+            bool sep = false;
+            for (int j = 1; j < 3 && !sep; ++j) {  // U1 x E2, U1 x E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L2);
+                const float R = F(fabsx(CL::dot(U2, E[j])) * L0 + a);
+                float C[3];
+                cross(U1, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                sep = sep_note(beyond2(X(qf), X(qf) - CL::dot(U1, N), R), 11 + j);
+            }
+            for (int j = 0; j < 3 && !sep; ++j) {  // U2 x E1, E2, E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L1);
+                const float R = F(fabsx(CL::dot(U1, E[j])) * L0 + a);
+                float C[3];
+                cross(U2, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                const X n = CL::dot(U2, N);
+                sep = sep_note(beyond2(X(qf), j == 0 ? n + qf : X(qf) - n, R), 14 + j);
+            }
+            if (!sep) return Env::mesh_note(17), 1;
+        }
+        return 0;
+    }
+
     // 0x1002c7e0: a mesh point to world space, M^T v + translation.
     static void point_to_world(float* v, const float* srt) {
         const X y = (X(srt[7]) * v[2] + X(srt[1]) * v[0]) + X(srt[4]) * v[1];
         const X z = (X(srt[8]) * v[2] + X(srt[2]) * v[0]) + X(srt[5]) * v[1];
         const X x = (X(srt[6]) * v[2] + X(srt[3]) * v[1]) + X(srt[0]) * v[0];
-        v[0] = F(x + srt[11]), v[1] = F(y + srt[12]), v[2] = F(z + srt[13]);
+        // PUE1 0x1002cca0: z stored before its translation
+        v[0] = F(x + srt[11]), v[1] = F(y + srt[12]), v[2] = F((pue1() ? X(F(z)) : z) + srt[13]);
     }
 
     // 0x1002b410 PhMesh::GetCollisionList(CcSRT& box, list): the same 13 axes
@@ -581,6 +723,7 @@ struct MeshColl {
     // normalised, and u, v rotated (+0x50, +0x5c). The list's poly pointer
     // (+0x10) stays 0.
     static void mesh_box_list(MeshView& m, const CcSRT& s, CollidedPolyList* list) {
+        if (pue1()) return mesh_box_list_pue1(m, s, list);
         Box B;
         if (!box_setup_list(m, s, B)) return;
         const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
@@ -674,7 +817,13 @@ struct MeshColl {
                 sep = sep_note(beyond2(X(qf), j == 0 ? n + qf : X(qf) - n, R), 28 + j);
             }
             if (sep) continue;
-            // the poly, in world space
+            add_world_poly(m, *q, list);
+        }
+    }
+    // The poly, in world space, added to the list.
+    static void add_world_poly(MeshView& m, MeshPoly& pq, CollidedPolyList* list) {
+        {
+            MeshPoly* q = &pq;
             Env::mesh_note(31);
             CollidedPoly* cp = Env::new_poly(list);
             float V[3][3];
@@ -691,6 +840,93 @@ struct MeshColl {
             mov96(w + 23, &q->v);  // +0x5c
             CL::rotate_t(w + 20, m.rot);
             CL::rotate_t(w + 23, m.rot);
+        }
+    }
+
+    // PUE1 0x1002b9b0: mesh_box_list as 8447 compiled it: the box axes' dot
+    // products with E1 and E2 summed (z + y) + x with x's product stored, N . U0
+    // and N . U1 stored (the plane's reach adds U1's last), the U0 and U1 cross
+    // tests from the stored ones.
+    static void mesh_box_list_pue1(MeshView& m, const CcSRT& s, CollidedPolyList* list) {
+        Box B;
+        if (!box_setup_list_pue1(m, s, B)) return;
+        const float *U0 = B.U[0], *U1 = B.U[1], *U2 = B.U[2];
+        const float L0 = B.L[0], L1 = B.L[1], L2 = B.L[2];
+        auto zyx = [](const float* u, const float* e) {
+            return (X(u[2]) * e[2] + X(u[1]) * e[1]) + F(X(e[0]) * u[0]);
+        };
+        for (MeshPoly* q = m.polys; q; q = q->next) {
+            Tri T;
+            tri(*q, B, T);
+            const float *D = T.D, *E1 = T.E1, *E2 = T.E2, *N = T.N;
+            const X dist = (X(N[2]) * D[2] + X(N[1]) * D[1]) + X(N[0]) * D[0];
+            const float nU1 = F((X(U1[2]) * N[2] + X(U1[1]) * N[1]) + X(N[0]) * U1[0]);
+            const float nU0 = F((X(U0[2]) * N[2] + X(U0[1]) * N[1]) + X(N[0]) * U0[0]);
+            const X nU2 = (X(U2[2]) * N[2] + X(U2[1]) * N[1]) + X(N[0]) * U2[0];
+            const X R = (fabsx(nU2) * L2 + fabsx(X(nU0)) * L0) + fabsx(X(nU1)) * L1;
+            if (sep_note(dist > R || nf::lt(dist, Fp::neg(R)), 18)) continue;
+            const float* const U[3] = {U0, U1, U2};
+            const float Ls[3] = {L0, L1, L2};
+            bool sep = false;
+            for (int i = 0; i < 3 && !sep; ++i) {
+                const float* u = U[i];
+                const X p0 = (X(u[2]) * D[2] + X(u[1]) * D[1]) + X(D[0]) * u[0];
+                sep = sep_note(beyond3(p0, X(F(zyx(u, E1) + p0)), X(F(zyx(u, E2) + p0)), Ls[i]), 19 + i);
+            }
+            if (sep) continue;
+            const float ae1u2 = F(fabsx(zyx(U2, E1))), ae2u2 = F(fabsx(zyx(U2, E2)));
+            X cr[3];
+            {
+                const float R1 = F(fabsx(zyx(U1, E1)) * L2 + X(ae1u2) * L1);
+                cross_x(U0, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(X(nU0) + qq)), R1), 22)) continue;
+            }
+            {
+                const float R2 = F(fabsx(zyx(U1, E2)) * L2 + X(ae2u2) * L1);
+                cross_x(U0, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R2), 23)) continue;
+            }
+            const float E3[3] = {F(X(E2[0]) - E1[0]), F(X(E2[1]) - E1[1]), F(X(E2[2]) - E1[2])};
+            const float ae3u2 = F(fabsx((X(U2[2]) * E3[2] + X(U2[1]) * E3[1]) + X(E3[0]) * U2[0]));
+            {
+                const float R3 = F(fabsx((X(U1[2]) * E3[2] + X(U1[1]) * E3[1]) + X(E3[0]) * U1[0]) * L2 + X(ae3u2) * L1);
+                cross_x(U0, E3, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU0)), R3), 24)) continue;
+            }
+            {
+                const float R4 = F(fabsx(zyx(U0, E1)) * L2 + X(ae1u2) * L0);
+                cross_x(U1, E1, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(X(nU1) + qq)), R4), 25)) continue;
+            }
+            {
+                const float R5 = F(fabsx(zyx(U0, E2)) * L2 + X(ae2u2) * L0);
+                cross_x(U1, E2, cr);
+                const X qq = dot_x(cr, D);
+                if (sep_note(beyond2(qq, X(F(qq - nU1)), R5), 26)) continue;
+            }
+            {
+                const float R6 = F(fabsx((X(U0[2]) * E3[2] + X(U0[1]) * E3[1]) + X(E3[0]) * U0[0]) * L2 + X(ae3u2) * L0);
+                float C[3];
+                cross(U1, E3, C);
+                const float qf = F(CL::dot(C, D));
+                if (sep_note(beyond2(X(qf), X(qf) - CL::dot(U1, N), R6), 27)) continue;
+            }
+            const float* const E[3] = {E1, E2, E3};
+            for (int j = 0; j < 3 && !sep; ++j) {  // U2 x E1, E2, E3
+                const float a = F(fabsx(CL::dot(U0, E[j])) * L1);
+                const float R = F(fabsx(CL::dot(U1, E[j])) * L0 + a);
+                float C[3];
+                cross(U2, E[j], C);
+                const float qf = F(CL::dot(C, D));
+                const X n = CL::dot(U2, N);
+                sep = sep_note(beyond2(X(qf), j == 0 ? n + qf : X(qf) - n, R), 28 + j);
+            }
+            if (sep) continue;
+            add_world_poly(m, *q, list);
         }
     }
 
