@@ -163,7 +163,7 @@ static CcMesh* build_mesh(ObjScene& s) {
         alignas(4) static unsigned char pb[0x20];
         CcPolygon& p = *(CcPolygon*)pb;
         p.next = nullptr, p.uv = nullptr, p.paint = nullptr;
-        p.a = (int)(rnd() % (u32)nv), p.b = (int)(rnd() % (u32)nv), p.c = (int)(rnd() % (u32)nv);
+        pick_tri(nv, p.a, p.b, p.c);
         p.material = s.mats[rnd() % (u32)s.nmats];
         p.index = 0;
         call1(g_build[B_ADDP], m, (u32)&p);
@@ -471,10 +471,12 @@ static int run_objects(void* orig, void* ours, unsigned short cw, int iterations
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x0b1u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = obj_run(0, g_fn[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = obj_run(0, g_fn[0][op], op, wa, cw); })) continue;
             g_rng = seed;
             const u32 cov1[3] = {g_cov[0], g_cov[1], g_cov[2]};
-            const int nb = obj_run(1, g_fn[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = obj_run(1, g_fn[1][op], op, wb, cw); });
             for (int c = 0; c < 3; ++c) g_cov[c] = cov1[c];  // count the first run only
             arena_reset();
             if (na > 5 && (wa[na - 5] || wa[na - 3] || wa[na - 2])) ++nonzero;

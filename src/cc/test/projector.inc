@@ -453,11 +453,13 @@ static int run_projectors(void* orig, void* ours, unsigned short cw, int iterati
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x9e0fu ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = pj_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = pj_run(0, op, wa, cw); })) continue;
             u32 keep[3];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = pj_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = pj_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

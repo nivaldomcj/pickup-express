@@ -69,14 +69,15 @@ struct Coll {
         const float d1 = F((X(ep[2]) * N.z + X(ep[1]) * N.y) + X(ep[0]) * N.x);
         const float tm = F(X(d0) / (X(d0) - d1));
         if (tm >= ta) hit = trace(L, d0 >= 0 ? n->pos : n->neg, ta, tm > tb ? tb : tm);
-        const bool crosses = (d0 >= 0) != (d1 >= 0) || (d0 < 0 ? -d0 : d0) < kEps || (d1 < 0 ? -d1 : d1) < kEps;
-        if (crosses && tm < L.t) {
+        // PUE1 0x10035910: a NaN counts as near the plane, before the best hit
+        const bool crosses = (d0 >= 0) != (d1 >= 0) || nf::lt(d0 < 0 ? -d0 : d0, kEps) || nf::lt(d1 < 0 ? -d1 : d1, kEps);
+        if (crosses && nf::lt(tm, L.t)) {
             const CcCoord3d& D = L.dir;
             for (BspNodePoly* p = n->polys; p; p = p->next) {
                 const CcCoord3d& Q = p->normal;
-                if ((X(Q.y) * D.y + X(Q.z) * D.z) + X(Q.x) * D.x < X(0.0f)) continue;
+                if (nf::lt((X(Q.y) * D.y + X(Q.z) * D.z) + X(Q.x) * D.x, X(0.0f))) continue;
                 if (!(Fp::neg((X(sp[2]) * Q.z + X(sp[1]) * Q.y) + X(sp[0]) * Q.x) >= X(-kEps))) continue;
-                if (!(Fp::neg((X(ep[2]) * Q.z + X(ep[1]) * Q.y) + X(ep[0]) * Q.x) <= X(kEps))) continue;
+                if (!nf::le(Fp::neg((X(ep[2]) * Q.z + X(ep[1]) * Q.y) + X(ep[0]) * Q.x), X(kEps))) continue;
                 const float A[3] = {F(X(p->v0.x) - L.start.x), F(X(p->v0.y) - L.start.y), F(X(p->v0.z) - L.start.z)};
                 const CcCoord3d& e1 = p->e1;
                 const CcCoord3d& e2 = p->e2;
@@ -112,6 +113,21 @@ struct Coll {
                 hit = true;
                 if (const float* m = L.rot) {  // back to world space: R^T n
                     const CcCoord3d v = L.normal;
+                    if (pue1()) {
+                        // PUE1 0x10035da6: y and z grouped (y, x), z; the
+                        // normalisation inlined, skipped when the length is 1 or NaN
+                        const X y = (X(m[4]) * v.y + X(m[1]) * v.x) + X(m[7]) * v.z;
+                        const X z = (X(m[5]) * v.y + X(m[2]) * v.x) + X(m[8]) * v.z;
+                        const X x = (X(m[3]) * v.y + X(m[6]) * v.z) + X(m[0]) * v.x;
+                        L.normal = {F(x), F(y), F(z)};
+                        CcCoord3d& w = L.normal;
+                        const X len2 = (X(w.x) * w.x + X(w.y) * w.y) + X(w.z) * w.z;
+                        if (!p1::eq(len2, X(1.0f))) {
+                            const X inv = X(1.0f) / Fp::sqrt(len2);
+                            w.x = F(inv * w.x), w.y = F(inv * w.y), w.z = F(inv * w.z);
+                        }
+                        break;
+                    }
                     const X y = (X(m[4]) * v.y + X(m[7]) * v.z) + X(m[1]) * v.x;
                     const X z = (X(m[5]) * v.y + X(m[8]) * v.z) + X(m[2]) * v.x;
                     const X x = (X(m[3]) * v.y + X(m[6]) * v.z) + X(m[0]) * v.x;
@@ -121,14 +137,18 @@ struct Coll {
                 break;
             }
         }
-        if (!(tm < tb)) return hit;
-        return trace(L, d1 >= 0 ? n->pos : n->neg, tm < ta ? ta : tm, tb) | hit;
+        if (!nf::lt(tm, tb)) return hit;
+        return trace(L, d1 >= 0 ? n->pos : n->neg, nf::lt(tm, ta) ? ta : tm, tb) | hit;
     }
 
     // The start of the segment continued behind a portal: start + t dir, the
     // x product kept unrounded, y and z products stored first (as compiled).
     static CcCoord3d advance(const PhLine& L) {
         const X t = L.t;
+        if (pue1()) {  // PUE1 0x10035661, 0x10035865: x and y products stored, z kept
+            const float px = F(t * L.dir.x), py = F(t * L.dir.y);
+            return {F(X(px) + L.start.x), F(X(py) + L.start.y), F(t * L.dir.z + L.start.z)};
+        }
         const float py = F(t * L.dir.y), pz = F(t * L.dir.z);
         return {F(t * L.dir.x + L.start.x), F(X(py) + L.start.y), F(X(pz) + L.start.z)};
     }
@@ -158,7 +178,7 @@ struct Coll {
         if (L.dynamic) {
             // Bounding-sphere test against each object with an enabled dynamic BSP.
             const float mx = F((X(L.end.x) + L.start.x) * 0.5f);
-            const float my = F((X(L.start.y) + L.end.y) * 0.5f);
+            const float my = F(X(F1(X(L.start.y) + L.end.y)) * 0.5f);  // PUE1 0x100352f0 stores the sum
             const float mz = F(X(F(X(L.start.z) + L.end.z)) * 0.5f);
             const float half =
                 F(Fp::sqrt((X(L.dir.x) * L.dir.x + X(L.dir.y) * L.dir.y) + X(L.dir.z) * L.dir.z) * 0.5f);
@@ -170,7 +190,7 @@ struct Coll {
                 const X r = X(Env::current_radius(o)) + half;
                 const CcCoord3d& c = ObjectView::pos(o);
                 const X dx = X(mx) - c.x, dy = X(my) - c.y, dz = X(mz) - c.z;
-                if (r * r < (dz * dz + dy * dy) + dx * dx) continue;
+                if (nf::lt(r * r, (dz * dz + dy * dy) + dx * dx)) continue;  // PUE1 0x100352f0
                 const CcCoord3d s = L.start, e = L.end, d = L.dir;
                 L.start = to_local(s, o);
                 L.end = to_local(e, o);
@@ -201,7 +221,8 @@ struct Coll {
         CcRoom* room = L.room;
         if (!room) return nullptr;
         set_dir(L);
-        if (L.dir.x == 0 && L.dir.y == 0 && L.dir.z == 0) return room;
+        // PUE1 0x10035770: a NaN direction counts as none
+        if (nf::eq(L.dir.x, 0) && nf::eq(L.dir.y, 0) && nf::eq(L.dir.z, 0)) return room;
         L.t = kFltMax;
         L.rot = nullptr;
         bool hit = false;

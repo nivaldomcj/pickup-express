@@ -18,6 +18,7 @@
 #pragma once
 
 #include "ccmath.h"
+#include "release.h"
 #include "ptrig.h"
 
 namespace pux::cc {
@@ -32,6 +33,12 @@ inline float F(long double v) {
 }
 inline float F(double v) { return (float)v; }
 inline float F(float v) { return v; }
+// A float store PUE1's Cc.dll makes where PT-BR's keeps the value at 80 bits
+// (src/cc/release.h): rounded in PUE1 only.
+template <class T> inline T F1(T v) { return pue1() ? T(F(v)) : v; }
+// x == c as each release compares it after `fcom c`: PT-BR's test ah,0x44 / jnp is an
+// ordered equality, PUE1's test ah,0x40 / jne takes a NaN as equal too.
+template <class A, class B> inline bool same(A x, B c) { return pue1() ? p1::eq(x, c) : x == c; }
 
 // The value type of the code that is not templated (the display side: render
 // path and Gt*), and of the templates' instances in our sources: the x87's
@@ -159,14 +166,16 @@ struct Math {
         float* N = I.m;
         for (int k = 0; k < 9; ++k) N[k] = 0;
         N[0] = N[4] = N[8] = 1.0f;
-        if (A[0] == 0) return I;
+        // PUE1 0x100268a0: a NaN pivot reads as zero (p1::eq), and N[3], N[6] get
+        // the constant 0 (PT-BR's r * 0 is a NaN for an infinite r)
+        if (pue1() ? p1::eq(A[0], 0.0f) : A[0] == 0) return I;
         {
             const X r = X(1.0f) / A[0];
             A[0] = F(X(A[0]) * r);
             A[3] = F(X(A[3]) * r);
             A[6] = F(X(A[6]) * r);
             N[0] = F(r);
-            const X z = r * X(0.0f);
+            const X z = pue1() ? X(0.0f) : r * X(0.0f);
             N[3] = F(z);
             N[6] = F(z);
         }
@@ -188,7 +197,7 @@ struct Math {
             N[5] = F(X(N[3]) * f);
             N[8] = F(X(N[6]) * f + X(1.0f));
         }
-        if (A[4] == 0) return I;
+        if (pue1() ? p1::eq(A[4], 0.0f) : A[4] == 0) return I;
         {
             const X r = X(1.0f) / A[4];
             A[1] = F(X(A[1]) * r);
@@ -207,7 +216,7 @@ struct Math {
             N[5] = F(X(N[4]) * f + N[5]);
             N[8] = F(X(N[7]) * f + N[8]);
         }
-        if (A[8] == 0) return I;
+        if (pue1() ? p1::eq(A[8], 0.0f) : A[8] == 0) return I;
         const float r = F(X(1.0f) / A[8]);
         A[2] = F(X(A[2]) * r);
         A[5] = F(X(A[5]) * r);
@@ -240,7 +249,7 @@ struct Math {
     // make row 0 orthogonal to it and normalise it, row 1 = row 2 x row 0.
     static void ortho_normalize(float* m) {
         X n = (X(m[6]) * m[6] + X(m[7]) * m[7]) + X(m[8]) * m[8];
-        if (n != X(1.0f)) {
+        if (!same(n, X(1.0f))) {  // PUE1 0x10026dd0, 0x10027f00: a NaN is left alone
             const X inv = X(1.0f) / Fp::sqrt(n);
             m[6] = F(inv * m[6]);
             m[7] = F(inv * m[7]);
@@ -254,7 +263,7 @@ struct Math {
         const X u2 = X(m[2]) - d * m[8];  // stored rounded, kept unrounded
         m[2] = F(u2);
         n = (u2 * u2 + X(t1) * t1) + X(t0) * t0;
-        if (n != X(1.0f)) {
+        if (!same(n, X(1.0f))) {
             const X inv = X(1.0f) / Fp::sqrt(n);
             m[0] = F(X(t0) * inv);
             m[1] = F(X(t1) * inv);
@@ -276,22 +285,22 @@ struct Math {
     // 0x100269a0 ChangeBase(CcSRT* from, CcSRT* to): to^-1 * (from * v)
     static CcCoord3d coord_change_base_srt(const CcCoord3d& v, const CcSRT& f, const CcSRT& g) {
         const X wx = ((X(f.m[6]) * v.z + X(f.m[3]) * v.y) + X(f.m[0]) * v.x) + f.t.x;
-        const X wy = ((X(f.m[7]) * v.z + X(f.m[1]) * v.x) + X(f.m[4]) * v.y) + f.t.y;
+        const X wy = F1(((X(f.m[7]) * v.z + X(f.m[1]) * v.x) + X(f.m[4]) * v.y) + f.t.y);  // PUE1 0x10026ee0 stores it
         const float wz = F(((X(f.m[8]) * v.z + X(f.m[2]) * v.x) + X(f.m[5]) * v.y) + f.t.z);
-        const float px = F(wx - g.t.x);
+        const X px = pue1() ? wx - g.t.x : X(F(wx - g.t.x));  // PUE1 keeps it
         const X py = wy - g.t.y;
         const X pz = X(wz) - g.t.z;
         CcCoord3d r;
-        r.x = F(((pz * g.m[2] + py * g.m[1]) + X(px) * g.m[0]) * g.inv_scale2);
-        r.y = F(((pz * g.m[5] + py * g.m[4]) + X(px) * g.m[3]) * g.inv_scale2);
-        r.z = F(((pz * g.m[8] + py * g.m[7]) + X(px) * g.m[6]) * g.inv_scale2);
+        r.x = F(((pz * g.m[2] + py * g.m[1]) + px * g.m[0]) * g.inv_scale2);
+        r.y = F(((pz * g.m[5] + py * g.m[4]) + px * g.m[3]) * g.inv_scale2);
+        r.z = F(((pz * g.m[8] + py * g.m[7]) + px * g.m[6]) * g.inv_scale2);
         return r;
     }
 
     // 0x10026b40 ChangeBase(CcMatrixRot* from, CcMatrixRot* to)
     static CcCoord3d coord_change_base_rot(const CcCoord3d& v, const CcMatrixRot& f, const CcMatrixRot& g) {
         const X a = (X(f.m[6]) * v.z + X(f.m[3]) * v.y) + X(f.m[0]) * v.x;
-        const X b = (X(f.m[7]) * v.z + X(f.m[1]) * v.x) + X(f.m[4]) * v.y;
+        const X b = F1((X(f.m[7]) * v.z + X(f.m[1]) * v.x) + X(f.m[4]) * v.y);  // PUE1 0x10027080 stores it first
         const float cf = F((X(f.m[8]) * v.z + X(f.m[2]) * v.x) + X(f.m[5]) * v.y);
         const float af = F(a);
         const float bf = F(b);
@@ -320,8 +329,8 @@ struct Math {
     static bool unit_axis(CcCoord3d& a) {
         const X n = (X(a.z) * a.z + X(a.y) * a.y) + X(a.x) * a.x;
         const float nf = F(n);
-        if (n == 0) return false;
-        if (nf != 1.0f) {
+        if (same(n, 0)) return false;  // PUE1 0x10027160, 0x100276f0: a NaN axis too
+        if (!same(nf, 1.0f)) {
             const X inv = X(1.0) / Fp::sqrt(nf);
             a.x = F(X(a.x) * inv);
             a.y = F(X(a.y) * inv);
@@ -351,7 +360,7 @@ struct Math {
         for (int r = 0; r < 9; r += 3) {
             float* p = m.m + r;
             const X n = (X(p[0]) * p[0] + X(p[1]) * p[1]) + X(p[2]) * p[2];
-            if (n != X(1.0f)) {
+            if (!same(n, X(1.0f))) {  // PUE1 0x100272c0
                 const X inv = X(1.0f) / Fp::sqrt(n);
                 p[0] = F(inv * p[0]);
                 p[1] = F(inv * p[1]);
@@ -398,14 +407,15 @@ struct Math {
 
     // 0x100270d0: zero angles are skipped.
     static void rot_by_axis_rot(CcMatrixRot& m, const CcAxisRot& r) {
+        // PUE1 0x10027610: a NaN angle is skipped too
         if (r.order != 0) {
-            if (r.y != 0) rot_y(m, r.y);
-            if (r.x != 0) rot_x(m, r.x);
-            if (r.z != 0) rot_z(m, r.z);
+            if (!same(r.y, 0)) rot_y(m, r.y);
+            if (!same(r.x, 0)) rot_x(m, r.x);
+            if (!same(r.z, 0)) rot_z(m, r.z);
         } else {
-            if (r.z != 0) rot_z(m, r.z);
-            if (r.x != 0) rot_x(m, r.x);
-            if (r.y != 0) rot_y(m, r.y);
+            if (!same(r.z, 0)) rot_z(m, r.z);
+            if (!same(r.x, 0)) rot_x(m, r.x);
+            if (!same(r.y, 0)) rot_y(m, r.y);
         }
     }
 
@@ -511,10 +521,10 @@ struct Math {
         X p1, p2;
         X a = v.y;
         if (a < 0) a = -a;
-        if (a < X(0.70710676908493042)) {  // p = (v.z, 0, -v.x) normalised
+        if (nf::lt(a, X(0.70710676908493042))) {  // p = (v.z, 0, -v.x) normalised (PUE1 0x10028020: NaN too)
             const X nx = Fp::neg(v.x);
             const X n = nx * nx + X(v.z) * v.z;
-            if (n == X(1.0f)) {
+            if (same(n, X(1.0f))) {
                 p0 = v.z;
                 p1 = X(0.0f);
                 p2 = nx;
@@ -528,7 +538,7 @@ struct Math {
         } else {  // p = (0, v.z, -v.y) normalised
             const X ny = Fp::neg(v.y);
             const X n = ny * ny + X(v.z) * v.z;
-            if (n == X(1.0f)) {
+            if (same(n, X(1.0f))) {
                 p0 = 0.0f;
                 p1 = v.z;
                 p2 = ny;
@@ -574,7 +584,7 @@ struct Math {
     // 0x10027d40: IEEE equality of the nine elements (scale ignored).
     static bool rot_equal(const CcMatrixRot& a, const CcMatrixRot& b) {
         for (int k = 0; k < 9; ++k)
-            if (!(a.m[k] == b.m[k])) return false;
+            if (!same(a.m[k], b.m[k])) return false;  // PUE1 0x100282d0: a NaN equals
         return true;
     }
 
@@ -604,7 +614,7 @@ struct Math {
         rot_by_axis_rot(L, r);
         const float* l = L.m;
         const X k = L.inv_scale2;
-        const X a = X(l[3]) * k;
+        const X a = F1(X(l[3]) * k);  // PUE1 0x10028440 stores it
         const X b = k * l[1];
         const X c = k * l[4];
         const float l6 = F(k * l[2]);
@@ -680,17 +690,16 @@ struct Math {
         const X c1 = X(a[2]) * b[3] - X(a[3]) * b[2];
         const X c2 = X(a[3]) * b[1] - X(b[3]) * a[1];
         const float c3 = F(X(a[1]) * b[2] - X(a[2]) * b[1]);
-        const X b0a1 = X(b[0]) * a[1];
+        const X b0a1 = F1(X(b[0]) * a[1]);
         const float t2 = F(X(b[0]) * a[2]);
-        const float t3 = F(X(b[0]) * a[3]);
         const float s1 = F(X(a[0]) * b[1]);
         const float s2 = F(X(a[0]) * b[2]);
-        const float s3 = F(X(a[0]) * b[3]);
-        const X u1 = b0a1 + s1;
+        // PUE1 0x10028a10: b0 a1, u1 and c2 stored, u3's products kept
+        const X u1 = F1(b0a1 + s1);
         const float u2 = F(X(s2) + t2);
-        const float u3 = F(X(s3) + t3);
+        const float u3 = pue1() ? F(X(b[0]) * a[3] + X(a[0]) * b[3]) : F(X(F(X(a[0]) * b[3])) + F(X(b[0]) * a[3]));
         self.q[1] = F(u1 + c1);
-        self.q[2] = F(X(u2) + c2);
+        self.q[2] = F(X(u2) + F1(c2));
         self.q[3] = F(X(u3) + c3);
         self.q[0] = F(w);
     }
@@ -708,7 +717,7 @@ struct Math {
         const float* q = self.q;
         auto two = [](X v) { return v + v; };
         const X A = X(q[3]) * q[3];
-        const X B = X(q[2]) * q[2];
+        const X B = F1(X(q[2]) * q[2]);  // PUE1 0x10028b50 stores q2^2 and q1^2
         Cc3Matrix r;
         r.m[0] = F(X(1.0f) - two(B + A));
         const X C = X(q[2]) * q[1];
@@ -718,7 +727,7 @@ struct Math {
         const float G = F(X(q[0]) * q[2]);
         r.m[2] = F(two(X(E) - G));
         r.m[3] = F(two(C - D));
-        const X H = X(q[1]) * q[1];
+        const X H = F1(X(q[1]) * q[1]);
         r.m[4] = F(X(1.0f) - two(H + A));
         const X I = X(q[3]) * q[2];
         const X J = X(q[0]) * q[1];
@@ -750,11 +759,11 @@ struct Math {
         float R[4];
         if (dot >= X(0.0f)) {
             const X P0 = X(t) * b[0];
-            const X P1 = X(t) * b[1];
+            const X P1 = F1(X(t) * b[1]);  // PUE1 0x10028d00 stores it
             const float P2 = F(X(t) * b[2]);
             const float P3 = F(X(t) * b[3]);
             const X k = X(1.0f) - t;
-            const X K0 = k * a[0];
+            const X K0 = F1(k * a[0]);  // and this
             const float K1 = F(k * a[1]);
             const float K2 = F(k * a[2]);
             const float K3 = F(k * a[3]);
@@ -764,19 +773,19 @@ struct Math {
             R[3] = F(X(K3) + P3);
         } else {
             const X nt = Fp::neg(t);
-            const X P0 = nt * b[0];
+            const X P0 = F1(nt * b[0]);  // PUE1 0x10028d00 stores it, and keeps P3 and K3
             const float P1 = F(nt * b[1]);
             const float P2 = F(nt * b[2]);
-            const float P3 = F(nt * b[3]);
+            const X P3 = pue1() ? nt * b[3] : X(F(nt * b[3]));
             const X k = X(1.0f) - t;
             const float K0 = F(k * a[0]);
             const float K1 = F(k * a[1]);
             const float K2 = F(k * a[2]);
-            const float K3 = F(k * a[3]);
+            const X K3 = pue1() ? k * a[3] : X(F(k * a[3]));
             R[0] = F(X(K0) + P0);
             R[1] = F(X(K1) + P1);
             R[2] = F(X(K2) + P2);
-            R[3] = F(X(K3) + P3);
+            R[3] = F(K3 + P3);
         }
         const X n = ((X(R[1]) * R[1] + X(R[2]) * R[2]) + X(R[3]) * R[3]) + X(R[0]) * R[0];
         const X inv = X(1.0) / Fp::sqrt(n);
@@ -809,8 +818,8 @@ struct Math {
         }
         int i = 0;
         float cur = m[0];
-        if (m[0] < m[4]) i = 1, cur = m[4];
-        if (cur < m[8]) i = 2;
+        if (nf::lt(m[0], m[4])) i = 1, cur = m[4];  // PUE1 0x10028f20: NaN too
+        if (nf::lt(cur, m[8])) i = 2;
         if (i == 0) {
             const X r = Fp::sqrt((X(m[0]) - sf) + X(1.0f));
             q[1] = F(X(0.5) * r);

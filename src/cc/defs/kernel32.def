@@ -14,3 +14,4 @@ EXPORTS
   FindNextFileA@8
   FindClose@4
   OutputDebugStringA@4
+  AddVectoredExceptionHandler@8

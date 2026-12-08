@@ -225,7 +225,7 @@ static CcMesh* build_mesh(RoomScene& s, bool portal) {
     for (int i = 0; i < np; ++i) {
         p.next = nullptr, p.uv = nullptr, p.paint = nullptr, p.index = 0;
         if (portal) p.a = 0, p.b = i ? 2 : 1, p.c = i ? 3 : 2;
-        else p.a = (int)(rnd() % (u32)nv), p.b = (int)(rnd() % (u32)nv), p.c = (int)(rnd() % (u32)nv);
+        else pick_tri(nv, p.a, p.b, p.c);
         p.material = s.mats[rnd() % (u32)s.nmats];
         call1(g_build[B_ADDP], m, (u32)&p);
     }
@@ -360,14 +360,28 @@ static void build_scene(int v, RoomScene& s) {
     if (rnd() % 3 == 0) call1(g_build[B_ALLSTATIC], s.world, 0);
 }
 
+static u32 g_room_saved[2], g_room_saved_prev[2];
+static bool g_room_active;  // a case is running: its world lists are saved
+// The world lists as they were before the case (also after a crash in it).
+static void room_restore() {
+    g_arena_on = false;
+    if (!g_room_active) return;
+    g_room_active = false;
+    for (int d = 0; d < 2; ++d) {
+        *g_wglob[d] = g_room_saved[d];
+        if (g_room_saved[d]) ((u32*)g_room_saved[d])[0x54 / 4] = g_room_saved_prev[d];
+    }
+}
 static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) {
     // every world starts alone
-    u32 saved[2], saved_prev[2];
+    u32* const saved = g_room_saved;
+    u32* const saved_prev = g_room_saved_prev;
     for (int d = 0; d < 2; ++d) {
         saved[d] = *g_wglob[d];
         saved_prev[d] = saved[d] ? ((u32*)saved[d])[0x54 / 4] : 0;
         *g_wglob[d] = 0;
     }
+    g_room_active = true;
     arena_reset();
     g_arena_on = true;
     set_cw(cw);
@@ -540,10 +554,7 @@ static int room_run(int v, const void* fn, int op, u32* out, unsigned short cw) 
     out[k++] = leak;
     out[k++] = g_cb_calls;
     out[k++] = g_cb_hash;
-    for (int d = 0; d < 2; ++d) {
-        *g_wglob[d] = saved[d];
-        if (saved[d]) ((u32*)saved[d])[0x54 / 4] = saved_prev[d];
-    }
+    room_restore();
     return k;
 }
 
@@ -622,9 +633,11 @@ static int run_rooms(void* orig, void* ours, unsigned short cw, int iterations, 
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x400du ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = room_run(0, g_fn[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = room_run(0, g_fn[0][op], op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = room_run(1, g_fn[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = room_run(1, g_fn[1][op], op, wb, cw); });
             arena_reset();
             if (na > 4 && wa[na - 4]) ++nonzero;
             if (na > 2 && wa[na - 2]) ++cbs;

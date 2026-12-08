@@ -316,9 +316,11 @@ static int run_bsp(void* orig, void* ours, unsigned short cw, int iterations, co
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0xb5bu ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = bsp_run(0, fns[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = bsp_run(0, fns[0][op], op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = bsp_run(1, fns[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = bsp_run(1, fns[1][op], op, wb, cw); });
             arena_reset();
             if (wa[na - 4]) ++nonzero;
             calls += wa[na - 2];

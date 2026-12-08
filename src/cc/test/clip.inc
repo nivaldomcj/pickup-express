@@ -533,10 +533,12 @@ static int run_clip(void* orig, void* ours, unsigned short cw, int iterations, c
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0xc11fu ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = clip_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = clip_run(0, op, wa, cw); })) continue;
             const u32 cov0 = g_cov[0], cov1 = g_cov[1], cov2 = g_cov[2], cov3 = g_cov[3], cov4 = g_cov[4];
             g_rng = seed;
-            const int nb = clip_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = clip_run(1, op, wb, cw); });
             g_cov[0] = cov0, g_cov[1] = cov1, g_cov[2] = cov2, g_cov[3] = cov3, g_cov[4] = cov4;
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

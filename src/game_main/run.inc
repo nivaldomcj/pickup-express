@@ -61,6 +61,7 @@
 #include <string>
 #include <vector>
 
+#include "cc/release.h"
 #include "game/crt.h"
 #include "game/exe.h"
 #include "game/game.h"
@@ -572,6 +573,9 @@ int PUX_RUN(int argc, char** argv) {
     // game's C runtime does (crt::fopen: under the game folder, '\\' as the
     // separator, names matched as Windows does).
     pux::cc::native::set_open_file([](const char* path, const char* mode) -> void* { return crt::fopen(path, mode); });
+#ifdef PUX_PUE1
+    pux::cc::g_pue1 = true;  // the engine computes as PUE1's Cc.dll (src/cc/release.h)
+#endif
     // The settings file's folder: PUX_SETTINGS_DIR (a test run's own), else the user's.
     const char* pref = std::getenv("PUX_SETTINGS_DIR");
     if (!pref || !*pref) pref = SDL_GetPrefPath("pux", "PickupExpress");

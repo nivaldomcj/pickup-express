@@ -230,6 +230,15 @@ void CcLensEffect::RenderLensStar(CcCamera* c) {
 CcSplineData::CcSplineData(CcCoord3d& p0_, CcCoord3d& p1, CcCoord3d& t0, CcCoord3d& t1) {
     movn(&p0, &p0_, 3);
     movn(&a, &t0, 3);
+    if (pux::cc::pue1()) {  // PUE1 0x10029090: c.x and b.x kept to the end, the rest stored at each step
+        c.x = F(((X(p0.x) * 2 + a.x) + t1.x) - X(p1.x) * 2);
+        c.y = F(X(F(X(F(X(F(X(p0.y) * 2)) + a.y)) + t1.y)) - F(X(p1.y) * 2));
+        c.z = F(X(F(X(F(X(F(X(p0.z) * 2)) + a.z)) + t1.z)) - F(X(p1.z) * 2));
+        b.x = F(((X(t1.x) + p0.x) - X(c.x) * 2) - p1.x);
+        b.y = F(X(F(X(F(X(t1.y) + p0.y)) - F(X(c.y) * 2))) - p1.y);
+        b.z = F(X(F(X(F(X(t1.z) + p0.z)) - F(X(c.z) * 2))) - p1.z);
+        return;
+    }
     {
         const X q2x = X(p1.x) * 2, q2y = X(p1.y) * 2;
         const float q2z = F(X(p1.z) * 2);
@@ -260,6 +269,13 @@ CcSplineData& CcSplineData::operator=(const CcSplineData& o) {  // 0x10001e40
 // 0x10028c10
 CcCoord3d CcSplineData::GetPos(float t) {
     const X t2 = X(t) * t, t3 = X(t) * t2;
+    if (pux::cc::pue1()) {  // PUE1 0x100291f0: its own store points, the sums grouped as PT-BR's
+        CcCoord3d r;
+        r.x = F(X(F(t3 * c.x)) + F((X(t) * a.x + p0.x) + X(F(t2 * b.x))));
+        r.y = F(X(F(t3 * c.y)) + F(X(F(t2 * b.y)) + F(X(F(X(t) * a.y)) + p0.y)));
+        r.z = F((t2 * b.z + F(X(F(X(t) * a.z)) + p0.z)) + F(t3 * c.z));
+        return r;
+    }
     const float cx = F(t3 * c.x), cy = F(t3 * c.y);
     const X cz = t3 * c.z;
     const X bx = t2 * b.x;

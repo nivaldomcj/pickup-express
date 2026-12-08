@@ -58,7 +58,14 @@ static float fs(double a, double b, u32 odds) { return clip_test::maybe_special(
 
 // In the render pools (pool.h): lens effects at 0x5c800, their counter at
 // 0xc741c; the next slot is the third of the render next slots.
-static const u32 kLensOff = 0x5c800, kCountOff = 0xc741c, kPoolsBytes = 0xc7404 + 0x3c, kOrigNextRva = 0x58088;
+static const u32 kLensOff = 0x5c800, kCountOff = 0xc741c, kPoolsBytes = 0xc7404 + 0x3c;
+// PUE1's Cc.dll (src/cc/release.h): its .data a page later (tools: the instructions
+// that use them, in paired functions).
+#ifdef PUX_PUE1
+static const u32 kOrigNextRva = 0x59088;
+#else
+static const u32 kOrigNextRva = 0x58088;
+#endif
 static const int kSlots = 48;
 static unsigned char* g_base[2];
 static u32* g_counter[2];
@@ -359,11 +366,13 @@ static int run_lens(void* orig, void* ours, unsigned short cw, int iterations, c
             static u32 wa[1 << 16], wb[1 << 16];
             const u64 seed = 0x1e45u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = le_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = le_run(0, op, wa, cw); })) continue;
             u32 keep[3];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = le_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = le_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

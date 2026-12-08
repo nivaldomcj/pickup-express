@@ -16,7 +16,13 @@
 // 0x48), 2 = PhCollidedRoom (32 x 0x10). The original's at these RVAs.
 static const u32 kPoolSlot[3] = {0x8c, 0x48, 0x10};
 static const u32 kPoolCount[3] = {2048, 32, 32};
+// PUE1's Cc.dll (src/cc/release.h): its .data a page later (tools: the instructions
+// that use them, in paired functions).
+#ifdef PUX_PUE1
+static const u32 kPoolRva[3] = {0x121698, 0x167698, 0x167f98};
+#else
 static const u32 kPoolRva[3] = {0x120698, 0x166698, 0x166f98};
+#endif
 static const char* const kPoolNew[3] = {"??2PhCollidedPoly@@SAPAXI@Z", "??2PhCollidedPolyList@@SAPAXI@Z",
                                         "??2PhCollidedRoom@@SAPAXI@Z"};
 static const char* const kPoolDelete[3] = {"??3PhCollidedPoly@@SAXPAX@Z", "??3PhCollidedPolyList@@SAXPAX@Z",

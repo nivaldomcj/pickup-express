@@ -21,6 +21,15 @@ ORIG=$(cd "$1" && pwd)/Cc.dll
 LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
 LLD=${LLD:-$(brew --prefix lld 2>/dev/null || echo /usr)/bin}
 [ -f "$ORIG" ] || { echo "no Cc.dll in $1" >&2; exit 1; }
+# The release, from the disc's exe (PE time stamp): PUE1's engine computes and compares
+# at its own points (src/cc/release.h, ROADMAP 10.4.9).
+EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 -iname pickup.exe | head -1)
+STAMP=$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print("%08x" % struct.unpack_from("<I", d, struct.unpack_from("<I", d, 0x3c)[0] + 8)[0])' "$EXE")
+case $STAMP in
+  3dac4dcb) REL="" ;;
+  38ec94f9) REL="/DPUX_PUE1" ;;
+  *) echo "$0: $EXE is no release this port knows (PE time stamp $STAMP)" >&2; exit 2 ;;
+esac
 
 mkdir -p "$OUT/lib"
 for def in "$SRC"/defs/*.def; do
@@ -32,7 +41,7 @@ done
 # control rounds like the original (docs/port/cc-replacement.md).
 COMMON="--target=i686-pc-windows-msvc /nologo /O2 /GS- /GR- /EHs-c- /Zl /X /std:c++20
   /clang:-ffreestanding /clang:-fno-math-errno /clang:-mlong-double-80 /W4
-  /clang:-Wno-deprecated-copy-with-user-provided-copy /clang:-fno-sized-deallocation /clang:-Wno-invalid-offsetof"
+  /clang:-Wno-deprecated-copy-with-user-provided-copy /clang:-fno-sized-deallocation /clang:-Wno-invalid-offsetof $REL"
 CFLAGS="$COMMON /arch:IA32"
 OBJS=""
 for f in "$SRC"/*.cpp; do

@@ -3,6 +3,8 @@
 // signatures. Compiled without crt_names.h.
 #include "platform.h"
 
+#include "cc/release.h"
+
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -26,6 +28,7 @@ namespace {
 pux::cc::native::OpenFile g_open_file = nullptr;
 }
 void pux::cc::native::set_open_file(OpenFile open) { g_open_file = open; }
+bool pux::cc::g_pue1 = false;  // src/cc/release.h: set by PUE1's runner
 
 extern "C" {
 

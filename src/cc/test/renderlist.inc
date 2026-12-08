@@ -72,7 +72,13 @@ static const void* g_fn[2][RL_COUNT];
 // In the render pools' struct (pool.h): affecting lights at 0x54000,
 // projectors at 0x5c000 (0x100 slots), the counters at 0xc7428 and 0xc7434.
 static const u32 kLightOff = 0x54000, kProjOff = 0x5c000, kCountOff = 0xc7428, kPoolsBytes = 0xc7404 + 0x3c;
+// PUE1's Cc.dll (src/cc/release.h): its .data a page later (tools: the instructions
+// that use them, in paired functions).
+#ifdef PUX_PUE1
+static const u32 kOrigNextRva = 0x5910c;
+#else
 static const u32 kOrigNextRva = 0x5810c;
+#endif
 static const int kSlots = 48;
 static unsigned char* g_base[2];  // each DLL's render pools
 static u32* g_counters[2];        // 6 words
@@ -672,11 +678,13 @@ static int run_renderlist(void* orig, void* ours, unsigned short cw, int iterati
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x4e1du ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = rl_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = rl_run(0, op, wa, cw); })) continue;
             u32 keep[6];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = rl_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = rl_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

@@ -101,13 +101,16 @@ struct SceneMath {
         const float* m = w.m;
         out[0] = F(((X(v[1]) * m[3] + X(v[2]) * m[6]) + X(v[0]) * m[0]) + w.t.x);
         out[1] = F(((X(v[1]) * m[4] + X(v[2]) * m[7]) + X(v[0]) * m[1]) + w.t.y);
-        out[2] = F(((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2]) + w.t.z);
+        out[2] = F(X(F1((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2])) + w.t.z);  // PUE1 0x1001e570 stores the sum
     }
     static void world_c(float* out, const float* v, const CcSRT& w) {
         const float* m = w.m;
-        out[0] = F(((X(v[0]) * m[0] + X(v[1]) * m[3]) + X(v[2]) * m[6]) + w.t.x);
+        if (pue1())  // PUE1: x grouped (x, z), y
+            out[0] = F(((X(v[0]) * m[0] + X(v[2]) * m[6]) + X(v[1]) * m[3]) + w.t.x);
+        else
+            out[0] = F(((X(v[0]) * m[0] + X(v[1]) * m[3]) + X(v[2]) * m[6]) + w.t.x);
         out[1] = F(((X(v[2]) * m[7] + X(v[1]) * m[4]) + X(v[0]) * m[1]) + w.t.y);
-        out[2] = F(((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2]) + w.t.z);
+        out[2] = F(X(F1((X(v[1]) * m[5] + X(v[2]) * m[8]) + X(v[0]) * m[2])) + w.t.z);
     }
 
     // CcObject::CalcBox (0x10016c90), one vertex: v in world space widens the
@@ -117,12 +120,13 @@ struct SceneMath {
         const X x = ((X(v[0]) * m[0] + X(m[6]) * v[2]) + X(v[1]) * m[3]) + w.t.x;
         const float y = F(((X(v[1]) * m[4] + X(v[0]) * m[1]) + X(m[7]) * v[2]) + w.t.y);
         const float z = F(((X(v[1]) * m[5] + X(v[0]) * m[2]) + X(m[8]) * v[2]) + w.t.z);
+        // PUE1 0x10016fb0: a NaN goes to the minimum
         if (x > X(mx.x)) mx.x = F(x);
-        else if (x < X(mn.x)) mn.x = F(x);
+        else if (nf::lt(x, X(mn.x))) mn.x = F(x);
         if (X(y) > X(mx.y)) put(mx.y, y);
-        else if (X(y) < X(mn.y)) put(mn.y, y);
+        else if (nf::lt(X(y), X(mn.y))) put(mn.y, y);
         if (X(z) > X(mx.z)) put(mx.z, z);
-        else if (X(z) < X(mn.z)) put(mn.z, z);
+        else if (nf::lt(X(z), X(mn.z))) put(mn.z, z);
     }
 
     // ---- CcRoom::ClearPosFromPortals (0x1001c2e0) ----------------------------------
@@ -172,7 +176,7 @@ struct SceneMath {
         n[1] = F(bz * ax - X(bx) * az);
         n[2] = F(X(bx) * ay - X(by) * ax);
         const X l2 = (X(n[2]) * n[2] + X(n[1]) * n[1]) + X(n[0]) * n[0];
-        if (l2 != X(1.0f)) {
+        if (nf::ne(l2, X(1.0f))) {  // PUE1 0x10013b00: a NaN left as it is
             const X inv = X(1.0f) / Fpu<X>::sqrt(l2);
             n[0] = F(X(n[0]) * inv);
             n[1] = F(X(n[1]) * inv);
@@ -187,7 +191,7 @@ struct SceneMath {
     }
     static void normal_finish(float* vn) {
         const X l2 = (X(vn[0]) * vn[0] + X(vn[1]) * vn[1]) + X(vn[2]) * vn[2];
-        if (l2 != X(1.0f)) {
+        if (nf::ne(l2, X(1.0f))) {
             const X inv = X(1.0f) / Fpu<X>::sqrt(l2);
             vn[0] = F(inv * vn[0]);
             vn[1] = F(inv * vn[1]);

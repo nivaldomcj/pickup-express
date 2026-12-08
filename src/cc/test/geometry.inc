@@ -156,7 +156,7 @@ static CcMesh* new_mesh(int v, GeoScene& s) {
         alignas(4) static unsigned char pb[0x20];  // a CcPolygon
         CcPolygon& p = *(CcPolygon*)pb;
         p.next = nullptr;
-        p.a = (int)(rnd() % (u32)nv), p.b = (int)(rnd() % (u32)nv), p.c = (int)(rnd() % (u32)nv);
+        pick_tri(nv, p.a, p.b, p.c);
         p.material = s.mats[rnd() % (u32)s.nmats];
         p.uv = nullptr, p.paint = nullptr, p.index = (int)rnd();
         if (rnd() & 1) {
@@ -351,9 +351,11 @@ static int run_geometry(void* orig, void* ours, unsigned short cw, int iteration
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x6e0u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = geo_run(0, g_fn[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = geo_run(0, g_fn[0][op], op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = geo_run(1, g_fn[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = geo_run(1, g_fn[1][op], op, wb, cw); });
             arena_reset();
             if (na > 5 && (wa[na - 5] || wa[na - 3] || wa[na - 2])) ++nonzero;
             const Diff dd = con_diff(wa, na, wb, nb);

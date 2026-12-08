@@ -10,7 +10,12 @@
 
 #include "../ph_impl.h"
 
+// PUE1 has no Country: its scene tests load Suburb.
+#ifdef PUX_PUE1
+static const char* kScenePath = "Towns\\Suburb\\suburb-express.ccf";
+#else
 static const char* kScenePath = "Towns\\Country\\country-express.ccf";
+#endif
 
 struct SceneRoom {
     CcRoom* room;

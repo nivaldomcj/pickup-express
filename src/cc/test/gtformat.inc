@@ -174,11 +174,13 @@ static int run_gtformat(void* orig, void* ours, unsigned short cw, int iteration
             static u32 wa[1 << 15], wb[1 << 15];
             const u64 seed = 0x6f37u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = gf_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = gf_run(0, op, wa, cw); })) continue;
             u32 keep[2];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = gf_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = gf_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

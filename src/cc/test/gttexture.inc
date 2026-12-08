@@ -735,11 +735,13 @@ static int run_gttexture(void* orig_dll, void* ours, unsigned short cw, int iter
             static u32 wa[1 << 18], wb[1 << 18];
             const u64 seed = 0x7e3du ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = gt3_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = gt3_run(0, op, wa, cw); })) continue;
             u32 keep[2];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = gt3_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = gt3_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

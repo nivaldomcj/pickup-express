@@ -99,7 +99,13 @@ static u32 g_vft[2][kVft];
 // The render pools' struct (pool.h): projector polygons at 0, texture-layer
 // polygons at 0x5f400, the counters (live, top, max of each) at 0xc7404.
 static const u32 kProjOff = 0, kTexOff = 0x5f400, kCountOff = 0xc7404, kPoolBytes = 0xc7404 + 6 * 4;
+// PUE1's Cc.dll (src/cc/release.h): its .data a page later (tools: the instructions
+// that use them, in paired functions).
+#ifdef PUX_PUE1
+static const u32 kOrigPoolRva = 0x5a250, kOrigNextRva = 0x59088;
+#else
 static const u32 kOrigPoolRva = 0x59250, kOrigNextRva = 0x58088;
+#endif
 static const int kSlotsCompared = 24;
 static unsigned char* g_pool[2];
 static u32* g_counters[2];
@@ -727,11 +733,13 @@ static int run_objpolys(void* orig, void* ours, unsigned short cw, int iteration
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x0b1au ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = objpoly_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = objpoly_run(0, op, wa, cw); })) continue;
             u32 keep[6];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = objpoly_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = objpoly_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

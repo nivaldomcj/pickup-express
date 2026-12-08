@@ -517,9 +517,11 @@ static int run_loaded(void* orig, void* ours, unsigned short cw, int iterations,
             static u32 wa[1 << 15], wb[1 << 15];
             const u64 seed = 0x10adu ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = ld_run(0, g_fn[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = ld_run(0, g_fn[0][op], op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = ld_run(1, g_fn[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = ld_run(1, g_fn[1][op], op, wb, cw); });
             arena_reset();
             if (na > 2 && wa[na - 2]) ++nonzero;
             const Diff dd = con_diff(wa, na, wb, nb);

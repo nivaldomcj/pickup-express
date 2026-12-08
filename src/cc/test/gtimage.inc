@@ -320,11 +320,13 @@ static int run_gtimage(void* orig_dll, void* ours, unsigned short cw, int iterat
             static u32 wa[1 << 18], wb[1 << 18];
             const u64 seed = 0x91a6u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = gi_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = gi_run(0, op, wa, cw); })) continue;
             u32 keep[2];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = gi_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = gi_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

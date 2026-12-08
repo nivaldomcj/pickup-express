@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "cc/gttexture.h"
+#include "cc/release.h"
 #include "cc/loaded.h"
 #include "cc/room.h"
 #include "formats/ccf.h"
@@ -182,6 +183,7 @@ std::vector<uint8_t> flatten(Car& c) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    pux::cc::g_pue1 = true;  // PUE1's engine (src/cc/release.h)
     if (argc != 4) {
         std::fprintf(stderr, "usage: %s <disc> <town .ccf relative to the disc> <recording.pxr>\n", argv[0]);
         return 2;

@@ -12,6 +12,7 @@ namespace {
 using X = pux::cc::Real;
 using Fp = pux::cc::Fpu<X>;
 using pux::cc::F;
+namespace nf = pux::cc::nf;  // PUE1's NaN compares (release.h)
 
 inline void mov32(void* d, const void* s) {
     *static_cast<volatile unsigned*>(d) = *static_cast<const volatile unsigned*>(s);
@@ -166,7 +167,7 @@ static void init_poly(CcBspPoly* p, const CcCoord3d& a, const CcCoord3d& b, cons
     movn(&p->normal, nr, 3);
     float* nm = &p->normal.x;
     const X len2 = (X(nm[0]) * nm[0] + X(nm[1]) * nm[1]) + X(nm[2]) * nm[2];
-    if (len2 != X(1.0f)) {
+    if (nf::ne(len2, X(1.0f))) {  // PUE1 0x1001f1b0 / 0x1001f350: a NaN left as it is
         const X inv = X(1.0f) / Fp::sqrt(len2);
         nm[0] = F(inv * nm[0]);
         nm[1] = F(inv * nm[1]);
@@ -234,7 +235,7 @@ int CcBspPoly::GetSplitSide(CcCoord3d& nr, CcCoord3d& pt) {
         const X dx = X(v[0]) - pt.x, dy = X(v[1]) - pt.y, dz = X(v[2]) - pt.z;
         const X d = (dx * nr.x + dz * nr.z) + dy * nr.y;
         if (d >= 1e-6) nopos = false;
-        if (d <= -1e-6) noneg = false;
+        if (nf::le(d, -1e-6)) noneg = false;  // PUE1 0x10020630: a NaN is on both sides
     }
     if (nopos) return noneg ? 2 : -1;
     return noneg ? 1 : 0;
@@ -256,7 +257,7 @@ bool CcBspPoly::Split(CcCoord3d& nr, CcCoord3d& pt, CcBspPoly*& negp, CcBspPoly*
         ++i;
         const X d = split_dist(v, nr, pt);
         const float d2 = F(split_dist(&verts[i % cnt].x, nr, pt));
-        if (d >= 1e-6 || d <= -1e-6) coplanar = false;
+        if (d >= 1e-6 || nf::le(d, -1e-6)) coplanar = false;  // PUE1 0x1001fcb0: a NaN is off the plane
         if (!(d >= 0.0f)) allpos = false, ++nneg;
         else allneg = false, ++npos;
         if ((d >= 0.0f) != (X(d2) >= 0.0f)) ++nneg, ++npos;
@@ -289,10 +290,28 @@ bool CcBspPoly::Split(CcCoord3d& nr, CcCoord3d& pt, CcBspPoly*& negp, CcBspPoly*
         const X d = split_dist(A, nr, pt);
         const float dF = F(d);
         movn(B, &verts[i % n], 3);
-        const float d2F = F(split_dist(B, nr, pt));
+        float d2F;
+        if (pux::cc::pue1()) {  // PUE1 0x10020204: (dy ny + dx nx) + dz nz
+            const X bx = X(B[0]) - pt.x, by = X(B[1]) - pt.y, bz = X(B[2]) - pt.z;
+            d2F = F((by * nr.y + bx * nr.x) + bz * nr.z);
+        } else {
+            d2F = F(split_dist(B, nr, pt));
+        }
         if (d >= 0.0f) movn(&qp->verts[ip++], A, 3);
         else movn(&qn->verts[in++], A, 3);
         if ((d >= 0.0f) == (X(d2F) >= 0.0f)) continue;
+        if (pux::cc::pue1()) {
+            // PUE1 0x100202e5: one point for both pieces, from t rounded; x from the
+            // unrounded edge, y and z from the rounded edges' products
+            const X ex = X(B[0]) - A[0];
+            const float eyF = F(X(B[1]) - A[1]), ezF = F(X(B[2]) - A[2]);
+            const float tF = F(Fp::neg(X(dF)) / (X(d2F) - dF));
+            const float py = F(X(eyF) * tF), pz = F(X(ezF) * tF);
+            const float P[3] = {F(ex * tF + A[0]), F(X(A[1]) + py), F(X(A[2]) + pz)};
+            movn(&qp->verts[ip++], P, 3);
+            movn(&qn->verts[in++], P, 3);
+            continue;
+        }
         const X ex = X(B[0]) - A[0], ey = X(B[1]) - A[1], ez = X(B[2]) - A[2];
         const float exF = F(ex), ezF = F(ez);
         const X t = Fp::neg(X(dF)) / (X(d2F) - dF);
@@ -306,11 +325,11 @@ bool CcBspPoly::Split(CcCoord3d& nr, CcCoord3d& pt, CcBspPoly*& negp, CcBspPoly*
         const float N[3] = {F(X(nx) + A[0]), F(X(A[1]) + ny), F(X(A[2]) + nz)};
         movn(&qn->verts[in++], N, 3);
     }
-    if (fan_area(qn) < 0.0001) {
+    if (nf::lt(fan_area(qn), 0.0001)) {  // PUE1: a NaN area is deleted too
         delete qn;
         negp = nullptr;
     }
-    if (fan_area(qp) < 0.0001) {
+    if (nf::lt(fan_area(qp), 0.0001)) {
         delete qp;
         posp = nullptr;
     }
@@ -363,7 +382,7 @@ CcBspNode* CcBspPolyList::CreateBspTree(CcCallback* cb) {
                 const float a[3] = {F(X(v[0]) - c->v0.x), F(X(v[1]) - c->v0.y), F(X(v[2]) - c->v0.z)};
                 const X d = (X(nr[2]) * a[2] + X(nr[1]) * a[1]) + X(nr[0]) * a[0];  // 0x10005230
                 if (d >= 1e-6) nopos = false;
-                if (d <= -1e-6) noneg = false;
+                if (nf::le(d, -1e-6)) noneg = false;  // PUE1 0x1001f530
             }
             if (nopos) {
                 if (!noneg) ++back;

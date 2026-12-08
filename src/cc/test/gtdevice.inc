@@ -439,11 +439,13 @@ static int run_gtdevice(void* orig_dll, void* ours, unsigned short cw, int itera
             static u32 wa[1 << 18], wb[1 << 18];
             const u64 seed = 0x9d41u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = gt4_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = gt4_run(0, op, wa, cw); })) continue;
             u32 keep[2];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = gt4_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = gt4_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

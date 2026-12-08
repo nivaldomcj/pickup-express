@@ -376,11 +376,13 @@ static int run_sprites(void* orig, void* ours, unsigned short cw, int iterations
             static u32 wa[1 << 16], wb[1 << 16];
             const u64 seed = 0x5b17u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = sp_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = sp_run(0, op, wa, cw); })) continue;
             u32 keep[3];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = sp_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = sp_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

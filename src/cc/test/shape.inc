@@ -88,7 +88,13 @@ static const u32 kPoolSlot[4] = {0x10, 0x28, 0x10, 0x44};
 static const u32 kPoolCount[4] = {256, 512, 256, 32};
 static const u32 kPoolOff[4] = {0, 0x1000, 0x6000, 0x7000};
 static const u32 kPoolBytes = 0x7880;  // the counters follow
+// PUE1's Cc.dll (src/cc/release.h): its .data a page later (tools: the instructions
+// that use them, in paired functions).
+#ifdef PUX_PUE1
+static const u32 kOrigEdgeRva = 0x1690d0, kOrigNextRva = 0x5a23c;
+#else
 static const u32 kOrigEdgeRva = 0x1680d8, kOrigNextRva = 0x5923c;
+#endif
 static unsigned char* g_pool[2];  // each DLL's edge pool (the struct's start)
 static u32* g_counters[2];        // 12 words
 static unsigned char** g_next[2];  // the next slots: shape, edge, corner, point
@@ -501,11 +507,13 @@ static int run_shapes(void* orig, void* ours, unsigned short cw, int iterations,
             static u32 wa[1 << 17], wb[1 << 17];
             const u64 seed = 0x5a9eu ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = shape_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = shape_run(0, op, wa, cw); })) continue;
             u32 keep[6];
             memcpy(keep, g_cov, sizeof keep);
             g_rng = seed;
-            const int nb = shape_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = shape_run(1, op, wb, cw); });
             memcpy(g_cov, keep, sizeof keep);
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);

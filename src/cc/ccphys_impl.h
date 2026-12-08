@@ -170,9 +170,9 @@ struct Phys {
         CcQuaternion r;
         r.q[0] = F(Fp::neg((X(q[2]) * w.y + X(q[3]) * w.z) + X(q[1]) * w.x));
         const X A = X(q[3]) * w.y - X(w.z) * q[2];
-        const X B = X(w.z) * q[1] - X(q[3]) * w.x;
+        const X B = F1(X(w.z) * q[1] - X(q[3]) * w.x);  // PUE1 0x10026fc0 stores it
         const float C = F(X(q[2]) * w.x - X(q[1]) * w.y);
-        const X q0w0 = X(q[0]) * w.x;
+        const X q0w0 = F1(X(q[0]) * w.x);  // and this
         const float D1 = F(X(q[0]) * w.y);
         const float D2 = F(X(q[0]) * w.z);
         r.q[1] = F(q0w0 + A);
@@ -255,7 +255,7 @@ struct Phys {
         b.force.y = F(X(f.y) + b.force.y);
         b.force.z = F(X(b.force.z) + f.z);
         const X a = X(p.y) * f.z - X(f.y) * p.z;
-        const X c1 = X(p.z) * f.x - X(p.x) * f.z;
+        const X c1 = F1(X(p.z) * f.x - X(p.x) * f.z);  // PUE1 0x100261d0 stores it
         const float c2 = F(X(f.y) * p.x - X(p.y) * f.x);
         b.torque.x = F(a + b.torque.x);
         b.torque.y = F(c1 + b.torque.y);
@@ -277,7 +277,7 @@ struct Phys {
         b.momentum.y = F(X(j.y) + b.momentum.y);
         b.momentum.z = F(X(j.z) + b.momentum.z);
         const X a = X(p.y) * j.z - X(p.z) * j.y;
-        const X c1 = X(p.z) * j.x - X(p.x) * j.z;
+        const X c1 = F1(X(p.z) * j.x - X(p.x) * j.z);  // PUE1 0x10026360 stores it
         const float c2 = F(X(j.y) * p.x - X(p.y) * j.x);
         b.ang_momentum.x = F(a + b.ang_momentum.x);
         b.ang_momentum.y = F(c1 + b.ang_momentum.y);
@@ -288,7 +288,7 @@ struct Phys {
     static CcCoord3d rb_point_vel(const CcRigidBody& b, const CcCoord3d& r) {
         const CcCoord3d& w = b.omega;
         const X a = X(r.z) * w.y - X(r.y) * w.z;
-        const X c1 = X(r.x) * w.z - X(w.x) * r.z;
+        const X c1 = F1(X(r.x) * w.z - X(w.x) * r.z);  // PUE1 0x100264f0 stores it
         const float c2 = F(X(w.x) * r.y - X(w.y) * r.x);
         return {F(a + b.vel.x), F(c1 + b.vel.y), F(X(c2) + b.vel.z)};
     }
@@ -306,10 +306,20 @@ struct Phys {
         const X a = X(p.z) * w.y - X(p.y) * w.z;
         const X c1 = X(p.x) * w.z - X(w.x) * p.z;
         const float c2 = F(X(w.x) * p.y - X(w.y) * p.x);
-        const float vx = F(a + b.vel.x);
-        const X vy = c1 + b.vel.y;
-        const X vz = X(c2) + b.vel.z;
-        const X d = (vz * n.z + X(vx) * n.x) + vy * n.y;
+        X d;
+        if (pue1()) {
+            // PUE1 0x10026580: v.x kept at 80 bits, p x w's y stored, the sum's
+            // order z, y, x
+            const X vx = a + b.vel.x;
+            const X vy = X(F(c1)) + b.vel.y;
+            const X vz = X(c2) + b.vel.z;
+            d = (vz * n.z + vy * n.y) + vx * n.x;
+        } else {
+            const float vx = F(a + b.vel.x);
+            const X vy = c1 + b.vel.y;
+            const X vz = X(c2) + b.vel.z;
+            d = (vz * n.z + X(vx) * n.x) + vy * n.y;
+        }
         if (d >= X(0.0)) return;
         const X u0 = X(p.y) * n.z - X(p.z) * n.y;
         const X u1 = X(p.z) * n.x - X(n.z) * p.x;
@@ -322,7 +332,7 @@ struct Phys {
         const X k1 = s2 * p.x - X(s0) * p.z;
         const X k2 = X(s0) * p.y - X(s1) * p.x;
         const X num = Fp::neg(d * (X(e) + X(1.0)));
-        const X den = ((k2 * n.z + X(k0) * n.x) + k1 * n.y) + X(1.0) / b.mass;
+        const X den = (pue1() ? (k1 * n.y + X(k0) * n.x) + k2 * n.z : (k2 * n.z + X(k0) * n.x) + k1 * n.y) + X(1.0) / b.mass;
         const X j = num / den;
         CcCoord3d J = {F(j * n.x), F(j * n.y), F(j * n.z)};
         impulse(J, p);
@@ -382,7 +392,7 @@ struct Phys {
     }
     // Does moving by v projected onto plane `on` still go into plane `into`?
     static bool blocks(const CcConstraintPlane* into, const CcConstraintPlane* on, const CcCoord3d& v) {
-        return dot3(project(on->n, v), into->n) < X(0.0f);
+        return nf::lt(dot3(project(on->n, v), into->n), X(0.0f));  // PUE1 0x10020800: NaN blocks
     }
 
     // 0x10020200: the move v clipped by the planes it goes into (n . v < 0,
@@ -392,7 +402,7 @@ struct Phys {
     static CcCoord3d con_attempt_move(CcConstraint& c, CcCoord3d v) {
         CcConstraintPlane* active = nullptr;
         for (CcConstraintPlane* p = c.head; p; p = p->next)
-            if (dot3(v, p->n) < X(0.0f)) p->active_next = active, active = p;
+            if (nf::lt(dot3(v, p->n), X(0.0f))) p->active_next = active, active = p;  // PUE1 0x10020800
         if (!active) return v;
         CcConstraintPlane* base = active;
         CcConstraintPlane* best = nullptr;
@@ -425,9 +435,9 @@ struct Phys {
         float cy = F(X(e.x) * b.z - X(b.x) * e.z);
         const float cz = F(X(b.x) * e.y - X(e.x) * b.y);
         const X n2 = (X(cz) * cz + X(cy) * cy) + X(cx) * cx;
-        if (n2 < X(0.0001)) return {0, 0, 0};
+        if (nf::lt(n2, X(0.0001))) return {0, 0, 0};
         X czx = cz;
-        if (n2 != X(1.0f)) {
+        if (nf::ne(n2, X(1.0f))) {
             const X inv = X(1.0f) / Fp::sqrt(n2);
             cx = F(X(cx) * inv);
             cy = F(X(cy) * inv);
@@ -441,6 +451,12 @@ struct Phys {
     // plane: true if it still goes into it.
     static bool plane_overrides(const CcConstraintPlane& self, const CcConstraintPlane& o, const CcCoord3d& v) {
         const X d = (X(o.n.x) * v.x + X(o.n.y) * v.y) + X(v.z) * o.n.z;
+        if (pue1()) {  // PUE1 0x10020cd0: a, b and the x and y differences stored, c kept
+            const float a1 = F(d * o.n.x), b1 = F(d * o.n.y);
+            const X c1 = d * o.n.z;
+            const X s1 = ((X(v.z) - c1) * self.n.z + X(F(X(v.y) - b1)) * self.n.y) + X(F(X(v.x) - a1)) * self.n.x;
+            return nf::lt(s1, X(0.0f));
+        }
         const X a = d * o.n.x;
         const float b = F(d * o.n.y);
         const float c = F(d * o.n.z);

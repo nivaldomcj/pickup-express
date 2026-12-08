@@ -149,6 +149,68 @@ static u32 bits_of(float f) {
 // to tell what the portable float variants miss on ordinary inputs from what
 // the x87's range does.
 static bool g_no_special;
+// A random triangle's vertex indices. PUE1's Cc.dll crashes building a BSP from a
+// degenerate polygon (CcBspPoly::Split, 0x10020506: a NaN size reads as "below the
+// minimum", the polygon is deleted and then read; PT-BR's code keeps it), so for
+// PUE1 the three are distinct (docs/port/pue1.md).
+static void pick_tri(int nv, int& a, int& b, int& c) {
+    a = (int)(rnd() % (u32)nv), b = (int)(rnd() % (u32)nv), c = (int)(rnd() % (u32)nv);
+#ifdef PUX_PUE1
+    if (nv >= 3)
+        while (a == b || b == c || a == c) a = (int)(rnd() % (u32)nv), b = (int)(rnd() % (u32)nv), c = (int)(rnd() % (u32)nv);
+#endif
+}
+// A crash inside one case: the original's Cc.dll can crash on inputs its game never
+// gives it (PUE1's CcBspPoly::Split deletes a half whose vftable an overrun of the
+// other half's vertices wrote over, where PT-BR's keeps it: docs/port/pue1.md). guarded()
+// runs a case; an access violation in it goes back there (a vectored handler, before
+// any SEH frame, jumps out; the SEH chain and the x87 state are put back) and the case
+// counts as crashed. The tests skip a case the original crashes in, and count it.
+extern "C" __declspec(dllimport) void* __stdcall AddVectoredExceptionHandler(u32, long(__stdcall*)(void*));
+static void* g_guard_buf[5];
+static bool g_guarded;
+static u32 g_guard_seh;
+static u32 g_crash_eip;  // where the last guarded crash happened
+static long __stdcall guard_veh(void* info) {
+    const u32* rec = *(const u32* const*)info;
+    if (!g_guarded || rec[0] != 0xc0000005u) return 0;  // EXCEPTION_CONTINUE_SEARCH
+    g_guarded = false;
+    g_crash_eip = rec[3];
+    __builtin_longjmp(g_guard_buf, 1);
+}
+static void guard_cleanup();  // each test's global state after a crash (end of this file)
+static u32 g_crash_skips;     // cases the original crashed in, per precision
+static bool g_verbose_crashes;  // -v
+template <class F>
+static bool guarded(F&& f) {
+    static bool installed;
+    if (!installed) installed = AddVectoredExceptionHandler(1, &guard_veh) != nullptr;
+    __asm__ volatile("movl %%fs:0, %0" : "=r"(g_guard_seh));
+    if (__builtin_setjmp(g_guard_buf)) {
+        __asm__ volatile("movl %0, %%fs:0" : : "r"(g_guard_seh) : "memory");
+        __asm__ volatile("fninit");
+        guard_cleanup();
+        return false;
+    }
+    g_guarded = true;
+    f();
+    g_guarded = false;
+    return true;
+}
+// The original's run of a case: false (the case skipped, counted) if it crashed.
+template <class F>
+static bool guard_orig(F&& f) {
+    if (guarded(f)) return true;
+    ++g_crash_skips;
+    if (g_verbose_crashes) printf("\n  (a case skipped: the original crashed at %08x)\n", g_crash_eip);
+    return false;
+}
+// Ours: a crash leaves its result empty, which differs from the original's.
+template <class F>
+static void guard_ours(F&& f) {
+    guarded(f);
+}
+
 static float special() {
     if (g_no_special) return uniform(-2, 2);
     static const u32 k[] = {0x00000000, 0x80000000, 0x3f800000, 0xbf800000, 0x3f000000, 0x40000000,
@@ -782,11 +844,20 @@ static void normalize_vft(Call& c) {
 #include "loadtest.inc"
 #include "scenemath.inc"
 
+static void guard_cleanup() {
+    g_arena_on = false;
+    room_test::room_restore();
+}
+
 // A crash: the exception code and address (EXCEPTION_POINTERS ->
 // EXCEPTION_RECORD: code at +0, address at +0xc), then the process ends.
 static long __stdcall crash_report(void* info) {
     const u32* rec = *(const u32* const*)info;
-    printf("\ncrash: exception %08x at %08x\n", rec[0], rec[3]);
+    const unsigned char* ctx = ((const unsigned char* const*)info)[1];  // x86 CONTEXT
+    const auto reg = [&](int off) { return *(const u32*)(ctx + off); };
+    printf("\ncrash: exception %08x at %08x (address %08x)\n", rec[0], rec[3], rec[4] >= 2 ? rec[6] : 0);
+    printf("  eax %08x ebx %08x ecx %08x edx %08x esi %08x edi %08x ebp %08x esp %08x\n", reg(0xb0), reg(0xa4),
+           reg(0xac), reg(0xa8), reg(0xa0), reg(0x9c), reg(0xb4), reg(0xc4));
     fflush(nullptr);
     return 1;  // EXCEPTION_EXECUTE_HANDLER
 }
@@ -802,7 +873,7 @@ static int run() {
         char buf[256];
         next_arg(p, buf);  // program name
         while (next_arg(p, buf)) {
-            if (buf[0] == '-' && buf[1] == 'v') examples = 3;
+            if (buf[0] == '-' && buf[1] == 'v') examples = 3, g_verbose_crashes = true;
             else if (buf[0] == '-' && buf[1] == 'n') g_no_special = true;
             else if (buf[0] >= '0' && buf[0] <= '9') iterations = atoi(buf);
             else {
@@ -947,6 +1018,8 @@ static int run() {
         failures += run_scenemath(mode.cw, iterations, filter, examples);
         failures += run_helpers(mode.cw, iterations, filter);
         if (mode.cw == 0x027f) failures += run_load(orig, ours, examples, filter);  // no float maths to speak of
+        if (g_crash_skips) printf("\n%u cases skipped: the original crashed in them\n", g_crash_skips);
+        g_crash_skips = 0;
     }
     printf("\n%s\n", failures ? "FAIL: our Cc.dll differs from the original" : "OK: our Cc.dll matches the original bit for bit");
     return failures ? 1 : 0;

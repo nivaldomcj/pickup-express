@@ -147,9 +147,11 @@ static int run_paints(void* orig, void* ours, unsigned short cw, int iterations,
             static u32 wa[4096], wb[4096];
             const u64 seed = 0x9a17u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = paint_run(0, op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = paint_run(0, op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = paint_run(1, op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = paint_run(1, op, wb, cw); });
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);

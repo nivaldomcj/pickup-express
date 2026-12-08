@@ -860,9 +860,11 @@ static int run_srtnodes(void* orig, void* ours, unsigned short cw, int iteration
             static u32 wa[1 << 16], wb[1 << 16];
             const u64 seed = 0x5a7u ^ cw ^ ((u64)op << 36) ^ ((u64)it << 12);
             g_rng = seed;
-            const int na = srt_run(0, fns[0][op], op, wa, cw);
+            int na = 0;
+            if (!guard_orig([&] { na = srt_run(0, fns[0][op], op, wa, cw); })) continue;
             g_rng = seed;
-            const int nb = srt_run(1, fns[1][op], op, wb, cw);
+            int nb = 0;
+            guard_ours([&] { nb = srt_run(1, fns[1][op], op, wb, cw); });
             arena_reset();
             const Diff dd = con_diff(wa, na, wb, nb);
             add(sd, dd);

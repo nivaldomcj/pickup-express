@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "cc/gttexture.h"
+#include "cc/release.h"
 #include "cc/loaded.h"
 #include "cc/room.h"
 #include "formats/ccf.h"
@@ -120,6 +121,7 @@ struct Observer : pux::cc::PhysObserver {
 }  // namespace
 
 int main(int argc, char** argv) {
+    pux::cc::g_pue1 = true;  // PUE1's engine (src/cc/release.h)
     if (argc != 5) {
         std::fprintf(stderr, "usage: %s <disc> <town .ccf relative to the disc> <vehicle folder/stem> <recording.pxr>\n", argv[0]);
         return 2;

@@ -63,7 +63,9 @@ struct MeshColl {
         q.v.x = F(e1x - X(e2x) * k2);
         q.v.y = F(e1y - X(e2y) * k2);
         q.v.z = F(e1z - k2 * e2z);
-        inv = F(X(1.0f) / ((X(q.v.y) * q.v.y + X(q.v.z) * q.v.z) + X(q.v.x) * q.v.x));
+        // PUE1 (0x10029890) sums v's squares x, y, z
+        inv = F(X(1.0f) / (pue1() ? (X(q.v.x) * q.v.x + X(q.v.y) * q.v.y) + X(q.v.z) * q.v.z
+                                  : (X(q.v.y) * q.v.y + X(q.v.z) * q.v.z) + X(q.v.x) * q.v.x));
         q.v.x = F(X(inv) * q.v.x), q.v.y = F(X(inv) * q.v.y), q.v.z = F(X(inv) * q.v.z);
         q.normal.x = F(e2z * e1y - X(e2y) * e1z);
         q.normal.y = F(X(e2x) * e1z - e2z * e1x);
