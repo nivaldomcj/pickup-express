@@ -11,10 +11,18 @@ rem real CD as refrep.bat's replays of it do (PUX_CD=real); the files stay in C:
 rem REL=sv: PUE1, the Swedish release (10.4): the original in C:\PickupRecSv, with its own
 rem scripts, recordings and ref.cfg there, and its settings file C:\Pickup.cfg (PUE1 keeps it
 rem there, docs/original/pue1-exe.md).
+rem REL=en: PUE2, the English/Swedish release (10.5): the original Pickup2.exe in
+rem C:\PickupRecEn, with its own scripts, recordings and ref.cfg there, and its settings file
+rem Pickup.cfg in Local Settings\Application Data (PT-BR's folder, another name:
+rem docs/original/pue2-exe.md). GAMELANG=<language> starts it with -language <language>
+rem (english: english.lang in the folder; without it the game plays Swedish); record and
+rem replay with the same GAMELANG (the command line is in the exe's heap, as the environment).
 set RDIR=C:\PickupRec
 set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 if /i "%REL%"=="sv" set RDIR=C:\PickupRecSv
 if /i "%REL%"=="sv" set CFG=C:\Pickup.cfg
+if /i "%REL%"=="en" set RDIR=C:\PickupRecEn
+if /i "%REL%"=="en" set CFG=%USERPROFILE%\Local Settings\Application Data\Pickup.cfg
 set PXGAME=%RECGAME%
 set PXDBG=
 set PXLIVE=
@@ -27,7 +35,11 @@ if "%1"=="" goto :eof
 copy /y %RDIR%\ref.cfg "%CFG%" >nul
 set PXREC=record:%RDIR%\%1.pxr
 set PXSCRIPT=%RDIR%\%1.txt
-start "" /wait Pickup.exe -driver gtDirect3D
+rem No variable of this script's own reaches the game: msvcrt copies the environment and
+rem the command line into the exe's heap, so both keep PT-BR's exact text.
+if /i not "%REL%"=="en" start "" /wait Pickup.exe -driver gtDirect3D
+if /i "%REL%"=="en" if "%GAMELANG%"=="" start "" /wait Pickup2.exe -driver gtDirect3D
+if /i "%REL%"=="en" if not "%GAMELANG%"=="" start "" /wait Pickup2.exe -driver gtDirect3D -language %GAMELANG%
 copy /y pxrec.log %RDIR%\%1-rec.log >nul
 shift
 goto next

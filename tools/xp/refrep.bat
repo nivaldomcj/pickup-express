@@ -15,7 +15,13 @@ rem so its MCI and mixer calls compare (docs/game/cd-music.md).
 rem REL=sv: PUE1, the Swedish release (10.4): the original in C:\PickupRecSv, with its own
 rem scripts, recordings and ref.cfg there, and its settings file C:\Pickup.cfg (PUE1 keeps it
 rem there, docs/original/pue1-exe.md).
-rem It has no standalone exe of ours (10.4), so only the original replays.
+rem REL=en: PUE2, the English/Swedish release (10.5): the original Pickup2.exe in
+rem C:\PickupRecEn, with its own scripts, recordings and ref.cfg there, and its settings file
+rem Pickup.cfg in Local Settings\Application Data (PT-BR's folder, another name:
+rem docs/original/pue2-exe.md). GAMELANG=<language> starts it with -language <language>
+rem (english: english.lang in the folder; without it the game plays Swedish); record and
+rem replay with the same GAMELANG (the command line is in the exe's heap, as the environment).
+rem Neither has a standalone exe of ours (10.4, 10.5), so only the original replays.
 rem DRIVER=<renderer> (default gtDirect3D): a recording replays only with the renderer it
 rem was made with (the x87 precision differs): the LAN sessions recorded with gtSoftware.
 set RDIR=C:\PickupRec
@@ -24,6 +30,9 @@ set CFG=%USERPROFILE%\Local Settings\Application Data\PickupExpress.cfg
 if /i "%REL%"=="sv" set RDIR=C:\PickupRecSv
 if /i "%REL%"=="sv" set CFG=C:\Pickup.cfg
 if /i "%REL%"=="sv" set ORIGONLY=1
+if /i "%REL%"=="en" set RDIR=C:\PickupRecEn
+if /i "%REL%"=="en" set CFG=%USERPROFILE%\Local Settings\Application Data\Pickup.cfg
+if /i "%REL%"=="en" set ORIGONLY=1
 rem The list goes to pxgame.txt and PXGAME only names it (the same text in every
 rem replay), REPGAME and TAG are cleared before the game starts: the exe's msvcrt copies
 rem the environment into its heap, so a different environment moves the heap blocks and
@@ -45,7 +54,11 @@ if "%OURSONLY%"=="1" goto ours
 copy /y %RDIR%\ref.cfg "%CFG%" >nul
 cd /d %RDIR%
 if exist pxds.log del pxds.log
-start "" /wait Pickup.exe -driver %DRIVER%
+rem No variable of this script's own reaches the game: msvcrt copies the environment and
+rem the command line into the exe's heap, so both keep the recording's exact text.
+if /i not "%REL%"=="en" start "" /wait Pickup.exe -driver %DRIVER%
+if /i "%REL%"=="en" if "%GAMELANG%"=="" start "" /wait Pickup2.exe -driver %DRIVER%
+if /i "%REL%"=="en" if not "%GAMELANG%"=="" start "" /wait Pickup2.exe -driver %DRIVER% -language %GAMELANG%
 if exist pxgame.txt set TAG=-game
 copy /y pxrec.log %RDIR%\%1-orig%TAG%.log >nul
 if exist pxds.log copy /y pxds.log %RDIR%\%1-ds-orig%TAG%.log >nul

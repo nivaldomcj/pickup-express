@@ -10,8 +10,9 @@
 
 #include "../ph_impl.h"
 
-// PUE1 has no Country: its scene tests load Suburb.
-#ifdef PUX_PUE1
+// PUE1 and PUE2 have no Country: their scene tests load Suburb (PUE2's Cc.dll is
+// PT-BR's code, so only the town differs from PT-BR's run).
+#if defined(PUX_PUE1) || defined(PUX_PUE2)
 static const char* kScenePath = "Towns\\Suburb\\suburb-express.ccf";
 #else
 static const char* kScenePath = "Towns\\Country\\country-express.ccf";

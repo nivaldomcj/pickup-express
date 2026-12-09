@@ -1,11 +1,13 @@
-"""A single-file BIN/CUE CD image as a CloneCD image (.ccd, .img, .sub), for Virtual
-CloneDrive on the XP VMs, which mounts CloneCD images with their audio tracks but not
-.cue files (ROADMAP 10.4.3: the Swedish disc).
+"""A BIN/CUE CD image as a CloneCD image (.ccd, .img, .sub), for Virtual CloneDrive on
+the XP VMs, which mounts CloneCD images with their audio tracks but not .cue files
+(ROADMAP 10.4.3: the Swedish disc; 10.5.2: the English/Swedish one, a BIN per track).
 
 usage:
   python3 -I tools/cue2ccd.py <image.cue> <out folder> [<name>]
 
-Handles what the PickUp Express images use: one BINARY file of 2,352-byte sectors,
+Handles what the PickUp Express images use: BINARY files of 2,352-byte sectors, one
+for the disc or one per track (each FILE's INDEX times count from that file's start: the
+files are taken one after the other, as the disc's sectors),
 MODE1/2352, MODE2/2352 and AUDIO tracks, INDEX 00/01, PREGAP (not stored in the file:
 written to the .img as silent sectors, so the later tracks move by its length) and
 FLAGS DCP. The .img holds every sector from LBA 0; the .sub has the P channel (set in
@@ -43,15 +45,21 @@ def crc16(data):
 
 
 def parse(path):
+    """the BINARY files in order with their sizes in sectors, and the tracks, their INDEX
+    times as sectors from the first file's start"""
     tracks = []
-    binfile = None
+    files = []  # (path, sectors)
+    base = 0    # the current file's first sector among all the files'
     for line in open(path, encoding="latin-1"):
         w = line.strip()
         m = re.match(r'FILE\s+"?(.*?)"?\s+BINARY$', w, re.I)
         if m:
-            if binfile:
-                sys.exit("more than one FILE: not handled")
-            binfile = os.path.join(os.path.dirname(path), m.group(1))
+            f = os.path.join(os.path.dirname(path), m.group(1))
+            size = os.path.getsize(f)
+            if size % SECTOR:
+                sys.exit(f"{f}: not whole {SECTOR}-byte sectors")
+            base = sum(n for _, n in files)
+            files.append((f, size // SECTOR))
             continue
         m = re.match(r"TRACK\s+(\d+)\s+(\S+)", w, re.I)
         if m:
@@ -64,17 +72,51 @@ def parse(path):
             tracks[-1]["pregap"] = msf(w.split()[1])
         elif w.upper().startswith("INDEX"):
             _, i, t = w.split()
-            tracks[-1]["index"][int(i)] = msf(t)
+            tracks[-1]["index"][int(i)] = base + msf(t)
         elif w.upper().startswith("FLAGS"):
             tracks[-1]["dcp"] = "DCP" in w.upper()
-    return binfile, tracks
+    if not files:
+        sys.exit("no BINARY FILE")
+    return files, tracks
+
+
+class Files:
+    """the BINARY files read one after the other, as one"""
+    def __init__(self, files):
+        self.paths = [p for p, _ in files]
+        self.f = None
+
+    def read(self, n):
+        out = b""
+        while len(out) < n:
+            if self.f is None:
+                if not self.paths:
+                    break
+                self.f = open(self.paths.pop(0), "rb")
+            b = self.f.read(n - len(out))
+            if not b:
+                self.f.close()
+                self.f = None
+                continue
+            out += b
+        return out
+
+    def close(self):
+        if self.f:
+            self.f.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 def main():
     cue, out = sys.argv[1], sys.argv[2]
-    binfile, tracks = parse(cue)
+    files, tracks = parse(cue)
     name = sys.argv[3] if len(sys.argv) > 3 else os.path.splitext(os.path.basename(cue))[0]
-    file_sectors = os.path.getsize(binfile) // SECTOR
+    file_sectors = sum(n for _, n in files)
     # File positions -> disc LBAs: each PREGAP inserts its sectors before the track's
     # first stored sector.
     shift = 0
@@ -90,7 +132,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     # .img: the file's sectors, silent pregap sectors inserted
     inserts = {t["index"].get(0, t["index"][1]): t["pregap"] for t in tracks if t["pregap"]}
-    with open(binfile, "rb") as src, open(os.path.join(out, name + ".img"), "wb") as img:
+    with Files(files) as src, open(os.path.join(out, name + ".img"), "wb") as img:
         pos = 0
         for at in sorted(inserts):
             n = at - pos
@@ -142,7 +184,8 @@ def main():
         for i in sorted(t["lba"]):
             lines.append(f"INDEX {i}={t['lba'][i]}")
     open(os.path.join(out, name + ".ccd"), "w", newline="\r\n").write("\n".join(lines) + "\n")
-    print(f"{name}.ccd/.img/.sub: {total} sectors ({shift} of pregap added), {len(tracks)} tracks")
+    print(f"{name}.ccd/.img/.sub: {total} sectors ({shift} of pregap added), {len(tracks)} tracks"
+          + (f" from {len(files)} files" if len(files) > 1 else ""))
     for t in tracks:
         print(f"  track {t['n']:2} {t['mode']:10} index 1 at LBA {t['lba'][1]}" + (f", pregap {t['pregap']}" if t["pregap"] else ""))
 

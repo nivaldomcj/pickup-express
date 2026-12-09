@@ -6,7 +6,7 @@
 #
 #   src/pxgame/build.sh <disc>        -> build-pxgame/pxgame.dll
 #
-# <disc> is the player's disc tree: its Pickup.exe gives the import slots our
+# <disc> is the player's disc tree: its Pickup.exe (PUE2's Pickup2.exe) gives the import slots our
 # calls into Cc.dll and msvcrt.dll go through (tools/re/exe_imports.py), so
 # they reach the same slots as the original's (and pxrec's hooks on them).
 # A function the exe does not import (PUE1's lacks some PT-BR's code calls:
@@ -14,22 +14,25 @@
 # instead (msvcrt.def, cc.def: an import library member is linked only when no
 # thunk defines the name). The exe also says which release's game code to
 # build (10.4.2), by its PE time stamp: PT-BR src/game, PUE1 (Swedish,
-# PickUp.exe) its copy src/pue1/game (10.4.4); the DLL refuses to patch any
+# PickUp.exe) its copy src/pue1/game (10.4.4), PUE2 (English/Swedish,
+# Pickup2.exe) its copy src/pue2/game (10.5.4); the DLL refuses to patch any
 # other program.
 set -eu
 [ $# -eq 1 ] || { echo "usage: $0 <disc>" >&2; exit 2; }
-EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 -iname pickup.exe | head -1)
-[ -n "$EXE" ] || { echo "$0: no Pickup.exe in $1" >&2; exit 2; }
+EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 \( -iname pickup.exe -o -iname pickup2.exe \) | head -1)
+[ -n "$EXE" ] || { echo "$0: no Pickup.exe or Pickup2.exe in $1" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 STAMP=$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print("%08x" % struct.unpack_from("<I", d, struct.unpack_from("<I", d, 0x3c)[0] + 8)[0])' "$EXE")
-# The release's game code: PT-BR's src/game, or PUE1's copy src/pue1/game (10.4.4),
-# compiled with src/pue1 first on the include path and its own substitutes.
+# The release's game code: PT-BR's src/game, or PUE1's copy src/pue1/game (10.4.4) or
+# PUE2's src/pue2/game (10.5.4), compiled with that tree first on the include path and
+# its own substitutes.
 case $STAMP in
-  3dac4dcb) GAME=src/game SUBST=src/pxgame/subst REL="" ;;
-  38ec94f9) GAME=src/pue1/game SUBST=src/pxgame/subst-pue1 REL="/DPUX_PUE1 -I$ROOT/src/pue1" ;;
+  3dac4dcb) GAME=src/game SUBST=src/pxgame/subst REL="" STEP="" ;;
+  38ec94f9) GAME=src/pue1/game SUBST=src/pxgame/subst-pue1 REL="/DPUX_PUE1 -I$ROOT/src/pue1" STEP=10.4.4 ;;
+  3bd68527) GAME=src/pue2/game SUBST=src/pxgame/subst-pue2 REL="/DPUX_PUE2 -I$ROOT/src/pue2" STEP=10.5.4 ;;
   *) echo "$0: $EXE is no release this port knows (PE time stamp $STAMP)" >&2; exit 2 ;;
 esac
-[ -d "$ROOT/$GAME" ] || { echo "$0: $EXE is PUE1's; its game code ($GAME) is not there yet (ROADMAP 10.4.4)" >&2; exit 2; }
+[ -d "$ROOT/$GAME" ] || { echo "$0: $EXE's game code ($GAME) is not there yet (ROADMAP $STEP)" >&2; exit 2; }
 SRC=$ROOT/src/pxgame
 OUT=${OUT:-$ROOT/build-pxgame}
 LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}

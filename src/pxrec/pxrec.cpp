@@ -47,8 +47,9 @@
 //   on disk changes. A replay reports the first step whose state differs in
 //   pxrec.log; when the recording runs out, the game goes on live.
 //
-// The originals: the PT-BR Pickup.exe and PUE1's PickUp.exe (10.4.2), each with its own
-// addresses (kReleases, picked by the PE time stamp); any other is left alone.
+// The originals: the PT-BR Pickup.exe, PUE1's PickUp.exe (10.4.2) and PUE2's Pickup2.exe
+// (10.5.2), each with its own addresses (kReleases, picked by the PE time stamp and the
+// image size); any other is left alone.
 // Our own Pickup.exe (src/pickup) works too: it exports pux_pxrec, where its car
 // vtable is, which pxrec hooks instead of the original's 0x43dbb0, and (version 2,
 // 7.4) its network links' vtables; its imports are hooked by name (Winsock, which
@@ -117,16 +118,16 @@ THINK_THUNK(3)
 
 namespace {
 
-// ---- the release (10.4.2) ------------------------------------------------------------------
-// The original programs pxrec knows, told apart by the time stamp in the PE header: where
-// each keeps what pxrec hooks, and the game object's fields that moved between them
-// (docs/original/pue1-exe.md, "What pxrec needs"). Every other field pxrec reads (the car,
-// its control block +0x104..+0x133, the players, the level, the bodies) and every object's
-// size are the same in both. Our own exe (src/pickup) is PT-BR's, its hooks by name and
-// pux_pxrec.
+// ---- the release (10.4.2, 10.5.2) ------------------------------------------------------------
+// The original programs pxrec knows, told apart by the time stamp and the image size in the
+// PE header: where each keeps what pxrec hooks, and the game object's fields pxrec reads,
+// which move between them (docs/original/pue1-exe.md and pue2-exe.md, "What pxrec needs").
+// Every other field pxrec reads (the car, its control block +0x104..+0x133, the players,
+// the level, the bodies) and every object's size but the game's are the same in all three.
+// Our own exe (src/pickup) is PT-BR's, its hooks by name and pux_pxrec.
 struct Release {
     const char* name;
-    u32 stamp;
+    u32 stamp, image_size;  // PE header: TimeDateStamp, OptionalHeader.SizeOfImage
     // import slots: DirectSoundCreate (dsound #1), PeekMessageA, mciSendCommandA, the mixer's
     // GetControlDetailsA, GetLineControlsA, GetLineInfoA, SetControlDetails
     u32 ds_create, peek, mci, mixer_get, mixer_controls, mixer_line, mixer_set;
@@ -142,34 +143,51 @@ struct Release {
     u32 tick_qpc;   // the frame tick's QueryPerformanceCounter call returns here
     u32 game;       // the global holding the game object
     u32 gears;      // the gear table (16 bytes)
-    // the game object's fields that moved: the game's +0x1228 (logged with PXDBG), the
-    // player list +0x1230, +0x12b0, the local player +0x12dc, +0x12e0 (PT-BR's offsets)
+    // the game object's fields (PT-BR's offsets in the names and comments): the game's
+    // +0x1228 (logged with PXDBG), the player list +0x1230, +0x12b0, the local player
+    // +0x12dc, +0x12e0 (PUE1 moved these five); the state +0x294 (3 = a race), the game
+    // mode +0x2a0, +0x2a4 (PXDBG), the frame delta +0x10e8, the race clock +0x1110 (64-bit),
+    // the package timer +0x1140, +0x116c, +0x1170, +0x1174 (PXDBG), the race's laps +0x1178
+    // (PUE1 kept these ten in place, PUE2 moved them too)
     u32 g_1228, g_players, g_12b0, g_me, g_12e0;
+    u32 g_state, g_mode, g_2a4, g_dt, g_clock, g_pkg_timer, g_116c, g_1170, g_1174, g_laps;
 };
 const Release kReleases[] = {
-    {"PT-BR (Pickup.exe, 2002-10-15)", 0x3dac4dcb,
+    {"PT-BR (Pickup.exe, 2002-10-15)", 0x3dac4dcb, 0x50000,
      0x43d2a4, 0x43d414, 0x43d424, 0x43d428, 0x43d42c, 0x43d430, 0x43d434,
      {0x43d440, 0x43d444, 0x43d44c, 0x43d450, 0x43d454, 0x43d458, 0x43d45c, 0x43d460, 0x43d464, 0x43d468, 0x43d46c},
      {0x43d4ec, 0x43d504, 0x43d4a0, 0x43d4b8}, {0x43d650, 0x43d6cc, 0x43d6f8, 0x43d76c}, 0x43da68, 0x43dbb0,
      0x401010, 0x43c9b6, 0x41cec4, 0x44db60, 0x443a20,
-     0x1228, 0x1230, 0x12b0, 0x12dc, 0x12e0},
-    {"PUE1, Swedish (PickUp.exe, 2000-04-06)", 0x38ec94f9,
+     0x1228, 0x1230, 0x12b0, 0x12dc, 0x12e0,
+     0x294, 0x2a0, 0x2a4, 0x10e8, 0x1110, 0x1140, 0x116c, 0x1170, 0x1174, 0x1178},
+    {"PUE1, Swedish (PickUp.exe, 2000-04-06)", 0x38ec94f9, 0x45000,
      0x43c2a0, 0x43c3fc, 0x43c418, 0x43c408, 0x43c410, 0x43c414, 0x43c40c,
      {0x43c424, 0x43c428, 0x43c430, 0x43c434, 0x43c438, 0x43c43c, 0x43c440, 0x43c444, 0x43c448, 0x43c44c, 0x43c450},
      {0x43c4cc, 0x43c4e4, 0x43c480, 0x43c498}, {0x43c630, 0x43c6ac, 0x43c6d8, 0x43c74c}, 0x43ca40, 0x43cb84,
      0x401010, 0x43b956, 0x41c7a4, 0x442a54, 0x442560,
-     0x1220, 0x1228, 0x12a0, 0x12d0, 0x12d4},
+     0x1220, 0x1228, 0x12a0, 0x12d0, 0x12d4,
+     0x294, 0x2a0, 0x2a4, 0x10e8, 0x1110, 0x1140, 0x116c, 0x1170, 0x1174, 0x1178},
+    // tools/re/variant_pxrec.py (docs/original/pue2-exe.md, "What pxrec needs")
+    {"PUE2, English/Swedish (Pickup2.exe, 2001-10-24)", 0x3bd68527, 0x45000,
+     0x43c2a0, 0x43c410, 0x43c41c, 0x43c420, 0x43c424, 0x43c428, 0x43c42c,
+     {0x43c438, 0x43c43c, 0x43c444, 0x43c448, 0x43c44c, 0x43c450, 0x43c454, 0x43c458, 0x43c45c, 0x43c460, 0x43c464},
+     {0x43c4e4, 0x43c4fc, 0x43c498, 0x43c4b0}, {0x43c648, 0x43c6c4, 0x43c6f0, 0x43c764}, 0x43ca58, 0x43cba0,
+     0x401010, 0x43b3d6, 0x41c494, 0x442cf8, 0x4427f4,
+     0x121c, 0x1224, 0x1298, 0x12c4, 0x12c8,
+     0x288, 0x294, 0x298, 0x10e0, 0x1108, 0x1138, 0x1164, 0x1168, 0x116c, 0x1170},
 };
 const Release* g_rel = &kReleases[0];
-u32 exe_stamp() {
+u32 exe_pe(u32 off) {  // a dword of the exe's PE header
     const u8* image = reinterpret_cast<const u8*>(0x400000);
-    return *reinterpret_cast<const u32*>(image + *reinterpret_cast<const u32*>(image + 0x3c) + 8);
+    return *reinterpret_cast<const u32*>(image + *reinterpret_cast<const u32*>(image + 0x3c) + off);
 }
+u32 exe_stamp() { return exe_pe(8); }
+u32 exe_image_size() { return exe_pe(0x18 + 56); }
 // The original in this process; nullptr for one pxrec does not know.
 const Release* find_release() {
-    const u32 t = exe_stamp();
+    const u32 t = exe_stamp(), size = exe_image_size();
     for (const Release& r : kReleases)
-        if (r.stamp == t) return &r;
+        if (r.stamp == t && r.image_size == size) return &r;
     return nullptr;
 }
 
@@ -1299,7 +1317,8 @@ void check_clock_caller(const char* what, u32 caller, u32 was) {
 // PXFRAMES=1 (the original only): at each frame's clock tick (the QPC call that
 // returns to 0x41cec4 in PT-BR), the physics steps and rand calls so far and the game's
 // (0x44db60 in PT-BR) frame delta +0x10e8, package timer +0x1140 and race clock +0x1110 (low
-// words, as left by the previous frame): a recording's and a replay's logs side by side.
+// words, as left by the previous frame; PT-BR's offsets, g_rel the release's): a recording's
+// and a replay's logs side by side.
 bool g_frames;
 u32 g_rand_total;
 void log_frame() {
@@ -1308,8 +1327,8 @@ void log_frame() {
     const u32 g = *reinterpret_cast<const u32*>(g_rel->game);
     char line[160];
     wsprintfA(line, "f %u: steps %u rands %u dt %d next %d clock %d\r\n", ++g_frame_count, g_steps_total, g_rand_total,
-              g ? *reinterpret_cast<const int*>(g + 0x10e8) : 0, g ? *reinterpret_cast<const int*>(g + 0x1140) : 0,
-              g ? *reinterpret_cast<const int*>(g + 0x1110) : 0);
+              g ? *reinterpret_cast<const int*>(g + g_rel->g_dt) : 0, g ? *reinterpret_cast<const int*>(g + g_rel->g_pkg_timer) : 0,
+              g ? *reinterpret_cast<const int*>(g + g_rel->g_clock) : 0);
     log(line);
 }
 BOOL hook_qpc_impl(i64* v, u32 caller) {
@@ -1827,7 +1846,7 @@ void snap_blocks(u32 car, bool post) {
         for (u32 o = rd(level + 0x188), k = 0; o && k < 256; o = rd(o + 0x58), ++k)
             if (o != car && readable(o, 0x68) && *reinterpret_cast<const u8*>(o + 0x64)) mem(MT_OBJECT | p, o, object_size(o));
     mem(MT_DRIVER | p, driver, 0x90);  // through +0x84 (docs/game/vehicle.md)
-    if (game) mem(MT_GAME | p, game + 0x2a0, 4), mem(MT_GAME | p, game + g_rel->g_12b0, 4), mem(MT_GAME | p, game + g_rel->g_12e0, 4);
+    if (game) mem(MT_GAME | p, game + g_rel->g_mode, 4), mem(MT_GAME | p, game + g_rel->g_12b0, 4), mem(MT_GAME | p, game + g_rel->g_12e0, 4);
     if (post) return;
     if (level) {
         mem(MT_LEVEL, level + 0x140, 4);
@@ -1856,12 +1875,13 @@ void snap_blocks(u32 car, bool post) {
 // (hold_win): 10,000, the best (corrected 2026-12-02; before, a standing car won only
 // while its odometer stayed 0). Formula Express (2): the player's laps (+0x5c) = the
 // race's (+0x1178). The game's own code then ends the race. Players: +0x1230, next +0x4.
-// (PT-BR's offsets; PUE1's local player and player list are 0xc and 0x8 earlier: g_rel.)
+// (PT-BR's offsets; each release's in g_rel: PUE1 moved the local player and the player
+// list, PUE2 all of these.)
 u32 g_win_car;  // the car whose fuel burnt is held at 0 (Delivery Express), or 0
 void hold_win(u32 car) {
     if (!g_win_car) return;
     const u32 g = rd(car + 0x10);
-    if (!g || rd(g + 0x294) != 3 || rd(g + 0x2a0) != 1 || *reinterpret_cast<const i64*>(g + 0x1110) > 100000) {
+    if (!g || rd(g + g_rel->g_state) != 3 || rd(g + g_rel->g_mode) != 1 || *reinterpret_cast<const i64*>(g + g_rel->g_clock) > 100000) {
         g_win_car = 0;  // the race is over (a new one starts with more than 1 s)
         return;
     }
@@ -1871,11 +1891,11 @@ void apply_win(u32 car) {
     g_win_pending = false;
     const u32 g = rd(car + 0x10);
     const u32 me = g ? rd(g + g_rel->g_me) : 0;
-    if (!me || rd(g + 0x294) != 3) return log("win: not in a race\r\n");
+    if (!me || rd(g + g_rel->g_state) != 3) return log("win: not in a race\r\n");
     char line[100];
-    const u32 mode = rd(g + 0x2a0);
+    const u32 mode = rd(g + g_rel->g_mode);
     if (mode == 1) {
-        i64& clock = *reinterpret_cast<i64*>(g + 0x1110);
+        i64& clock = *reinterpret_cast<i64*>(g + g_rel->g_clock);
         if (clock <= 100000) return;
         int best = 0;
         for (u32 p = rd(g + g_rel->g_players), k = 0; p && k < 16; p = rd(p + 4), ++k)
@@ -1886,8 +1906,8 @@ void apply_win(u32 car) {
         if (g_win_car) *reinterpret_cast<float*>(g_win_car + 0x112c) = 0.0f;
         wsprintfA(line, "win: Delivery Express, %d points, 1 s left\r\n", best + 1000);
     } else if (mode == 2) {
-        *reinterpret_cast<u32*>(me + 0x5c) = rd(g + 0x1178);
-        wsprintfA(line, "win: Formula Express, %u laps\r\n", rd(g + 0x1178));
+        *reinterpret_cast<u32*>(me + 0x5c) = rd(g + g_rel->g_laps);
+        wsprintfA(line, "win: Formula Express, %u laps\r\n", rd(g + g_rel->g_laps));
     } else {
         wsprintfA(line, "win: mode %u not handled\r\n", mode);
     }
@@ -1941,8 +1961,9 @@ void hook_vupdate_impl(void* self, void* edx) {
                   rd(car + 0x1128), rd(car + 0xf8));
         log(line);
         const u32 gm = rd(car + 0x10);
-        wsprintfA(line, "  game: 1170 %08x 1174 %08x 2a4 %08x 116c %08x 1228 %08x\r\n", rd(gm + 0x1170), rd(gm + 0x1174), rd(gm + 0x2a4),
-                  rd(gm + 0x116c), rd(gm + g_rel->g_1228));
+        // (PT-BR's offsets in the line, the release's read: the logs compare across releases)
+        wsprintfA(line, "  game: 1170 %08x 1174 %08x 2a4 %08x 116c %08x 1228 %08x\r\n", rd(gm + g_rel->g_1170), rd(gm + g_rel->g_1174),
+                  rd(gm + g_rel->g_2a4), rd(gm + g_rel->g_116c), rd(gm + g_rel->g_1228));
         log(line);
         // the town's bodies (car +0x60 -> +0x188, next +0x58): position +0xc0, +0xf8
         const u32 level = rd(car + 0x60);
@@ -2151,12 +2172,12 @@ void setup_rec() {
     if (!len || len >= sizeof spec) return;
     open_files(spec);
     if (g_mode == M_OFF) return;
-    // Which original (10.4.2): an unknown one is left alone, its fixed addresses unknown.
+    // Which original (10.4.2, 10.5.2): an unknown one is left alone, its fixed addresses unknown.
     if (!our_exe()) {
         const Release* r = find_release();
         char line[160];
         if (!r) {
-            wsprintfA(line, "unknown program (PE time stamp %08x): nothing hooked\r\n", exe_stamp());
+            wsprintfA(line, "unknown program (PE time stamp %08x, image size %x): nothing hooked\r\n", exe_stamp(), exe_image_size());
             log(line);
             g_mode = M_OFF;
             return;

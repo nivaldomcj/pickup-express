@@ -22,12 +22,16 @@ LLVM=${LLVM:-$(brew --prefix llvm 2>/dev/null || echo /usr)/bin}
 LLD=${LLD:-$(brew --prefix lld 2>/dev/null || echo /usr)/bin}
 [ -f "$ORIG" ] || { echo "no Cc.dll in $1" >&2; exit 1; }
 # The release, from the disc's exe (PE time stamp): PUE1's engine computes and compares
-# at its own points (src/cc/release.h, ROADMAP 10.4.9).
-EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 -iname pickup.exe | head -1)
+# at its own points (src/cc/release.h, ROADMAP 10.4.9). PUE2's Cc.dll is PT-BR's code
+# (docs/original/pue2-exe.md): the engine is PT-BR's, PUX_PUE2 only picks a town on
+# its disc for ccdiff's scene tests (src/cc/test/line.inc).
+EXE=$(find "$(cd "$1" && pwd)" -maxdepth 1 \( -iname pickup.exe -o -iname pickup2.exe \) | head -1)
+[ -n "$EXE" ] || { echo "$0: no Pickup.exe or Pickup2.exe in $1" >&2; exit 2; }
 STAMP=$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(512); print("%08x" % struct.unpack_from("<I", d, struct.unpack_from("<I", d, 0x3c)[0] + 8)[0])' "$EXE")
 case $STAMP in
   3dac4dcb) REL="" ;;
   38ec94f9) REL="/DPUX_PUE1" ;;
+  3bd68527) REL="/DPUX_PUE2" ;;
   *) echo "$0: $EXE is no release this port knows (PE time stamp $STAMP)" >&2; exit 2 ;;
 esac
 

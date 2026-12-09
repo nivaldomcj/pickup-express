@@ -1,6 +1,8 @@
 // Which release's Cc.dll the engine reproduces (ROADMAP 10.4.9, docs/port/pue1.md):
 // PT-BR's (Visual C++ 6.0 compiler build 9044) or PUE1's, the Swedish release's (the
-// same source built by 8447, which rounds and compares at other points).
+// same source built by 8447, which rounds and compares at other points). PUE2's, the
+// English/Swedish release's, is PT-BR's code byte for byte (docs/original/pue2-exe.md):
+// PUX_PUE2 builds PT-BR's engine.
 //
 // Our Cc.dll is built for one release (src/cc/build.sh picks it from the disc's exe:
 // PUX_PUE1), so there pue1() is a constant. The native engine serves both trees of the

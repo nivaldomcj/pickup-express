@@ -17,7 +17,9 @@
 #     cdcurve  tools/xp/cdcurve/build.sh -> C:\tools\cdcurve.exe (the CD volume curve, 6.8)
 #
 # XPDIR=<folder> sends pxgame, pxrec and ccdiff there instead of C:\PickupRec: C:\PickupRecSv for
-# PUE1, the Swedish release (10.4; give its disc, and pxgame builds its game code).
+# PUE1, the Swedish release (10.4), C:\PickupRecEn for PUE2, the English/Swedish release
+# (10.5); give that release's disc, and pxgame builds its game code (PUE2's from 10.5.4) and
+# ccdiff its scene tests on a town of that disc.
 #
 # Needs Docker running. The sources are copied into the container (the repo is
 # mounted read-only); the disc is mounted read-only; the VM credentials come
