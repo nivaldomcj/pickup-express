@@ -13,8 +13,8 @@ SHA-256; the substitution build inside the original as the check on XP. 10.5.1 c
 copy: PUE2 pairs with PT-BR's code far more closely than with PUE1's (423 functions the
 same, 145 shifted, 47 changed against PT-BR; 307, 54, 241 against PUE1), so `src/pue2` is a
 copy of `src/game`. Its `Cc.dll` is PT-BR's code byte for byte, and 10.5.3 found it
-bit-identical to ours, so PUE2 takes the engine as PT-BR's (no `src/cc/release.h` branch:
-10.5.5 has nothing to do).
+bit-identical to ours, so PUE2 takes the engine as PT-BR's: 10.5.5 confirmed there is no
+`src/cc/release.h` branch to add ([The engine](#the-engine-1055-2026-12-09)).
 
 ## The tree (10.5.4, 2026-12-09)
 
@@ -76,6 +76,47 @@ nothing). The link drops every function no table names, so the empty DLL is 15 K
 `src/pue2/game/*.cpp` is compiled for the 32-bit MSVC target. PUE2's exe imports every
 function PT-BR's code calls but `fscanf` and `CcLoadedScene::GetNextRoom`, which
 `msvcrt.def`/`cc.def` already supply for PUE1.
+
+## The engine (10.5.5, 2026-12-09)
+
+PUE1's engine needed its own branches inside `src/cc` (`release.h`: `pue1()`, `nf::`, `F1()`,
+[pue1.md](pue1.md)), because its `Cc.dll` is PT-BR's source built by an older compiler. PUE2's
+`Cc.dll` is PT-BR's file but for its PE header ([pue2-exe.md](../original/pue2-exe.md#ccdll)), so
+10.5.5 looked for PUE2 branches the way 10.4.9 found PUE1's, found none, and checked the result.
+
+**The sites, per release** (on the Mac; the tools as 10.4.9 ran them, with `--release pue2`):
+
+| Tool | PT-BR against PUE2 | PT-BR against PUE1 (the control) |
+|---|---|---|
+| `tools/re/pue1_cc_nan.py` (every float compare whose status word is tested) | 1,041 pairs, 0 with compares that differ | 1,041 pairs, 105 differ |
+| `tools/re/pue1_cc_x87.py --same --all` (the arithmetic as expressions; without `--same` the pairs graded "same" are skipped, and for PUE2 that is all of them) | 1,041 pairs, 1,041 the same arithmetic, 0 differ | (default) 394 pairs, 87 differ |
+
+So `src/cc` gains no PUE2 branch and no `pue2()`: `PUX_PUE2` builds PT-BR's engine (our
+`Cc.dll` from the EN/SV disc, `src/cc/build.sh`), and the native runner leaves `g_pue1` false.
+`release.h` now refuses a build with both `PUX_PUE1` and `PUX_PUE2`. Our `Cc.dll` built from the
+EN/SV disc differs from the one built from PT-BR's disc, and from 10.5.3's, only in the two
+bytes of its link time stamp (`fc /b` on VM1).
+
+**Checks** (VM1, our `Cc.dll` at this commit; the builds they replaced kept as
+`Cc-pre1055.dll` and `ccdiff-pre1055.exe`):
+
+| Check | Result |
+|---|---|
+| `ccdiff 2000` against PUE2's `Cc.dll` (`C:\PickupCcEn`, run in `C:\PickupRecEn`: Suburb's scene) | bit for bit in pc53, pc24 and pc64 |
+| `ccdiff` (the full run, 20,000 calls per test and precision), the same | bit for bit, 51,156 lines |
+| `ccdiff 2000` against PT-BR's `Cc.dll` with the same build (`C:\PickupCcEnPt`) | bit for bit; its output the same as against PUE2's, line for line |
+| The original PUE2 on our `Cc.dll` (`C:\PickupEnOur`, `REL=en DIR=C:\PickupEnOur callers.bat race1 race2 formula1 express-upndown`) | all four exact: steps, forces, controls, `rand` values and callers, AI stack values, clock callers 0 differ (`race1` 9,944 steps; `race2` 11,088; `formula1` 18,715; `express-upndown`, the town only PUE2 has, 12,572), the counts those of the original's own `Cc.dll` (10.5.3) |
+| PUE1: `ccdiff 2000` against PUE1's `Cc.dll` (`C:\PickupCcSv`, our `Cc.dll` from the Swedish disc) | bit for bit but for 6 `GtImage` tests after the original's crashes in the room tests (1,563 cases skipped), as 10.4.9 found; `ccdiff 2000 GtImage` alone bit for bit |
+| PUE1: the original on our `Cc.dll` (`pxrec.bat replay C:\PickupRecSv\race1.pxr - - C:\PickupRecSvCc`) | exact: 24,548 steps, 296,655 forces, 57,776 `rand` values and callers, 42,208 AI stack values, 22,303 clock callers, 0 differ; the one control the known +0x130 padding, as before |
+| PT-BR: `ccdiff 2000` against PT-BR's `Cc.dll` (`C:\PickupCcPt`, run in `C:\PickupRec`: Country) | bit for bit |
+| PT-BR: `ccdiff`, the full run, the same | bit for bit, 51,156 lines |
+| Native: `pux-cc-native-check` on the EN/SV disc (now taking every release's towns, [cc-replacement.md](cc-replacement.md)) | macOS and Linux arm64 (Docker) the same output, Windows x64 (Docker, Wine) the same PhLine results; `ok` |
+
+The PUE1 build on VM1 before this one dated from 15:37 on 2026-12-08, before the last two
+commit times of 10.4.9 (533552d 15:43, fefa4a8 15:54), and differs from this one in 235,258
+bytes. Whether it held the code those commits recorded is not known (they may have been
+committed after the build); these checks are the first on a build known to be the committed
+PUE1 engine, and they give 10.4.9's results.
 
 ## Checks (10.5.4)
 

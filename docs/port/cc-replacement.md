@@ -164,7 +164,9 @@ PT-BR's `Cc.dll`, in `C:\PickupRec`, every test bit-identical; against PUE1's, n
 from the EN/SV disc against PUE2's `Cc.dll` (`C:\PickupCcEn`) and, as the control, the same
 build against PT-BR's (`C:\PickupCcEnPt`): `ccdiff 2000` bit-identical in pc53, pc24 and pc64
 both times, the 7,894 lines of output the same (but a trailing space on the shell's "exit"
-line), as 10.5.1 expected from PUE2's `Cc.dll` being PT-BR's code byte for byte ([pue2-exe.md](../original/pue2-exe.md)). The original PUE2 on our `Cc.dll` replays
+line), as 10.5.1 expected from PUE2's `Cc.dll` being PT-BR's code byte for byte ([pue2-exe.md](../original/pue2-exe.md)).
+10.5.5 (2026-12-09) ran the full `ccdiff` against PUE2's `Cc.dll` too, bit for bit in the three
+precisions, and PUE1's and PT-BR's controls again ([pue2.md](pue2.md#the-engine-1055-2026-12-09)). The original PUE2 on our `Cc.dll` replays
 `race1` and `race2` exactly ([replay.md](../dev/replay.md)).
 
 ### Step 2 result (2026-11-26)
@@ -471,6 +473,20 @@ rooms, 13 with BSPs, 17,750 BSP nodes, 27,234 node polygons.
 | downtown-stunt | 47 | 43 | 14,185 | 21,557 |
 | UpnDownTown-express | 41 | 40 | 5,272 | 12,895 |
 | UpnDownTown-bomb | 41 | 40 | 5,314 | 13,006 |
+
+The check takes the Swedish (PUE1) and English/Swedish (PUE2) discs too (ROADMAP 10.5.5,
+2026-12-09): its list holds every release's towns, and a town whose folder is not on the
+disc is skipped (a scene missing from a town that is there still fails, and a disc with
+none ends with exit 2). PUE1 has Chinatown, Docks, Downtown and Suburb (9 scenes), PUE2
+those and UpnDown (11). Their Chinatown, Docks and Downtown counts are PT-BR's; Suburb's
+are Country's (15 rooms, 13 with BSPs, 17,750 and 16,256 BSP nodes), and PUE2's
+`UpnDown-express`/`-bomb` UpnDownTown's (*inferred*: the same towns under the earlier names).
+All three discs pass on the Mac, and PUE2's output on Linux arm64 (Docker) is the Mac's line
+for line. On Windows x64 (Docker, Wine) PUE2's and PT-BR's discs pass with the same PhLine
+segments and hits; only the information line on `src/engine`'s `LineTest` differs, for
+both docks scenes on both discs (2 segments disagree with PhLine against the Mac's 5: that
+older code's arithmetic per platform, not src/cc's). The reference comparison (`--reference`, the original's `linedump.exe`) has only
+been run on PT-BR's disc.
 
 `GtDevice` calls its own slots by MSVC byte offset with floats passed as 32-bit words
 (the blits, `GtFont`, `GtTextureGroup`), which only works on the x86 stack: arm64 passes

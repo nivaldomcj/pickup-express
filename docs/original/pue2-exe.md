@@ -16,7 +16,9 @@ PUE1: 307, 54, 241). Its `Cc.dll` is PT-BR's code byte for byte. So:
 - **10.5.5 has nothing to do**: every section of PUE2's `Cc.dll` is identical to PT-BR's,
   so `src/cc` and our `Cc.dll` already serve it. Confirmed on the VM in 10.5.3: ccdiff
   bit-identical against PUE2's `Cc.dll`, and the original PUE2 on our `Cc.dll` replays
-  `race1` and `race2` exactly ([replay.md](../dev/replay.md)).
+  `race1` and `race2` exactly ([replay.md](../dev/replay.md)); and in 10.5.5, with the compare
+  and arithmetic sites listed per release and none differing
+  ([pue2.md](../port/pue2.md#the-engine-1055-2026-12-09)).
 - **10.5.6 is smaller than 10.4.5 was**: 47 changed functions to read (PUE1 had 244), no
   NaN-compare idioms to port, but the game object's fields moved almost everywhere.
 

@@ -243,7 +243,8 @@ folder with our `Cc.dll`, the original as `CcOrig.dll`; a folder name as long as
 12,927 `rand`, 0 differing; and every MCI and mixer result as recorded. With `ccdiff`
 bit-identical against PUE2's own `Cc.dll`
 ([cc-replacement.md](../port/cc-replacement.md#differential-test-ccdiffexe)), **10.5.5 has nothing
-to do**.
+to do**. 10.5.5 checked it again on its own build: `race1`, `race2`, `formula1` and
+`express-upndown` exact on our `Cc.dll` ([pue2.md](../port/pue2.md#the-engine-1055-2026-12-09)).
 
 Only calls from the game's main thread are recorded or replayed; other threads get the
 real values, so a sound thread reading the clock cannot shift the order. Clock reads inside a network link's
