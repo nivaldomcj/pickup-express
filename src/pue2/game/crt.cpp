@@ -84,7 +84,7 @@ void fill(const Find& f, size_t i, FindData* d) {
 const char* game_dir = ".";
 const char* user_dir = nullptr;
 const char* base_dir(const char* path) {
-    static constexpr char kShots[] = "screenshots";  // 0x442f28, any case
+    static constexpr char kShots[] = "screenshots";  // 0x441e08, any case
     size_t i = 0;
     for (; kShots[i] && std::tolower(static_cast<unsigned char>(path[i])) == kShots[i]; ++i) {}
     const bool shots = !kShots[i] && (!path[i] || path[i] == '\\' || path[i] == '/');

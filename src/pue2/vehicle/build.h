@@ -6,16 +6,16 @@
 // of these is right in substance; the assembly was followed for the order of
 // the x87 sums.
 //
-//   0x432660  vehicle record constructor (folder, stem): defaults
-//   0x432930  its vftable slot 1, the loader: the .vcfg field by field, the
+//   0x431110  vehicle record constructor (folder, stem): defaults
+//   0x4313e0  its vftable slot 1, the loader: the .vcfg field by field, the
 //             .avi check, the model .ccf (LoadScene flags 0x2000, blueprints
 //             only) and its blueprint "root" (record +0x3c)     -> build.cpp
-//   0x432cd0  the record's "create a car": loader, operator new(0x1250),
-//             0x432d10(record, game, id, spawn)
-//   0x432d10  the car's constructor, over the bases 0x432580 (game object),
-//             0x42cd90 (task) and 0x4111c0 (physics body)       -> build_car
-//   0x43b110  a wheel node's constructor (0x4c bytes)
-//   0x4343c0  the car's vftable slot +0x14: spawn/teleport      -> car_spawn
+//   0x431780  the record's "create a car": loader, operator new(0x1250),
+//             0x4317c0(record, game, id, spawn)
+//   0x4317c0  the car's constructor, over the bases 0x431030 (game object),
+//             0x42bc00 (task) and 0x410ed0 (physics body)       -> build_car
+//   0x439b30  a wheel node's constructor (0x4c bytes)
+//   0x432e70  the car's vftable slot +0x14: spawn/teleport      -> car_spawn
 //
 // What is left out (visual, sound, or the game's lists), and who has to do it:
 //   - the record's textures (+0x28..+0x38: picture, logo, folder picture,
@@ -23,17 +23,17 @@
 //     +0x12f0 slot 0x24, +0x44 the .wav) and the GtTextureGroup search paths;
 //   - in the car: the CcProjector shadow (+0x1104, only when the record has
 //     the shadow texture +0x38), the skid-mark objects (each wheel's +0x48:
-//     0x431ce0(level, 0.3f, 1.7e38f), 0x54 bytes: Wheel::skid stays nullptr),
-//     the camera call (0x43a2b0(this, 1) when game +0x12e0 == this) and the
+//     0x4307b0(level, 0.3f, 1.7e38f), 0x54 bytes: Wheel::skid stays nullptr),
+//     the camera call (0x438cd0(this, 1) when game +0x12e0 == this) and the
 //     engine sound source (+0x1108 = 0x409320(rec+0x44, 1), then 0x409710 /
-//     0x409ec0 / 0x409f20 / 0x409e50(0.3) / 0x409e80(50, 200) / 0x409d90(1));
+//     0x409eb0 / 0x409f10 / 0x409e40(0.3) / 0x409e70(50, 200) / 0x409d80(1));
 //   - the lists the bases link the object into (native in the port, the
 //     caller's): game objects (game +0x123c, links +0x04/+0x08), tasks (game
 //     +0x122c, +0x14/+0x18), physics bodies (level +0x188, +0x58/+0x5c: the
 //     collision walks it), vehicles (level +0x184, +0xe8/+0xec);
 //   - in car_spawn, after the physics: the camera (player car) and the game
-//     message 0x40f970(msg, id +0x0c, 0x12) / +0x0c = 0x60 / 0x40fcc0(msg,
-//     this) / flag |= 1 / 0x40fa70(msg, game, 0).
+//     message 0x40f680(msg, id +0x0c, 0x12) / +0x0c = 0x60 / 0x40f9d0(msg,
+//     this) / flag |= 1 / 0x40f780(msg, game, 0).
 // Pointer fields of the original's raw blocks stay 0 (the native members of
 // Car / Wheel hold them), except +0x1240 / +0x1244 / +0x1248, which get the
 // nodes' 32-bit words (pux::cc::ptr_bits; arena offsets on 64-bit) because
@@ -78,7 +78,7 @@ struct VehicleRecord {
     VehicleRecord() = default;
     VehicleRecord(const VehicleRecord&) = delete;
     VehicleRecord& operator=(const VehicleRecord&) = delete;
-    ~VehicleRecord();  // 0x432870: the world and the texture group (build.cpp)
+    ~VehicleRecord();  // 0x431320: the world and the texture group (build.cpp)
 
     template <class T>
     T get(unsigned off) const {
@@ -92,11 +92,11 @@ struct VehicleRecord {
     }
 };
 
-// 0x432660, the data part: names and defaults (no CcWorld, texture group or
+// 0x431110, the data part: names and defaults (no CcWorld, texture group or
 // sound object; load_vehicle_model makes the first two).
 void init_vehicle_record(VehicleRecord& r, const char* folder, const char* stem);
 
-// 0x432660 + 0x432930: the defaults, then disc/Vehicles/<folder>/<stem>.vcfg
+// 0x431110 + 0x4313e0: the defaults, then disc/Vehicles/<folder>/<stem>.vcfg
 // field by field (magic PEV7), +0x12 = the .avi exists, and, with `model`,
 // the .ccf (load_vehicle_model). False as the original: no file, bad magic,
 // no scene or no blueprint "root". Names are matched case-insensitively on
@@ -121,7 +121,7 @@ struct SpawnPoint {
 };
 
 struct CarBuildParams {
-    int32_t id = 0;                  // +0x0c (0x432580: the original takes game +0x1268-- when 0; the caller's)
+    int32_t id = 0;                  // +0x0c (0x431030: the original takes game +0x1268-- when 0; the caller's)
     int64_t now = 0;                 // game +0x10e0, game time in 10 us ticks
     float now_seconds = 0;           // game +0x10f0
     CcRoom* level_room = nullptr;    // level +0x15c: the room without a spawn point; the model is instanced in it
@@ -181,7 +181,7 @@ void place_body(Car& car, const SpawnPoint& sp, bool ctor_order) {
     car.body.rot.FromMatrix(const_cast<CcMatrixRot&>(sp.rot));
 }
 
-// 0x43b110's fields (operator new(0x4c) + constructor; the list links +0x00
+// 0x439b30's fields (operator new(0x4c) + constructor; the list links +0x00
 // / +0x04 / +0x08 are the caller's), called with the attach point (node
 // +0x4c + (0, rec+0xcc, 0)), the suspension vector (0, rec+0xd0, 0), the
 // radius rec+0xd4 and the type (wheel0/1: 0, wheel2/3: 1).
@@ -193,7 +193,7 @@ void init_wheel(Car& car, Wheel& w, const CcCoord3d& relation, CcSrtNode* node, 
     mov32(attach + 0, &relation.x);
     attach[1] = F(X(relation.y) + rec<float>(car, 0xcc));
     mov32(attach + 2, &relation.z);
-    // 0x43b110
+    // 0x439b30
     wheel_node(w) = node;  // +0x0c
     if (node) {
         node->SetAxisRotation();
@@ -226,7 +226,7 @@ void make_wheel(Car& car, int index, const CcCoord3d& relation, CcSrtNode* node,
 }
 #endif
 
-// 0x432d10 from its CcRigidBody's constructor to ResetForceAndTorque
+// 0x4317c0 from its CcRigidBody's constructor to ResetForceAndTorque
 // (0x432d38..0x43305f), but the vtable word, the town's vehicle list
 // (+0xe8 / +0xec, town +0x184) and the pointer words the native Car keeps as
 // members (+0xf4 driver, +0x100 wheels): the car's fields, the record, the
@@ -250,7 +250,7 @@ void car_fields(Car& car, const uint8_t* record_raw, const SpawnPoint* spawn, Cc
     for (unsigned o = 0x104; o <= 0x12c; o += 4) u32(o) = 0;  // controls, timers
     u8(0x130) = 0;
     field<int32_t>(car, 0x134) = 1;           // gear index
-    field<float>(car, 0x138) = 1.0f;          // ratio = .data 0x443a24 (gear table[1], 1.0)
+    field<float>(car, 0x138) = 1.0f;          // ratio = .data 0x4427f8 (gear table[1], 1.0)
     field<float>(car, 0x13c) = 1.0f;          // previous ratio, same
     u32(0x140) = 0, u32(0x144) = 0, u32(0x148) = 0, u32(0x150) = 0, u32(0x154) = 0;
     u8(0x159) = 1;
@@ -285,7 +285,7 @@ void car_fields(Car& car, const uint8_t* record_raw, const SpawnPoint* spawn, Cc
 }
 
 #ifndef PUX_SUBST
-// Everything of 0x432d10 up to the model (0x432d10..0x43305f), with the bases
+// Everything of 0x4317c0 up to the model (0x4317c0..0x43305f), with the bases
 // (the harness's own: no game lists).
 template <class X>
 void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
@@ -311,9 +311,9 @@ void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
     detail::fill0(static_cast<void*>(&car.body), sizeof car.body);
     ::new (static_cast<void*>(&car.body), Place{}) CcRigidBody;
 
-    // 0x432580 game object: +0x0c id, +0x10 game (native: the env's)
+    // 0x431030 game object: +0x0c id, +0x10 game (native: the env's)
     field<int32_t>(car, 0x0c) = p.id;
-    // 0x42cd90 task
+    // 0x42bc00 task
     u32(0x1c) = 0;
     u8(0x20) = 0;
     set64(0x28, 100000);
@@ -323,7 +323,7 @@ void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
     u32(0x48) = 0;
     field<float>(car, 0x4c) = p.now_seconds;
     u32(0x50) = 0;
-    // 0x4111c0 physics body: fixed step, 1000 ticks, aligned last-run time
+    // 0x410ed0 physics body: fixed step, 1000 ticks, aligned last-run time
     u32(0x5c) = 0;
     u32(0x1c) = 1;
     set64(0x28, 1000);
@@ -345,7 +345,7 @@ void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
         detail::copy(car.raw + 0xd4, &p.spawn->vel, 12);  // the spawn's velocity (car_spawn's impulse)
     }
 
-    // 0x432d10
+    // 0x4317c0
     u32(0x100) = 0;
     car_fields<X>(car, r.raw, p.spawn, p.level_room);
 }
@@ -354,7 +354,7 @@ void build_body(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
 }  // namespace build_detail
 
 #ifndef PUX_SUBST
-// 0x432d10, the model path, as the original: the record's blueprint instanced
+// 0x4317c0, the model path, as the original: the record's blueprint instanced
 // in p.level_room (MakeInstance(room, true)), frontcam / backcam, then
 // wheel0..wheel3 found by name, GetNodeRelation(root), a wheel node each.
 // Without a blueprint the car has no model (+0x1248 = 0) and no wheels; a
@@ -387,7 +387,7 @@ CarNodes build_car(Car& car, const VehicleRecord& r, const CarBuildParams& p) {
     return n;
 }
 
-// 0x432d10 without a model (e.g. the snapshot harness): the four wheels'
+// 0x4317c0 without a model (e.g. the snapshot harness): the four wheels'
 // geometry given (index = wheel0..wheel3); +0x1248 stays 0, so the update
 // skips the wheel visuals. A WheelGeometry with a node gets SetAxisRotation
 // and its rest translation from the node, as in the model path.
@@ -401,7 +401,7 @@ void build_car(Car& car, const VehicleRecord& r, const CarBuildParams& p, const 
 }
 #endif
 
-// 0x4343c0, the car's slot +0x14: spawn / teleport (restart, race start). With
+// 0x432e70, the car's slot +0x14: spawn / teleport (restart, race start). With
 // a spawn point: L and P zeroed, the body at the rotated centre-of-mass offset
 // + the point (place_body, the slot's order of sums), the room, the quaternion
 // FromMatrix, ResetForceAndTorque, then ApplyImpulse(+0xd4.., (0, 0, 0), local

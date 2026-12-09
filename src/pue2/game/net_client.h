@@ -1,6 +1,6 @@
 // The client links of Pickup.exe (milestone 7.3), ported from the assembly:
-// NetClient's delete (0x401d80, base vtable 0x43d4d4) and UdpClient (0x88
-// bytes, vtable 0x43d504; 0x4040e0..0x405280). The protocol and the fields:
+// NetClient's delete (0x401d00, base vtable 0x43c4cc) and UdpClient (0x88
+// bytes, vtable 0x43c4fc; 0x4040e0..0x405280). The protocol and the fields:
 // docs/game/network-protocol.md; the layouts and what the links share: net.h.
 //
 // The receive thread (0x404320 -> 0x404700) runs on its own thread with our
@@ -16,7 +16,7 @@
 // receive thread (the first ones leak; both threads then read +0x24); the
 // receive thread zeroes the sequence of a received ack in the datagram; a
 // datagram shorter than its header is still parsed; the timeouts' clock is
-// the negated one of 0x43d498 (-1000.0).
+// the negated one of 0x43c490 (-1000.0).
 #pragma once
 
 #include "game/crt.h"
@@ -41,7 +41,7 @@ inline u16 ld16(const u8* p) {
 inline void st16(u8* p, u16 v) { __builtin_memcpy(p, &v, 2); }
 
 // The clock as slots 0 and 1 and the resend (0x405040) inline it: as
-// net::now_ms, with -1000.0 (0x43d498) for 1000.0: minus the time in ms. The
+// net::now_ms, with -1000.0 (0x43c490) for 1000.0: minus the time in ms. The
 // callers then compute -time - this (the original's neg/adc/neg, sub/sbb).
 inline i64 neg_now_ms() {
     i64 f = 0, t = 0;
@@ -50,7 +50,7 @@ inline i64 neg_now_ms() {
 #ifdef CC_PORTABLE
     return f ? static_cast<i64>(static_cast<double>(t) * -1000.0 / static_cast<double>(f)) : 0;
 #else
-    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43d498)) /
+    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43c490)) /
                                          static_cast<long double>(f));
 #endif
 }
@@ -88,20 +88,20 @@ inline void send_disconnect(void* c) {
     send_server(c, h, net::kHeader);
 }
 // The unacknowledged queue (+0x18) emptied: each packet unlinked and its
-// payload freed (0x4011c0), then freed (operator delete). No critical
+// payload freed (0x402df0), then freed (operator delete). No critical
 // section of its own: the callers' (if any).
 inline void drop_unacked(void* c) {
     while (u8* p = ptr<u8>(c, net::kCliUnacked)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402df0(p);
         ::operator delete(p);
     }
 }
-// A new packet (operator new 0x38, 0x402da0) on the client's unacknowledged
+// A new packet (operator new 0x38, 0x402d20) on the client's unacknowledged
 // (1) or incoming (0) queue. A failed operator new gives 0, which the
 // callers write through as the original does (it would crash there).
 inline u8* new_packet(void* c, u32 unacked) {
     void* m = ::operator new(net::kPktSize);
-    return m ? static_cast<u8*>(net_client_packet_0x402da0(m, c, unacked)) : nullptr;
+    return m ? static_cast<u8*>(net_client_packet_0x402d20(m, c, unacked)) : nullptr;
 }
 // The inlined strlen (repne scasb).
 inline u32 length(const char* s) {
@@ -110,7 +110,7 @@ inline u32 length(const char* s) {
     return n;
 }
 // Slots 0 and 1's timeout of the server (both inline it): the game gets
-// event 0x18 with the text at 0x44104c ("Timeout", _strdup); a disconnect
+// event 0x18 with the text at 0x44004c ("Timeout", _strdup); a disconnect
 // goes to the server if connected (+0x1c set); the unacknowledged queue is
 // dropped and the link is disconnected. Under +0x58 only.
 inline void server_timeout(void* c) {
@@ -118,7 +118,7 @@ inline void server_timeout(void* c) {
     sys::cs_enter(cs);
     u8* p = new_packet(c, 0);
     at<u32>(p, net::kPktType) = net::kEvServerGone;
-    char* s = crt::strdup(exe::str(0x44104c));
+    char* s = crt::strdup(exe::str(0x44004c));
     set_ptr(p, net::kPktData, s);
     at<u32>(p, net::kPktDataSize) = length(s);
     if (at<u8>(c, net::kCliConnected)) {
@@ -131,10 +131,10 @@ inline void server_timeout(void* c) {
 }
 }  // namespace net_client_detail
 
-// 0x401d80 (flags): NetClient's scalar deleting destructor (base vtable
-// 0x43d4d4 slot 3; IpxClient's and UdpClient's end in the same): the base's
+// 0x401d00 (flags): NetClient's scalar deleting destructor (base vtable
+// 0x43c4cc slot 3; IpxClient's and UdpClient's end in the same): the base's
 // vtable, freed (operator delete) with flag 1.
-inline void* PUX_THISCALL netclient_delete_0x401d80(void* c, u32 flags) {
+inline void* PUX_THISCALL netclient_delete_0x401d00(void* c, u32 flags) {
     set_vtable(c, vt::netclient());
     if (u8(flags) & 1) ::operator delete(c);
     return c;
@@ -226,7 +226,7 @@ inline void PUX_THISCALL udpclient_close_0x4045f0(void* c) {
         at<u32>(c, net::kCliThread) = 0;
     }
     while (u8* p = ptr<u8>(c, net::kCliIn)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402df0(p);
         ::operator delete(p);
     }
     net_client_detail::drop_unacked(c);
@@ -353,7 +353,7 @@ inline bool PUX_THISCALL udpclient_connect_0x404400(void* c, const char* addr, u
 //   ack, unreliable with its sequence where a size would be, ends the
 //   datagram); 0x13 from anyone: a pong (0x14) to the sender; 0x34 from
 //   anyone: event 0x17 queued (+0x58) and connected; 0x11 from the server:
-//   event 0x18 "Server shutdown." (0x441054), a disconnect back if connected
+//   event 0x18 "Server shutdown." (0x440054), a disconnect back if connected
 //   (+0x1c set), the unacknowledged queue dropped, not connected (all under
 //   +0x58); 0x31 from anyone: the sender's name (gethostbyaddr #51) over the
 //   info's address text (payload +0x13) if it resolves, then queued; any
@@ -390,7 +390,7 @@ inline void PUX_THISCALL udpclient_receive_thread_0x404700(void* c) {
                         for (u8* p = ptr<u8>(c, net::kCliUnacked); p;) {
                             u8* next = ptr<u8>(p, net::kPktNext);
                             if (at<u32>(p, net::kPktSeq) == ld32(cur + 4)) {
-                                net_packet_free_0x4011c0(p);
+                                net_packet_free_0x402df0(p);
                                 ::operator delete(p);
                             }
                             p = next;
@@ -421,7 +421,7 @@ inline void PUX_THISCALL udpclient_receive_thread_0x404700(void* c) {
                         sys::cs_enter(cs);
                         u8* p = new_packet(c, 0);
                         at<u32>(p, net::kPktType) = net::kEvServerGone;
-                        char* s = crt::strdup(exe::str(0x441054));
+                        char* s = crt::strdup(exe::str(0x440054));
                         set_ptr(p, net::kPktData, s);
                         at<u32>(p, net::kPktDataSize) = length(s);
                         if (at<u8>(c, net::kCliConnected)) {
@@ -534,7 +534,7 @@ inline bool PUX_THISCALL udpclient_receive_0x404b00(void* c, void* m) {
             if (!at<u8>(p, net::kPktReliable)) break;
             const int32_t seq = at<int32_t>(p, net::kPktSeq), want = at<int32_t>(c, net::kCliRecvSeq);
             if (seq < want) {
-                net_packet_free_0x4011c0(p);
+                net_packet_free_0x402df0(p);
                 ::operator delete(p);
             } else if (seq == want) {
                 at<int32_t>(c, net::kCliRecvSeq) = int32_t(u32(want) + 1);
@@ -555,7 +555,7 @@ inline bool PUX_THISCALL udpclient_receive_0x404b00(void* c, void* m) {
     const u8 rel = at<u8>(p, net::kPktReliable);
     at<u32>(p, net::kPktData) = 0;
     at<u8>(m, net::kMsgReliable) = rel;
-    net_packet_free_0x4011c0(p);
+    net_packet_free_0x402df0(p);
     ::operator delete(p);
     sys::cs_leave(cs);
     at<u32>(c, net::kCliMsgs) += 1;

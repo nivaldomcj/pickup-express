@@ -1,4 +1,4 @@
-// CD music, 0x424fc0..0x425322 (docs/game/cd-music.md): the MCI "cdaudio" device
+// CD music, 0x424250..0x425322 (docs/game/cd-music.md): the MCI "cdaudio" device
 // opened with its time format and the mixer's CD volume control found, a
 // track played, and the track resumed after a pause. Every call goes through
 // sys:: (the exe's imports in the substitution build; natively and in our exe
@@ -39,13 +39,13 @@ constexpr u32 kLineByComponent = 3, kControlsOneByType = 2;
 inline u32 track_end(u32 length_msf, u32 t) { return (length_msf & 0xffffff) << 8 | (t & 0xff); }
 }  // namespace cd
 
-// 0x424fc0: with CD audio (+0x21 clear): a device left open stopped and
+// 0x424250: with CD audio (+0x21 clear): a device left open stopped and
 // closed (all devices, MCI_WAIT), then "cdaudio" opened by type (the first CD
 // drive), its time format TMSF (failing: closed again), the track, count and
 // pause cleared, and the mixer's CD line (by component type) and its volume
 // control (one, by type) looked up into +0x1c. False when a call fails (the
 // device stays open after a mixer failure); true without CD audio.
-inline bool cd_open_0x424fc0(Game* g) {
+inline bool cd_open_0x424250(Game* g) {
     if (at<u8>(g, 0x21)) return true;
     if (const u32 dev = at<u32>(g, 0x8)) {
         u32 generic[1] = {0};  // MCI_GENERIC_PARMS
@@ -57,7 +57,7 @@ inline bool cd_open_0x424fc0(Game* g) {
     at<u32>(g, 0x8) = 0;
     at<u32>(g, 0x1c) = 0;
     u32 open[5] = {};  // MCI_OPEN_PARMS: callback, device id, device type, element, alias
-    open[2] = pux::cc::ptr_bits(const_cast<char*>(exe::str(0x4430c8)));  // "cdaudio"
+    open[2] = pux::cc::ptr_bits(const_cast<char*>(exe::str(0x441f84)));  // "cdaudio"
     if (sys::mci_send_command(0, cd::kOpen, cd::kOpenType, open)) return false;
     at<u32>(g, 0x8) = open[1];
     u32 set[3] = {0, cd::kTimeFormatTmsf, 0};  // MCI_SET_PARMS: callback, time format, audio
@@ -88,12 +88,12 @@ inline bool cd_open_0x424fc0(Game* g) {
     return true;
 }
 
-// 0x425150 (track): with CD audio and the device open: the CD stopped (the
+// 0x4243e0 (track): with CD audio and the device open: the CD stopped (the
 // track and pause cleared), the disc's number of tracks into +0x10, the
 // track's length asked, then played from its start to its end (TMSF); the
 // track into +0xc. False when the device is not open or a call fails; true
 // without CD audio. (The game's frame restarts it when MCI reports it stopped.)
-inline bool cd_play_0x425150(Game* g, u32 track) {
+inline bool cd_play_0x4243e0(Game* g, u32 track) {
     if (at<u8>(g, 0x21)) return true;
     if (!at<u32>(g, 0x8)) return false;
     u32 generic[1] = {0};
@@ -112,12 +112,12 @@ inline bool cd_play_0x425150(Game* g, u32 track) {
     return true;
 }
 
-// 0x425270: after a pause (+0x18, its position +0x14 kept by the menu's
+// 0x424500: after a pause (+0x18, its position +0x14 kept by the menu's
 // pause), with CD audio and the device open: the paused track's length asked,
 // then played from the saved position to the track's end, MCI_NOTIFY to the
 // game's window; the track into +0xc. The pause is cleared first, whatever
 // happens.
-inline void cd_resume_0x425270(Game* g) {
+inline void cd_resume_0x424500(Game* g) {
     if (at<u8>(g, 0x21) || !at<u32>(g, 0x8) || !at<u8>(g, 0x18)) return;
     const u32 track = at<u8>(g, 0x14);
     at<u8>(g, 0x18) = 0;

@@ -1,0 +1,2 @@
+# The rewriting passes run on src/pue2 (tools/re/releases.py): each runs once.
+remap  # tools/re/pue1_remap.py --release pue2

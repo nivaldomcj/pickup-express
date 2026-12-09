@@ -14,9 +14,9 @@ template void mode3_enter_0x406830<float>(Game*);
 template void mode3_frame_0x406960<float>(Game*);
 template void mode2_enter_0x407440<float>(Game*);
 template void mode2_frame_0x407610<float>(Game*);
-template void state3_enter_0x41aa20<float>(Game*);
-template void state2_leave_0x41ab80<float>(Game*);
-template void state2_frame_0x41bc10<float>(Game*);
-template void state1_frame_0x41adc0<float>(Game*);
-template void state2_enter_0x419f80<float>(Game*);
+template void state3_enter_0x41a1c0<float>(Game*);
+template void state2_leave_0x41a320<float>(Game*);
+template void state2_frame_0x41b2c0<float>(Game*);
+template void state1_frame_0x41a540<float>(Game*);
+template void state2_enter_0x419730<float>(Game*);
 }  // namespace pux::pue2::game

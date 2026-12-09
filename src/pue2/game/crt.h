@@ -137,7 +137,7 @@ inline void output_debug_string(const char* s) { (**reinterpret_cast<void(__stdc
 #else
 extern const char* game_dir;  // the game's folder (the disc tree); "." by default
 // The user's folder, for the one folder the game writes into, "ScreenShots"
-// (0x442f28, input.h screenshot()): the game folder may be read-only (inside a
+// (0x441e08, input.h screenshot()): the game folder may be read-only (inside a
 // package, 8.4.1). Null: the game folder, as the original.
 extern const char* user_dir;
 // The folder a game path is under: user_dir for "ScreenShots\...", else game_dir.

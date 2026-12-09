@@ -2,10 +2,10 @@
 // frontend.h, frontend.cpp) in other areas, not ported yet.
 // ENGINE
 // sound: play a sample (sample, 0, 0); a sound object's samples released
-// the frame's render (0x414960)
+// the frame's render (0x4141a0)
 // BUILD
 // HANDLER
-// settings (0x40e5b0's object, game +0x74): setters, getters, save
+// settings (0x40e2b0's object, game +0x74): setters, getters, save
 // network links: send the server info; the UDP host's socket (port)
 // the car's AVI (0x1c): constructor, open; CD track replay; the frontend's per-frame helper
 // FRONTEND

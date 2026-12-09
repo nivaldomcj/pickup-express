@@ -5,7 +5,7 @@
 #include "game/game.h"
 
 namespace pux::pue2::game {
-template void joystick_force_0x4110d0<float>(void*, float, float, float);
-template void driving_keys_0x41fa70<float>(Game*, void*);
-template void input_events_0x41e680<float>(Game*, void*);
+template void joystick_force_0x410de0<float>(void*, float, float, float);
+template void driving_keys_0x41efa0<float>(Game*, void*);
+template void input_events_0x41dc50<float>(Game*, void*);
 }  // namespace pux::pue2::game

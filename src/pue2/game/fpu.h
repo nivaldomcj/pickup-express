@@ -16,7 +16,7 @@ namespace pux::pue2::game {
 
 using pux::cc::F;
 
-// fild qword; fmul qword [0x43d548] (1e-5); fstp dword: 10 µs ticks to seconds.
+// fild qword; fmul qword [0x43c540] (1e-5); fstp dword: 10 µs ticks to seconds.
 template <class X>
 float ticks_to_seconds(i64 ticks);
 // fild qword a; fild qword b; fdiv; the quotient kept in X.
@@ -53,7 +53,7 @@ inline float ratio<float>(i64 a, i64 b) {
 #endif
 
 // fldln2; fxch; fyl2x: the natural logarithm, as the sound code takes it
-// (0x409910: volumes in hundredths of a decibel, the 2D pan's log2).
+// (0x409900: volumes in hundredths of a decibel, the 2D pan's log2).
 template <class X>
 X ln(X v);
 #ifdef CC_PORTABLE

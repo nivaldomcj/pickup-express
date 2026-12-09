@@ -1,6 +1,6 @@
 // The in-race overlay (HUD) of Pickup.exe, ported from the assembly
 // (docs/game/pickup-exe.md, "Frame rendering, HUD & frontend screens"): the
-// town's overlay 0x42e5f0 (mini-map with the packages, drop and fuel points
+// town's overlay 0x42d340 (mini-map with the packages, drop and fuel points
 // and the cars' arrows; the message box) and its helpers, drawn after the
 // scene (the gauges are the car's slot 4, vehicle.h) through the
 // game's device (+0x12e8) and fonts. Callees not ported yet:
@@ -27,19 +27,19 @@ extern "C" pux::cc::Real __cdecl gtfont_string_height(GtFont* f, char* fmt, ...)
 
 namespace pux::pue2::game {
 
-// 0x417050 (one word, value): stores the value into the word at the
+// 0x416840 (one word, value): stores the value into the word at the
 // object (a CcColorInt built in place; 8 callers).
-inline void* word_set_0x417050(void* o, u32 v) {
+inline void* word_set_0x416840(void* o, u32 v) {
     at<u32>(o, 0) = v;
     return o;
 }
 
-// 0x417000: a CcColorFltA (r +0, g +4, b +8, a +0xc, 0..1) to ARGB. As the
-// compiler left it: alpha, red and green scaled by -255.0 (0x43d948, a
+// 0x4167f0: a CcColorFltA (r +0, g +4, b +8, a +0xc, 0..1) to ARGB. As the
+// compiler left it: alpha, red and green scaled by -255.0 (0x43c938, a
 // double) and truncated (_ftol), packed by shifts, then subtracted from blue
-// x 255.0 (0x43d580): b - ((((-a) << 8) + -r) << 8 + -g) << 8.
+// x 255.0 (0x43c578): b - ((((-a) << 8) + -r) << 8 + -g) << 8.
 template <class X>
-inline u32 colour_argb_0x417000(void* c) {
+inline u32 colour_argb_0x4167f0(void* c) {
     using msg_detail::ftol;
     u32 v = u32(ftol<X>(X(at<float>(c, 0xc)) * X(-255.0)));
     v = (v << 8) + u32(ftol<X>(X(at<float>(c, 0x0)) * X(-255.0)));
@@ -48,7 +48,7 @@ inline u32 colour_argb_0x417000(void* c) {
     return u32(ftol<X>(X(at<float>(c, 0x8)) * X(255.0))) - v;
 }
 
-// ---- the town's overlay (0x42e5f0) and its helpers ----
+// ---- the town's overlay (0x42d340) and its helpers ----
 //
 // The town's fields they read (town.h has the rest):
 //   +0x4c f32 game time (the Task's)  +0x78 i32 the message (1-6, below)
@@ -62,14 +62,14 @@ inline u32 colour_argb_0x417000(void* c) {
 //   +0x168 the map (GtTextureReference)  +0x16c the points texture
 //   +0x184 cars (next +0xe8)  +0x18c packages (next +0xe8)  +0x1c4 fuel
 //   points (next +0x08, node +0x04)
-// The game's: +0x74 settings (0x40f330: < 1 the small layout), +0x161d u8
+// The game's: +0x74 settings (0x40eda0: < 1 the small layout), +0x161d u8
 // HUD shown, +0x12c4 language table, +0x12c8 the current town, +0x12e0 the
 // local car, +0x12e8 device, +0x164c / +0x1650 fonts (large, small).
 // A car: +0xf4 its player (+0x18 u8 no name tag, +0x48 i32 (> 0: Thunder
 // Race, the others shown), +0x4c f32 money, +0x58 i32 (x 2e-6: the others'
 // opacity, Thunder Race)), +0x160 u8 bit 0 the map shown (Delivery
-// Express), +0x1128 f32 fuel, +0xfc its packages (0x438360 walks them,
-// 0x438340 counts them); vtable slot 6 the position (CcPosition), slot 8
+// Express), +0x1128 f32 fuel, +0xfc its packages (0x436d90 walks them,
+// 0x436d70 counts them); vtable slot 6 the position (CcPosition), slot 8
 // the rotation (CcMatrixRot). A package: +0x48 f32 age (the Task's),
 // +0xf8 its car (0: lying), +0x10c its drop point (+0x04 node), +0x114 its
 // type (+0x11 u8 a pickup target, +0x24 its icon, GtTextureReference).
@@ -84,20 +84,20 @@ inline X fabs(X v) {
 // The lists' inlined step (p ? p->next : head).
 inline u8* step(void* owner, unsigned head, u8* p, unsigned next) { return p ? ptr<u8>(p, next) : ptr<u8>(owner, head); }
 inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12e8); }
-// 0x438360 (car, p): the car's next package after p (its list +0xfc, next +0xf0).
-inline u8* car_next_package(void* car, void* p) { return static_cast<u8*>(vehicle_next_package_0x438360(car, p)); }
-inline char* text(Game* g, u32 id) { return lang_get_0x411b50(ptr<u8>(g, 0x12c4), id); }
+// 0x436d90 (car, p): the car's next package after p (its list +0xfc, next +0xf0).
+inline u8* car_next_package(void* car, void* p) { return static_cast<u8*>(vehicle_next_package_0x436d90(car, p)); }
+inline char* text(Game* g, u32 id) { return lang_get_0x411850(ptr<u8>(g, 0x12c4), id); }
 inline CcColorInt colour(u32 v) {
     CcColorInt c;
     c.value = v;
     return c;
 }
-// ftol(v x 255.0 (0x43d574)) << 24 | 0xffffff: white at that opacity.
+// ftol(v x 255.0 (0x43c56c)) << 24 | 0xffffff: white at that opacity.
 template <class X>
 inline u32 white(float v) {
     return (u32(msg_detail::ftol<X>(X(v) * X(255.0f))) << 24) | 0xffffffu;
 }
-// The icon's scale: 64 / its larger side (0x43db54), each side read again.
+// The icon's scale: 64 / its larger side (0x43c968), each side read again.
 inline int32_t larger_side(GtTexture* t) {
     const int32_t h = t->GetOriginalHeight(0);
     const int32_t w = t->GetOriginalWidth(0);
@@ -113,15 +113,15 @@ inline void add_point(float (*pts)[2], int32_t n, const float* p) {
 
 }  // namespace hud_detail
 
-// 0x42fb10 (town, out, p): a world point on the mini-map's screen (out x,
+// 0x42e860 (town, out, p): a world point on the mini-map's screen (out x,
 // y; returned). The map's coordinate pair is (p.x, p.z) with the axes
 // swapped (+0x13a), else (p.z, p.x); each times its scale (+0x12c, +0x130;
 // negated by +0x138, +0x139) plus its offset (+0x124, +0x128); halved with
-// the small layout (0x40f330 < 1, 0x43d52c); then moved by the screen's
+// the small layout (0x40eda0 < 1, 0x43c524); then moved by the screen's
 // size less the map texture's (+0x168), when it has one: the map sits in
 // the bottom right corner.
 template <class X>
-inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
+inline float* town_map_point_0x42e860(void* t, float* out, const float* p) {
     using Fp = pux::cc::Fpu<X>;
     X a;
     float b;
@@ -141,8 +141,8 @@ inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
     Game* g = ptr<Game>(t, 0x118);
     float x = F(a + X(at<float>(t, 0x124)));
     float y = F(sy + X(at<float>(t, 0x128)));
-    if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) {
-        x = F(X(x) * X(0.5f));  // 0x43d52c
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) {
+        x = F(X(x) * X(0.5f));  // 0x43c524
         y = F(X(y) * X(0.5f));
     }
     if (GtTexture* map = ptr<GtTextureReference>(t, 0x168)->GetTexture()) {
@@ -158,7 +158,7 @@ inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
     return out;
 }
 
-// 0x42e5f0 (town): the in-race overlay, for the game's current town only,
+// 0x42d340 (town): the in-race overlay, for the game's current town only,
 // with the HUD shown (game +0x161d), the map and points textures loaded and
 // at least one car. The map (shown: always, but in Delivery Express only
 // while the local car's +0x160 bit 0 is set) is drawn in the bottom right
@@ -167,7 +167,7 @@ inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
 // 1), and only with the map.
 //  1. With the map: each lying package that is not a pickup target: older
 //     than 1.5 s, its point on the map (rectangle +0xa0, 0.4 of its size,
-//     0x43d950); younger, its icon (64 px on the larger side) in a column
+//     0x43c940); younger, its icon (64 px on the larger side) in a column
 //     at the screen's right edge (from the map's top, going up), the last
 //     0.5 s of it (1.0 < age <= 1.5) moving from the column to its map point
 //     and shrinking. Then the local car's undelivered packages' drop points
@@ -178,14 +178,14 @@ inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
 //     map, the others' +0x90 with the others shown), turned to the car's
 //     heading (atan2 of its forward vector's map components, negated), and
 //     the player's name (small font) beside it unless it is the local
-//     player's own car (0x433e20) or the player's +0x18 is set.
+//     player's own car (0x4328d0) or the player's +0x18 is set.
 //  3. The message (+0x78, while +0x7c > 0): a text (language ids below)
 //     at the map's top left corner + 10, in a translucent box (alpha 127
 //     / 255), with lines from the box's corner to its targets on the map:
 //       1  lying pickup targets: 0x5d several, 0x5e one, none: nothing
 //          (no lines)
 //       2  the local car: 0x5f
-//       3  the other cars (not 0x433e20): 0x60 several, 0x61 one
+//       3  the other cars (not 0x4328d0): 0x60 several, 0x61 one
 //       4  lying packages not pickup targets, aged 2 s or more: 0x62
 //          several, 0x63 one, 0x64 none
 //       5  the drop points of the local car's packages (not targets): 0x65
@@ -198,7 +198,7 @@ inline float* town_map_point_0x42fb10(void* t, float* out, const float* p) {
 //     the last 0.5 s the text and box fade and shrink (scale 1 - (50,000 -
 //     left) x 2e-5).
 template <class X>
-void town_overlay_0x42e5f0(void* t) {
+void town_overlay_0x42d340(void* t) {
     using namespace hud_detail;
     using Fp = pux::cc::Fpu<X>;
     using msg_detail::ftol;
@@ -222,9 +222,9 @@ void town_overlay_0x42e5f0(void* t) {
             u8* drv = ptr<u8>(car, 0xf4);
             others = at<int32_t>(drv, 0x48) > 0;
             if (others) {
-                const X v = X(at<int32_t>(drv, 0x58)) * X(2e-6f);  // 0x43db5c
+                const X v = X(at<int32_t>(drv, 0x58)) * X(2e-6f);  // 0x43cb48
                 opacity = F(v);
-                if (v > X(1.0f)) opacity = 1.0f;  // fcomp 0x43d550; and 0x4100
+                if (v > X(1.0f)) opacity = 1.0f;  // fcomp 0x43c548; and 0x4100
             }
         }
     }
@@ -240,7 +240,7 @@ void town_overlay_0x42e5f0(void* t) {
 
     if (map_on) {
         // 1a. Lying packages.
-        const float right = F(X(device(ptr<Game>(t, 0x118))->screen_w) - X(2.0f));  // 0x43d760
+        const float right = F(X(device(ptr<Game>(t, 0x118))->screen_w) - X(2.0f));  // 0x43c758
         float column = F(X(my) - X(2.0f));
         for (u8* p = nullptr; (p = step(t, 0x18c, p, 0xe8));) {
             if (at<u32>(p, 0xf8)) continue;
@@ -248,14 +248,14 @@ void town_overlay_0x42e5f0(void* t) {
             u32 buf[4];
             const float* pos = vcall<float*>(p, 6, static_cast<void*>(buf));
             float pt[2];
-            town_map_point_0x42fb10<X>(t, pt, pos);
+            town_map_point_0x42e860<X>(t, pt, pos);
             const float u0 = at<float>(t, 0xa0), px = pt[0];
             const float u1 = F(X(u0) + X(at<float>(t, 0xa8)));
             const float v0 = at<float>(t, 0xa4), py = pt[1];
             const float v1 = F(X(v0) + X(at<float>(t, 0xac)));
             const float age = at<float>(p, 0x48);
-            if (age > 1.5f) {  // fcomp 0x43db58; and 0x4100
-                const float w = F((X(u1) - X(u0)) * X(0.4f));  // 0x43d950
+            if (age > 1.5f) {  // fcomp 0x43cb44; and 0x4100
+                const float w = F((X(u1) - X(u0)) * X(0.4f));  // 0x43c940
                 const float h = F((X(v1) - X(v0)) * X(0.4f));
                 const float y = F(X(pt[1]) - X(h) * X(0.5f));
                 const float x = F(X(pt[0]) - X(w) * X(0.5f));
@@ -263,7 +263,7 @@ void town_overlay_0x42e5f0(void* t) {
                 continue;
             }
             GtTextureReference* icon = ptr<GtTextureReference>(ptr<u8>(p, 0x114), 0x24);
-            if (age > 1.0f) {  // fcomp 0x43d550; and 0x4100
+            if (age > 1.0f) {  // fcomp 0x43c548; and 0x4100
                 GtTexture* it = icon->GetTexture();
                 const int32_t side = larger_side(it);
                 const float k = F(X(64.0f) / X(side));
@@ -296,14 +296,14 @@ void town_overlay_0x42e5f0(void* t) {
                 const float y = F(X(column) - X(h));
                 const float x = F(X(right) - X(w));
                 device(ptr<Game>(t, 0x118))->BlitStretch(it, x, y, w, h, false);
-                column = F(X(column) - X(66.0f));  // 0x43db50
+                column = F(X(column) - X(66.0f));  // 0x43cb40
             }
         }
         // 1b. The local car's packages' drop points; 1c. the fuel points.
         if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0)) {
             for (u8* p = car_next_package(car, nullptr); p; p = car_next_package(car, p)) {
                 if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
-                if (package_since_delivery_0x42b090<X>(p) > X(0.0f)) continue;  // fcomp 0x43d520; and 0x4100; je
+                if (package_since_delivery_0x42a100<X>(p) > X(0.0f)) continue;  // fcomp 0x43c518; and 0x4100; je
                 float pos[3] = {0.0f, 0.0f, 0.0f};
                 if (u8* node = ptr<u8>(ptr<u8>(p, 0x10c), 0x4)) {
                     pos[0] = pux::cc::vfield<float>(node, 0x84);
@@ -311,13 +311,13 @@ void town_overlay_0x42e5f0(void* t) {
                     pos[2] = pux::cc::vfield<float>(node, 0x8c);
                 }
                 float pt[2];
-                town_map_point_0x42fb10<X>(t, pt, pos);
+                town_map_point_0x42e860<X>(t, pt, pos);
                 const float u0 = at<float>(t, 0xb0), x = pt[0];
                 const float u1 = F(X(u0) + X(at<float>(t, 0xb8)));
                 const float v0 = at<float>(t, 0xb4), y = pt[1];
                 const float v1 = F(X(v0) + X(at<float>(t, 0xbc)));
-                if (package_since_pickup_0x42b060<X>(p) < X(5.0f)) {  // fcomp 0x43d588; test ah, 5; jp
-                    const X a = fabs(Fp::sin(package_since_pickup_0x42b060<X>(p) * X(5.0f)));
+                if (package_since_pickup_0x42a0d0<X>(p) < X(5.0f)) {  // fcomp 0x43c580; test ah, 5; jp
+                    const X a = fabs(Fp::sin(package_since_pickup_0x42a0d0<X>(p) * X(5.0f)));
                     const X s = (a + a) + X(1.0f);
                     const float w = F((X(u1) - X(u0)) * s);
                     const float h = F((X(v1) - X(v0)) * s);
@@ -328,7 +328,7 @@ void town_overlay_0x42e5f0(void* t) {
                     device(ptr<Game>(t, 0x118))->Blit(points, x, by, u0, v0, u1, v1, false);
                 }
             }
-            if (at<float>(car, 0x1128) < 10.0f) {  // fcomp 0x43d564; test ah, 5; jp
+            if (at<float>(car, 0x1128) < 10.0f) {  // fcomp 0x43c55c; test ah, 5; jp
                 const X a = fabs(Fp::sin(X(at<float>(t, 0x4c)) * X(5.0f)));
                 const float u0 = at<float>(t, 0xc0), v0 = at<float>(t, 0xc4);
                 const float size = F((X(1.0f) + a) * X(0.5f));
@@ -344,8 +344,8 @@ void town_overlay_0x42e5f0(void* t) {
                     for (unsigned i = 0; i < 0x2c; i += 4) at<u32>(spot.rest, i) = pux::cc::field<u32>(node, 0x58 + i);
                     at<u32>(spot.rest, 0x2c) = 0, at<u32>(spot.rest, 0x30) = 0, at<u32>(spot.rest, 0x34) = 0;
                     float pt[2];
-                    town_map_point_0x42fb10<X>(t, pt, &spot.pos.pos.x);
-                    if (blink == 1.0f) {  // fcomp 0x43d550; test ah, 0x44; jp
+                    town_map_point_0x42e860<X>(t, pt, &spot.pos.pos.x);
+                    if (blink == 1.0f) {  // fcomp 0x43c548; test ah, 0x44; jp
                         const float h = F((X(v1) - X(v0)) * X(size));
                         const float w = F((X(u1) - X(u0)) * X(size));
                         const float y = F(X(pt[1]) - X(h) * X(0.5f));
@@ -369,12 +369,12 @@ void town_overlay_0x42e5f0(void* t) {
         u32 buf[4];
         const float* pos = vcall<float*>(c, 6, static_cast<void*>(buf));
         float pt[2];
-        town_map_point_0x42fb10<X>(t, pt, pos);
+        town_map_point_0x42e860<X>(t, pt, pos);
         float alpha = opacity;
         const float px = pt[0], py = pt[1];
         u8* drv = ptr<u8>(c, 0xf4);
         float u0, v0, u1, v1;
-        if (vehicle_is_player_0x433e20(c)) {
+        if (vehicle_is_player_0x4328d0(c)) {
             if (!map_on) continue;
             u0 = at<float>(t, 0x80);
             v0 = at<float>(t, 0x84);
@@ -406,13 +406,13 @@ void town_overlay_0x42e5f0(void* t) {
         }
         X a = X(d0);
         const X len2 = a * a + b * b;
-        if (!(len2 == X(1.0f))) {  // fcom 0x43d550; test ah, 0x44; jnp
+        if (!(len2 == X(1.0f))) {  // fcom 0x43c548; test ah, 0x44; jnp
             const X inv = X(1.0f) / Fp::sqrt(len2);
             a = a * inv;
             b = b * inv;
         }
         float ty, hw;
-        if (alpha == 1.0f) {  // fcomp 0x43d550; test ah, 0x44; jp
+        if (alpha == 1.0f) {  // fcomp 0x43c548; test ah, 0x44; jp
             ty = F(X(py) - (X(v1) - X(v0)) * X(0.5f));
             hw = F((X(u1) - X(u0)) * X(0.5f));
             const float angle = F(Fp::atan2(Fp::neg(b), Fp::neg(a)));
@@ -426,13 +426,13 @@ void town_overlay_0x42e5f0(void* t) {
             const float tx = F(X(px) - X(hw));
             device(ptr<Game>(t, 0x118))->BlitRotate(points, tx, ty, u0, v0, u1, v1, angle, colour(col), false);
         }
-        if (!player_is_local_0x42c180(drv) || vehicle_is_player_0x433e20(c)) {
-            if (player_is_local_0x42c180(drv)) continue;
+        if (!player_is_local_0x42b1e0(drv) || vehicle_is_player_0x4328d0(c)) {
+            if (player_is_local_0x42b1e0(drv)) continue;
         }
         if (at<u8>(drv, 0x18)) continue;
         ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650)->SetColor(colour(white<X>(alpha)));
-        char* name = player_name_0x42c240(drv);
-        const X h = X(gtfont_string_height(ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650), player_name_0x42c240(drv)));
+        char* name = player_name_0x42b2a0(drv);
+        const X h = X(gtfont_string_height(ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650), player_name_0x42b2a0(drv)));
         const float y = F(X(int32_t(ftol<X>(X(ty) - h * X(0.5f)))));
         const float x = F(X(int32_t(ftol<X>(X(px) + X(hw)))));
         ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650)->Print(x, y, name);
@@ -451,7 +451,7 @@ void town_overlay_0x42e5f0(void* t) {
             if (!at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
             u32 buf[4];
             float pt[2];
-            add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
+            add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
             ++n;
         }
         if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x5d);
@@ -463,17 +463,17 @@ void town_overlay_0x42e5f0(void* t) {
         if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0)) {
             u32 buf[4];
             float pt[2];
-            add_point(pts, 0, town_map_point_0x42fb10<X>(t, pt, vcall<float*>(car, 6, static_cast<void*>(buf))));
+            add_point(pts, 0, town_map_point_0x42e860<X>(t, pt, vcall<float*>(car, 6, static_cast<void*>(buf))));
             n = 1;
         }
         msg = text(ptr<Game>(t, 0x118), 0x5f);
         break;
     case 3:
         for (u8* c = nullptr; (c = step(t, 0x184, c, 0xe8));) {
-            if (vehicle_is_player_0x433e20(c)) continue;
+            if (vehicle_is_player_0x4328d0(c)) continue;
             u32 buf[4];
             float pt[2];
-            add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, vcall<float*>(c, 6, static_cast<void*>(buf))));
+            add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(c, 6, static_cast<void*>(buf))));
             ++n;
         }
         if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x60);
@@ -484,10 +484,10 @@ void town_overlay_0x42e5f0(void* t) {
         for (u8* p = nullptr; (p = step(t, 0x18c, p, 0xe8));) {
             if (at<u32>(p, 0xf8)) continue;
             if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
-            if (at<float>(p, 0x48) < 2.0f) continue;  // fcomp 0x43d760; test ah, 5; jnp
+            if (at<float>(p, 0x48) < 2.0f) continue;  // fcomp 0x43c758; test ah, 5; jnp
             u32 buf[4];
             float pt[2];
-            add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
+            add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
             ++n;
         }
         if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x62);
@@ -510,7 +510,7 @@ void town_overlay_0x42e5f0(void* t) {
                 pos[2] = pux::cc::vfield<float>(node, 0x8c);
             }
             float pt[2];
-            add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, pos));
+            add_point(pts, n, town_map_point_0x42e860<X>(t, pt, pos));
             ++n;
         }
         if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x65);
@@ -521,7 +521,7 @@ void town_overlay_0x42e5f0(void* t) {
     case 6: {
         u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0);
         if (!car) return;
-        if (!(at<float>(car, 0x1128) < 10.0f)) return;  // fcomp 0x43d564; test ah, 5; jp
+        if (!(at<float>(car, 0x1128) < 10.0f)) return;  // fcomp 0x43c55c; test ah, 5; jp
         for (u8* f = nullptr; (f = step(t, 0x1c4, f, 0x8));) {
             package_detail::Spot spot;
             CcSrtNode* node = ptr<CcSrtNode>(f, 0x4);
@@ -531,14 +531,14 @@ void town_overlay_0x42e5f0(void* t) {
             for (unsigned i = 0; i < 0x2c; i += 4) at<u32>(spot.rest, i) = pux::cc::field<u32>(node, 0x58 + i);
             at<u32>(spot.rest, 0x2c) = 0, at<u32>(spot.rest, 0x30) = 0, at<u32>(spot.rest, 0x34) = 0;
             float pt[2];
-            add_point(pts, n, town_map_point_0x42fb10<X>(t, pt, &spot.pos.pos.x));
+            add_point(pts, n, town_map_point_0x42e860<X>(t, pt, &spot.pos.pos.x));
             ++n;
         }
         u32 id;
-        if (at<float>(car, 0x1128) == 0.0f) {  // fcomp 0x43d520; test ah, 0x44; jp
-            if (at<float>(ptr<u8>(car, 0xf4), 0x4c) < 0.5f) {  // fcomp 0x43d52c; test ah, 5; jp
-                if (vehicle_package_count_0x438340(car) > 1) id = 0x67;
-                else if (vehicle_package_count_0x438340(car) == 1) id = 0x68;
+        if (at<float>(car, 0x1128) == 0.0f) {  // fcomp 0x43c518; test ah, 0x44; jp
+            if (at<float>(ptr<u8>(car, 0xf4), 0x4c) < 0.5f) {  // fcomp 0x43c524; test ah, 5; jp
+                if (vehicle_package_count_0x436d70(car) > 1) id = 0x67;
+                else if (vehicle_package_count_0x436d70(car) == 1) id = 0x68;
                 else id = 0x69;
             } else {
                 id = n > 1 ? 0x6a : 0x6b;
@@ -556,8 +556,8 @@ void town_overlay_0x42e5f0(void* t) {
 
     g = ptr<Game>(t, 0x118);
     GtFont* font = ptr<GtFont>(g, 0x164c);
-    if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) font = ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650);
-    const float left = F(X(mx) + X(10.0f));  // 0x43d564
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) font = ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650);
+    const float left = F(X(mx) + X(10.0f));  // 0x43c55c
     const float top = F(X(my) + X(10.0f));
     float w = F(X(gtfont_string_width(font, msg)));
     const X h = X(gtfont_string_height(font, msg));
@@ -566,14 +566,14 @@ void town_overlay_0x42e5f0(void* t) {
     if (time <= 0) return;
     if (time < 50000) {
         const i64 d = i64(50000) - i64(time);
-        const X v = X(1.0f) - X(d) * X(2e-5f);  // 0x43d594, 0x43d550
+        const X v = X(1.0f) - X(d) * X(2e-5f);  // 0x43c58c, 0x43c548
         scale = F(v);
         fade = F(v);
     }
     w = F(X(scale) * X(w));
     const float hs = F(X(scale) * h);
     GtVertex a, b;
-    const X off = X(scale) * X(4.0f);  // 0x43d528
+    const X off = X(scale) * X(4.0f);  // 0x43c520
     const X ax = X(left) - off;
     a.projected = 0;
     a.a = 0.49803922f;  // 0x3efefeff: 127 / 255
@@ -602,16 +602,16 @@ void town_overlay_0x42e5f0(void* t) {
         device(ptr<Game>(t, 0x118))->DrawLine(&a, &b);
     }
     device(ptr<Game>(t, 0x118))->End();
-    const X pad = X(scale) * X(8.0f);  // 0x43d968
+    const X pad = X(scale) * X(8.0f);  // 0x43c958
     const float bh = F(X(hs) + pad);
     const float bw = F(X(w) + pad);
     const float by = F(X(top) - X(bh));
     const float bx = F(X(left) - X(bw));
     CcColorInt box;
-    word_set_0x417050(&box, u32(ftol<X>(X(fade) * X(127.0f))) << 24);  // 0x43d79c
+    word_set_0x416840(&box, u32(ftol<X>(X(fade) * X(127.0f))) << 24);  // 0x43c794
     device(ptr<Game>(t, 0x118))->Fill(box, bx, by, bw, bh, GT_ALPHA_BLEND, false);
     font->SetColor(colour(white<X>(fade)));
-    if (!(scale == 1.0f)) font->subpixel = true;  // fcomp 0x43d550; test ah, 0x44; jnp
+    if (!(scale == 1.0f)) font->subpixel = true;  // fcomp 0x43c548; test ah, 0x44; jnp
     font->halign = GTFONTALIGN(2);
     font->valign = GTFONTALIGN(2);
     font->scale = scale;

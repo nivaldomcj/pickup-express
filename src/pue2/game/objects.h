@@ -1,10 +1,10 @@
 // The base classes of the game's objects.
 //
-// Object (ctor 0x432580, dtor 0x4325e0, vtable 0x43db9c; slot 1 pure): every
+// Object (ctor 0x431030, dtor 0x431090, vtable 0x43cb88; slot 1 pure): every
 // game object, in the game's list at +0x123c.
 //   +0x00 vtable  +0x04 next  +0x08 prev  +0x0c id (given, or the game's
 //   counter +0x1268, counting down)  +0x10 the game
-// Task (ctor 0x42cd90, dtor 0x42ce20, vtable 0x43db30; slots 1, 2 pure; slot 2
+// Task (ctor 0x42bc00, dtor 0x42bc90, vtable 0x43cb20; slots 1, 2 pure; slot 2
 // = update): an Object the scheduler runs, also in the game's task list
 // (+0x122c).
 //   +0x14 next  +0x18 prev  +0x1c type (1 = fixed step)  +0x20 (byte) remove

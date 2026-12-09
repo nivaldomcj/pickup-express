@@ -1,4 +1,4 @@
-// The vehicle record (build.h): 0x432660's defaults and 0x432930's data part
+// The vehicle record (build.h): 0x431110's defaults and 0x4313e0's data part
 // (analysis/pickup-exe/vehicle/asm/432660.raw, 432930.raw). Native engine
 // code: the C++ standard library, the disc read by path, names matched the
 // way the game finds them on Windows (formats/files.h).
@@ -36,7 +36,7 @@ bool exists(const std::string& p) {
 
 }  // namespace
 
-VehicleRecord::~VehicleRecord() {  // 0x432870 (the sound object and strings aside)
+VehicleRecord::~VehicleRecord() {  // 0x431320 (the sound object and strings aside)
     delete world;
     delete textures;
 }

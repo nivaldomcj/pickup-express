@@ -7,8 +7,8 @@
 
 #ifndef PUX_SUBST
 namespace pux::pue2::game {
-void fn_0x424fc0(Game* g) { cd_open_0x424fc0(g); }
-void fn_0x425150(Game* g, u32 track) { cd_play_0x425150(g, track); }
-void fn_0x425270(Game* g) { cd_resume_0x425270(g); }
+void fn_0x424250(Game* g) { cd_open_0x424250(g); }
+void fn_0x4243e0(Game* g, u32 track) { cd_play_0x4243e0(g, track); }
+void fn_0x424500(Game* g) { cd_resume_0x424500(g); }
 }  // namespace pux::pue2::game
 #endif

@@ -26,7 +26,7 @@ namespace pux::pue2::game {
 //
 // Each draws the scene through the game's camera (+0x12ec) and device
 // (+0x12e8), then the mode's HUD text with the game's fonts. Game fields
-// they read: +0x74 settings (0x40f330: the HUD layout, < 1 small, >= 1
+// they read: +0x74 settings (0x40eda0: the HUD layout, < 1 small, >= 1
 // large with portraits), +0x94 frontend object (+0x44 byte: shown),
 // +0x10e0 i64 game time (10 µs ticks), +0x10f0 f32 seconds, +0x1110 i64
 // race clock, +0x1130 countdown state (1 counting), +0x1138 i64 countdown
@@ -41,7 +41,7 @@ namespace pux::pue2::game {
 // f32 money, +0x58 i32, +0x5c laps done, +0x60 lap time, +0x64 best lap
 // (0x7fffffff: none), +0x68 race time (Formula Express). A car: +0xf0
 // vehicle record (+0x48 package capacity), +0xf4 its player, +0xfc carried
-// packages (0x438340 counts them, 0x438360 walks them), +0x12c i32 turbo,
+// packages (0x436d70 counts them, 0x436d90 walks them), +0x12c i32 turbo,
 // +0x160 byte carrying, +0x1248 its model node. The town: +0x58 backdrop
 // node, +0x64 room of the direction markers, +0x70 / +0x74 direction
 // marker instances, +0x170 turbo image.
@@ -86,7 +86,7 @@ inline void align(GtFont* f, int h, int v) {
     f->halign = GTFONTALIGN(h);
     f->valign = GTFONTALIGN(v);
 }
-inline char* text(Game* g, u32 id) { return lang_get_0x411b50(ptr<u8>(g, 0x12c4), id); }
+inline char* text(Game* g, u32 id) { return lang_get_0x411850(ptr<u8>(g, 0x12c4), id); }
 inline char* fmt(u32 addr) { return exe::ptr<char>(addr); }
 
 // The position slot 6 of a body writes (CcPosition, 0x10).
@@ -102,7 +102,7 @@ inline X dist(const float* b, const float* a) {
 }
 
 // The pulsing colour of a running bomb timer (Thunder Race): 0xffff0000
-// with blue and green |sin(seconds x 5)| x 255 (0x43d588, 0x43d580: a
+// with blue and green |sin(seconds x 5)| x 255 (0x43c580, 0x43c578: a
 // double), truncated.
 template <class X>
 inline u32 pulse(Game* g) {
@@ -116,7 +116,7 @@ inline u32 pulse(Game* g) {
 }  // namespace render_detail
 
 // 0x4057f0 (game): mode 4 (attract demo): the scene; while the game time in
-// ms (0x43ca90 _alldiv by 100) modulo 1000 (0x43c9d0 _allrem) is below
+// ms (0x43b4b0 _alldiv by 100) modulo 1000 (0x43b3f0 _allrem) is below
 // 500, text 0x7d centred at the top (font +0x1654); with the large layout,
 // the image +0x11f4 at the bottom right corner.
 template <class X>
@@ -128,10 +128,10 @@ void mode4_render_0x4057f0(Game* g) {
         GtFont* f = font(g, 0x1654);
         align(f, 1, 0);
         char* s = text(g, 0x7d);
-        f->Print(F(X(ptr<GtDevice>(g, 0x12e8)->screen_w) * X(0.5f)), 0.0f, s);  // 0x43d52c
+        f->Print(F(X(ptr<GtDevice>(g, 0x12e8)->screen_w) * X(0.5f)), 0.0f, s);  // 0x43c524
     }
     if (!ptr<GtTextureReference>(g, 0x11f4)) return;
-    if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) return;
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) return;
     GtTexture* t = ptr<GtTextureReference>(g, 0x11f4)->GetTexture();
     if (!t) return;
     const int32_t w = t->GetOriginalWidth(0);
@@ -148,9 +148,9 @@ void mode4_render_0x4057f0(Game* g) {
 //   Target (with a local car +0x12e0 and the HUD +0x161d): not carrying
 //   (car +0x160 == 0), the nearest package lying free (+0xf8 == 0) whose
 //   type +0x114 has +0x11 set, from the car's model node; carrying, while
-//   the car has room (0x438340 < the record's +0x48), the nearest free
+//   the car has room (0x436d70 < the record's +0x48), the nearest free
 //   package whose type has +0x11 clear, and then the drop point (+0x10c)
-//   of each carried package (type +0x11 clear, not delivered: 0x42b090 <=
+//   of each carried package (type +0x11 clear, not delivered: 0x42a100 <=
 //   0). Distances sqrt((dz dz + dy dy) + dx dx), taken when strictly
 //   smaller (from FLT_MAX). The marker (town +0x70 when not carrying and
 //   set, else +0x74): 0.45 up and 1 ahead of the camera, turned about y
@@ -173,9 +173,9 @@ void mode1_render_0x405e10(Game* g) {
         bool search = true;
         if (!at<u8>(car, 0x160)) {
             if (CcSrtNode* n = ptr<CcSrtNode>(town, 0x70)) marker = n;
-            u8* p = town_next_package_0x42e250(town, nullptr);
+            u8* p = town_next_package_0x42cf90(town, nullptr);
             if (!p) search = false;  // straight to the ranking (the same outcome)
-            for (; p; p = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), p)) {
+            for (; p; p = town_next_package_0x42cf90(ptr<u8>(g, 0x12c8), p)) {
                 if (at<u32>(p, 0xf8)) continue;
                 if (!at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
                 const float* from = &ptr<CcSrtNode>(ptr<u8>(g, 0x12e0), 0x1248)->world.t.x;
@@ -188,9 +188,9 @@ void mode1_render_0x405e10(Game* g) {
                 best = df;
             }
         } else {
-            if (vehicle_package_count_0x438340(car) < at<int32_t>(ptr<u8>(ptr<u8>(g, 0x12e0), 0xf0), 0x48)) {
-                for (u8* p = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), nullptr); p;
-                     p = town_next_package_0x42e250(ptr<u8>(g, 0x12c8), p)) {
+            if (vehicle_package_count_0x436d70(car) < at<int32_t>(ptr<u8>(ptr<u8>(g, 0x12e0), 0xf0), 0x48)) {
+                for (u8* p = town_next_package_0x42cf90(ptr<u8>(g, 0x12c8), nullptr); p;
+                     p = town_next_package_0x42cf90(ptr<u8>(g, 0x12c8), p)) {
                     if (at<u32>(p, 0xf8)) continue;
                     if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
                     const float* c = body_pos(ptr<u8>(g, 0x12e0), buf2);
@@ -203,24 +203,24 @@ void mode1_render_0x405e10(Game* g) {
                     best = df;
                 }
             }
-            if (vehicle_package_count_0x438340(ptr<u8>(g, 0x12e0)) > 0) {
-                for (u8* q = static_cast<u8*>(vehicle_next_package_0x438360(ptr<u8>(g, 0x12e0), nullptr)); q;
-                     q = static_cast<u8*>(vehicle_next_package_0x438360(ptr<u8>(g, 0x12e0), q))) {
+            if (vehicle_package_count_0x436d70(ptr<u8>(g, 0x12e0)) > 0) {
+                for (u8* q = static_cast<u8*>(vehicle_next_package_0x436d90(ptr<u8>(g, 0x12e0), nullptr)); q;
+                     q = static_cast<u8*>(vehicle_next_package_0x436d90(ptr<u8>(g, 0x12e0), q))) {
                     if (at<u8>(ptr<u8>(q, 0x114), 0x11)) continue;
-                    if (package_since_delivery_0x42b090<X>(q) > X(0.0f)) continue;  // 0x43d520; fcomp; and 0x4100
+                    if (package_since_delivery_0x42a100<X>(q) > X(0.0f)) continue;  // 0x43c518; fcomp; and 0x4100
                     const float* c = body_pos(ptr<u8>(g, 0x12e0), buf3);
                     const float cp[3] = {c[0], c[1], c[2]};
-                    const float* m = &marker_pos_0x4315d0(ptr<u8>(q, 0x10c))->x;
+                    const float* m = &marker_pos_0x4300a0(ptr<u8>(q, 0x10c))->x;
                     const X d = dist<X>(m, cp);
                     const float df = F(d);
                     if (!(d < X(best))) continue;
-                    m = &marker_pos_0x4315d0(ptr<u8>(q, 0x10c))->x;
+                    m = &marker_pos_0x4300a0(ptr<u8>(q, 0x10c))->x;
                     target[0] = m[0], target[1] = m[1], target[2] = m[2];
                     best = df;
                 }
             }
         }
-        // fcomp FLT_MAX (0x43d570); test ah, 0x44; jnp: skipped only when equal.
+        // fcomp FLT_MAX (0x43c568); test ah, 0x44; jnp: skipped only when equal.
         if (search && !(X(best) == X(3.40282346638528859812e+38f)) && marker) {
             const float* c = body_pos(ptr<u8>(g, 0x12e0), buf3);
             const float dx = F(X(target[0]) - X(c[0]));
@@ -255,52 +255,52 @@ void mode1_render_0x405e10(Game* g) {
         }
     }
     if (!at<u8>(g, 0x161d)) return;
-    // The ranking by money (0x41c4b0): name and money, small (font +0x164c,
+    // The ranking by money (0x41ba80): name and money, small (font +0x164c,
     // x 2, rows of 27 from 47) or large (portrait at x 2, text at x 36,
     // rows of 34 from 51).
     int32_t i = 0;
-    for (u8* p = game_rank_0x41c4b0(g); p; p = ptr<u8>(p, 0xc), ++i) {
+    for (u8* p = game_rank_0x41ba80(g); p; p = ptr<u8>(p, 0xc), ++i) {
         GtFont* f = font(g, 0x164c);
-        if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) {
-            const float y = F(X(i) * X(27.0f) + X(47.0f));  // 0x43d56c, 0x43d568
-            char* name = player_name_0x42c240(p);
-            f->Printf(2.0f, F(X(y) - X(10.0f)), name);  // 0x43d564; the name as the format
+        if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) {
+            const float y = F(X(i) * X(27.0f) + X(47.0f));  // 0x43c564, 0x43c560
+            char* name = player_name_0x42b2a0(p);
+            f->Printf(2.0f, F(X(y) - X(10.0f)), name);  // 0x43c55c; the name as the format
             const int32_t money = int32_t(msg_detail::ftol<X>(X(at<float>(p, 0x4c))));
-            font(g, 0x164c)->Printf(2.0f, y, fmt(0x441084), money);  // "%d"
+            font(g, 0x164c)->Printf(2.0f, y, fmt(0x440084), money);  // "%d"
         } else {
-            const float y = F(X(i) * X(34.0f) + X(51.0f));  // 0x43d560, 0x43d55c
+            const float y = F(X(i) * X(34.0f) + X(51.0f));  // 0x43c558, 0x43c554
             if (u8* portrait = ptr<u8>(p, 0x3c)) {
-                const float py = F(X(y) - X(16.0f));  // 0x43d558
+                const float py = F(X(y) - X(16.0f));  // 0x43c550
                 GtTexture* t = ptr<GtTextureReference>(portrait, 0x14)->GetTexture();
                 ptr<GtDevice>(g, 0x12e8)->Blit(t, 2.0f, py, false);
             }
-            char* name = player_name_0x42c240(p);
+            char* name = player_name_0x42b2a0(p);
             font(g, 0x164c)->Printf(36.0f, F(X(y) - X(10.0f)), name);
             const int32_t money = int32_t(msg_detail::ftol<X>(X(at<float>(p, 0x4c))));
-            font(g, 0x164c)->Printf(36.0f, y, fmt(0x441084), money);
+            font(g, 0x164c)->Printf(36.0f, y, fmt(0x440084), money);
         }
     }
     // The race clock (+0x1110, at least 0) at the top right, "%02d:%02d"
     // (minutes modulo 24, seconds), over the image +0x11e4; the local
     // driver's money over the image +0x11e8 at the top left.
     GtFont* f = font(g, 0x1658);
-    if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
     i64 t = at<i64>(g, 0x1110);
     if (t < 0) t = 0;
     if (GtTexture* tex = ptr<GtTextureReference>(g, 0x11e4)->GetTexture()) {
         GtDevice* d = ptr<GtDevice>(g, 0x12e8);
-        d->Blit(tex, F(X(d->screen_w) - X(32.0f)), 0.0f, false);  // 0x43d554
+        d->Blit(tex, F(X(d->screen_w) - X(32.0f)), 0.0f, false);  // 0x43c54c
     }
     align(f, 2, 1);
-    const int32_t secs = int32_t(t / 100000 % 60);     // 0x43ca90, 0x43c9d0
+    const int32_t secs = int32_t(t / 100000 % 60);     // 0x43b4b0, 0x43b3f0
     const int32_t mins = int32_t(t / 6000000 % 24);
-    f->Printf(F(X(ptr<GtDevice>(g, 0x12e8)->mode_w) - X(32.0f)), 16.0f, fmt(0x441078), mins, secs);
+    f->Printf(F(X(ptr<GtDevice>(g, 0x12e8)->mode_w) - X(32.0f)), 16.0f, fmt(0x440078), mins, secs);
     if (u8* car = ptr<u8>(g, 0x12e0)) {
         u8* driver = ptr<u8>(car, 0xf4);
         if (GtTexture* tex = ptr<GtTextureReference>(g, 0x11e8)->GetTexture()) ptr<GtDevice>(g, 0x12e8)->Blit(tex, 0.0f, 0.0f, false);
         align(f, 0, 1);
         const int32_t money = int32_t(msg_detail::ftol<X>(X(at<float>(driver, 0x4c))));
-        f->Printf(32.0f, 16.0f, fmt(0x441084), money);
+        f->Printf(32.0f, 16.0f, fmt(0x440084), money);
     }
 }
 
@@ -317,18 +317,18 @@ void mode3_render_0x406ce0(Game* g) {
     scene(g, true);
     if (!at<u8>(g, 0x161d)) return;
     int32_t i = 0;
-    u8* p = game_next_player_0x41c830(g, nullptr);
-    for (; p; ++i, p = game_next_player_0x41c830(g, p)) {
-        const bool small = int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1;
+    u8* p = game_next_player_0x41be00(g, nullptr);
+    for (; p; ++i, p = game_next_player_0x41be00(g, p)) {
+        const bool small = int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1;
         float y;
         float x;
         if (small) {
-            y = F(X(i) * X(29.0f) + X(19.0f));  // 0x43d590, 0x43d58c
+            y = F(X(i) * X(29.0f) + X(19.0f));  // 0x43c588, 0x43c584
             x = 2.0f;
         } else {
-            y = F(X(i) * X(34.0f) + X(19.0f));  // 0x43d560
+            y = F(X(i) * X(34.0f) + X(19.0f));  // 0x43c558
             if (u8* portrait = ptr<u8>(p, 0x3c)) {
-                const float py = F(X(y) - X(16.0f));  // 0x43d558
+                const float py = F(X(y) - X(16.0f));  // 0x43c550
                 GtTexture* t = ptr<GtTextureReference>(portrait, 0x14)->GetTexture();
                 ptr<GtDevice>(g, 0x12e8)->Blit(t, 2.0f, py, false);
             }
@@ -339,38 +339,38 @@ void mode3_render_0x406ce0(Game* g) {
             const int32_t t = at<int32_t>(p, 0x48);
             const int32_t secs = seconds(t);
             const int32_t mins = minutes(t);
-            char* name = player_name_0x42c240(p);
-            font(g, 0x164c)->Printf(x, F(X(y) - X(10.0f)), fmt(0x441088), name, mins, secs);  // 0x43d564
+            char* name = player_name_0x42b2a0(p);
+            font(g, 0x164c)->Printf(x, F(X(y) - X(10.0f)), fmt(0x440088), name, mins, secs);  // 0x43c55c
         } else {
             if (!at<u32>(p, 0x44)) font(g, 0x164c)->SetColor(CcColorInt{0xff7f7f7fu});
-            char* name = player_name_0x42c240(p);
+            char* name = player_name_0x42b2a0(p);
             font(g, 0x164c)->Print(x, F(X(y) - X(10.0f)), name);
         }
     }
     // The players still in (+0x44): one left wins.
     int32_t n = 0;
     u8* last = nullptr;
-    for (p = game_next_player_0x41c830(g, nullptr); p; p = game_next_player_0x41c830(g, p))
+    for (p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p))
         if (at<u32>(p, 0x44)) last = p, ++n;
     if (n == 1 && last) {
         GtFont* f = font(g, 0x1654);
         f->scale = 1.5f;  // 0x3fc00000
         align(font(g, 0x1654), 1, 1);
         GtDevice* d = ptr<GtDevice>(g, 0x12e8);
-        char* name = player_name_0x42c240(last);
+        char* name = player_name_0x42b2a0(last);
         char* s = text(g, 0x33);
-        const float cy = F(X(d->screen_h) * X(0.5f));  // 0x43d52c
+        const float cy = F(X(d->screen_h) * X(0.5f));  // 0x43c524
         const float cx = F(X(d->screen_w) * X(0.5f));
         font(g, 0x1654)->Printf(cx, cy, s, name);
     }
     // The first player with a bomb time (+0x48 > 0).
-    u8* holder = game_next_player_0x41c830(g, nullptr);
-    while (holder && !(at<int32_t>(holder, 0x48) > 0)) holder = game_next_player_0x41c830(g, holder);
+    u8* holder = game_next_player_0x41be00(g, nullptr);
+    while (holder && !(at<int32_t>(holder, 0x48) > 0)) holder = game_next_player_0x41be00(g, holder);
     if (holder && at<int32_t>(holder, 0x58) < 500000) {
         GtFont* f = font(g, 0x1654);
-        if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
+        if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
         align(f, 1, 1);
-        const bool local = player_is_local_0x42c180(holder);
+        const bool local = player_is_local_0x42b1e0(holder);
         GtDevice* d = ptr<GtDevice>(g, 0x12e8);
         if (local) {
             char* s = text(g, 0x36);
@@ -378,7 +378,7 @@ void mode3_render_0x406ce0(Game* g) {
             const float cx = F(X(d->screen_w) * X(0.5f));
             f->Printf(cx, cy, s);
         } else {
-            char* name = player_name_0x42c240(holder);
+            char* name = player_name_0x42b2a0(holder);
             char* s = text(g, 0x34);
             const float cy = F(X(d->screen_h) * X(0.5f));
             const float cx = F(X(d->screen_w) * X(0.5f));
@@ -386,9 +386,9 @@ void mode3_render_0x406ce0(Game* g) {
         }
     }
     GtFont* f = font(g, 0x1654);
-    if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) f = font(g, 0x164c);
     if (n > 1 && !holder) {
-        // fild qword +0x1150; fmul 1e-5 (0x43d548); below 3.0 (0x43d57c).
+        // fild qword +0x1150; fmul 1e-5 (0x43c540); below 3.0 (0x43c574).
         if (X(ticks_to_seconds<X>(at<i64>(g, 0x1150))) < X(3.0f)) {
             align(f, 1, 1);
             GtDevice* d = ptr<GtDevice>(g, 0x12e8);
@@ -405,9 +405,9 @@ void mode3_render_0x406ce0(Game* g) {
             i64 t = left;
             if (t < 0) t = 0;
             align(f, 2, 1);
-            const int32_t secs = int32_t(t / 100000 % 60);  // 0x43ca90, 0x43c9d0
+            const int32_t secs = int32_t(t / 100000 % 60);  // 0x43b4b0, 0x43b3f0
             const int32_t mins = int32_t(t / 6000000 % 24);
-            f->Printf(F(X(ptr<GtDevice>(g, 0x12e8)->mode_w) - X(32.0f)), 16.0f, fmt(0x441078), mins, secs);  // 0x43d554
+            f->Printf(F(X(ptr<GtDevice>(g, 0x12e8)->mode_w) - X(32.0f)), 16.0f, fmt(0x440078), mins, secs);  // 0x43c54c
             if (GtTexture* tex = ptr<GtTextureReference>(g, 0x11ec)->GetTexture()) {
                 GtDevice* d = ptr<GtDevice>(g, 0x12e8);
                 d->Blit(tex, F(X(d->screen_w) - X(32.0f)), 0.0f, false);
@@ -420,17 +420,17 @@ void mode3_render_0x406ce0(Game* g) {
         fn_0x409390(ptr<u8>(g, 0x1680), 1.0f, 1.0f, 0);
         at<u8>(g, 0x1158) = 1;
     }
-    // 1 - t x 1e-5 (fild; fmul qword 0x43d548; fsubr 0x43d550), cubed.
+    // 1 - t x 1e-5 (fild; fmul qword 0x43c540; fsubr 0x43c548), cubed.
     const X a = X(1.0f) - X(ticks_to_seconds<X>(i64(at<int32_t>(holder, 0x48))));
     const float k = F((a * a) * a);
-    const float size = F(X(k) * X(25.0f));  // 0x43d578
+    const float size = F(X(k) * X(25.0f));  // 0x43c570
     GtTexture* t = ptr<GtTextureReference>(g, 0x11f0)->GetTexture();
     if (!t) return;
     const int32_t w = t->GetOriginalWidth(0);
     const float ws = F(X(w) * X(size));
     const int32_t h = t->GetOriginalHeight(0);
     const float hs = F(X(h) * X(size));
-    const u32 alpha = u32(msg_detail::ftol<X>(X(k) * X(255.0f))) << 24;  // 0x43d574
+    const u32 alpha = u32(msg_detail::ftol<X>(X(k) * X(255.0f))) << 24;  // 0x43c56c
     GtDevice* d = ptr<GtDevice>(g, 0x12e8);
     const float y = F(X(d->screen_h) * X(0.5f) - X(hs) * X(0.5f));
     const float x = F(X(d->screen_w) * X(0.5f) - X(ws) * X(0.5f));
@@ -438,14 +438,14 @@ void mode3_render_0x406ce0(Game* g) {
 }
 
 // 0x407a90 (game): mode 2 (Formula Express): the scene, the race order
-// (0x41c5d0) with "%02d:%02d:%02d" for the finished or "%s (%d/%d)" (text
+// (0x41bba0) with "%02d:%02d:%02d" for the finished or "%s (%d/%d)" (text
 // 0x50, lap, laps +0x1178), the local driver's lap ("%s %d %02d:%02d:%02d",
 // text 0x52, or text 0x55 when finished), best lap (text 0x53) and race
 // time (text 0x54), the race time or the clock +0x1110 in the middle with
-// the local position (the race order index of the car 0x433e20 holds,
-// counted from 1) of the players (0x41c900), the turbo image (town
+// the local position (the race order index of the car 0x4328d0 holds,
+// counted from 1) of the players (0x41bed0), the turbo image (town
 // +0x170, alpha from car +0x12c) at the bottom middle, the winner (text
-// 0x33, 0x41c540) or the laps to go (text 0x59 last lap, 0x58), and the
+// 0x33, 0x41bb10) or the laps to go (text 0x59 last lap, 0x58), and the
 // countdown digit (+0x1130 == 1) fading and growing each second.
 template <class X>
 void mode2_render_0x407a90(Game* g) {
@@ -454,51 +454,51 @@ void mode2_render_0x407a90(Game* g) {
     int32_t mark = 0;  // [esp+0x18]
     if (at<u8>(g, 0x161d)) {
         int32_t i = 0;
-        for (u8* p = game_race_order_0x41c5d0<X>(g); p; p = ptr<u8>(p, 0xc), ++i) {
-            const bool small = int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1;
+        for (u8* p = game_race_order_0x41bba0<X>(g); p; p = ptr<u8>(p, 0xc), ++i) {
+            const bool small = int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1;
             float y, x;
             if (small) {
-                y = F(X(i) * X(29.0f) + X(19.0f));  // 0x43d590, 0x43d58c
+                y = F(X(i) * X(29.0f) + X(19.0f));  // 0x43c588, 0x43c584
                 x = 2.0f;
-                char* name = player_name_0x42c240(p);
-                font(g, 0x164c)->Printf(x, F(X(y) - X(10.0f)), name);  // 0x43d564; the name as the format
+                char* name = player_name_0x42b2a0(p);
+                font(g, 0x164c)->Printf(x, F(X(y) - X(10.0f)), name);  // 0x43c55c; the name as the format
             } else {
-                y = F(X(i) * X(34.0f) + X(19.0f));  // 0x43d560
+                y = F(X(i) * X(34.0f) + X(19.0f));  // 0x43c558
                 if (u8* portrait = ptr<u8>(p, 0x3c)) {
-                    const float py = F(X(y) - X(16.0f));  // 0x43d558
+                    const float py = F(X(y) - X(16.0f));  // 0x43c550
                     GtTexture* t = ptr<GtTextureReference>(portrait, 0x14)->GetTexture();
                     ptr<GtDevice>(g, 0x12e8)->Blit(t, 2.0f, py, false);
                 }
                 x = 36.0f;
-                char* name = player_name_0x42c240(p);
+                char* name = player_name_0x42b2a0(p);
                 font(g, 0x164c)->Printf(x, F(X(y) - X(10.0f)), name);
             }
-            if (player_finished_0x42c1e0(p)) {
+            if (player_finished_0x42b240(p)) {
                 const int32_t t = at<int32_t>(p, 0x48);
                 const int32_t cs = hundredths(t), secs = seconds(t), mins = minutes(t);
-                font(g, 0x164c)->Printf(x, y, fmt(0x4410f0), mins, secs, cs);
+                font(g, 0x164c)->Printf(x, y, fmt(0x4400f0), mins, secs, cs);
             } else {
                 const int32_t laps = at<int32_t>(g, 0x1178);
                 const int32_t lap = at<int32_t>(p, 0x5c) + 1;
                 char* s = text(g, 0x50);
-                font(g, 0x164c)->Printf(x, y, fmt(0x4410e4), s, lap, laps);
+                font(g, 0x164c)->Printf(x, y, fmt(0x4400e4), s, lap, laps);
             }
             if (u8* car = ptr<u8>(p, 0x44))
-                if (vehicle_is_player_0x433e20(car)) mark = i;
+                if (vehicle_is_player_0x4328d0(car)) mark = i;
         }
     }
     if (at<u8>(g, 0x161d) && ptr<u8>(g, 0x12e0)) {
         u8* d = ptr<u8>(ptr<u8>(g, 0x12e0), 0xf4);
-        if (int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) >= 1) {
+        if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) >= 1) {
             char buf[0x100];  // the original's is 0x20 bytes on the stack
-            if (player_finished_0x42c1e0(d)) {
+            if (player_finished_0x42b240(d)) {
                 crt::strcpy(buf, text(g, 0x55));
             } else {
                 const int32_t t = at<int32_t>(d, 0x60);
                 const int32_t cs = hundredths(t), secs = seconds(t), mins = minutes(t);
                 const int32_t lap = at<int32_t>(d, 0x5c) + 1;
                 char* s = text(g, 0x52);
-                crt::sprintf(buf, fmt(0x4410cc), s, lap, mins, secs, cs);
+                crt::sprintf(buf, fmt(0x4400cc), s, lap, mins, secs, cs);
             }
             GtFont* f = font(g, 0x164c);
             align(f, 2, 1);
@@ -513,35 +513,35 @@ void mode2_render_0x407a90(Game* g) {
                 align(font(g, 0x164c), 2, 1);
                 if (t == 0x7fffffff) {
                     char* s = text(g, ids[k]);
-                    font(g, 0x164c)->Printf(float(ptr<GtDevice>(g, 0x12e8)->mode_w), ys[k], fmt(0x4410c0), s);
+                    font(g, 0x164c)->Printf(float(ptr<GtDevice>(g, 0x12e8)->mode_w), ys[k], fmt(0x4400c0), s);
                 } else {
                     const int32_t cs = hundredths(t), secs = seconds(t), mins = minutes(t);
                     char* s = text(g, ids[k]);
-                    font(g, 0x164c)->Printf(float(ptr<GtDevice>(g, 0x12e8)->mode_w), ys[k], fmt(0x4410ac), s, mins, secs, cs);
+                    font(g, 0x164c)->Printf(float(ptr<GtDevice>(g, 0x12e8)->mode_w), ys[k], fmt(0x4400ac), s, mins, secs, cs);
                 }
             }
         }
         // The race time when finished, else the clock (+0x1110's low word).
-        const int32_t t = player_finished_0x42c1e0(d) ? at<int32_t>(d, 0x48) : at<int32_t>(g, 0x1110);
-        const bool small = int32_t(config_get_24_0x40f330(ptr<u8>(g, 0x74))) < 1;
+        const int32_t t = player_finished_0x42b240(d) ? at<int32_t>(d, 0x48) : at<int32_t>(g, 0x1110);
+        const bool small = int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1;
         align(font(g, 0x1654), 1, 1);
         const int32_t cs = hundredths(t), secs = seconds(t), mins = minutes(t);
         if (small) {
             const float x = float(ptr<GtDevice>(g, 0x12e8)->mode_w >> 1);
-            font(g, 0x1654)->Printf(x, 16.0f, fmt(0x4410f0), mins, secs, cs);
+            font(g, 0x1654)->Printf(x, 16.0f, fmt(0x4400f0), mins, secs, cs);
             align(font(g, 0x1654), 1, 1);
-            const u32 n = game_count_players_0x41c900(g);
+            const u32 n = game_count_players_0x41bed0(g);
             const float x2 = float(ptr<GtDevice>(g, 0x12e8)->mode_w >> 1);
-            font(g, 0x1654)->Printf(x2, 36.0f, fmt(0x4410a4), mark + 1, n);
+            font(g, 0x1654)->Printf(x2, 36.0f, fmt(0x4400a4), mark + 1, n);
         } else {
             char* s = text(g, 0x45);
             const float x = float(ptr<GtDevice>(g, 0x12e8)->mode_w >> 1);
-            font(g, 0x1654)->Printf(x, 16.0f, fmt(0x4410ac), s, mins, secs, cs);
+            font(g, 0x1654)->Printf(x, 16.0f, fmt(0x4400ac), s, mins, secs, cs);
             align(font(g, 0x1654), 1, 1);
-            const u32 n = game_count_players_0x41c900(g);
+            const u32 n = game_count_players_0x41bed0(g);
             char* s2 = text(g, 0x56);
             const float x2 = float(ptr<GtDevice>(g, 0x12e8)->mode_w >> 1);
-            font(g, 0x1654)->Printf(x2, 36.0f, fmt(0x441098), s2, mark + 1, n);
+            font(g, 0x1654)->Printf(x2, 36.0f, fmt(0x440098), s2, mark + 1, n);
         }
         // The turbo image: alpha 0x80 + the low byte of +0x12c / 2 (its
         // ones' complement when negative as a byte).
@@ -573,13 +573,13 @@ void mode2_render_0x407a90(Game* g) {
     if (u8* car = ptr<u8>(g, 0x12e0); car && !shown) {
         u8* d = ptr<u8>(car, 0xf4);
         GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
-        if (player_finished_0x42c1e0(d)) {
-            if (u8* w = game_rank_0x41c540(g)) {
+        if (player_finished_0x42b240(d)) {
+            if (u8* w = game_rank_0x41bb10(g)) {
                 align(font(g, 0x1654), 1, 1);
                 dev = ptr<GtDevice>(g, 0x12e8);
-                char* name = player_name_0x42c240(w);
+                char* name = player_name_0x42b2a0(w);
                 char* s = text(g, 0x33);
-                const float cy = F(X(dev->screen_h) * X(0.5f));  // 0x43d52c
+                const float cy = F(X(dev->screen_h) * X(0.5f));  // 0x43c524
                 const float cx = F(X(dev->screen_w) * X(0.5f));
                 font(g, 0x1654)->Printf(cx, cy, s, name);
             }
@@ -603,29 +603,29 @@ void mode2_render_0x407a90(Game* g) {
     }
     if (at<u32>(g, 0x1130) != 1) return;
     // The countdown: "%d" of +0x1138 / 100000 in the middle, its alpha
-    // 255 - ((300000 - t) % 100000) x 0.00255 (0x43d598, 0x43d574) and its
-    // scale 1 + (t % 100000) x 2e-5 (0x43d594, 0x43d550).
+    // 255 - ((300000 - t) % 100000) x 0.00255 (0x43c590, 0x43c56c) and its
+    // scale 1 + (t % 100000) x 2e-5 (0x43c58c, 0x43c548).
     const i64 t = at<i64>(g, 0x1138);
-    const i64 r = static_cast<i64>(uint64_t(300000) - uint64_t(t)) % 100000;  // 0x43c9d0 _allrem
-    const u32 alpha = u32(msg_detail::ftol<X>(X(255.0f) - X(r) * X(0x1.4e3bcep-9f))) << 24;  // 0x43d598, 0x43d574
+    const i64 r = static_cast<i64>(uint64_t(300000) - uint64_t(t)) % 100000;  // 0x43b3f0 _allrem
+    const u32 alpha = u32(msg_detail::ftol<X>(X(255.0f) - X(r) * X(0x1.4e3bcep-9f))) << 24;  // 0x43c590, 0x43c56c
     align(font(g, 0x1654), 1, 1);
     font(g, 0x1654)->SetColor(CcColorInt{alpha | 0xffffffu});
     const i64 r2 = at<i64>(g, 0x1138) % 100000;
-    font(g, 0x1654)->scale = F(X(r2) * X(0x1.4f8b58p-16f) + X(1.0f));  // 0x43d594, 0x43d550
-    const i64 q = at<i64>(g, 0x1138) / 100000;  // 0x43ca90 _alldiv
+    font(g, 0x1654)->scale = F(X(r2) * X(0x1.4f8b58p-16f) + X(1.0f));  // 0x43c58c, 0x43c548
+    const i64 q = at<i64>(g, 0x1138) / 100000;  // 0x43b4b0 _alldiv
     GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
     const float cy = F(X(dev->screen_h) * X(0.5f));
     const float cx = F(X(dev->screen_w) * X(0.5f));
     // "%d" with the 64-bit quotient pushed whole (edx, eax): the low word is printed.
-    font(g, 0x1654)->Printf(cx, cy, fmt(0x441084), q);
+    font(g, 0x1654)->Printf(cx, cy, fmt(0x440084), q);
 }
 
 // ---- the frame (render.cpp) ----
 
-// 0x414960: renders a frame (per state: the scene and HUD, menus, console,
+// 0x4141a0: renders a frame (per state: the scene and HUD, menus, console,
 // debug overlays), then presents it. Defined in render.cpp for the build's
 // value type (pux::cc::Real).
 template <class X>
-void frame_render_0x414960(Game* g);
+void frame_render_0x4141a0(Game* g);
 
 }  // namespace pux::pue2::game

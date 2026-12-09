@@ -35,7 +35,7 @@ inline void qpc(i64* v) { qpc_hook(v); }
 inline void qpf(i64* v) { qpf_hook(v); }
 #endif
 
-// 0x4147e0: the game's debug log, printf-like, cdecl (game object, format, ...).
+// 0x414020: the game's debug log, printf-like, cdecl (game object, format, ...).
 // Not ported yet: the original's in the substitution build; natively stderr
 // when PUX_LOG is set.
 void log(void* game, const char* fmt, ...);

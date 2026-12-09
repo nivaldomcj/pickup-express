@@ -1,4 +1,4 @@
-// 0x4390f0: the wheel forces (thiscall, the PhCollidedPolyList* of the world
+// 0x437b10: the wheel forces (thiscall, the PhCollidedPolyList* of the world
 // contact as its one stack argument, ret 4), ported from the assembly
 // operation by operation (vehicle_impl.h has the conventions). Stack slots of
 // the original are named @0x.. (offsets from esp after the prologue).
@@ -6,7 +6,7 @@
 // Per wheel, in list order:
 //   1. the suspension ray: start S = R·(attach − CoM) + pos, end
 //      E = R·(attach − CoM + suspension) + pos (R: the car's slot +0x20,
-//      0x433690, a CcMatrixRot made from the body's R, ortho-normalised);
+//      0x432140, a CcMatrixRot made from the body's R, ortho-normalised);
 //      PhCollidedPolyList::GetCollision(S, E). No hit: the wheel's visual
 //      node back to its rest y, the skid mark ended if the wheel was touching,
 //      +0x14 = 0, next wheel.
@@ -30,8 +30,8 @@
 //      ApplyForce(+0x144·mass·G · forward).
 //   6. skid marks (visual) unless the kill flag is set, adding the intensity
 //      to +0x14c; every hit ends with +0x14 = 1, car +0x124 = 0.
-// After the wheels: the kill flag requests a restart (0x42c470(driver, 1.0)).
-// The original returns !kill in al; its caller (0x438940) ignores it.
+// After the wheels: the kill flag requests a restart (0x42b4d0(driver, 1.0)).
+// The original returns !kill in al; its caller (0x437370) ignores it.
 //
 // The Env members this part calls:
 //
@@ -41,18 +41,18 @@
 //       Called only when w.node is set.
 //   void env.wheels_skid(Car& car, Wheel& w, float intensity)
 //       A skid-mark point (0x43a140..0x43a185, 0x43a1bf..0x43a211): the car's
-//       slot +0x18 (0x433e40: a CcPosition at R·(−CoM) + pos, room +0x123c),
+//       slot +0x18 (0x4328f0: a CcPosition at R·(−CoM) + pos, room +0x123c),
 //       w.node->GetWorldRelation(), that position's SetPosAndTracePortals(
 //       node world translation (node +0x84), 0), then, if w.skid is set,
-//       0x431db0(w.skid, &position, intensity) (which clamps intensity to
+//       0x430880(w.skid, &position, intensity) (which clamps intensity to
 //       0..1). Called whether w.skid is set or not. In the second case
 //       (slip peak over 10) the original calls GetWorldRelation even when
 //       w.node is 0 (a crash there): the env must cope with w.node == 0.
 //   void env.wheels_skid_end(Car& car, Wheel& w)
-//       0x4322a0(w.skid): ends the current skid mark. Called only when w.skid
+//       0x430d70(w.skid): ends the current skid mark. Called only when w.skid
 //       is set.
 //   void env.restart(Car& car, float mode)
-//       0x42c470(car.driver, mode) (shared with update.h); here mode = 1.0:
+//       0x42b4d0(car.driver, mode) (shared with update.h); here mode = 1.0:
 //       arms the restart countdown (kill surface).
 #pragma once
 
@@ -83,15 +83,15 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
     const auto cf = [&car](unsigned off) -> float { return field<float>(car, off); };
     const auto rf = [&car](unsigned off) -> float { return rec<float>(car, off); };
     // .rdata f32 constants
-    constexpr float k0 = 0.0f;     // 0x43d520
-    constexpr float k1 = 1.0f;     // 0x43d550
-    constexpr float k3 = 3.0f;     // 0x43d57c
-    constexpr float k8 = 8.0f;     // 0x43d968
-    constexpr float k10 = 10.0f;   // 0x43d564
-    constexpr float kTiny = 0.001f;  // 0x43dabc
-    constexpr float kSkid = 0.1f;  // 0x43d5d0
-    constexpr float kSkidMin = 0.2f;  // 0x43d924
-    constexpr float kSlip = 0.04f;    // 0x43d934
+    constexpr float k0 = 0.0f;     // 0x43c518
+    constexpr float k1 = 1.0f;     // 0x43c548
+    constexpr float k3 = 3.0f;     // 0x43c574
+    constexpr float k8 = 8.0f;     // 0x43c958
+    constexpr float k10 = 10.0f;   // 0x43c55c
+    constexpr float kTiny = 0.001f;  // 0x43caac
+    constexpr float kSkid = 0.1f;  // 0x43c5c8
+    constexpr float kSkidMin = 0.2f;  // 0x43c914
+    constexpr float kSlip = 0.04f;    // 0x43c924
 
     bool kill = false;                  // @0x13
     field<uint32_t>(car, 0x14c) = 0;    // skid intensity sum
@@ -112,7 +112,7 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
         const float By = F(ay + wf(0x40));
         const float Bz = F(X(az_s) + wf(0x44));
 
-        // Slot +0x20 (0x433690): CcMatrixRot = R (+0x11c4), ortho-normalised (@0xd8).
+        // Slot +0x20 (0x432140): CcMatrixRot = R (+0x11c4), ortho-normalised (@0xd8).
         CcMatrixRot M;
         M = car.body.R;
         const float* m = M.m;

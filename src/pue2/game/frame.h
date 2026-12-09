@@ -1,18 +1,18 @@
-// 0x419980: the main game object's per-frame tick, ported from the assembly.
+// 0x419130: the main game object's per-frame tick, ported from the assembly.
 //
 //   window inactive (+0x25 == 0): Sleep(50), nothing else
-//   input devices +0x10b8, +0x10bc, +0x10b0, +0x10b4 polled (0x41e030)
-//   the clock and scheduler (0x41ceb0; paused = byte +0x161c)
-//   0x41e680 on +0x6c, +0x68, +0x70
+//   input devices +0x10b8, +0x10bc, +0x10b0, +0x10b4 polled (0x41d600)
+//   the clock and scheduler (0x41c480; paused = byte +0x161c)
+//   0x41dc50 on +0x6c, +0x68, +0x70
 //   paused: done. Otherwise the state machine:
 //     state +0x294 (1, 2, 3), requested +0x284, sub-states +0x298 / +0x29c,
 //     game mode +0x2a0 (1-4) with their requests +0x288, +0x28c, +0x290
 //     (a requested mode 5 becomes 0).
 //     On a request: leave the current state (1: by sub-state, the object
-//     +0x94 released; 2: 0x41ab80; 3: the mode's leave function, then
+//     +0x94 released; 2: 0x41a320; 3: the mode's leave function, then
 //     0x4088a0 on +0x12f0 for any mode), take the requests, enter the new
-//     state (1: 0x419c30, 2: 0x419f80, 3: 0x41aa20).
-//     Then the state's frame (1: 0x41adc0, 2: 0x41bc10, 3: the drivers'
+//     state (1: 0x4193e0, 2: 0x419730, 3: 0x41a1c0).
+//     Then the state's frame (1: 0x41a540, 2: 0x41b2c0, 3: the drivers'
 //     restart timers, then the mode's frame function).
 #pragma once
 
@@ -41,9 +41,9 @@ void frame_tick(Game* g) {
     net_poll(g, at<u32>(g, 0x10b0));
     net_poll(g, at<u32>(g, 0x10b4));
     clock_tick<X>(g, at<u8>(g, kPaused) != 0);
-    game_update_0x41e680(g, at<u32>(g, 0x6c));
-    game_update_0x41e680(g, at<u32>(g, 0x68));
-    game_update_0x41e680(g, at<u32>(g, 0x70));
+    game_update_0x41dc50(g, at<u32>(g, 0x6c));
+    game_update_0x41dc50(g, at<u32>(g, 0x68));
+    game_update_0x41dc50(g, at<u32>(g, 0x70));
     if (at<u8>(g, kPaused)) return;
 
     if (at<u32>(g, kRequest)) {
@@ -51,13 +51,13 @@ void frame_tick(Game* g) {
         case 1:
             switch (at<u32>(g, kSub)) {
             case 3:
-                game_0x4296c0(g);
+                game_0x4286b0(g);
                 at<u8>(ptr<u8>(g, kHeld), 0x44) = 0;
-                obj_0x429c00(ptr<u8>(g, kHeld));
+                obj_0x428c00(ptr<u8>(g, kHeld));
                 break;
             case 2:
                 at<u8>(ptr<u8>(g, kHeld), 0x44) = 0;
-                obj_0x429c00(ptr<u8>(g, kHeld));
+                obj_0x428c00(ptr<u8>(g, kHeld));
                 break;
             case 1:
                 at<u8>(ptr<u8>(g, kHeld), 0x44) = 0;
@@ -68,7 +68,7 @@ void frame_tick(Game* g) {
             at<u32>(g, kHeld) = 0;
             break;
         case 2:
-            state2_leave_0x41ab80<X>(g);
+            state2_leave_0x41a320<X>(g);
             break;
         case 3:
             switch (at<u32>(g, kMode)) {
@@ -94,21 +94,21 @@ void frame_tick(Game* g) {
             at<u32>(g, kModeRequest) = 0;
         }
         switch (at<u32>(g, kState)) {
-        case 1: state1_enter_0x419c30(g); break;
-        case 2: state2_enter_0x419f80<X>(g); break;
-        case 3: state3_enter_0x41aa20<X>(g); break;
+        case 1: state1_enter_0x4193e0(g); break;
+        case 2: state2_enter_0x419730<X>(g); break;
+        case 3: state3_enter_0x41a1c0<X>(g); break;
         default: break;
         }
     }
 
     switch (at<u32>(g, kState)) {
-    case 1: state1_frame_0x41adc0<X>(g); return;
-    case 2: state2_frame_0x41bc10<X>(g); return;
+    case 1: state1_frame_0x41a540<X>(g); return;
+    case 2: state2_frame_0x41b2c0<X>(g); return;
     case 3: break;
     default: return;
     }
     // Drivers with a restart timer running (+0x2c): lowered by the frame (+0x30,
-    // the low word of the frame's ticks); below zero, restart (0x42c470(0.0)).
+    // the low word of the frame's ticks); below zero, restart (0x42b4d0(0.0)).
     for (u8* d = ptr<u8>(g, kDrivers); d; d = ptr<u8>(d, 0x4)) {
         if (!at<u8>(d, 0x2c)) continue;
         const u32 left = at<u32>(d, 0x30) - at<u32>(g, clock::kFrameTicks);  // sub; jns

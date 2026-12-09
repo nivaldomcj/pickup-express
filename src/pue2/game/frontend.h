@@ -1,7 +1,7 @@
 // The frontend screens of Pickup.exe (docs/game/pickup-exe.md, "Frame rendering,
 // HUD & frontend screens"), ported from the assembly: the state-1 render
-// (0x417060), the state-2 screens (0x417be0) and their drawing helpers
-// (0x427fa0..0x429560). Definitions in frontend.cpp. Callees not ported yet:
+// (0x416850), the state-2 screens (0x417410) and their drawing helpers
+// (0x427180..0x428550). Definitions in frontend.cpp. Callees not ported yet:
 // pending/menu.def.
 //
 // The game fields they use (the game object, 0x1698 bytes):
@@ -9,7 +9,7 @@
 //     video waits for its next frame
 //   +0x54 (float) y of the header strip  +0x58 (float) the credits' scroll
 //   +0x5c (float) the help text's scroll (15 per line)
-//   +0x74 the settings (PickupExpress.cfg: 0x40ef00 locks, 0x40ef70 records)
+//   +0x74 the settings (PickupExpress.cfg: 0x40ec10 locks, 0x40ec80 records)
 //   +0x94 the menu shown  +0x98 the main menu
 //   +0xd4..+0xe0 the menu's place (x, y, width, unused)
 //   +0xe4..+0xf0 the panel (x, y, w, h) of the game-setup items (name,
@@ -19,7 +19,7 @@
 //     (+0x10), character name (+0x20); each centred on its box's x
 //   +0x10e0 (i64) the game time (10 us ticks)  +0x10f0 (float) seconds
 //   +0x10f8 (i64) the connection's deadline  +0x1148 (i64) the results'
-//     time  +0x116c the time-limit index (0x43d880: i64[5] ticks)
+//     time  +0x116c the time-limit index (0x43c878: i64[5] ticks)
 //   +0x1170 a number item's value  +0x1178 laps
 //   +0x119c, +0x11a0, +0x11a4, +0x11ac, +0x11b0, +0x11b4, +0x11b8, +0x11bc
 //     the backgrounds and the loading bar end (GtImage, WriteScreen)
@@ -47,50 +47,50 @@
 
 namespace pux::pue2::game {
 
-// 0x427fa0: the header strip: three textures side by side at y = +0x54
+// 0x427180: the header strip: three textures side by side at y = +0x54
 // (truncated), if all three are loaded.
 template <class X>
-void frontend_header_0x427fa0(Game* g);
-// 0x428080: each player's box: its portrait centred (over a blend of the
+void frontend_header_0x427180(Game* g);
+// 0x427260: each player's box: its portrait centred (over a blend of the
 // local player's or a computer driver's colour), a badge at the box's
 // bottom right (+0x18: +0x11cc; else +0x1a: +0x11c0), its name and
 // character name.
 template <class X>
-void frontend_players_0x428080(Game* g);
-// 0x428400: "%s: %02d:%02d", the time limit (string 0x46, Thunder Race 0x47).
+void frontend_players_0x427260(Game* g);
+// 0x4275e0: "%s: %02d:%02d", the time limit (string 0x46, Thunder Race 0x47).
 template <class X>
-void frontend_time_limit_0x428400(Game* g);
-// 0x428540: the local player's name being typed, with a blinking "_".
+void frontend_time_limit_0x4275e0(Game* g);
+// 0x427720: the local player's name being typed, with a blinking "_".
 template <class X>
-void frontend_name_entry_0x428540(Game* g);
-// 0x4286a0: the local player's character portrait (+0x3c, its +0x1c).
+void frontend_name_entry_0x427720(Game* g);
+// 0x427880: the local player's character portrait (+0x3c, its +0x1c).
 template <class X>
-void frontend_character_panel_0x4286a0(Game* g);
+void frontend_character_panel_0x427880(Game* g);
 // 0x4287d0: the sponsor's image and, if it has a link, the blinking
 // string 0x82.
 template <class X>
 void frontend_sponsor_panel_0x4287d0(Game* g);
-// 0x4289c0: the vehicle: picture (faded by its slide, halved when locked
+// 0x4279b0: the vehicle: picture (faded by its slide, halved when locked
 // or not loaded), logo, capacity icons, folder picture, the video text,
 // four handling bars with their labels (0x3e..0x41), and the lock or
 // "not available" (0x6e).
 template <class X>
-void frontend_vehicle_panel_0x4289c0(Game* g);
-// 0x4291d0: the town: picture (grey when locked) or name, its logo, the lock.
+void frontend_vehicle_panel_0x4279b0(Game* g);
+// 0x4281c0: the town: picture (grey when locked) or name, its logo, the lock.
 template <class X>
-void frontend_town_panel_0x4291d0(Game* g);
-// 0x429560: the time limit "%02d:%02d", its colon blinking.
+void frontend_town_panel_0x4281c0(Game* g);
+// 0x428550: the time limit "%02d:%02d", its colon blinking.
 template <class X>
-void frontend_times_0x429560(Game* g);
-// 0x417060: state 1 (the main menus): the intro video while it plays, then
+void frontend_times_0x428550(Game* g);
+// 0x416850: state 1 (the main menus): the intro video while it plays, then
 // the background, the sub-state's panels (1: the sponsor; 2: "searching"
 // without servers; 3: game setup), the menu, the "new" marks, the header.
 template <class X>
-void frontend_render_state1_0x417060(Game* g);
-// 0x417be0: the screens of state 2 by sub-state +0x29c: 1, 3 loading bars;
+void frontend_render_state1_0x416850(Game* g);
+// 0x417410: the screens of state 2 by sub-state +0x29c: 1, 3 loading bars;
 // 2 the town picture; 4 connecting; 5, 6 results; 7 records; 8
 // championship won; 9 credits; 10 help; 11-15 menus over a background.
 template <class X>
-void frontend_render_state2_0x417be0(Game* g);
+void frontend_render_state2_0x417410(Game* g);
 
 }  // namespace pux::pue2::game

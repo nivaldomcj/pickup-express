@@ -1,5 +1,5 @@
 // The IPX links (src/game/net_ipx.h), ported from Pickup.exe's assembly
-// (0x401240..0x402d10), and natively their vtables.
+// (0x4011c0..0x402c90), and natively their vtables.
 //
 // The original builds every datagram header (9 bytes) and sockaddr_ipx (14
 // bytes) on its stack; every byte it sends is written there first, so plain
@@ -47,7 +47,7 @@ inline void sockaddr_ipx(u8* sa, const void* addr, u16 socket) {
 
 // The links' other clock sequence, inlined by every elapsed-time test:
 // QueryPerformanceFrequency, QueryPerformanceCounter, counter x -1000.0
-// (0x43d498) / frequency on the x87, _ftol: minus now, in ms (net::now_ms's
+// (0x43c490) / frequency on the x87, _ftol: minus now, in ms (net::now_ms's
 // order and rounding, negated before the truncation).
 inline i64 neg_now_ms() {
     i64 f = 0, t = 0;
@@ -56,7 +56,7 @@ inline i64 neg_now_ms() {
 #ifdef CC_PORTABLE
     return f ? static_cast<i64>(static_cast<double>(t) * -1000.0 / static_cast<double>(f)) : 0;
 #else
-    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43d498)) /
+    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43c490)) /
                                          static_cast<long double>(f));
 #endif
 }
@@ -83,7 +83,7 @@ inline bool past_10s(i64 then) {
     return lo > 10000;
 }
 
-// operator new (0x43c9b6) then the packet's constructor when it gave memory;
+// operator new (0x43b3d6) then the packet's constructor when it gave memory;
 // on a null the original goes on writing through the null packet, and so does
 // its port (the sites below write through what this returns).
 inline u8* host_packet(void* h, u32 unacked) {
@@ -92,11 +92,11 @@ inline u8* host_packet(void* h, u32 unacked) {
 }
 inline u8* client_packet(void* c, u32 unacked) {
     void* m = ::operator new(net::kPktSize);
-    return m ? bytes(net_client_packet_0x402da0(m, c, unacked)) : nullptr;
+    return m ? bytes(net_client_packet_0x402d20(m, c, unacked)) : nullptr;
 }
-// A packet unlinked (0x4011c0) and freed (0x43c9aa).
+// A packet unlinked (0x402df0) and freed (0x43b3ca).
 inline void packet_delete(u8* p) {
-    net_packet_free_0x4011c0(p);
+    net_packet_free_0x402df0(p);
     ::operator delete(p);
 }
 // The host's peer whose id is `id`, walked from +0x90.
@@ -105,7 +105,7 @@ inline u8* find_peer(void* h, u32 id) {
         if (at<u32>(p, net::kPeerId) == id) return p;
     return nullptr;
 }
-// A peer removed as 0x401330 and 0x401b40 inline it: its host's count
+// A peer removed as 0x4012b0 and 0x401ac0 inline it: its host's count
 // lowered, its batch freed, unlinked (without a previous its host's +0x90
 // gets its next), freed.
 inline void peer_remove(u8* peer) {
@@ -132,7 +132,7 @@ inline void server_sockaddr(u8* sa, void* c) {
     sockaddr_ipx(sa, bytes(c) + ipx::kCliServerAddr, at<u16>(c, ipx::kCliServerSocket));
 }
 // The client's server timeout, inlined by its slots 0 and 1: event 0x18
-// "Timeout" (0x44104c) queued and the client disconnected (0x402170), under
+// "Timeout" (0x44004c) queued and the client disconnected (0x4020f0), under
 // the incoming queue's critical section.
 inline void client_timeout(void* c) {
     if (!past_10s(at<i64>(c, net::kCliHeard))) return;
@@ -140,8 +140,8 @@ inline void client_timeout(void* c) {
     sys::cs_enter(cs);
     u8* pkt = client_packet(c, 0);
     at<u32>(pkt, net::kPktType) = net::kEvServerGone;
-    event_text(pkt, 0x44104c);
-    ipxclient_disconnect_0x402170(c);
+    event_text(pkt, 0x44004c);
+    ipxclient_disconnect_0x4020f0(c);
     sys::cs_leave(cs);
 }
 
@@ -149,7 +149,7 @@ inline void client_timeout(void* c) {
 
 // ---- IpxHost ----
 
-void* PUX_THISCALL ipxhost_ctor_0x401240(void* h) {
+void* PUX_THISCALL ipxhost_ctor_0x4011c0(void* h) {
     nethost_ctor_0x401040(h);
     static constexpr unsigned kZero[8] = {net::kHostPeerCount, net::kHostPeers,      net::kHostIn,      net::kHostUnacked,
                                           net::kHostThread,    net::kHostPingThread, net::kHostRecvBuf, net::kHostSendBuf};
@@ -164,9 +164,9 @@ void* PUX_THISCALL ipxhost_ctor_0x401240(void* h) {
     return h;
 }
 
-void* PUX_THISCALL ipxhost_delete_0x4012d0(void* h, u32 flags) {
+void* PUX_THISCALL ipxhost_delete_0x401250(void* h, u32 flags) {
     set_vtable(h, vt::ipxhost());
-    ipxhost_close_0x401330(h);
+    ipxhost_close_0x4012b0(h);
     sys::cs_delete(bytes(h) + net::kHostCsUnacked);
     sys::cs_delete(bytes(h) + net::kHostCsIn);
     sys::cs_delete(bytes(h) + net::kHostCsPeers);
@@ -175,7 +175,7 @@ void* PUX_THISCALL ipxhost_delete_0x4012d0(void* h, u32 flags) {
     return h;
 }
 
-void PUX_THISCALL ipxhost_close_0x401330(void* h) {
+void PUX_THISCALL ipxhost_close_0x4012b0(void* h) {
     // The ping thread first, then the receive thread (TerminateThread(h, 0),
     // CloseHandle). The PT-BR IpxHost never starts either.
     if (const u32 t = at<u32>(h, net::kHostPingThread)) {
@@ -209,9 +209,9 @@ void PUX_THISCALL ipxhost_close_0x401330(void* h) {
     }
 }
 
-bool PUX_THISCALL ipxhost_receive_0x401500(void* h, void* msg) {
-    ipxhost_timeouts_0x401b40(h);
-    ipxhost_resend_0x401860(h);
+bool PUX_THISCALL ipxhost_receive_0x401480(void* h, void* msg) {
+    ipxhost_timeouts_0x401ac0(h);
+    ipxhost_resend_0x4017e0(h);
     void* cs_peers = bytes(h) + net::kHostCsPeers;
     void* cs_in = bytes(h) + net::kHostCsIn;
     sys::cs_enter(cs_peers);
@@ -255,9 +255,9 @@ bool PUX_THISCALL ipxhost_receive_0x401500(void* h, void* msg) {
     return p != nullptr;
 }
 
-bool PUX_THISCALL ipxhost_send_0x401600(void* h, void* msg) {
-    ipxhost_resend_0x401860(h);
-    ipxhost_timeouts_0x401b40(h);
+bool PUX_THISCALL ipxhost_send_0x401580(void* h, void* msg) {
+    ipxhost_resend_0x4017e0(h);
+    ipxhost_timeouts_0x401ac0(h);
     void* cs_peers = bytes(h) + net::kHostCsPeers;
     sys::cs_enter(cs_peers);
     u8* peer = find_peer(h, ld32(bytes(msg) + net::kMsgPeer));
@@ -310,7 +310,7 @@ bool PUX_THISCALL ipxhost_send_0x401600(void* h, void* msg) {
     return true;
 }
 
-void PUX_THISCALL ipxhost_resend_0x401860(void* h) {
+void PUX_THISCALL ipxhost_resend_0x4017e0(void* h) {
     u8* buf = ptr<u8>(h, net::kHostSendBuf);  // read before the locks; the payload goes to +0xb0 read again
     void* cs_peers = bytes(h) + net::kHostCsPeers;
     void* cs_unacked = bytes(h) + net::kHostCsUnacked;
@@ -343,7 +343,7 @@ void PUX_THISCALL ipxhost_resend_0x401860(void* h) {
     sys::cs_leave(cs_peers);
 }
 
-void PUX_THISCALL ipxhost_flush_0x401a90(void* h) {
+void PUX_THISCALL ipxhost_flush_0x401a10(void* h) {
     // No critical section taken.
     for (u8* peer = ptr<u8>(h, net::kHostPeers); peer; peer = ptr<u8>(peer, net::kPeerNext)) {
         if (!at<u32>(peer, ipx::kPeerBatchLen)) continue;
@@ -357,20 +357,20 @@ void PUX_THISCALL ipxhost_flush_0x401a90(void* h) {
     }
 }
 
-void PUX_THISCALL ipxhost_timeouts_0x401b40(void* h) {
+void PUX_THISCALL ipxhost_timeouts_0x401ac0(void* h) {
     void* cs_peers = bytes(h) + net::kHostCsPeers;
     sys::cs_enter(cs_peers);
     u8* peer = ptr<u8>(h, net::kHostPeers);
     while (peer) {
         u8* next = ptr<u8>(peer, net::kPeerNext);
         if (past_10s(at<i64>(peer, ipx::kPeerHeard))) {
-            // Event 0x16 "Timeout" (0x44104c) with the peer's id, for the game.
+            // Event 0x16 "Timeout" (0x44004c) with the peer's id, for the game.
             void* cs_in = bytes(h) + net::kHostCsIn;
             sys::cs_enter(cs_in);
             u8* pkt = host_packet(h, 0);
             at<u32>(pkt, net::kPktType) = net::kEvGone;
             at<u32>(pkt, net::kPktPeer) = at<u32>(peer, net::kPeerId);
-            event_text(pkt, 0x44104c);
+            event_text(pkt, 0x44004c);
             sys::cs_leave(cs_in);
             peer_remove(peer);
         }
@@ -381,7 +381,7 @@ void PUX_THISCALL ipxhost_timeouts_0x401b40(void* h) {
 
 // ---- IpxClient ----
 
-void* PUX_THISCALL ipxclient_ctor_0x401ca0(void* c) {
+void* PUX_THISCALL ipxclient_ctor_0x401c20(void* c) {
     set_vtable(c, vt::ipxclient());
     at<u8>(c, net::kCliDisconnected) = 0;
     at<u8>(c, net::kCliConnected) = 0;
@@ -404,9 +404,9 @@ void* PUX_THISCALL ipxclient_ctor_0x401ca0(void* c) {
     return c;
 }
 
-void* PUX_THISCALL ipxclient_delete_0x401d40(void* c, u32 flags) {
+void* PUX_THISCALL ipxclient_delete_0x401cc0(void* c, u32 flags) {
     set_vtable(c, vt::ipxclient());
-    ipxclient_close_0x402220(c);
+    ipxclient_close_0x4021a0(c);
     sys::cs_delete(bytes(c) + ipx::kCliCsUnacked);
     sys::cs_delete(bytes(c) + ipx::kCliCsIn);
     set_vtable(c, vt::netclient());
@@ -414,7 +414,7 @@ void* PUX_THISCALL ipxclient_delete_0x401d40(void* c, u32 flags) {
     return c;
 }
 
-bool PUX_THISCALL ipxclient_query_0x401da0(void* c, u32 port) {
+bool PUX_THISCALL ipxclient_query_0x401d20(void* c, u32 port) {
     if (at<u32>(c, net::kCliSocket) == sys::kInvalidSocket) return false;
     u8 hdr[net::kHeader], sa[ipx::kSockaddrIpx];
     header(hdr, net::kQuery, 0, 0);
@@ -425,7 +425,7 @@ bool PUX_THISCALL ipxclient_query_0x401da0(void* c, u32 port) {
     return sys::net_sendto(at<u32>(c, net::kCliSocket), hdr, net::kHeader, 4, sa, ipx::kSockaddrIpx) == 9;
 }
 
-bool PUX_THISCALL ipxclient_open_0x401e30(void* c) {
+bool PUX_THISCALL ipxclient_open_0x401db0(void* c) {
     u8 wsadata[0x190];
     if (sys::wsa_startup(2, wsadata) != 0) return false;
     // socket(AF_IPX 6, SOCK_DGRAM 2, NSPROTO_IPX 1000).
@@ -446,30 +446,30 @@ bool PUX_THISCALL ipxclient_open_0x401e30(void* c) {
     set_ptr(c, net::kCliSendBuf, ::operator new(at<u32>(c, net::kCliBufSize)));
     set_ptr(c, net::kCliBatch, ::operator new(at<u32>(c, net::kCliBufSize)));
     u32 tid = 0;
-    at<u32>(c, net::kCliThread) = sys::create_thread(&ipxclient_thread_0x401f30, c, &tid);
+    at<u32>(c, net::kCliThread) = sys::create_thread(&ipxclient_thread_0x401eb0, c, &tid);
     return true;
 }
 
-u32 PUX_STDCALL ipxclient_thread_0x401f30(void* c) {
-    ipxclient_receive_0x402340(c);
+u32 PUX_STDCALL ipxclient_thread_0x401eb0(void* c) {
+    ipxclient_receive_0x4022c0(c);
     return 1;
 }
 
-bool PUX_THISCALL ipxclient_open_disconnected_0x401f50(void* c) {
-    if (!at<u8>(c, net::kCliDisconnected) && !at<u8>(c, net::kCliConnected) && !ipxclient_open_0x401e30(c)) {
+bool PUX_THISCALL ipxclient_open_disconnected_0x401ed0(void* c) {
+    if (!at<u8>(c, net::kCliDisconnected) && !at<u8>(c, net::kCliConnected) && !ipxclient_open_0x401db0(c)) {
         vcall(c, 5);
         return false;
     }
-    ipxclient_disconnect_0x402170(c);
+    ipxclient_disconnect_0x4020f0(c);
     return true;
 }
 
-bool PUX_THISCALL ipxclient_connect_0x401f80(void* c, const char* addr, u32 port) {
-    if (!at<u8>(c, net::kCliDisconnected) && !at<u8>(c, net::kCliConnected) && !ipxclient_open_0x401e30(c)) {
+bool PUX_THISCALL ipxclient_connect_0x401f00(void* c, const char* addr, u32 port) {
+    if (!at<u8>(c, net::kCliDisconnected) && !at<u8>(c, net::kCliConnected) && !ipxclient_open_0x401db0(c)) {
         vcall(c, 5);
         return false;
     }
-    ipxclient_disconnect_0x402170(c);
+    ipxclient_disconnect_0x4020f0(c);
     if (crt::strlen(addr) != 0x15) return false;
     if (addr[8] != ':') return false;
     // Each pair of characters through a 3-byte buffer and strtol(…, 0, 16),
@@ -515,7 +515,7 @@ bool PUX_THISCALL ipxclient_connect_0x401f80(void* c, const char* addr, u32 port
     return true;  // whatever sendto returned
 }
 
-void PUX_THISCALL ipxclient_disconnect_0x402170(void* c) {
+void PUX_THISCALL ipxclient_disconnect_0x4020f0(void* c) {
     if (at<u8>(c, net::kCliConnected)) {
         u8 hdr[net::kHeader], sa[ipx::kSockaddrIpx];
         header(hdr, net::kDisconnect, 0, 0);
@@ -529,7 +529,7 @@ void PUX_THISCALL ipxclient_disconnect_0x402170(void* c) {
     at<u8>(c, net::kCliConnected) = 0;
 }
 
-void PUX_THISCALL ipxclient_close_0x402220(void* c) {
+void PUX_THISCALL ipxclient_close_0x4021a0(void* c) {
     if (const u32 t = at<u32>(c, net::kCliThread)) {
         sys::terminate_thread(t, 0);
         sys::close_handle(at<u32>(c, net::kCliThread));
@@ -557,7 +557,7 @@ void PUX_THISCALL ipxclient_close_0x402220(void* c) {
     at<u8>(c, net::kCliConnected) = 0;
 }
 
-void PUX_THISCALL ipxclient_receive_0x402340(void* c) {
+void PUX_THISCALL ipxclient_receive_0x4022c0(void* c) {
     for (;;) {
         // The sender's sockaddr_ipx; ntohs (#15) is passed the dword at its
         // +0xc, whose upper half is the original's stack beyond it (only the
@@ -590,15 +590,15 @@ void PUX_THISCALL ipxclient_receive_0x402340(void* c) {
             const u32 type = ld32(m);
             if (type == net::kDisconnect) {
                 if (from_server) {
-                    // Event 0x18 "Server shutdown." (0x441054), then
+                    // Event 0x18 "Server shutdown." (0x440054), then
                     // disconnected (a 0x11 back if connected), all under the
                     // incoming queue's critical section.
                     void* cs_in = bytes(c) + ipx::kCliCsIn;
                     sys::cs_enter(cs_in);
                     u8* pkt = client_packet(c, 0);
                     at<u32>(pkt, net::kPktType) = net::kEvServerGone;
-                    event_text(pkt, 0x441054);
-                    ipxclient_disconnect_0x402170(c);
+                    event_text(pkt, 0x440054);
+                    ipxclient_disconnect_0x4020f0(c);
                     sys::cs_leave(cs_in);
                 }
             } else if (type == net::kAck) {
@@ -632,9 +632,9 @@ void PUX_THISCALL ipxclient_receive_0x402340(void* c) {
             } else if (from_server || type == net::kServerInfo) {
                 if (type == net::kServerInfo) {
                     // The info's address text (+0x13 of the payload) becomes
-                    // the sender's "network:node" in hex (0x441020); the
+                    // the sender's "network:node" in hex (0x440020); the
                     // datagram's length is not checked.
-                    crt::sprintf(reinterpret_cast<char*>(m + net::kHeader + 0x13), exe::str(0x441020), from[2], from[3], from[4], from[5],
+                    crt::sprintf(reinterpret_cast<char*>(m + net::kHeader + 0x13), exe::str(0x440020), from[2], from[3], from[4], from[5],
                                  from[6], from[7], from[8], from[9], from[10], from[11]);
                 }
                 // Queued for the game unchanged: a reliable one's payload is
@@ -668,10 +668,10 @@ void PUX_THISCALL ipxclient_receive_0x402340(void* c) {
     }
 }
 
-bool PUX_THISCALL ipxclient_receive_0x402720(void* c, void* msg) {
+bool PUX_THISCALL ipxclient_receive_0x4026a0(void* c, void* msg) {
     if (at<u8>(c, net::kCliConnected)) {
         client_timeout(c);
-        ipxclient_resend_0x402b40(c);
+        ipxclient_resend_0x402ac0(c);
     }
     void* cs_in = bytes(c) + ipx::kCliCsIn;
     sys::cs_enter(cs_in);
@@ -712,11 +712,11 @@ bool PUX_THISCALL ipxclient_receive_0x402720(void* c, void* msg) {
     return true;
 }
 
-bool PUX_THISCALL ipxclient_send_0x4028c0(void* c, void* msg) {
+bool PUX_THISCALL ipxclient_send_0x402840(void* c, void* msg) {
     if (!at<u8>(c, net::kCliConnected)) return false;
     // A timeout here disconnects, and the message still goes out below.
     client_timeout(c);
-    ipxclient_resend_0x402b40(c);
+    ipxclient_resend_0x402ac0(c);
     const u32 size = at<u32>(msg, net::kMsgSize);
     if (size + 9 > at<u32>(c, net::kCliBufSize)) return false;  // unsigned, as jbe
     if (at<u8>(msg, net::kMsgReliable)) {
@@ -753,7 +753,7 @@ bool PUX_THISCALL ipxclient_send_0x4028c0(void* c, void* msg) {
     return true;
 }
 
-void PUX_THISCALL ipxclient_resend_0x402b40(void* c) {
+void PUX_THISCALL ipxclient_resend_0x402ac0(void* c) {
     u8* buf = ptr<u8>(c, net::kCliSendBuf);  // read before the lock; the payload goes to +0x34 read again
     void* cs_unacked = bytes(c) + ipx::kCliCsUnacked;
     sys::cs_enter(cs_unacked);
@@ -774,7 +774,7 @@ void PUX_THISCALL ipxclient_resend_0x402b40(void* c) {
     sys::cs_leave(cs_unacked);
 }
 
-void PUX_THISCALL ipxclient_flush_0x402d10(void* c) {
+void PUX_THISCALL ipxclient_flush_0x402c90(void* c) {
     // No socket check: with none (-1) sendto fails.
     if (!at<u32>(c, net::kCliBatchLen)) return;
     u8 sa[ipx::kSockaddrIpx];
@@ -790,13 +790,13 @@ void PUX_THISCALL ipxclient_flush_0x402d10(void* c) {
 #ifndef PUX_SUBST
 namespace vt {
 #define PUX_IPX(f) ::pux::pue2::game::slot(&f)
-void* const kIpxHost[6] = {PUX_IPX(ipxhost_receive_0x401500), PUX_IPX(ipxhost_send_0x401600),
-                           PUX_IPX(ipxhost_flush_0x401a90),   PUX_IPX(ipxhost_delete_0x4012d0),
-                           PUX_IPX(net_host_set_max_0x401320), PUX_IPX(ipxhost_close_0x401330)};
-void* const kIpxClient[7] = {PUX_IPX(ipxclient_receive_0x402720),           PUX_IPX(ipxclient_send_0x4028c0),
-                             PUX_IPX(ipxclient_flush_0x402d10),             PUX_IPX(ipxclient_delete_0x401d40),
-                             PUX_IPX(ipxclient_open_disconnected_0x401f50), PUX_IPX(ipxclient_close_0x402220),
-                             PUX_IPX(ipxclient_query_0x401da0)};
+void* const kIpxHost[6] = {PUX_IPX(ipxhost_receive_0x401480), PUX_IPX(ipxhost_send_0x401580),
+                           PUX_IPX(ipxhost_flush_0x401a10),   PUX_IPX(ipxhost_delete_0x401250),
+                           PUX_IPX(net_host_set_max_0x4012a0), PUX_IPX(ipxhost_close_0x4012b0)};
+void* const kIpxClient[7] = {PUX_IPX(ipxclient_receive_0x4026a0),           PUX_IPX(ipxclient_send_0x402840),
+                             PUX_IPX(ipxclient_flush_0x402c90),             PUX_IPX(ipxclient_delete_0x401cc0),
+                             PUX_IPX(ipxclient_open_disconnected_0x401ed0), PUX_IPX(ipxclient_close_0x4021a0),
+                             PUX_IPX(ipxclient_query_0x401d20)};
 #undef PUX_IPX
 }  // namespace vt
 #endif

@@ -1,6 +1,6 @@
 // The network links of Pickup.exe (milestone 7.3), ported from the assembly:
-// the host side, NetHost (base, vtable 0x43d478) and UdpHost (vtable
-// 0x43d4ec, 0xfc bytes): 0x401040, 0x4010d0, 0x401320 and 0x402e70..0x403f80.
+// the host side, NetHost (base, vtable 0x43c470) and UdpHost (vtable
+// 0x43c4e4, 0xfc bytes): 0x401040, 0x4010d0, 0x4012a0 and 0x402e70..0x403f80.
 // The protocol, the fields and the quirks: docs/game/network-protocol.md; the
 // layouts and the shared helpers: net.h. Slot functions are thiscall
 // (PUX_THISCALL) so they can sit in our vtables (net_host.cpp); the thread
@@ -69,8 +69,8 @@ inline u8* new_packet(void* h, u32 unacked) {
     void* m = ::operator new(net::kPktSize);
     return m ? static_cast<u8*>(net_host_packet_0x4010f0(m, h, unacked)) : nullptr;
 }
-// The event 0x16 a host's game gets when a peer leaves ("Shutdown", 0x441014)
-// or times out ("Timeout", 0x44104c): type, the peer's id, the text strdup'ed
+// The event 0x16 a host's game gets when a peer leaves ("Shutdown", 0x440014)
+// or times out ("Timeout", 0x44004c): type, the peer's id, the text strdup'ed
 // (msvcrt, 0x43c31c) without its NUL counted. +0x4 and +0x8 stay 0.
 inline void event_gone(void* h, u8* peer, const char* text) {
     u8* pkt = new_packet(h, 0);
@@ -81,7 +81,7 @@ inline void event_gone(void* h, u8* peer, const char* text) {
     at<u32>(pkt, net::kPktDataSize) = crt::strlen(s);
 }
 // The resend and timeout checks' clock (0x403cc0, 0x403f80): as net::now_ms
-// (QPF, then QPC) but with -1000.0 (0x43d498), so minus the time in ms.
+// (QPF, then QPC) but with -1000.0 (0x43c490), so minus the time in ms.
 inline i64 neg_now_ms() {
     i64 f = 0, t = 0;
     sys::qpf(&f);
@@ -89,7 +89,7 @@ inline i64 neg_now_ms() {
 #ifdef CC_PORTABLE
     return f ? static_cast<i64>(static_cast<double>(t) * -1000.0 / static_cast<double>(f)) : 0;
 #else
-    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43d498)) /
+    return msg_detail::ftol<long double>(static_cast<long double>(t) * static_cast<long double>(exe::ref<double>(0x43c490)) /
                                          static_cast<long double>(f));
 #endif
 }
@@ -116,16 +116,16 @@ inline bool sbb_older(i64 heard, i64 neg_now, u32 limit) {
 // Out of line (net_host.cpp): the IPX host (net_ipx.h) declares and calls
 // them too.
 
-// 0x401040: the base constructor: the base vtable (0x43d478) and the server
+// 0x401040: the base constructor: the base vtable (0x43c470) and the server
 // info +0x14..+0x86 cleared (0x1c dwords, a word, a byte). The counters
 // +0x4..+0x10 are never initialised by any host constructor (quirk: they
-// start with what the heap held). Called (not inlined) by 0x402e70 and 0x401240.
+// start with what the heap held). Called (not inlined) by 0x402e70 and 0x4011c0.
 void* PUX_THISCALL nethost_ctor_0x401040(void* h);
 // 0x4010d0 (flags): the base's slot 3, scalar deleting destructor: the base
-// vtable, freed (operator delete 0x43c9aa) with flag 1.
+// vtable, freed (operator delete 0x43b3ca) with flag 1.
 void* PUX_THISCALL nethost_delete_0x4010d0(void* h, u32 flags);
-// 0x401320 (n): the hosts' slot 4 (UdpHost and IpxHost): the peer limit +0x8c.
-void PUX_THISCALL net_host_set_max_0x401320(void* h, u32 n);
+// 0x4012a0 (n): the hosts' slot 4 (UdpHost and IpxHost): the peer limit +0x8c.
+void PUX_THISCALL net_host_set_max_0x4012a0(void* h, u32 n);
 
 // ---- UdpHost ----
 
@@ -255,11 +255,11 @@ inline void PUX_THISCALL udphost_close_0x403160(void* h) {
         net_host_detail::peer_remove(ptr<u8>(h, kHostPeers));
     }
     while (u8* p = ptr<u8>(h, kHostIn)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402df0(p);
         ::operator delete(p);
     }
     while (u8* p = ptr<u8>(h, kHostUnacked)) {
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402df0(p);
         ::operator delete(p);
     }
     ::operator delete(ptr<void>(h, kHostSendBuf));
@@ -348,7 +348,7 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
                     for (u8* p = ptr<u8>(h, kHostUnacked); p;) {
                         u8* next = ptr<u8>(p, kPktNext);
                         if (at<u32>(p, kPktSeq) == ld32(m + 4)) {
-                            net_packet_free_0x4011c0(p);
+                            net_packet_free_0x402df0(p);
                             ::operator delete(p);
                         }
                         p = next;
@@ -424,7 +424,7 @@ inline void PUX_THISCALL udphost_recv_0x403320(void* h) {
                 } else if (type == kDisconnect) {
                     if (peer) {
                         sys::cs_enter(net_host_detail::cs(h, kHostCsIn));
-                        net_host_detail::event_gone(h, peer, exe::str(0x441014));  // "Shutdown"
+                        net_host_detail::event_gone(h, peer, exe::str(0x440014));  // "Shutdown"
                         sys::cs_leave(net_host_detail::cs(h, kHostCsIn));
                         net_host_detail::peer_remove(peer);  // `peer` left dangling, as the original's EBP
                     }
@@ -485,7 +485,7 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
         if (at<u8>(p, kPktReliable)) {
             u8* peer = net_host_detail::peer_by_id(h, at<u32>(p, kPktPeer));
             if (!peer) {
-                net_packet_free_0x4011c0(p);
+                net_packet_free_0x402df0(p);
                 ::operator delete(p);
                 p = next;
                 continue;
@@ -507,7 +507,7 @@ inline bool PUX_THISCALL udphost_receive_0x403970(void* h, void* msg) {
         at<u32>(msg, kMsgData) = at<u32>(p, kPktData);
         at<u32>(p, kPktData) = 0;
         at<u8>(msg, kMsgReliable) = at<u8>(p, kPktReliable);
-        net_packet_free_0x4011c0(p);
+        net_packet_free_0x402df0(p);
         ::operator delete(p);
         at<u32>(h, kHostMsgs) += 1;
         at<u32>(h, kHostMsgBytes) += at<u32>(msg, kMsgSize);
@@ -606,7 +606,7 @@ inline void PUX_THISCALL udphost_resend_0x403cc0(void* h) {
             if (age > 1000) {
                 u8* peer = net_host_detail::peer_by_id(h, at<u32>(p, kPktPeer));
                 if (!peer) {
-                    net_packet_free_0x4011c0(p);
+                    net_packet_free_0x402df0(p);
                     ::operator delete(p);
                 } else {
                     if (at<u32>(p, kPktHost) || at<u32>(p, kPktClient)) at<i64>(p, kPktTime) = now_ms();
@@ -657,7 +657,7 @@ inline void PUX_THISCALL udphost_timeout_0x403f80(void* h) {
         const i64 neg = net_host_detail::neg_now_ms();
         if (net_host_detail::sbb_older(at<i64>(peer, kPeerHeard), neg, 10000)) {
             sys::cs_enter(net_host_detail::cs(h, kHostCsIn));
-            net_host_detail::event_gone(h, peer, exe::str(0x44104c));  // "Timeout"
+            net_host_detail::event_gone(h, peer, exe::str(0x44004c));  // "Timeout"
             sys::cs_leave(net_host_detail::cs(h, kHostCsIn));
             net_host_detail::peer_remove(peer);
         }

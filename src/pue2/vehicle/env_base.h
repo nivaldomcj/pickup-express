@@ -12,12 +12,12 @@ struct EnvBase {
     float zoom = 20;  // game +0x12b0
 
     // shared
-    void restart(Car&, float) {}  // 0x42c470(driver, mode)
+    void restart(Car&, float) {}  // 0x42b4d0(driver, mode)
 
     // update.h
     int update_game_mode() { return 1; }
     float& update_camera_zoom() { return zoom; }
-    int update_gear_count() { return 2; }                         // 0x443a28
+    int update_gear_count() { return 2; }                         // 0x4427fc
     float update_gear_ratio(int i) { return i ? 1.0f : 0.5f; }    // 0x443a20
     template <class X>
     void update_wheel_node(Car&, Wheel&, X, bool, float) {}

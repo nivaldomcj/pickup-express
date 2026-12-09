@@ -1,10 +1,10 @@
 // Packages and delivery (docs/game/pickup-exe.md "Packages & delivery"): the
-// pickup/drop choice of a package type (0x42aa20..0x42ad30), a new package for
-// Delivery Express (0x406600), the PackageBody class (0x42ae40..0x42b8d0) and
-// the AnimatedProp class (0x42b970..0x42bce0), ported from the assembly.
+// pickup/drop choice of a package type (0x429a90..0x429da0), a new package for
+// Delivery Express (0x406600), the PackageBody class (0x429eb0..0x42a940) and
+// the AnimatedProp class (0x42a9e0..0x42ad50), ported from the assembly.
 // Callees of other areas not ported yet: src/game/pending/package.def.
 //
-// PackageBody (0x120 bytes, vtable 0x43da68; a PhysicsBody 0x4111c0, which
+// PackageBody (0x120 bytes, vtable 0x43ca58; a PhysicsBody 0x410ed0, which
 // sets +0x10 game, +0x48 seconds since start, +0x50 dt, +0x60 the level (game
 // +0x12c8), +0x64 collidable, +0x88 rotation (CcMatrixRot), +0xb4 half
 // extents, +0xc0 CcPosition (position, room +0xcc), +0xd4 velocity):
@@ -18,17 +18,17 @@
 //   +0x108 pickup point   +0x10c drop point   +0x110 u8 on the ground
 //   +0x114 the PackageType (+0x0c game, +0x11 u8 special, +0x14 name,
 //          +0x28 CcBlueprint)   +0x118 the model (CcNamedSrtNode)
-// Its slots: 0 0x42afe0, 1 message 0x42b6c0, 2 update 0x42b0c0, 3 visual
-// 0x42b560, 14 (+0x38, "is a package") 0x40a680 returns this; the rest the
+// Its slots: 0 0x42a050, 1 message 0x42a730, 2 update 0x42a130, 3 visual
+// 0x42a5d0, 14 (+0x38, "is a package") 0x4289c0 returns this; the rest the
 // PhysicsBody's.
 //
-// AnimatedProp (0x100 bytes, vtable 0x43dac8; the boost item of the car's
-// on-collide 0x438e10: slot 15, +0x3c, returns this):
+// AnimatedProp (0x100 bytes, vtable 0x43cab8; the boost item of the car's
+// on-collide 0x437830: slot 15, +0x3c, returns this):
 //   +0xe8 / +0xec  next / previous in the level's list (level +0x194)
 //   +0xf0 0  +0xf4 u8 available (0 at construction)  +0xf5 u8 on the ground
 //   +0xf8 its type (+0x28 CcBlueprint)  +0xfc the model (hidden at construction)
 //
-// Game messages: +0x08 type, +0x0c size, +0x10 / +0x14 the payload (0x40f970
+// Game messages: +0x08 type, +0x0c size, +0x10 / +0x14 the payload (0x40f680
 // sets the header). 0x15: picked up by the car whose id is +0x10; 0x16:
 // delivered, the reward +0x14 to the carrier's driver; 0x14 (0x78 bytes): a new
 // package (id, type name, pickup and drop names, reward).
@@ -50,7 +50,7 @@
 namespace pux::pue2::game {
 
 // Defined by other areas (src/game/game.h includes them all):
-inline void deliveryai_retarget_0x40cc60(void* d);  // ai.h
+inline void deliveryai_retarget_0x40c960(void* d);  // ai.h
 
 
 namespace package {
@@ -58,7 +58,7 @@ constexpr unsigned kLevelNext = 0xe8, kLevelPrev = 0xec, kCarNext = 0xf0, kCarPr
                    kPickedAt = 0x100, kDeliveredAt = 0x104, kPickup = 0x108, kDrop = 0x10c, kGround = 0x110, kType = 0x114,
                    kNode = 0x118;
 constexpr unsigned kSize = 0x120;
-constexpr u32 kVtable = 0x43da68;
+constexpr u32 kVtable = 0x43ca58;
 // the level's lists, the car's fields
 constexpr unsigned kLevelPackages = 0x18c, kLevelProps = 0x194, kLevelRoom = 0x15c, kCarCount = 0xf8, kCarFirst = 0xfc;
 constexpr u32 kFltMaxBits = 0x7f7fffff;  // FLT_MAX (an immediate)
@@ -67,7 +67,7 @@ constexpr u32 kFltMaxBits = 0x7f7fffff;  // FLT_MAX (an immediate)
 namespace prop {
 constexpr unsigned kLevelNext = 0xe8, kLevelPrev = 0xec, kAvailable = 0xf4, kGround = 0xf5, kType = 0xf8, kNode = 0xfc;
 constexpr unsigned kSize = 0x100;
-constexpr u32 kVtable = 0x43dac8;
+constexpr u32 kVtable = 0x43cab8;
 }  // namespace prop
 
 #ifndef PUX_SUBST
@@ -107,7 +107,7 @@ inline CcNamedSrtNode* node(void* o, unsigned off) { return ptr<CcNamedSrtNode>(
 inline u8* level(void* o) { return ptr<u8>(o, 0x60); }
 inline u8* game_of(void* o) { return ptr<u8>(o, 0x10); }
 
-// The spot a marker gives (0x431570): position and room, rotation, velocity
+// The spot a marker gives (0x430040): position and room, rotation, velocity
 // (0x48 bytes); the original constructs only its CcPosition.
 struct Spot {
     CcPosition pos;
@@ -115,16 +115,16 @@ struct Spot {
 };
 static_assert(sizeof(Spot) == 0x48);
 
-// +0x100 / +0x104 against +0x48, as 0x42b060 and the update test them:
+// +0x100 / +0x104 against +0x48, as 0x42a0d0 and the update test them:
 // t > now (fcomp; and 0x4100; je), else now - t == 0 (test ah, 0x44; jnp).
 template <class X>
 inline bool after_or_at(void* o, unsigned t) {
     if (at<float>(o, t) > at<float>(o, 0x48)) return true;
-    return X(at<float>(o, 0x48)) - X(at<float>(o, t)) == X(0.0f);  // 0x43d520
+    return X(at<float>(o, 0x48)) - X(at<float>(o, t)) == X(0.0f);  // 0x43c518
 }
 
-// The fall and spin of a body with nobody carrying it, shared by 0x42b0c0
-// (from 0x42b41b) and 0x42bac0 (the same code; `ground` is the on-the-ground
+// The fall and spin of a body with nobody carrying it, shared by 0x42a130
+// (from 0x42b41b) and 0x42ab30 (the same code; `ground` is the on-the-ground
 // byte): unless it rests on the ground with |v|^2 <= 0.0001, it moves by its
 // velocity (per step), v.y -= dt * 0.1, and a ray from the new position down
 // by the half height (no dynamic BSPs, portals followed) puts it on the
@@ -133,12 +133,12 @@ template <class X>
 inline void fall_and_spin(void* o, unsigned ground) {
     if (at<u8>(o, ground)) {
         const X vz = at<float>(o, 0xdc), vy = at<float>(o, 0xd8), vx = at<float>(o, 0xd4);
-        if (!((vx * vx + vy * vy) + vz * vz > X(0.0001f))) goto spin;  // 0x43dab8
+        if (!((vx * vx + vy * vy) + vz * vz > X(0.0001f))) goto spin;  // 0x43caa8
     }
     at<float>(o, 0xc0) = F(X(at<float>(o, 0xd4)) + X(at<float>(o, 0xc0)));
     at<float>(o, 0xc4) = F(X(at<float>(o, 0xd8)) + X(at<float>(o, 0xc4)));
     at<float>(o, 0xc8) = F(X(at<float>(o, 0xdc)) + X(at<float>(o, 0xc8)));
-    at<float>(o, 0xd8) = F(X(at<float>(o, 0xd8)) - X(at<float>(o, 0x50)) * X(0.1f));  // 0x43d5d0
+    at<float>(o, 0xd8) = F(X(at<float>(o, 0xd8)) - X(at<float>(o, 0x50)) * X(0.1f));  // 0x43c5c8
     {
         PhLine line;
         line.dynamic = false;
@@ -150,7 +150,7 @@ inline void fall_and_spin(void* o, unsigned ground) {
         const bool hit = line.GetBspCollision();
         at<u8>(o, ground) = hit;
         if (hit) {
-            at<float>(o, 0xc4) = F((X(1.0f) - X(line.t)) * X(at<float>(o, 0xb8)) + X(at<float>(o, 0xc4)));  // 0x43d550
+            at<float>(o, 0xc4) = F((X(1.0f) - X(line.t)) * X(at<float>(o, 0xb8)) + X(at<float>(o, 0xc4)));  // 0x43c548
             at<u32>(o, 0xd4) = 0;
             at<u32>(o, 0xd8) = 0;
             at<u32>(o, 0xdc) = 0;
@@ -161,7 +161,7 @@ spin:
 }
 
 // The model at the body's position and rotation, in the level's room
-// (0x42b560's start, 0x42bc10).
+// (0x42a5d0's start, 0x42ac80).
 inline void place_model(void* o, CcNamedSrtNode* n) {
     copy_words(&n->pos, &at<u8>(o, 0xc0), 3);
     copy_words(&n->rot, &at<u8>(o, 0x88), 11);
@@ -169,7 +169,7 @@ inline void place_model(void* o, CcNamedSrtNode* n) {
     n->NotifyChange();
 }
 
-// The pickup/drop choice (0x42aa20..0x42ad30): `nextp` walks the level's
+// The pickup/drop choice (0x429a90..0x429da0): `nextp` walks the level's
 // points, `which` is the package field of the same kind (+0x108 / +0x10c),
 // `allow` / `deny` the point's lists. A point is free when no package lying
 // there (no carrier) has its point within 1 m (|d|^2 < 1); it counts when its
@@ -179,13 +179,13 @@ using NextFn = void* (*)(void*, void*);
 using TestFn = bool (*)(void*, void*);
 template <class X>
 inline bool point_taken(void* type, void* p, unsigned which) {
-    for (u8* pk = static_cast<u8*>(town_next_package_0x42e250(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), nullptr)); pk;
-         pk = static_cast<u8*>(town_next_package_0x42e250(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), pk))) {
+    for (u8* pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), nullptr)); pk;
+         pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), pk))) {
         if (at<u32>(pk, package::kCarrier)) continue;
-        const float* a = &marker_pos_0x4315d0(p)->x;
-        const float* b = &marker_pos_0x4315d0(ptr<u8>(pk, which))->x;
+        const float* a = &marker_pos_0x4300a0(p)->x;
+        const float* b = &marker_pos_0x4300a0(ptr<u8>(pk, which))->x;
         const X dx = X(b[0]) - X(a[0]), dy = X(b[1]) - X(a[1]), dz = X(b[2]) - X(a[2]);
-        if ((dz * dz + dy * dy) + dx * dx < X(1.0f)) return true;  // 0x43d550; test ah, 5; jnp
+        if ((dz * dz + dy * dy) + dx * dx < X(1.0f)) return true;  // 0x43c548; test ah, 5; jnp
     }
     return false;
 }
@@ -194,63 +194,63 @@ inline bool point_taken(void* type, void* p, unsigned which) {
 
 // ---- the pickup/drop choice -------------------------------------------------
 
-// 0x42aa20 (package type): how many pickup points (level +0x1ac, 0x42e1d0)
+// 0x429a90 (package type): how many pickup points (level +0x1ac, 0x42cf10)
 // can take a package of this type now (0 without a level, game +0x12c8).
 template <class X>
-inline int32_t ptype_pickup_count_0x42aa20(void* type) {
+inline int32_t ptype_pickup_count_0x429a90(void* type) {
     using namespace package_detail;
     u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
     if (!lv) return 0;
     int32_t n = 0;
-    for (void* p = town_next_pickup_0x42e1d0(lv, nullptr); p; p = town_next_pickup_0x42e1d0(lv, p)) {
+    for (void* p = town_next_pickup_0x42cf10(lv, nullptr); p; p = town_next_pickup_0x42cf10(lv, p)) {
         if (point_taken<X>(type, p, package::kPickup)) continue;
-        if (pickup_allows_0x431860(p, type) && !pickup_denies_0x4318c0(p, type)) ++n;
+        if (pickup_allows_0x430330(p, type) && !pickup_denies_0x430390(p, type)) ++n;
     }
     return n;
 }
 
-// 0x42ab20 (package type, n): the n-th of those points (n counts down; the
+// 0x429b90 (package type, n): the n-th of those points (n counts down; the
 // point where it was 0), or 0.
 template <class X>
-inline void* ptype_pickup_nth_0x42ab20(void* type, int32_t n) {
+inline void* ptype_pickup_nth_0x429b90(void* type, int32_t n) {
     using namespace package_detail;
     u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
     if (!lv) return nullptr;
-    void* p = town_next_pickup_0x42e1d0(lv, nullptr);
-    for (; p; p = town_next_pickup_0x42e1d0(lv, p)) {
+    void* p = town_next_pickup_0x42cf10(lv, nullptr);
+    for (; p; p = town_next_pickup_0x42cf10(lv, p)) {
         if (point_taken<X>(type, p, package::kPickup)) continue;
-        if (pickup_allows_0x431860(p, type) && !pickup_denies_0x4318c0(p, type)) {
+        if (pickup_allows_0x430330(p, type) && !pickup_denies_0x430390(p, type)) {
             if (n-- == 0) break;
         }
     }
     return p;
 }
 
-// 0x42ac30: as 0x42aa20 for the drop points (level +0x1b4, 0x42e210; the
-// packages' +0x10c; lists 0x431b80 / 0x431be0).
+// 0x429ca0: as 0x429a90 for the drop points (level +0x1b4, 0x42cf50; the
+// packages' +0x10c; lists 0x430650 / 0x4306b0).
 template <class X>
-inline int32_t ptype_drop_count_0x42ac30(void* type) {
+inline int32_t ptype_drop_count_0x429ca0(void* type) {
     using namespace package_detail;
     u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
     if (!lv) return 0;
     int32_t n = 0;
-    for (void* p = town_next_drop_0x42e210(lv, nullptr); p; p = town_next_drop_0x42e210(lv, p)) {
+    for (void* p = town_next_drop_0x42cf50(lv, nullptr); p; p = town_next_drop_0x42cf50(lv, p)) {
         if (point_taken<X>(type, p, package::kDrop)) continue;
-        if (drop_allows_0x431b80(p, type) && !drop_denies_0x431be0(p, type)) ++n;
+        if (drop_allows_0x430650(p, type) && !drop_denies_0x4306b0(p, type)) ++n;
     }
     return n;
 }
 
-// 0x42ad30: as 0x42ab20 for the drop points.
+// 0x429da0: as 0x429b90 for the drop points.
 template <class X>
-inline void* ptype_drop_nth_0x42ad30(void* type, int32_t n) {
+inline void* ptype_drop_nth_0x429da0(void* type, int32_t n) {
     using namespace package_detail;
     u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
     if (!lv) return nullptr;
-    void* p = town_next_drop_0x42e210(lv, nullptr);
-    for (; p; p = town_next_drop_0x42e210(lv, p)) {
+    void* p = town_next_drop_0x42cf50(lv, nullptr);
+    for (; p; p = town_next_drop_0x42cf50(lv, p)) {
         if (point_taken<X>(type, p, package::kDrop)) continue;
-        if (drop_allows_0x431b80(p, type) && !drop_denies_0x431be0(p, type)) {
+        if (drop_allows_0x430650(p, type) && !drop_denies_0x4306b0(p, type)) {
             if (n-- == 0) break;
         }
     }
@@ -259,25 +259,25 @@ inline void* ptype_drop_nth_0x42ad30(void* type, int32_t n) {
 
 // ---- PackageBody --------------------------------------------------------------
 
-void* package_ctor_0x42ae40(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop);
-void* PUX_THISCALL package_delete_0x42afe0(void* self, u32 flags);
-void package_collect_0x42b850(void* self, void* car);
-void package_detach_0x42b8d0(void* self);
+void* package_ctor_0x429eb0(void* self, void* type, Game* g, u32 id, void* spot, void* pickup, void* drop);
+void* PUX_THISCALL package_delete_0x42a050(void* self, u32 flags);
+void package_collect_0x42a8c0(void* self, void* car);
+void package_detach_0x42a940(void* self);
 
-// 0x42b060: seconds since the pickup (+0x48 - +0x100), 0 before it.
+// 0x42a0d0: seconds since the pickup (+0x48 - +0x100), 0 before it.
 template <class X>
-inline X package_since_pickup_0x42b060(void* self) {
-    if (at<float>(self, package::kPickedAt) > at<float>(self, 0x48)) return X(0.0f);  // 0x43d520
+inline X package_since_pickup_0x42a0d0(void* self) {
+    if (at<float>(self, package::kPickedAt) > at<float>(self, 0x48)) return X(0.0f);  // 0x43c518
     return X(at<float>(self, 0x48)) - X(at<float>(self, package::kPickedAt));
 }
-// 0x42b090: seconds since the delivery (+0x48 - +0x104), 0 before it.
+// 0x42a100: seconds since the delivery (+0x48 - +0x104), 0 before it.
 template <class X>
-inline X package_since_delivery_0x42b090(void* self) {
-    if (at<float>(self, package::kDeliveredAt) > at<float>(self, 0x48)) return X(0.0f);  // 0x43d520
+inline X package_since_delivery_0x42a100(void* self) {
+    if (at<float>(self, package::kDeliveredAt) > at<float>(self, 0x48)) return X(0.0f);  // 0x43c518
     return X(at<float>(self, 0x48)) - X(at<float>(self, package::kDeliveredAt));
 }
 
-// 0x42b850 inlined in 0x42b6c0: on `car`'s list, +0x64 = 0, the model hidden,
+// 0x42a8c0 inlined in 0x42a730: on `car`'s list, +0x64 = 0, the model hidden,
 // +0x100 = now.
 inline void package_attach(void* self, u8* car) {
     using namespace package;
@@ -295,8 +295,8 @@ inline void package_attach(void* self, u8* car) {
 
 // The delivery message (0x16, from the package's id +0x0c, size 0x18) for the
 // carrier's driver (+0x10 its id +0x34, +0x14 `reward`), handled here and sent
-// (0x40fa70, 0x40fbb0); then an AI driver (its slot 1 returns non-zero)
-// replans (0x40cc60).
+// (0x40f780, 0x40f8c0); then an AI driver (its slot 1 returns non-zero)
+// replans (0x40c960).
 inline void package_send_delivered(void* self, u32 reward) {
     alignas(4) u8 msg[0x18];
     msg_init(msg, at<u32>(self, 0x0c), 0x16);
@@ -305,27 +305,27 @@ inline void package_send_delivered(void* self, u32 reward) {
     at<u32>(msg, 0x14) = reward;
     at<u32>(msg, 0x10) = at<u32>(drv, 0x34);
     Game* g = ptr<Game>(self, 0x10);
-    msg_broadcast_0x40fa70(msg, g, 1);
-    msg_send_host_0x40fbb0(msg, g, 1);
+    msg_broadcast_0x40f780(msg, g, 1);
+    msg_send_host_0x40f8c0(msg, g, 1);
     u8* d = ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4);
-    if (vcall<void*>(d, 1)) deliveryai_retarget_0x40cc60(ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4));
+    if (vcall<void*>(d, 1)) deliveryai_retarget_0x40c960(ptr<u8>(ptr<u8>(self, package::kCarrier), 0xf4));
 }
 
-// 0x42b0c0 (slot 2): the 100 Hz update.
+// 0x42a130 (slot 2): the 100 Hz update.
 //   Not carried: fall_and_spin (on the ground +0x110).
-//   Carried by a car whose driver may collect (0x42c1a0):
+//   Carried by a car whose driver may collect (0x42b200):
 //     a special type (+0x11): 2.5 s after the pickup, the delivery message
 //       with reward 0, then removed (+0x20);
 //     else: removed 2 s after the delivery; at the drop point (|pos - drop|^2
 //       < r^2, r the point's slot 1, 5 m) the reward to the driver's money
-//       (+0x4c), the drop marker hidden (0x431b10), a sound (the player's car,
-//       0x433e20: plain 0x409350, else at the package 0x409440; sample game
+//       (+0x4c), the drop marker hidden (0x4305e0), a sound (the player's car,
+//       0x4328d0: plain 0x409350, else at the package 0x409440; sample game
 //       +0x166c), the delivery message, +0x104 = now - 0.001. For the
-//       player's car otherwise the marker turns (0x431b20(dt)).
+//       player's car otherwise the marker turns (0x4305f0(dt)).
 //   Then (carried) it follows the car: position, rotation and velocity from
 //   the car's slots 6, 8 and 11.
 template <class X>
-void PUX_THISCALL package_update_0x42b0c0(void* self) {
+void PUX_THISCALL package_update_0x42a130(void* self) {
     using namespace package;
     using namespace package_detail;
     u8* car = ptr<u8>(self, kCarrier);
@@ -335,9 +335,9 @@ void PUX_THISCALL package_update_0x42b0c0(void* self) {
     }
     u8* type = ptr<u8>(self, kType);
     if (at<u8>(type, 0x11)) {
-        if (!player_is_here_0x42c1a0(ptr<u8>(car, 0xf4))) goto follow;
+        if (!player_is_here_0x42b200(ptr<u8>(car, 0xf4))) goto follow;
         if (at<float>(self, kPickedAt) > at<float>(self, 0x48)) goto follow;
-        if (!(X(at<float>(self, 0x48)) - X(at<float>(self, kPickedAt)) > X(2.5f))) goto follow;  // 0x43dac0
+        if (!(X(at<float>(self, 0x48)) - X(at<float>(self, kPickedAt)) > X(2.5f))) goto follow;  // 0x43cab0
         package_send_delivered(self, 0);
         at<u8>(self, 0x20) = 1;
         goto follow;
@@ -345,17 +345,17 @@ void PUX_THISCALL package_update_0x42b0c0(void* self) {
     // delivered 2 s ago or more: removed (and 0x100 jne: less, or NaN, goes on)
     if (!(at<float>(self, kDeliveredAt) > at<float>(self, 0x48))) {
         const X since = X(at<float>(self, 0x48)) - X(at<float>(self, kDeliveredAt));
-        if (since >= X(2.0f)) {  // 0x43d760; and 0x100; jne (less, or NaN, goes on)
+        if (since >= X(2.0f)) {  // 0x43c758; and 0x100; jne (less, or NaN, goes on)
             at<u8>(self, 0x20) = 1;
             return;
         }
     }
     // not delivered yet (+0x104 > now, or now - +0x104 == 0)
     if (!after_or_at<X>(self, kDeliveredAt)) goto follow;
-    if (player_is_here_0x42c1a0(ptr<u8>(car, 0xf4))) {
+    if (player_is_here_0x42b200(ptr<u8>(car, 0xf4))) {
         float dpos[3];
         void* drop = ptr<u8>(self, kDrop);
-        droppoint_pos_0x431aa0(drop, dpos);
+        droppoint_pos_0x430570(drop, dpos);
         const X dx = X(at<float>(self, 0xc0)) - X(dpos[0]);
         const X dy = X(at<float>(self, 0xc4)) - X(dpos[1]);
         const X dz = X(at<float>(self, 0xc8)) - X(dpos[2]);
@@ -364,20 +364,20 @@ void PUX_THISCALL package_update_0x42b0c0(void* self) {
         if (vcall<X>(drop, 1) * X(r) > X(d2)) {
             u8* drv = ptr<u8>(ptr<u8>(self, kCarrier), 0xf4);
             at<float>(drv, 0x4c) = F(X(at<int32_t>(self, kReward)) + X(at<float>(drv, 0x4c)));
-            droppoint_hide_0x431b10(ptr<u8>(self, kDrop));
+            droppoint_hide_0x4305e0(ptr<u8>(self, kDrop));
             u8* g = game_of(self);
-            if (vehicle_is_player_0x433e20(ptr<u8>(self, kCarrier))) {
+            if (vehicle_is_player_0x4328d0(ptr<u8>(self, kCarrier))) {
                 fn_0x409350(ptr<u8>(g, 0x166c), 0, 0);
             } else {
                 alignas(4) u8 at_[0x10];  // a CcPosition (not constructed)
                 fn_0x409440(ptr<u8>(g, 0x166c), vcall<void*>(self, 6, static_cast<void*>(at_)), 0);
             }
             package_send_delivered(self, at<u32>(self, kReward));
-            at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43dabc
+            at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43caac
             return;
         }
     }
-    if (vehicle_is_player_0x433e20(ptr<u8>(self, kCarrier))) droppoint_animate_0x431b20<X>(ptr<u8>(self, kDrop), at<float>(self, 0x50));
+    if (vehicle_is_player_0x4328d0(ptr<u8>(self, kCarrier))) droppoint_animate_0x4305f0<X>(ptr<u8>(self, kDrop), at<float>(self, 0x50));
 follow : {
     u8* c = ptr<u8>(self, kCarrier);
     alignas(4) u8 p[0x10], m[0x2c], v[0x0c];  // CcPosition, CcMatrixRot, CcCoord3d (not constructed)
@@ -387,51 +387,51 @@ follow : {
 }
 }
 
-// 0x42b560 (slot 3): the model follows the body; the drop marker is shown
-// (0x431b00) while the player's car (0x433e20) carries this package
-// undelivered, else hidden (0x431b10) unless another such package of the
+// 0x42a5d0 (slot 3): the model follows the body; the drop marker is shown
+// (0x4305d0) while the player's car (0x4328d0) carries this package
+// undelivered, else hidden (0x4305e0) unless another such package of the
 // level has the same drop point.
 template <class X>
-void PUX_THISCALL package_visual_0x42b560(void* self) {
+void PUX_THISCALL package_visual_0x42a5d0(void* self) {
     using namespace package;
     using namespace package_detail;
     if (CcNamedSrtNode* n = node(self, kNode)) place_model(self, n);
     bool hide = true;
-    for (u8* o = static_cast<u8*>(town_next_package_0x42e250(level(self), nullptr)); o; o = static_cast<u8*>(town_next_package_0x42e250(level(self), o))) {
+    for (u8* o = static_cast<u8*>(town_next_package_0x42cf90(level(self), nullptr)); o; o = static_cast<u8*>(town_next_package_0x42cf90(level(self), o))) {
         if (o == self) continue;
         if (at<u8>(ptr<u8>(o, kType), 0x11)) continue;
         if (at<u32>(o, kDrop) != at<u32>(self, kDrop)) continue;
         u8* c = ptr<u8>(o, kCarrier);
         if (!c) continue;
         if (!after_or_at<X>(o, kDeliveredAt)) continue;
-        if (vehicle_is_player_0x433e20(c)) hide = false;
+        if (vehicle_is_player_0x4328d0(c)) hide = false;
     }
     if (!at<u8>(ptr<u8>(self, kType), 0x11)) {
         if (u8* c = ptr<u8>(self, kCarrier)) {
-            if (after_or_at<X>(self, kDeliveredAt) && vehicle_is_player_0x433e20(c)) {
-                droppoint_show_0x431b00(ptr<u8>(self, kDrop));
+            if (after_or_at<X>(self, kDeliveredAt) && vehicle_is_player_0x4328d0(c)) {
+                droppoint_show_0x4305d0(ptr<u8>(self, kDrop));
                 return;
             }
         }
     }
-    if (hide) droppoint_hide_0x431b10(ptr<u8>(self, kDrop));
+    if (hide) droppoint_hide_0x4305e0(ptr<u8>(self, kDrop));
 }
 
-// 0x42b6c0 (slot 1, a game message):
+// 0x42a730 (slot 1, a game message):
 //   0x15 (picked up by car +0x10): unless a network game (+0x2a4 == 2 with
-//     +0x10ac) and already carried, the car (0x42def0 in the level) takes it:
-//     the message handled (0x40fa70), detached, attached, a sound at the
+//     +0x10ac) and already carried, the car (0x42cc30 in the level) takes it:
+//     the message handled (0x40f780), detached, attached, a sound at the
 //     package (sample game +0x1668); a special type sets the car's +0x160.
 //   0x16 (delivered): handled; a special type is removed (+0x20); else the
 //     reward +0x14 to the carrier's driver's money, a sound (+0x166c), +0x104
 //     = now - 0.001.
 template <class X>
-void PUX_THISCALL package_message_0x42b6c0(void* self, void* msg) {
+void PUX_THISCALL package_message_0x42a730(void* self, void* msg) {
     using namespace package;
     u8* g = package_detail::game_of(self);
     const u32 type = at<u32>(msg, 0x08);
     if (type == 0x16) {
-        msg_broadcast_0x40fa70(msg, ptr<Game>(self, 0x10), 1);
+        msg_broadcast_0x40f780(msg, ptr<Game>(self, 0x10), 1);
         if (at<u8>(ptr<u8>(self, kType), 0x11)) {
             at<u8>(self, 0x20) = 1;
             return;
@@ -442,15 +442,15 @@ void PUX_THISCALL package_message_0x42b6c0(void* self, void* msg) {
         }
         alignas(4) u8 p[0x10];  // a CcPosition (not constructed)
         fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x166c), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
-        at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43dabc
+        at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43caac
         return;
     }
     if (type != 0x15) return;
     if (at<u32>(g, 0x2a4) == 2 && at<u8>(g, 0x10ac) && at<u32>(self, kCarrier)) return;
-    u8* car = static_cast<u8*>(town_car_by_id_0x42def0(package_detail::level(self), at<u32>(msg, 0x10)));
+    u8* car = static_cast<u8*>(town_car_by_id_0x42cc30(package_detail::level(self), at<u32>(msg, 0x10)));
     if (!car) return;
-    msg_broadcast_0x40fa70(msg, ptr<Game>(self, 0x10), 1);
-    package_detach_0x42b8d0(self);
+    msg_broadcast_0x40f780(msg, ptr<Game>(self, 0x10), 1);
+    package_detach_0x42a940(self);
     if (!at<u32>(self, kCarrier)) package_attach(self, car);
     alignas(4) u8 p[0x10];  // a CcPosition (not constructed)
     fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x1668), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
@@ -458,21 +458,21 @@ void PUX_THISCALL package_message_0x42b6c0(void* self, void* msg) {
 }
 
 // 0x406600 (game, type name or 0): a new package for Delivery Express. The
-// type: by name (0x41cad0), else the next of a shuffled bag of the
+// type: by name (0x41c0a0), else the next of a shuffled bag of the
 // non-special types (game +0x1274 array, +0x1270 count, +0x126c cursor;
-// refilled with rand() when used up: 0x41cb10 / 0x41cb60). A random free
-// pickup and drop point (0x42aa20..0x42ad30, rand()); the type's slot 2
+// refilled with rand() when used up: 0x41c0e0 / 0x41c130). A random free
+// pickup and drop point (0x429a90..0x429da0, rand()); the type's slot 2
 // makes the body at the pickup point's spot. Then (random type only) a sound
 // (game +0x1670), the message 0x14 (0x78 bytes: id, type name, pickup and
-// drop names, reward) handled (0x40fa70), and every driver (0x41c880)
-// replans (0x40cc60). Returns the body, or 0.
+// drop names, reward) handled (0x40f780), and every driver (0x41be50)
+// replans (0x40c960). Returns the body, or 0.
 template <class X>
 void* delivery_new_package_0x406600(Game* g, const char* name) {
-    const int32_t types = game_count_package_types_0x41ca70(g);
+    const int32_t types = game_count_package_types_0x41c040(g);
     if (!types) return nullptr;
     u8* type;
     if (name) {
-        type = static_cast<u8*>(game_find_package_type_0x41cad0(g, name));
+        type = static_cast<u8*>(game_find_package_type_0x41c0a0(g, name));
     } else {
         int32_t i = at<int32_t>(g, 0x126c);
         if (!(i < at<int32_t>(g, 0x1270))) {
@@ -480,9 +480,9 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
             at<int32_t>(g, 0x1270) = 0;
             if (types > 0) {
                 do {
-                    const int32_t left = game_count_free_package_types_0x41cb10(g);
+                    const int32_t left = game_count_free_package_types_0x41c0e0(g);
                     const int32_t r = crt::rand() % left;
-                    void* t = game_free_package_type_0x41cb60(g, r);
+                    void* t = game_free_package_type_0x41c130(g, r);
                     ptr<u32>(g, 0x1274)[at<int32_t>(g, 0x1270)] = pux::cc::ptr_bits(t);
                     ++at<int32_t>(g, 0x1270);
                 } while (at<int32_t>(g, 0x1270) < types);
@@ -492,15 +492,15 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
         type = pux::cc::ptr_from_bits<u8>(ptr<u32>(g, 0x1274)[i]);
         at<int32_t>(g, 0x126c) = i + 1;
     }
-    const int32_t np = ptype_pickup_count_0x42aa20<X>(type);
+    const int32_t np = ptype_pickup_count_0x429a90<X>(type);
     if (!np) return nullptr;
-    void* pickup = ptype_pickup_nth_0x42ab20<X>(type, crt::rand() % np);
-    const int32_t nd = ptype_drop_count_0x42ac30<X>(type);
+    void* pickup = ptype_pickup_nth_0x429b90<X>(type, crt::rand() % np);
+    const int32_t nd = ptype_drop_count_0x429ca0<X>(type);
     if (!nd) return nullptr;
-    void* drop = ptype_drop_nth_0x42ad30<X>(type, crt::rand() % nd);
+    void* drop = ptype_drop_nth_0x429da0<X>(type, crt::rand() % nd);
     if (!type || !pickup || !drop) return nullptr;
     package_detail::Spot spot;
-    marker_place_0x431570(pickup, &spot);
+    marker_place_0x430040(pickup, &spot);
     u8* body = static_cast<u8*>(vcall<void*>(type, 2, 0u, static_cast<void*>(&spot), pickup, drop));
     if (!body) return nullptr;
     if (!name) fn_0x409350(ptr<u8>(g, 0x1670), 0, 0);
@@ -510,28 +510,28 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
     at<u32>(msg, 0x0c) = 0x78;
     at<u32>(msg, 0x10) = at<u32>(body, 0x0c);
     package_detail::copy_string(msg + 0x14, ptr<char>(ptr<u8>(body, package::kType), 0x14));
-    package_detail::copy_string(msg + 0x34, marker_name_0x431550(pickup));
-    package_detail::copy_string(msg + 0x54, marker_name_0x431550(drop));
+    package_detail::copy_string(msg + 0x34, marker_name_0x430020(pickup));
+    package_detail::copy_string(msg + 0x54, marker_name_0x430020(drop));
     at<u32>(msg, 0x74) = at<u32>(body, package::kReward);
-    msg_broadcast_0x40fa70(msg, g, 1);
-    for (void* d = game_next_driver_0x41c880(g, nullptr); d; d = game_next_driver_0x41c880(g, d)) deliveryai_retarget_0x40cc60(d);
+    msg_broadcast_0x40f780(msg, g, 1);
+    for (void* d = game_next_driver_0x41be50(g, nullptr); d; d = game_next_driver_0x41be50(g, d)) deliveryai_retarget_0x40c960(d);
     return body;
 }
 
 // ---- AnimatedProp -------------------------------------------------------------
 
-void* prop_ctor_0x42b970(void* self, void* type, Game* g, u32 id, void* spot);
-void* PUX_THISCALL prop_delete_0x42ba50(void* self, u32 flags);
-void PUX_THISCALL prop_visual_0x42bc10(void* self);
-void PUX_THISCALL prop_message_0x42bc80(void* self, void* msg);
-void prop_take_0x42bce0(void* self);
-// 0x42bd00: made available again (the game modes' prop timer): with a model,
+void* prop_ctor_0x42a9e0(void* self, void* type, Game* g, u32 id, void* spot);
+void* PUX_THISCALL prop_delete_0x42aac0(void* self, u32 flags);
+void PUX_THISCALL prop_visual_0x42ac80(void* self);
+void PUX_THISCALL prop_message_0x42acf0(void* self, void* msg);
+void prop_take_0x42ad50(void* self);
+// 0x42ad70: made available again (the game modes' prop timer): with a model,
 // shown and available (package.cpp).
-void prop_show_0x42bd00(void* self);
+void prop_show_0x42ad70(void* self);
 
-// 0x42bac0 (slot 2): the 100 Hz update: fall_and_spin (on the ground +0xf5).
+// 0x42ab30 (slot 2): the 100 Hz update: fall_and_spin (on the ground +0xf5).
 template <class X>
-void PUX_THISCALL prop_update_0x42bac0(void* self) {
+void PUX_THISCALL prop_update_0x42ab30(void* self) {
     package_detail::fall_and_spin<X>(self, prop::kGround);
 }
 
