@@ -12,6 +12,10 @@ holding `this` is followed on both sides (ecx at the entry; a `mov r, <this>` co
 it; any other write to r, and a call for eax/ecx/edx, ends it; read straight through,
 branches ignored). Only [this+X] against [this+Y] in aligned instructions count.
 
+<type> may also be `vftable:<PT-BR address>` (e.g. vftable:0x43dbb0, the Vehicle): the
+methods are then that vftable's slots in analysis/pickup-exe/inventory.json, for a
+class whose substitutes take a void* (ROADMAP 10.5.1).
+
 Prints, for each PT-BR offset in [<from>, <to>) (default all), the other release's
 offsets with their counts and the number of methods; a line is marked when the most
 frequent counterpart is not X. Standard library plus llvm-objdump (as variant_layout.py)."""
@@ -31,6 +35,13 @@ REGS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
 
 def methods(typ):
     out = set()
+    if typ.startswith("vftable:"):
+        inv = json.load(open(os.path.join(ROOT, "analysis/pickup-exe/inventory.json")))
+        want = int(typ.split(":", 1)[1], 16)
+        for t in inv["vtables"]:
+            if int(t["vtable"], 16) == want:
+                out.update(int(a, 16) for a in t["slots"])
+        return out
     pat = re.compile(r"PUX_THISCALL\s+(?:s_0x([0-9a-f]{6})|\w+_0x([0-9a-f]{6}))\w*\(\s*" + re.escape(typ) + r"\s*\*")
     paths = [os.path.join(ROOT, "src/pxgame/pxgame.cpp")]
     d = os.path.join(ROOT, "src/pxgame/subst")

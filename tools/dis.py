@@ -5,7 +5,8 @@
 
 Function bounds come from the analysis/*/decompile-index.json made from that exe
 (Ghidra's bodies: analysis/pickup-exe for PT-BR, analysis/pue1-exe for PUE1's
-PickUp.exe) when the address is a known entry; otherwise pass start:end."""
+PickUp.exe, analysis/pue2-exe for PUE2's Pickup2.exe) when the address is a known entry;
+otherwise pass start:end."""
 import json
 import os
 import subprocess
@@ -17,7 +18,7 @@ LLVM = os.environ.get("LLVM") or subprocess.run(["brew", "--prefix", "llvm"], ca
 
 def bounds(exe):
     """Ghidra's bodies from the analysis/*/decompile-index.json made from this exe
-    (analysis/pickup-exe for PT-BR, analysis/pue1-exe for PUE1)."""
+    (analysis/pickup-exe for PT-BR, analysis/pue1-exe for PUE1, analysis/pue2-exe for PUE2)."""
     import glob
     import hashlib
     sha = hashlib.sha256(open(exe, "rb").read()).hexdigest()

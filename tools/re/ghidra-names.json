@@ -1,5 +1,5 @@
 {
- "_doc": "Our Ghidra names for unnamed functions, applied through REA set_addresses_names and kept in REA_GHIDRA_CHECKPOINT_DIR (docs/dev/dev-environment.md). Keyed by the binaries' sha256 (PT-BR, and PUE1's PickUp.exe); meanings in docs/ (search the address).",
+ "_doc": "Our Ghidra names for unnamed functions, applied through REA set_addresses_names and kept in REA_GHIDRA_CHECKPOINT_DIR (docs/dev/dev-environment.md). Keyed by the binaries' sha256 (PT-BR, PUE1's PickUp.exe, PUE2's Pickup2.exe and Cc.dll); meanings in docs/ (search the address).",
  "Pickup.exe": {
   "sha256": "d62ca4f0d9f9c671fa4cd14e65cc665ba6a86658d6614f119d3400652ae6ae61",
   "names": {
@@ -170,6 +170,79 @@
    "0x00431900": "VehicleBody_Ctor",
    "0x00437e20": "VehicleBody_WheelForces",
    "0x0043a0a0": "Wheel_Ctor"
+  }
+ },
+ "Pickup2.exe (PUE2, English/Swedish)": {
+  "sha256": "5d79f3a4cdf7360d5b2df9555fcf43439ae2ded20a9af6ddf5822db1274dfa3f",
+  "names": {
+   "0x004052f0": "Mode4_Enter",
+   "0x00405370": "Mode4_Frame",
+   "0x00405ac0": "DeliveryExpress_Enter",
+   "0x00405bd0": "DeliveryExpress_Frame",
+   "0x00406910": "ThunderRace_Enter",
+   "0x00406960": "ThunderRace_Frame",
+   "0x00407550": "FormulaExpress_Enter",
+   "0x00407610": "FormulaExpress_Frame",
+   "0x0040dcb0": "AiGraph_AddPoint",
+   "0x0040dd60": "AiGraph_Link",
+   "0x0040ded0": "AiGraph_Finalize",
+   "0x0040e2b0": "Settings_Ctor",
+   "0x0040e410": "Settings_Load",
+   "0x0040e7f0": "Settings_Save",
+   "0x0040f0e0": "Settings_AddLockedItem",
+   "0x00410ed0": "PhysBody_Ctor",
+   "0x004115e0": "Lang_Load",
+   "0x00411850": "Lang_Get",
+   "0x00412160": "Game_Init",
+   "0x00413a30": "Game_OnWindowMessage",
+   "0x00419130": "Game_Tick",
+   "0x004193e0": "State1_Enter",
+   "0x00419730": "State2_Enter",
+   "0x0041a1c0": "State3_Enter",
+   "0x0041a540": "State1_Frame",
+   "0x0041b2c0": "State2_Frame",
+   "0x0041b4a0": "Game_SetVideoMode",
+   "0x0041c3a0": "Clock_Reset",
+   "0x0041c480": "Scheduler_Tick",
+   "0x0041dc50": "InputDevice_Update",
+   "0x00423e60": "Towns_LoadList",
+   "0x00424030": "Vehicles_LoadList",
+   "0x00424250": "CdMusic_Open",
+   "0x004243e0": "CdMusic_Play",
+   "0x00424500": "CdMusic_ReplayNotify",
+   "0x004279b0": "VehicleSelect_Draw",
+   "0x00429a90": "PickupPoints_CountFor",
+   "0x00429b90": "PickupPoints_GetNthFor",
+   "0x0042a9e0": "PropBody_Ctor",
+   "0x0042b700": "RendererDialog_Proc",
+   "0x0042b770": "WndProc",
+   "0x0042b7c0": "Startup_ChooseRenderer",
+   "0x0042bc00": "Task_Ctor",
+   "0x0042bd20": "Town_Ctor",
+   "0x0042c350": "Town_LoadScene",
+   "0x0042e980": "Town_LoadMarkers_Delivery",
+   "0x0042f560": "Town_LoadMarkers_Formula",
+   "0x0042fb90": "Town_LoadMarkers_Thunder",
+   "0x00430230": "PickupPoint_Ctor",
+   "0x00430330": "PickupPoint_Allows",
+   "0x00430390": "PickupPoint_Denies",
+   "0x004303f0": "DropPoint_Ctor",
+   "0x00430650": "DropPoint_Allows",
+   "0x004306b0": "DropPoint_Denies",
+   "0x00431110": "Vehicle_Ctor",
+   "0x004313d0": "Vehicle_IsLoaded",
+   "0x004313e0": "Vehicle_LoadConfig",
+   "0x004317c0": "VehicleBody_Ctor",
+   "0x00437b10": "VehicleBody_WheelForces",
+   "0x00439b30": "Wheel_Ctor"
+  }
+ },
+ "Cc.dll (PUE2; the same code as PT-BR's)": {
+  "sha256": "5e53cc69b3540c0c33a70d06ac6ca47e572c3a676e3c7fda3c53bce71cc939e0",
+  "names": {
+   "0x10024b00": "LoadScene_ReadRotation",
+   "0x10024ed0": "LoadScene_ReadBspNode",
+   "0x10024fe0": "LoadScene_ReadBspPoly"
   }
  }
 }
