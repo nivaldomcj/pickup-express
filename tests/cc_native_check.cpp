@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <new>
 #include <string>
 #include <vector>
@@ -412,12 +413,16 @@ int check_device() {
     return same ? 0 : 1;
 }
 
-// Every town scene on the disc (Towns/<town>/<scene>.ccf, not the backdrops).
+// Every town scene of the three releases (Towns/<town>/<scene>.ccf, not the backdrops):
+// PT-BR's Country and UpnDownTown, PUE1's and PUE2's Suburb, PUE2's UpnDown. A town whose
+// folder is not on the disc is another release's and is skipped; a scene missing from a
+// town that is there fails.
 const char* const kScenes[][2] = {
     {"Chinatown", "chinatown-express"}, {"Chinatown", "chinatown-bomb"},     {"Country", "country-express"},
     {"Country", "country-bomb"},         {"Docks", "docks-express"},          {"Docks", "docks-bomb"},
     {"Downtown", "downtown-express"},    {"Downtown", "downtown-bomb"},       {"Downtown", "downtown-stunt"},
-    {"UpnDownTown", "UpnDownTown-express"}, {"UpnDownTown", "UpnDownTown-bomb"},
+    {"Suburb", "suburb-express"},        {"Suburb", "suburb-bomb"},           {"UpnDown", "UpnDown-express"},
+    {"UpnDown", "UpnDown-bomb"},         {"UpnDownTown", "UpnDownTown-express"}, {"UpnDownTown", "UpnDownTown-bomb"},
 };
 
 int main(int argc, char** argv) {
@@ -429,8 +434,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: %s <disc-dir> [--inputs <dir>] [--reference <dir>]\n", argv[0]);
         return 2;
     }
-    int bad = 0;
+    int bad = 0, scenes = 0;
     for (const auto& sc : kScenes) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(std::filesystem::path(argv[1]) / "Towns" / sc[0], ec)) continue;
         // In the arena (operator new), as the loader may keep the path.
         char* const path = new char[4096];
         std::snprintf(path, 4096, "%s/Towns/%s/%s.ccf", argv[1], sc[0], sc[1]);
@@ -440,6 +447,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "%s: not found\n", path);
             return 2;
         }
+        ++scenes;
         CcWorld* const world = new CcWorld;
         GtTextureGroup* const textures = new GtTextureGroup(nullptr);
         CcLoadedScene* const loaded = world->LoadScene(path, textures, 0, nullptr);
@@ -463,6 +471,10 @@ int main(int argc, char** argv) {
         delete world;  // the rooms, objects, lights, BSPs and the loaded scene
         delete textures;
         delete[] path;
+    }
+    if (!scenes) {
+        std::fprintf(stderr, "%s: no town scene of PT-BR, PUE1 or PUE2 (Towns/<town>/<scene>.ccf)\n", argv[1]);
+        return 2;
     }
     bad += check_device();
     bad += check_sims();

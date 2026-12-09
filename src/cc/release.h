@@ -2,16 +2,24 @@
 // PT-BR's (Visual C++ 6.0 compiler build 9044) or PUE1's, the Swedish release's (the
 // same source built by 8447, which rounds and compares at other points). PUE2's, the
 // English/Swedish release's, is PT-BR's code byte for byte (docs/original/pue2-exe.md):
-// PUX_PUE2 builds PT-BR's engine.
+// PUX_PUE2 builds PT-BR's engine. ROADMAP 10.5.5 (docs/port/pue2.md, "The engine") found
+// no PUE2 branch to add: tools/re/pue1_cc_x87.py --same --all and pue1_cc_nan.py with
+// --release pue2 give the same arithmetic and compares in all 1,041 pairs, and our
+// Cc.dll is bit for bit PUE2's (ccdiff) and replays the original PUE2's recordings. So
+// there is no pue2(): PUE2 is PT-BR here, natively too (its runner leaves g_pue1 false).
 //
 // Our Cc.dll is built for one release (src/cc/build.sh picks it from the disc's exe:
-// PUX_PUE1), so there pue1() is a constant. The native engine serves both trees of the
-// one pux-game binary, so there it is a switch the PUE1 runner sets before the engine
-// runs (src/game_main/run.inc).
+// PUX_PUE1, PUX_PUE2), so there pue1() is a constant. The native engine serves every
+// tree of the one pux-game binary, so there it is a switch the PUE1 runner sets before
+// the engine runs (src/game_main/run.inc).
 //
 // A function PUE1 computes differently keeps PT-BR's code and gains PUE1's beside it,
 // copied and changed after PUE1's assembly (its addresses noted): `if (pue1()) {...}`.
 #pragma once
+
+#if defined(PUX_PUE1) && defined(PUX_PUE2)
+#error "PUX_PUE1 and PUX_PUE2 pick two releases: build one at a time"
+#endif
 
 namespace pux::cc {
 #if defined(CC_PORTABLE)
