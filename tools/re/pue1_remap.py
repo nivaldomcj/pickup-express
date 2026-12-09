@@ -2,7 +2,7 @@
 """PT-BR's addresses in PUE1's copy of the game code turned into PUE1's, where
 ROADMAP 10.4.1's maps pair them (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_remap.py <map.json> <data-map.json> [--write] [--report <file>]
+    python3 -I tools/re/pue1_remap.py <map.json> <data-map.json> [--write] [--report <file>] [--release pue1|pue2]
 
 <map.json> and <data-map.json> are tools/re/variant_map.py's and
 variant_layout.py's output for PUE1 (analysis/pue1-exe/). Reads src/pue1 and
@@ -19,7 +19,8 @@ in code and comments, and every name suffix _0x4xxxxx is looked up:
 
 All in one pass, so a rewritten address is never rewritten again. Prints the
 counts; --report writes the unpaired literals with their files. Run once (10.4.5,
-2026-12-07); --write now refuses."""
+2026-12-07); --write now refuses. --release pue2 (10.5.2): the same for PUE2's copy
+(src/pue2, tests/pue2) with analysis/pue2-exe's maps; run once there too."""
 import collections
 import json
 import os
@@ -27,6 +28,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
+import releases  # noqa: E402
+
+REL, ARGS = releases.from_args(sys.argv[1:])
 LIT = re.compile(r"(?<![0-9A-Za-z])0x(4[0-4][0-9a-fA-F]{4})(?![0-9A-Za-z])")
 
 
@@ -44,22 +49,22 @@ def pairs(map_path, data_path):
 
 
 def files():
-    for top in ("src/pue1", "tests/pue1"):
+    for top in (REL.tree, REL.tests):
         for d, _, names in os.walk(os.path.join(ROOT, top)):
             for n in names:
-                # exe.h/exe.cpp: PUE1's window and sections already (10.4.4), PT-BR's as a comparison
-                if n.endswith((".h", ".cpp", ".def", ".inc")) and n != "all.def" and not (top == "src/pue1" and n in ("exe.h", "exe.cpp")):
+                # exe.h/exe.cpp: the release's window and sections already (10.4.4), PT-BR's as a comparison
+                if n.endswith((".h", ".cpp", ".def", ".inc")) and n != "all.def" and not (top == REL.tree and n in ("exe.h", "exe.cpp")):
                     yield os.path.join(d, n)
 
 
 def main():
-    args = sys.argv[1:]
+    args = ARGS
     write = "--write" in args
     report = args[args.index("--report") + 1] if "--report" in args else None
     pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--report")]
-    # Not idempotent (a PUE1 address equal to another PT-BR one would move again): run once, on PT-BR's copy.
-    if write and "game_rank_0x41bda0" in open(os.path.join(ROOT, "src/pue1/game/leaf.h")).read():
-        sys.exit("pue1_remap.py: src/pue1 has PUE1's addresses already (run once, on the copy of PT-BR's)")
+    # Not idempotent (an address of the release equal to another PT-BR one would move again): run once, on PT-BR's copy.
+    if write and REL.done("remap"):
+        sys.exit(f"pue1_remap.py: {REL.tree} has {REL.name}'s addresses already (run once, on the copy of PT-BR's)")
     fn, pt_only, data = pairs(pos[0], pos[1])
     table = dict(data)
     table.update(fn)  # a function entry wins over a data-map pair of the same address
@@ -81,14 +86,16 @@ def main():
         new = LIT.sub(sub, text)
         if write and new != text:
             open(path, "w", encoding="utf-8").write(new)
-    kinds = collections.Counter("PT-BR only" if a in pt_only else "code" if a < 0x43b000 else "data" for a in left)
+    if write:
+        REL.mark_done("remap", "tools/re/pue1_remap.py --release " + REL.key)
+    kinds = collections.Counter("PT-BR only" if a in pt_only else "code" if a < REL.code_end else "data" for a in left)
     print(f"rewritten: {done['function']} function addresses, {done['data']} image addresses"
           f"{'' if write else ' (dry run: --write to rewrite)'}")
     print(f"left: {len(left)} distinct ({', '.join(f'{v} {k}' for k, v in sorted(kinds.items()))})")
     if report:
         with open(report, "w") as f:
             for a in sorted(left):
-                kind = "PT-BR only" if a in pt_only else "code" if a < 0x43b000 else "data"
+                kind = "PT-BR only" if a in pt_only else "code" if a < REL.code_end else "data"
                 f.write(f"0x{a:06x}  {kind:10}  {' '.join(sorted(left[a]))}\n")
 
 

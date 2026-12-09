@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which of PUE1's functions can be substituted next (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_ready.py <PUE1 PickUp.exe> <map.json> [--tiers]
+    python3 -I tools/re/pue1_ready.py <PUE1 PickUp.exe> <map.json> [--tiers] [--release pue1|pue2]
 
 src/pue1 is a whole copy of PT-BR's port (10.4.4), so a substitute calls our copies
 of its callees directly, reviewed for PUE1 or not; only pending functions (the
@@ -22,7 +22,8 @@ src/pxgame/subst-pue1/calls.txt: our copy's direct calls where PUE1 calls throug
 vtable (the collisions call our on-collide; the original reaches the original's).
 Prints the implemented, unreviewed functions that are ready (no unreviewed
 implemented callee), by PT-BR area; --tiers also the next tiers (ready once the
-previous ones are reviewed). Standard library plus llvm-objdump (variant_layout.py)."""
+previous ones are reviewed). --release pue2 (10.5.2): PUE2's Pickup2.exe and map,
+src/pue2 and src/pxgame/subst-pue2. Standard library plus llvm-objdump (variant_layout.py)."""
 import bisect
 import json
 import os
@@ -33,6 +34,9 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 import variant_layout as vl  # noqa: E402
+import releases  # noqa: E402
+
+REL, ARGS = releases.from_args(sys.argv[1:])
 
 ADDR = re.compile(r"\b[A-Za-z_]\w*_0x(4[0-4][0-9a-f]{4})\b")
 PEND = re.compile(r"^\s*PENDING\w*\(\s*\w+\s*,\s*0x(4[0-4][0-9a-f]{4})", re.M)
@@ -49,16 +53,16 @@ def walk(top, exts):
 
 
 def main():
-    exe, map_path = sys.argv[1:3]
-    tiers = "--tiers" in sys.argv[3:]
+    exe, map_path = ARGS[0:2]
+    tiers = "--tiers" in ARGS[2:]
     pending, implemented = set(), set()
-    for p in walk("src/pue1", (".def",)):
+    for p in walk(REL.tree, (".def",)):
         pending |= {int(a, 16) for a in PEND.findall(open(p, encoding="utf-8").read())}
     m = json.load(open(map_path))
     fstarts = {int(e["address"], 16) for e in m["functions"]}
     origs = set()
     mentions, orig_mentions = defaultdict(int), defaultdict(int)
-    for p in walk("src/pue1", (".h", ".cpp", ".inc")):
+    for p in walk(REL.tree, (".h", ".cpp", ".inc")):
         text = open(p, encoding="utf-8").read()
         implemented |= {int(a, 16) for a in ADDR.findall(text)}
         # functions named without their address: any function start the copy mentions
@@ -72,14 +76,14 @@ def main():
     # as the frame tick 0x419630, is ours where the copy calls it directly)
     origs = {a for a, n in orig_mentions.items() if n >= mentions[a]}
     named = set()
-    for p in walk("src/pue1", (".h", ".cpp", ".inc")):
+    for p in walk(REL.tree, (".h", ".cpp", ".inc")):
         named |= {int(a, 16) for a in ADDR.findall(open(p, encoding="utf-8").read())}
     implemented -= pending | (origs - named)
     reviewed = set()
-    for p in walk("src/pxgame/subst-pue1", (".inc",)):
+    for p in walk(REL.subst, (".inc",)):
         reviewed |= {int(a, 16) for a in ENTRY.findall(open(p, encoding="utf-8").read())}
     # reviewed with no substitute (the C runtime's helpers in the exe, the native build's own)
-    lst = os.path.join(ROOT, "src/pxgame/subst-pue1/reviewed.txt")
+    lst = os.path.join(REL.path(REL.subst), "reviewed.txt")
     if os.path.exists(lst):
         reviewed |= {int(l.split()[0], 16) for l in open(lst) if l.strip() and not l.startswith("#")}
 
@@ -96,8 +100,8 @@ def main():
         if i >= 0 and funcs[i][0] <= a < funcs[i][1]:
             calls[funcs[i][0]].add(int(mo.group(1), 16))
 
-    # the copy's direct calls where PUE1 calls through a vtable (subst-pue1/calls.txt)
-    extra = os.path.join(ROOT, "src/pxgame/subst-pue1/calls.txt")
+    # the copy's direct calls where the release calls through a vtable (subst-<release>/calls.txt)
+    extra = os.path.join(REL.path(REL.subst), "calls.txt")
     if os.path.exists(extra):
         for l in open(extra):
             w = l.split("#")[0].split()
@@ -135,7 +139,7 @@ def main():
         by = defaultdict(list)
         for f in sorted(ready):
             pt = pt_of.get(f)
-            by[area.get(int(pt, 16), "-") if pt else "PUE1 only"].append(f"0x{f:x}")
+            by[area.get(int(pt, 16), "-") if pt else f"{REL.name} only"].append(f"0x{f:x}")
         print(f"tier {tier}: {len(ready)}")
         for k in sorted(by):
             print(f"  {k} ({len(by[k])}): {' '.join(by[k])}")

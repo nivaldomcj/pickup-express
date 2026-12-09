@@ -2,7 +2,7 @@
 """The x87 arithmetic of a PT-BR/PUE1 function pair, compared as expressions
 (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_x87.py <PT-BR exe> <PUE1 exe> <map.json> <PUE1 address>... [-v] [--all]
+    python3 -I tools/re/pue1_x87.py <PT-BR exe> <PUE1 exe> <map.json> <PUE1 address>... [-v] [--all] [--release pue1|pue2]
 
 The two compilers (VC6 build 9044 for PT-BR, 8447 for PUE1) often order the same
 floating-point code differently: other stack slots, operands swapped, a product kept
@@ -17,7 +17,9 @@ anything outside the x87 code still to be read). Only the effects with float
 arithmetic, compares or float returns are compared unless --all. Registers are valued too (loads,
 lea of a stack slot, a call's result), so the names do not depend on the registers
 the compiler chose. Offsets of `this` and its pointers are printed as they are;
-read layout moves with tools/re/pue1_review.py. Standard library plus llvm-objdump."""
+read layout moves with tools/re/pue1_review.py. Standard library plus llvm-objdump.
+--release pue2 (10.5.2): the other side is PUE2's (its files given as PUE1's are); only the
+labels change, the files come from the arguments."""
 import json
 import os
 import re
@@ -27,6 +29,7 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 import variant_layout as vl  # noqa: E402
+import releases  # noqa: E402
 
 REGS32 = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
 MEM = re.compile(r"(?:(byte|word|dword|qword|tbyte) ptr )?\[([^\]]+)\]")
@@ -399,8 +402,9 @@ def run(ins, lo, hi):
 
 
 def main():
-    argv = [a for a in sys.argv[1:] if a not in ("-v", "--all")]
-    verbose = "-v" in sys.argv[1:]
+    _, args = releases.from_args(sys.argv[1:])
+    argv = [a for a in args if a not in ("-v", "--all")]
+    verbose = "-v" in args
     pt_exe, ot_exe, map_path = argv[:3]
     m = json.load(open(map_path))
     by = {int(e["address"], 16): e for e in m["functions"]}
@@ -414,7 +418,7 @@ def main():
         fp = run(pi, p, p + e["pt_size"])
         IMG = oimg
         fo = run(oi, a, a + e["size"])
-        if "--all" not in sys.argv[1:]:
+        if "--all" not in args:
             fl = re.compile(r"F\(|D\(|compare|return st0|\* |/ |sqrt|log2|atan2|I\(")
             fp, fo = [x for x in fp if fl.search(x)], [x for x in fo if fl.search(x)]
         # compared without the stack slots' offsets and the calls' numbering, which

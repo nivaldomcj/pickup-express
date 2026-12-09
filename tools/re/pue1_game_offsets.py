@@ -2,7 +2,7 @@
 """The game object's field offsets in PUE1's copy of the game code turned
 into PUE1's (ROADMAP 10.4.5, docs/port/pue1.md, "The game object").
 
-    python3 -I tools/re/pue1_game_offsets.py [--write]
+    python3 -I tools/re/pue1_game_offsets.py [--write] [--low] [--release pue1|pue2]
 
 PUE1's game object is 0x1688 bytes against PT-BR's 0x1698: five PT-BR fields
 are absent (the help screen's two images, the sponsors list, the sponsor
@@ -18,58 +18,29 @@ font(g, off), ...). Anything else in that range (named constants, offset
 tables, other objects' fields: a car's +0x1190, +0x123c are not the game's)
 is listed for reading by hand. An offset PUE1 lacks is never rewritten: it is
 listed as such. Without --write only lists. Run once (10.4.5, 2026-12-07): the
-lines it lists were then done by hand, and --write now refuses."""
+lines it lists were then done by hand, and --write now refuses.
+
+--release pue2 (10.5.2): the same for PUE2's copy (src/pue2, tests/pue2) with PUE2's
+layout (tools/re/releases.py: the object 0x1678 bytes, nearly every field from +0x58 on
+moved), in one pass over +0x58..+0x1698 (the low offsets as --low takes them); offsets
+the layout leaves to reading by hand (+0x11a4..+0x11bc, +0x12f5..+0x12f8) are listed
+with the absent ones. The layouts themselves are in tools/re/releases.py."""
 import os
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FIRST, END = 0x11a0, 0x1698
-ABSENT = {0x11a4: "Info-help image", 0x11bc: "Info-gfun image", 0x1248: "sponsors list",
-          0x127c: "sponsor panel slide", 0x12e4: "the sponsor"}
+sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
+import releases  # noqa: E402
 
-
-def layout(pt):
-    """PT-BR offset -> PUE1 offset, or None if PUE1 has no such field."""
-    for a, (lo, hi) in ((a, (a, a + 4)) for a in ABSENT):
-        if lo <= pt < hi:
-            return None
-    if pt < 0x11a4:
-        return pt
-    if pt < 0x11bc:
-        return pt - 4
-    if pt < 0x1248:
-        return pt - 8
-    if pt < 0x127c:
-        return pt - 0xc
-    if pt < 0x12c4:
-        return pt - 0x10
-    if pt < 0x12e4:
-        return pt - 0xc
-    return pt - 0x10
-
-
-# The low region (found in 10.4.5 from the game's own methods, tools/re/variant_object.py,
-# and PUE1's constructor 0x411ec0): 10.4.1's layouts, pairing offsets of every object at
-# once, had shown it unmoved. Applied by --low, separately (the first pass had run).
-LOW_FIRST, LOW_END = 0x23, 0xd4
-LOW_ABSENT = {0x23: "championship page reset", 0x24: "championship on", 0x5c: "help scroll",
-              0x60: "help line count", 0x64: "help up/down held", 0xd0: "the Global Fun menu"}
-
-
-def layout_low(pt):
-    """PT-BR offset in [0x23, 0xd4) -> PUE1's, or None if PUE1 has no such field."""
-    if pt in (0x23, 0x24) or 0x5c <= pt < 0x68 or 0xd0 <= pt < 0xd4:
-        return None
-    if pt < 0x28:
-        return pt - 2  # window active, device ready, skip Present
-    if pt < 0x54:
-        return pt
-    if pt < 0x5c:
-        return pt + 0xc  # header y, credits scroll (PUE1 has three dwords of its own at +0x54)
-    if pt < 0x74:
-        return pt
-    return pt + 4  # settings .. the Quit menu (PUE1's mouse-control byte at +0x74)
+REL, ARGS = releases.from_args(sys.argv[1:])
+# PUE1's (10.4.5), kept here under their old names
+FIRST, END = releases.PUE1_FIRST, releases.PUE1_END
+ABSENT = releases.PUE1_ABSENT
+layout = releases.pue1_layout
+LOW_FIRST, LOW_END = releases.PUE1_LOW_FIRST, releases.PUE1_LOW_END
+LOW_ABSENT = releases.PUE1_LOW_ABSENT
+layout_low = releases.pue1_layout_low
 
 
 CALL = re.compile(r"(\(\s*g\s*,\s*)0x(1[0-9a-fA-F]{3})\b")
@@ -77,7 +48,7 @@ LIT = re.compile(r"(?<![0-9A-Za-z_])0x(1[0-9a-fA-F]{3})(?![0-9A-Za-z])")
 
 
 def files():
-    for top in ("src/pue1", "tests/pue1"):
+    for top in (REL.tree, REL.tests):
         for d, _, names in os.walk(os.path.join(ROOT, top)):
             for n in names:
                 if n.endswith((".h", ".cpp", ".def", ".inc")) and n != "all.def":
@@ -85,8 +56,8 @@ def files():
 
 
 def main_low():
-    write = "--write" in sys.argv[1:]
-    if write and "kSettings = 0x78" in open(os.path.join(ROOT, "src/pue1/game/town.h")).read():
+    write = "--write" in ARGS
+    if write and REL.done("game_offsets_low"):
         sys.exit("pue1_game_offsets.py --low: src/pue1 has PUE1's low game offsets already")
     rewritten, absent_calls, others = [], [], []
     for path in files():
@@ -124,12 +95,69 @@ def main_low():
 LOWCALL = re.compile(r"(?<!\blang)(?<!\btext)(?<!blink_text)(?<!item_named)(\(\s*g\s*,\s*)0x([0-9a-fA-F]{1,2})\b")
 
 
+# PUE2 (and a later release): every game-object offset in one pass, through the release's
+# game_field (tools/re/releases.py). (g, 0x..) with one to four digits, not the language
+# helpers' string ids (LOWCALL's exceptions).
+ANYCALL = re.compile(r"(?<!\blang)(?<!\btext)(?<!blink_text)(?<!item_named)(\(\s*g\s*,\s*)0x([0-9a-fA-F]{1,4})\b")
+ANYLIT = re.compile(r"(?<![0-9A-Za-z_])0x([0-9a-fA-F]{2,4})(?![0-9A-Za-z])")
+
+
+def main_release():
+    write = "--write" in ARGS
+    # Not idempotent (an offset already the release's would move again): run once, on PT-BR's copy.
+    if write and REL.done("game_offsets"):
+        sys.exit(f"pue1_game_offsets.py: {REL.tree} has {REL.name}'s game offsets already (run once, on the copy of PT-BR's)")
+    (first, end), = REL.regions
+    rewritten, absent_calls, hand_calls, others = 0, [], [], []
+    for path in files():
+        rel = os.path.relpath(path, ROOT)
+        lines = open(path, encoding="utf-8").read().split("\n")
+        out = []
+        for i, line in enumerate(lines, 1):
+            code = line.split("//", 1)[0]
+
+            def sub(mo):
+                nonlocal rewritten
+                pt = int(mo.group(2), 16)
+                if not first <= pt < end:
+                    return mo.group(0)
+                new = REL.game_field(pt)
+                if new is None or new == releases.HAND:
+                    (absent_calls if new is None else hand_calls).append(f"{rel}:{i}: 0x{pt:x}: {line.strip()}")
+                    return mo.group(0)
+                if new != pt:
+                    rewritten += 1
+                return f"{mo.group(1)}0x{new:x}"
+
+            new_code = ANYCALL.sub(sub, code)
+            rest = ANYCALL.sub("", new_code)
+            for mo in ANYLIT.finditer(rest):
+                if 0x100 <= int(mo.group(1), 16) < end:  # (small literals are everywhere: listed from 0x100 on)
+                    others.append(f"{rel}:{i}: {line.strip()}")
+                    break
+            out.append(new_code + line[len(code):])
+        if write:
+            open(path, "w", encoding="utf-8").write("\n".join(out))
+    if write:
+        REL.mark_done("game_offsets", "tools/re/pue1_game_offsets.py --release " + REL.key)
+    print(f"{REL.name}: (g, offset) rewritten: {rewritten}{'' if write else ' (dry run)'}; absent fields used: {len(absent_calls)}; "
+          f"by hand: {len(hand_calls)}; other lines with an offset in 0x100-0x{end:x}: {len(others)}")
+    for l in absent_calls:
+        print("ABSENT", l)
+    for l in hand_calls:
+        print("HAND", l)
+    for l in others:
+        print("BY HAND", l)
+
+
 def main():
-    if "--low" in sys.argv[1:]:
+    if REL.key != "pue1":
+        return main_release()
+    if "--low" in ARGS:
         return main_low()
-    write = "--write" in sys.argv[1:]
+    write = "--write" in ARGS
     # Not idempotent (an offset already PUE1's would move again): run once, on PT-BR's copy.
-    if write and "kSponsors = 0x10000" in open(os.path.join(ROOT, "src/pue1/game/content.h")).read():
+    if write and REL.done("game_offsets"):
         sys.exit("pue1_game_offsets.py: src/pue1 has PUE1's game offsets already (run once, on the copy of PT-BR's)")
     rewritten, absent_calls, others = 0, [], []
     for path in files():

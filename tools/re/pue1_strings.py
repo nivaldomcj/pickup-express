@@ -2,8 +2,8 @@
 """PT-BR's string addresses left in PUE1's copy of the game code, matched by content
 (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_strings.py [--write]
-    python3 -I tools/re/pue1_strings.py --check <commit>
+    python3 -I tools/re/pue1_strings.py [--write] [--release pue1|pue2]
+    python3 -I tools/re/pue1_strings.py --check <commit> [--release pue1|pue2]
 
 10.4.1's data map pairs addresses only where aligned instructions use them; the data no
 instruction pairs stayed PT-BR's (analysis/pue1-exe/remap-left.txt), and in PUE1's image
@@ -20,15 +20,21 @@ the other mistake, a string remapped onto another of PUE1's strings: the data ma
 some by position, and where PT-BR has a string PUE1 lacks (UpnDown) the rest of the run
 moved by one. Each line of the commit's copy is matched to today's by its code with the
 addresses masked, and each string's text compared at both addresses; the differences are
-listed (PUE1's own data, as its cars and characters, shows up too: read each)."""
+listed (PUE1's own data, as its cars and characters, shows up too: read each).
+
+--release pue2 (10.5.2): the same for PUE2's Pickup2.exe and src/pue2."""
 import os
 import re
 import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PT = "extracted/Pickup-Express_Win_PT-BR_CD/disc/Pickup.exe"
-SV = "extracted/Pickup-Express_Win_SV_CD/disc/PickUp.exe"
+sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
+import releases  # noqa: E402
+
+REL, ARGS = releases.from_args(sys.argv[1:])
+PT = releases.PT_BR_EXE
+SV = REL.exe  # (named for PUE1, the first release it served)
 LIT = re.compile(r"(?<![0-9A-Za-z_])0x(4[34][0-9a-fA-F]{4})\b")
 
 
@@ -89,7 +95,7 @@ def check(base):
         t = img.b[o:e]
         return t if 1 <= len(t) < 300 and all(32 <= c < 127 or c >= 0xa0 or c in (9, 10, 13) for c in t) else None
 
-    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", base, "src/pue1"], capture_output=True, text=True,
+    files = subprocess.run(["git", "ls-tree", "-r", "--name-only", base, REL.tree], capture_output=True, text=True,
                            cwd=ROOT).stdout.split()
     out = set()
     for f in files:
@@ -121,12 +127,12 @@ def check(base):
 
 
 def main():
-    if sys.argv[1:2] == ["--check"]:
-        return check(sys.argv[2])
-    write = "--write" in sys.argv[1:]
+    if ARGS[0:1] == ["--check"]:
+        return check(ARGS[1])
+    write = "--write" in ARGS
     pt, sv = Image(PT), Image(SV)
     done, left = 0, []
-    for d, _, ns in os.walk(os.path.join(ROOT, "src/pue1")):
+    for d, _, ns in os.walk(REL.path(REL.tree)):
         for n in ns:
             if not n.endswith((".h", ".cpp", ".def", ".inc")) or n in ("exe.h", "exe.cpp"):
                 continue

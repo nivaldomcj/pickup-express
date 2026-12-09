@@ -5,13 +5,15 @@ every fcom/fucom/ftst whose status word is tested, in order, with the outcomes i
 is taken for (lt, eq, gt and un, the unordered one of a NaN).
 
     python3 -I tools/re/pue1_cc_nan.py <PT-BR Cc.dll> <PT-BR decompile dir>
-        <PUE1 Cc.dll> <PUE1 decompile dir> <map.json> [<name part>...]
+        <PUE1 Cc.dll> <PUE1 decompile dir> <map.json> [<name part>...] [--release pue1|pue2]
 
 The arguments are pue1_cc_x87.py's. A pair is printed when its sites differ: FLIP where
 only the unordered outcome moved (PT-BR's `test ah, 0x41; jp` against 8447's `test ah,
 0x41; je` and the like: port it with nf::), OTHER where more changed (the compiler
 swapped the operands or the branch: read both listings). Standard library plus
-llvm-objdump (through variant_dll.py)."""
+llvm-objdump (through variant_dll.py).
+--release pue2 (10.5.2): the other side is PUE2's (its files given as PUE1's are); only the
+labels change, the files come from the arguments."""
 import json
 import os
 import re
@@ -20,6 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 import variant_dll as vd  # noqa: E402
+import releases  # noqa: E402
 
 # The status word's C3 (0x40), C2 (0x04) and C0 (0x01) after a compare, in AH.
 OUTCOMES = {"lt": 0x01, "eq": 0x40, "gt": 0x00, "un": 0x45}
@@ -65,7 +68,7 @@ def sites(dll, a):
 
 
 def main():
-    argv = sys.argv[1:]
+    rel, argv = releases.from_args(sys.argv[1:])
     pt_dll, pt_dir, ot_dll, ot_dir, map_path = argv[:5]
     parts = argv[5:]
     pt, ot = vd.Dll(pt_dll, pt_dir), vd.Dll(ot_dll, ot_dir)
@@ -82,7 +85,7 @@ def main():
         if not differ and len(sp) == len(so):
             continue
         n_diff += 1
-        print(f"== {r['name']} PT-BR {r['pt']} PUE1 {r['address']}: {len(sp)}/{len(so)} sites, {differ} differ")
+        print(f"== {r['name']} PT-BR {r['pt']} {rel.name} {r['address']}: {len(sp)}/{len(so)} sites, {differ} differ")
         for i in range(max(len(sp), len(so))):
             x = sp[i] if i < len(sp) else (0, "-", None)
             y = so[i] if i < len(so) else (0, "-", None)

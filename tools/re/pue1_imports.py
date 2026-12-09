@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PT-BR's import slots in PUE1's copy of the game code turned into PUE1's (ROADMAP 10.4.5).
 
-    python3 -I tools/re/pue1_imports.py [--write]
+    python3 -I tools/re/pue1_imports.py [--write] [--release pue1|pue2]
 
 The substitution build calls Windows, the C runtime and Cc.dll through the exe's
 own import slots (src/pue1/game/sys.h, crt.h; docs/port/game-port.md). The copy
@@ -11,15 +11,20 @@ other data: the first substitutes that called DirectInputCreateA jumped to
 function name (or ordinal) to PUE1's slot (0x43c000..), read from both exes'
 import directories; slots PUE1 does not import are listed. exe.h and exe.cpp keep
 PT-BR's section bounds for comparison and are skipped. Safe to run again: PUE1's
-slots are not PT-BR's. Without --write only lists."""
+slots are not PT-BR's. Without --write only lists. --release pue2 (10.5.2): PUE2's
+Pickup2.exe and src/pue2 (its slots also 0x43c000..)."""
 import os
 import re
 import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PT = "extracted/Pickup-Express_Win_PT-BR_CD/disc/Pickup.exe"
-SV = "extracted/Pickup-Express_Win_SV_CD/disc/PickUp.exe"
+sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
+import releases  # noqa: E402
+
+REL, ARGS = releases.from_args(sys.argv[1:])
+PT = releases.PT_BR_EXE
+SV = REL.exe  # (named for PUE1, the first release it served)
 
 
 def iat(p):
@@ -44,11 +49,11 @@ def iat(p):
 
 
 def main():
-    write = "--write" in sys.argv[1:]
+    write = "--write" in ARGS
     pt, sv = iat(os.path.join(ROOT, PT)), iat(os.path.join(ROOT, SV))
     byname = {v: k for k, v in sv.items()}
     hits = []
-    for d, _, ns in os.walk(os.path.join(ROOT, "src/pue1")):
+    for d, _, ns in os.walk(REL.path(REL.tree)):
         for n in ns:
             if not n.endswith((".h", ".cpp", ".def", ".inc")) or n in ("exe.h", "exe.cpp"):
                 continue
@@ -60,7 +65,7 @@ def main():
                 if a not in pt or sv.get(a) == pt[a]:
                     return m.group(0)
                 q = byname.get(pt[a])
-                hits.append((os.path.relpath(p, ROOT), hex(a), pt[a], hex(q) if q else "not in PUE1"))
+                hits.append((os.path.relpath(p, ROOT), hex(a), pt[a], hex(q) if q else f"not in {REL.name}"))
                 return "0x%06x" % q if q else m.group(0)
 
             s2 = re.sub(r"(?<![0-9A-Za-z_])0x(43[cd][0-9a-f]{3})\b", sub, s)

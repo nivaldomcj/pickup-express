@@ -4,7 +4,7 @@ expressions (ROADMAP 10.4.9, docs/port/pue1.md): tools/re/pue1_x87.py's symbolic
 every pair of tools/re/variant_dll.py's map.
 
     python3 -I tools/re/pue1_cc_x87.py <PT-BR Cc.dll> <PT-BR decompile dir>
-        <PUE1 Cc.dll> <PUE1 decompile dir> <map.json> [<name part>...] [-v] [--all]
+        <PUE1 Cc.dll> <PUE1 decompile dir> <map.json> [<name part>...] [-v] [--all] [--release pue1|pue2]
         [--same]
 
 The decompile dirs hold REA's decompile-index.json (analysis/cc-dll,
@@ -14,7 +14,9 @@ contains one. Calls are named by the PT-BR function they reach (PUE1's mapped th
 pairs), so a call to the same function compares equal. Prints each differing pair's
 effects (- PT-BR only, + PUE1 only; F(...) a rounding to float), then a count. -v
 prints every effect of each pair; --all compares the effects without float arithmetic
-too. Standard library plus llvm-objdump."""
+too. Standard library plus llvm-objdump.
+--release pue2 (10.5.2): the other side is PUE2's (its files given as PUE1's are); only the
+labels change, the files come from the arguments."""
 import json
 import os
 import re
@@ -24,12 +26,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 import pue1_x87 as x87  # noqa: E402
 import variant_dll as vd  # noqa: E402
+import releases  # noqa: E402
 from collections import Counter  # noqa: E402
 
 
 def main():
-    flags = {a for a in sys.argv[1:] if a.startswith("-")}
-    argv = [a for a in sys.argv[1:] if not a.startswith("-")]
+    rel, args = releases.from_args(sys.argv[1:])
+    flags = {a for a in args if a.startswith("-")}
+    argv = [a for a in args if not a.startswith("-")]
     pt_dll, pt_dir, ot_dll, ot_dir, map_path = argv[:5]
     parts = argv[5:]
     pt, ot = vd.Dll(pt_dll, pt_dir), vd.Dll(ot_dll, ot_dir)
@@ -84,7 +88,7 @@ def main():
                 continue
         else:
             n_diff += 1
-        print(f"{r['name']} (PUE1 {r['address']}, PT-BR {r['pt']}, {r['grade']}): {len(fo)} effects; "
+        print(f"{r['name']} ({rel.name} {r['address']}, PT-BR {r['pt']}, {r['grade']}): {len(fo)} effects; "
               f"{'the same' if not only_p and not only_o else 'differ'}")
         if "--mid" in flags:
             # each PT-BR-only effect beside the PUE1-only one most like it, the

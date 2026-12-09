@@ -2,14 +2,16 @@
 """The floating-point compares of a PT-BR/PUE1 function pair, in order, with their branch
 idioms (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_compares.py <PT-BR exe> <PUE1 exe> <map.json> <PUE1 address>...
+    python3 -I tools/re/pue1_compares.py <PT-BR exe> <PUE1 exe> <map.json> <PUE1 address>... [--release pue1|pue2]
 
 For each fcom/fcomp/fcompp/ficom: the operand (a constant by its value, an import or
 stack slot by kind) and the test and jump after fnstsw, read as which outcomes take the
 jump: G (greater), L (less), E (equal), U (unordered, a NaN). VC6 build 9044 (PT-BR)
 tests the parity flag too where build 8447 (PUE1) does not, so the same source compare
 often takes a NaN to the other side; this lists both in order and marks the ones whose
-jump sets differ. Standard library plus llvm-objdump (variant_layout.py)."""
+jump sets differ. Standard library plus llvm-objdump (variant_layout.py).
+--release pue2 (10.5.2): the other side is PUE2's (its files given as PUE1's are); only the
+labels change, the files come from the arguments."""
 import json
 import os
 import re
@@ -19,6 +21,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
 import variant_layout as vl  # noqa: E402
+import releases  # noqa: E402
 
 # condition bits after fnstsw ax / sahf-less tests: C0 = 0x01, C2 = 0x04, C3 = 0x40 (of ah)
 OUT = {"G": 0x00, "L": 0x01, "E": 0x40, "U": 0x45}
@@ -87,12 +90,13 @@ def compares(ins, img, lo, hi):
 
 
 def main():
-    pt_exe, ot_exe, map_path = sys.argv[1:4]
+    rel, args = releases.from_args(sys.argv[1:])
+    pt_exe, ot_exe, map_path = args[0:3]
     m = json.load(open(map_path))
     by = {int(e["address"], 16): e for e in m["functions"]}
     pi, oi = vl.disasm(pt_exe), vl.disasm(ot_exe)
     pimg, oimg = Image(pt_exe), Image(ot_exe)
-    for a in (int(x, 16) for x in sys.argv[4:]):
+    for a in (int(x, 16) for x in args[3:]):
         e = by[a]
         p = int(e["pt"], 16)
         cp = compares(pi, pimg, p, p + e["pt_size"])
@@ -103,7 +107,7 @@ def main():
             x = cp[i] if i < len(cp) else (0, "", "")
             y = co[i] if i < len(co) else (0, "", "")
             mark = "  " if x[1:] == y[1:] else "**"
-            print(f"  {mark} PT-BR {x[0]:#x} {x[1]:<22} jumps {x[2]:<5}  PUE1 {y[0]:#x} {y[1]:<22} jumps {y[2]}")
+            print(f"  {mark} PT-BR {x[0]:#x} {x[1]:<22} jumps {x[2]:<5}  {rel.name} {y[0]:#x} {y[1]:<22} jumps {y[2]}")
 
 
 main()

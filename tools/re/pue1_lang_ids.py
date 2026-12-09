@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PUE1's language string ids against PT-BR's (ROADMAP 10.4.5, docs/port/pue1.md).
 
-    python3 -I tools/re/pue1_lang_ids.py [--table | --write]
+    python3 -I tools/re/pue1_lang_ids.py [--table | --write] [--release pue1|pue2]
 
 Each exe holds its .lang keys as {id, name} pairs (PT-BR 0x83 at 0x441558, PUE1 0x7c at
 0x440558; src/pue1/game/lang.h). A string id in the code means the key with that id, so
@@ -12,15 +12,22 @@ whose PUE1 id differs or that PUE1 lacks; --table prints both tables side by sid
 --write rewrites the ids in src/pue1: a literal second argument of the helpers that
 take one (lang, text, L, blink_text, item_named, item_is, lang_get_0x411de0); an id
 PUE1 lacks is left and listed. Ids reaching those helpers another way (a parameter,
-a table) are listed for reading by hand. Run once: it marks lang.h and then refuses."""
+a table) are listed for reading by hand. Run once: it marks lang.h and then refuses.
+
+--release pue2 (10.5.2): PUE2's table (0x80 ids at 0x440560) and src/pue2; its run is
+recorded in src/pue2/rewritten.txt (tools/re/releases.py) instead of a mark in lang.h."""
 import os
 import re
 import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PT = ("extracted/Pickup-Express_Win_PT-BR_CD/disc/Pickup.exe", 0x441558, 0x83)
-SV = ("extracted/Pickup-Express_Win_SV_CD/disc/PickUp.exe", 0x440558, 0x7c)
+sys.path.insert(0, os.path.join(ROOT, "tools", "re"))
+import releases  # noqa: E402
+
+REL, ARGS = releases.from_args(sys.argv[1:])
+PT = (releases.PT_BR_EXE,) + releases.PT_BR_LANG
+SV = (REL.exe,) + REL.lang  # (named for PUE1, the first release it served; PUE2's 0x80 at 0x440560)
 
 
 def table(spec):
@@ -61,12 +68,14 @@ def main():
     names = dict(pt)
     moved = [(k, v) for k, v in m.items() if v != k]
     for k, v in sorted(moved):
-        print(f"0x{k:02x} {names[k]:32} -> " + (f"0x{v:02x}" if v is not None else "not in PUE1"))
-    print(f"{len(moved)} of {len(pt)} PT-BR ids differ or are missing; PUE1 has {len(sv)}")
+        print(f"0x{k:02x} {names[k]:32} -> " + (f"0x{v:02x}" if v is not None else f"not in {REL.name}"))
+    print(f"{len(moved)} of {len(pt)} PT-BR ids differ or are missing; {REL.name} has {len(sv)}")
 
 
 MARK = "// String ids in src/pue1 are PUE1's (tools/re/pue1_lang_ids.py --write, 10.4.5)."
-CALL = re.compile(r"\b(lang|text|L|blink_text|item_named|item_is|lang_get_0x411de0)\(")
+# lang_get_0x<address>: the getter, named by PT-BR's address in PT-BR's code (0x411b50) and
+# by the release's once the copy's addresses are remapped (PUE1 0x411de0).
+CALL = re.compile(r"\b(lang|text|L|blink_text|item_named|item_is|lang_get_0x[0-9a-f]{6})\(")
 
 
 def args_end(s, i):
@@ -87,12 +96,12 @@ def args_end(s, i):
 
 
 def write():
-    lang_h = os.path.join(ROOT, "src/pue1/game/lang.h")
-    if MARK in open(lang_h, encoding="utf-8").read():
-        sys.exit("pue1_lang_ids.py: src/pue1 has PUE1's string ids already")
+    lang_h = REL.path(f"{REL.tree}/game/lang.h")
+    if REL.done("lang_ids"):
+        sys.exit(f"pue1_lang_ids.py: {REL.tree} has {REL.name}'s string ids already")
     _, _, m = mapping()
     done, absent, other = 0, [], []
-    for d, _, ns in os.walk(os.path.join(ROOT, "src/pue1")):
+    for d, _, ns in os.walk(REL.path(REL.tree)):
         for n in ns:
             if not n.endswith((".h", ".cpp")):
                 continue
@@ -129,9 +138,11 @@ def write():
             ns_ = "".join(out)
             if ns_ != s:
                 open(p, "w", encoding="utf-8").write(ns_)
-    t = open(lang_h, encoding="utf-8").read()
-    open(lang_h, "w", encoding="utf-8").write(t.replace("#pragma once\n", "#pragma once\n" + MARK + "\n", 1))
-    print(f"ids rewritten: {done}; ids PUE1 lacks: {len(absent)}; not literal: {len(other)}")
+    if REL.key == "pue1":
+        t = open(lang_h, encoding="utf-8").read()
+        open(lang_h, "w", encoding="utf-8").write(t.replace("#pragma once\n", "#pragma once\n" + MARK + "\n", 1))
+    REL.mark_done("lang_ids", "tools/re/pue1_lang_ids.py --release " + REL.key)
+    print(f"ids rewritten: {done}; ids {REL.name} lacks: {len(absent)}; not literal: {len(other)}")
     for l in absent:
         print("ABSENT", l)
     for l in other:
@@ -139,4 +150,4 @@ def write():
 
 
 if __name__ == "__main__":
-    write() if "--write" in sys.argv[1:] else main()
+    write() if "--write" in ARGS else main()
