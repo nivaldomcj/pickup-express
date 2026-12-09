@@ -160,7 +160,12 @@ the current folder. Without it they are skipped and the run ends in "FAIL" with 
 differing (seen 2026-12-07). `tools/docker/winbuild.sh <disc> ccdiff` builds our
 `Cc.dll` and `ccdiff.exe` and sends them to `XPDIR`. On 2026-12-07 (10.4.2): against
 PT-BR's `Cc.dll`, in `C:\PickupRec`, every test bit-identical; against PUE1's, not
-([pue1-exe.md](../original/pue1-exe.md#ccdll)).
+([pue1-exe.md](../original/pue1-exe.md#ccdll)). On 2026-12-09 (10.5.3, VM1): our `Cc.dll` built
+from the EN/SV disc against PUE2's `Cc.dll` (`C:\PickupCcEn`) and, as the control, the same
+build against PT-BR's (`C:\PickupCcEnPt`): `ccdiff 2000` bit-identical in pc53, pc24 and pc64
+both times, the 7,894 lines of output the same (but a trailing space on the shell's "exit"
+line), as 10.5.1 expected from PUE2's `Cc.dll` being PT-BR's code byte for byte ([pue2-exe.md](../original/pue2-exe.md)). The original PUE2 on our `Cc.dll` replays
+`race1` and `race2` exactly ([replay.md](../dev/replay.md)).
 
 ### Step 2 result (2026-11-26)
 

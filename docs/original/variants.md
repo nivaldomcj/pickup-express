@@ -97,8 +97,8 @@ PT-BR's, so builds 8943 and 9044 emit the same code here; only PUE1's 8447 diffe
 in 10.5.3 is the check.
 
 The image (`PUE2.cue`) has one BIN file per track: track 1 data, tracks 2-6 audio, each
-with its 2 s pregap stored in the file (`INDEX 00`). `tools/cue2ccd.py` takes only one file
-today. The disc has both `english.lang` and `swedish.lang`; the program keeps its settings in
+with its 2 s pregap stored in the file (`INDEX 00`). `tools/cue2ccd.py` takes it since
+10.5.2 ([pue2-exe.md](pue2-exe.md#tools-per-release-1052)). The disc has both `english.lang` and `swedish.lang`; the program keeps its settings in
 `%LOCALAPPDATA%\Pickup.cfg` and starts in Swedish unless it is run with `-language english`
 (10.5.1, [pue2-exe.md](pue2-exe.md)).
 

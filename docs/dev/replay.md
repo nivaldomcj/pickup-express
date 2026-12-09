@@ -47,6 +47,28 @@ recording) and the PXDBG lines' heap addresses. The logs from before and after a
 `captures/pxrec/logs/before-10.4.2/` and `after-10.4.2/` (local). The earlier DLLs stay on the VM as
 `C:\PickupRec\DINPUT-pre1042.dll` and `pxgame-pre1042.dll`.
 
+**Three releases (10.5.2, 2026-12-09):** pxrec also knows PUE2's `Pickup2.exe` (the
+English/Swedish release, stamp `3bd68527`; its values: [pue2-exe.md](../original/pue2-exe.md#what-pxrec-needs-1052)).
+A release is now picked by the PE time stamp and the image size (`SizeOfImage`), and the
+game object's fields pxrec reads come from the table for all fifteen: PUE1 had kept ten of
+them at PT-BR's offsets (the state, the game mode, the frame delta, the race clock, the
+package timer, the race's laps and four PXDBG fields), PUE2 moves them all. On the VM, PUE2
+gets `C:\PickupRecEn`: `refrec.bat` and `refrep.bat` take `REL=en` (`Pickup2.exe`, its
+`Pickup.cfg` in Local Settings\Application Data, the original only) and `GAMELANG=<language>`
+for `-language <language>`; `pxrec.bat` starts `Pickup2.exe` where the folder has one. The
+scripts start the game without adding variables of their own to its environment or
+characters to its command line (msvcrt copies both into the exe's heap).
+Checked on VM1 the same day, with the new `DINPUT.dll` in both folders (the earlier one kept
+as `DINPUT-pre1052.dll`) and the new scripts in `c:\tools`. `refrep.bat race7` (PT-BR,
+`ORIGONLY=1`): 16,848 of 16,848 steps, 206,106 forces, 16,848 controls, 5,632 `rand` values
+and 3,550 AI stack values the same. `REL=sv refrep.bat race1` (PUE1): 24,548 steps, 296,655
+forces, 35,268 controls, 57,776 `rand` values and 42,208 AI stack values the same. Both are as
+before 10.5.2 but for the first frames' sound status, fed back from the recording. `refrep.bat`
+sets `PXGAME` (10.4.5), and with it set pxrec compares no callers, so both were replayed again
+without it. race7: 5,632 `rand` and 4,881 clock callers the same. race1: 57,776 and 22,303 the
+same, and one control, the car's first update at +0x130, the padding 10.4.3 saw (the same value as
+before 10.5.2). The logs: `captures/pxrec/logs/before-10.5.2/` and `after-10.5.2/` (local).
+
 **PUE1's first recording (10.4.3, VM1, 2026-12-07).** `C:\PickupRecSv` holds the
 Swedish game ([game-install-and-first-run.md](../original/game-install-and-first-run.md#pue1-the-swedish-release-vm1-2026-12-07-roadmap-1043)),
 the 10.4.2 `DINPUT.dll` and `ref.cfg` (everything unlocked by the cheats). `REL=sv` with
@@ -158,6 +180,70 @@ about half its race polls follow none. The race then ran its three minutes, the 
 elsewhere, and the championship went round for 20 races until the window was closed (200
 MB, deleted). Fixed (2026-12-07): racing means a vehicle update within the last 64 polls.
 Only the recording side changed; a replay applies a recorded win by its vehicle update.
+
+**PUE2's reference recordings (10.5.3, VM1, one on VM2, 2026-12-09).** `C:\PickupRecEn` holds the
+English/Swedish game ([game-install-and-first-run.md](../original/game-install-and-first-run.md#pue2-the-englishswedish-release-vm1-and-vm2-2026-12-09-roadmap-1053)),
+the 10.5.2 `DINPUT.dll` and `ref.cfg` (the four unlock cheats). The menus are PUE1's, so
+`tools/xp/scripts/en/` is `sv/` carried over: the same keys at the same polls, the header
+naming PUE2, and each script's way out ending on PUE2's Tele2 screen (Down to "Nej tack,
+avsluta spelet", Enter); `express-upndown` and `thunder-upndown` are the Docks scripts with
+one more Right on Bana (the fifth town) and the later keys 30 polls on. `champ1` answers
+Nej to "Vill du skicka ditt resultat till GlobalFun?", asked twice (its first take answered
+with the default Ja, which opened Internet Explorer; kept as `champ1-take1.pxr`).
+`english1` is `race2` started with `GAMELANG=english` (`-language english`; the English
+menus). PUE2 polls about as often as PUE1 (500 a second in the main menus, 115-145 in a
+race), so PUE1's stretched drives fit. Every script ran to its end and the game quit by
+itself. Recorded with `refrec.bat` (`REL=en`), replayed with the new `tools/xp/callers.bat`
+(the original alone, `PXGAME` unset so the `rand` and clock callers are compared too);
+kept in `captures/pxrec/en/` (local).
+
+| Recording | What | Race starts (poll) | Polls | Steps | Replay |
+|---|---|---|---|---|---|
+| `race1` | PT-BR's race1 in PUE2's menus (Suburb, 03:00) | 1,218 | 6,488 | 9,944 | exact: 119,669 forces, 13,095 controls, 14,948 `rand` values and callers, 10,524 AI stack values, 6,461 clock callers |
+| `race2` | race1's setup, the stretched drive, the way out; DirectSound status recorded | 1,218 | 7,193 | 11,088 | exact |
+| `english1` | `race2` in English | 1,218 | 7,193 | 10,400 | exact |
+| `express-suburb` / `-downtown` / `-chinatown` / `-docks` / `-upndown` | Expresstävling in each of the five towns, 10:00, the town drive | 1,308 / 1,358 / 1,387 / 1,427 / 1,454 | 9,343-9,463 | 13,720 / 16,675 / 19,555 / 21,899 / 12,572 | all exact |
+| `thunder-suburb` / `-docks` / `-upndown` | Bombrace, bomb time 03:00, the town drive | 1,188 / 1,307 / 1,328 | 9,163-9,283 | 20,274 / 9,108 / 11,589 | exact (the +0x130 padding at the cars' first updates); `thunder-suburb` the second take |
+| `thunder-downtown` / `-chinatown` | the same | 1,236 / 1,265 | 9,193 / 9,223 | 9,398 / 17,388 | exact (0 controls, 0 callers differing); `thunder-chinatown` the fourth take on VM1, `thunder-downtown` the sixth, **recorded and replayed on VM2** (below) |
+| `formula1` | Tävlingsrace, 3 laps, the town drive | 1,150 | 9,103 | 18,715 | exact |
+| `music1` / `volume1` | Musikvolym Left, Left, Right / Ljudvolym Left ×4 in Inställningar, then `race2` | 1,948 / 1,978 | 7,923 / 7,953 | 8,990 / 9,837 | exact |
+| `champ1` | Mästerskap, Lätt nivå to the trophy with `win`, Nej to GlobalFun, the next level refused | 1,403 and 23,463 | 58,943 | 3,408 | exact: both wins at the same vehicle updates, 6,024 controls, 58,876 clock callers |
+| `snap1` | `race2` with `PXSNAP=6000` (`tools/xp/snap.bat snap1 race2`): 6,000 VEHPRE/VEHPOST, 201,325 MEM, the rooms; 198 MB | 1,218 | as `race2` | — | not replayed (a snapshot for the offline checks) |
+
+"Steps" here counts every body's physics steps in the replay (the replay line's own count,
+not the most one car took as in PUE1's table). The towns' start positions match between
+Expresstävling and Bombrace for one town and differ between towns; every car moved.
+
+The first takes of three Bombrace recordings did not replay exactly: the DirectSound status
+weakness again ("feeding them per buffer ... not yet decided", below), more often than in
+PUE1. Those replays had 9,800-14,100 statuses fed back that differed from the real playback
+(the exact ones 500-1,700), written-back controls on one car (+0x10c, +0x110) and `rand`
+callers swapped between the crash sound's `0x435241` and the game's `0x406b43` and
+`0x40b606`; steps, forces, `rand` values and AI stack values stayed exact. The original's own
+replay of such a take repeats itself (the third takes replayed twice: the same 3,804 and
+4,652 written-back blocks, the same swaps). `thunder-suburb`'s second take replays exactly.
+`thunder-chinatown` failed three takes on VM1, then its fourth and fifth on VM1 and two on VM2
+replayed exactly (the fourth is the reference). **`thunder-downtown` failed all five takes
+recorded on VM1** and replayed exactly in both taken on VM2 (the sixth is the reference,
+kept in VM2's `C:\PickupRecEn`). Replayed on VM1, that VM2 recording matches in every step,
+force, `rand` value and caller and clock caller, but VM1's game asks for more statuses than
+VM2's did and runs out of the recorded statuses and buffer creations near the end ("going on
+live"): VM1 and VM2 differ in some DirectSound behaviour that this town's Bombrace meets
+(*what, not known*). So `thunder-downtown` is recorded and replayed on VM2 (`XP_PORT=2223`,
+the same `DINPUT.dll` and `callers.bat`), the others on VM1. The failed takes are kept as
+`*-take1`, `-take2`, `-take3.pxr` and `captures/pxrec/en/takes/` (local; `-t4` to `-t7`,
+recorded under their own script names, `tools/xp/scripts/en/<town>.txt` copied).
+
+**The original PUE2 on our `Cc.dll` (10.5.3).** `C:\PickupEnOur` (980 files: PUE2's
+folder with our `Cc.dll`, the original as `CcOrig.dll`; a folder name as long as
+`C:\PickupRecEn`, so the heap is laid out alike) replays `race1` and `race2` with
+`DIR=C:\PickupEnOur callers.bat` exactly as the original's `Cc.dll` does: `race1` 9,944 steps,
+119,669 forces, 13,095 controls, 14,948 `rand` values and callers, 10,524 AI stack values,
+6,461 clock callers, 0 differing; `race2` 11,088 steps, 129,074 forces, 11,313 controls,
+12,927 `rand`, 0 differing; and every MCI and mixer result as recorded. With `ccdiff`
+bit-identical against PUE2's own `Cc.dll`
+([cc-replacement.md](../port/cc-replacement.md#differential-test-ccdiffexe)), **10.5.5 has nothing
+to do**.
 
 Only calls from the game's main thread are recorded or replayed; other threads get the
 real values, so a sound thread reading the clock cannot shift the order. Clock reads inside a network link's

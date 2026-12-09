@@ -116,6 +116,30 @@ from the head (`0x40eae0`). So **every load-then-save reverses the on-disc order
 the records tables and of the locked items; two files with the same content can differ
 in order as well as in the uninitialised bytes. The port keeps this.
 
+## PUE2's `Pickup.cfg` (10.5.3)
+
+PUE2, the English/Swedish release (`Pickup2.exe`), keeps the same file under another name,
+`%USERPROFILE%\Local Settings\Application Data\Pickup.cfg` ([pue2-exe.md](../original/pue2-exe.md#settings-records-and-the-language)),
+with the same encoding, magic, records tables (0x164) and locked items (0x40), and a **0x98-byte
+header** (PUE2's load `0x40e410`: `fread(…, 0x98, 1, …)`, files shorter than 0x98 refused).
+The header is PT-BR's up to +0x84; after it:
+
+| Offset | PUE2 | PT-BR |
+|---|---|---|
+| 0x84 | i32 resolution | the same |
+| 0x88 | u8 input (settings object +0x38) | f32 effects volume |
+| 0x8c | f32 effects volume (+0x3c) | f32 CD music volume |
+| 0x90 | f32 CD music volume (+0x40) | u8 input, u8 tutorial |
+| 0x94 | u8 the Delivery Express tutorial (+0x39) | (records start) |
+| 0x95-0x97 | padding | — |
+
+The settings object's fields in that order are 10.5.1's table
+([pue2-exe.md](../original/pue2-exe.md#structures-offsets-that-moved)). Checked on VM1
+(2026-12-09): the file the first run wrote after the four unlock cheats is 152 bytes, the
+header alone (0 records tables, 0 locks): `PCF3`, Player, Biker, YarisVerso, `None`,
+resolution 1, input 0, both volumes 1.0, tutorial 1. `tools/pucfg.py` reads both headers
+(it takes the one that decodes to the magic and whose counts give the file's size).
+
 ## Also in the init code
 
 - Default renderer plugin name: `gtSoftware` (overridden by the launcher choice),

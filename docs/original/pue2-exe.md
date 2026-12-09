@@ -13,8 +13,10 @@ instructions as PT-BR's, 145 the same over moved fields, 47 changed, none its ow
 PUE1: 307, 54, 241). Its `Cc.dll` is PT-BR's code byte for byte. So:
 
 - **10.5.4 copies `src/game`** (PT-BR's tree), not `src/pue1`.
-- **10.5.5 has nothing to do**, unless 10.5.3's ccdiff says otherwise: every section of
-  PUE2's `Cc.dll` is identical to PT-BR's, so `src/cc` and our `Cc.dll` already serve it.
+- **10.5.5 has nothing to do**: every section of PUE2's `Cc.dll` is identical to PT-BR's,
+  so `src/cc` and our `Cc.dll` already serve it. Confirmed on the VM in 10.5.3: ccdiff
+  bit-identical against PUE2's `Cc.dll`, and the original PUE2 on our `Cc.dll` replays
+  `race1` and `race2` exactly ([replay.md](../dev/replay.md)).
 - **10.5.6 is smaller than 10.4.5 was**: 47 changed functions to read (PUE1 had 244), no
   NaN-compare idioms to port, but the game object's fields moved almost everywhere.
 
@@ -81,7 +83,8 @@ each) and the locks (0x4c) live in the same file, as in PT-BR. If the file does 
 `Game_Init` locks ten items, `Town: Chinatown-express` to `Gamemode: Hotgoods`; PT-BR locks
 twelve (`Vehicle: Utility` and `Vehicle: Sport` too, and its town is `UpnDownTown`). The load and save are 98-99 % alike to PT-BR's: the moved fields
 below, and PT-BR's load also sets the byte +0x31 from the file where PUE2's does not (read
-from the pair's assembly; the file format itself is checked on the VM in 10.5.3).
+from the pair's assembly). The file itself, checked on the VM in 10.5.3: PT-BR's format with a
+0x98-byte header, the input byte before the two volumes ([pickupexpress-cfg.md](../formats/pickupexpress-cfg.md#pue2s-pickupcfg-1053)).
 
 **The language.** The Game constructor (0x411930) parses the command line as `-name value`
 options: `driver`, `language`, `fullscreen`, `windowed`, `stdkeyboard`, `cdrun`,
@@ -96,7 +99,9 @@ So **PUE2 starts in Swedish** unless it is given `-language english`. Its instal
 `english.lst` and `swedish.lst` on the disc are text lists that name `Pickup.exe`, not
 `Pickup2.exe`; they look like the lists of another installer (inferred). Whether a player
 of the English release had a way to get English (a shortcut with `-language english`, or
-`english.lang` copied by hand) is not known; 10.5.3 checks the installed shortcut.
+`english.lang` copied by hand) is not known. 10.5.3: no string in `Setup.exe` holds
+`-language`, so its shortcut starts the game in Swedish, and the game on the VM started in
+Swedish with no option ([game-install-and-first-run.md](game-install-and-first-run.md#pue2-the-englishswedish-release-vm1-and-vm2-2026-12-09-roadmap-1053)).
 
 ## The function pairs
 
@@ -197,11 +202,27 @@ offset → PUE2's:
 | +0x10c0..+0x11a0 | −0x8 (PUE2 has one field more at +0x10b4) | 332 |
 | +0x11a4..+0x11bc | a few fields in another order (+0x11a4 → +0x11b0, +0x11bc → +0x119c; seen 4-12 times each) | 32 |
 | +0x11c0..+0x1244 | −0xc | 151 |
+| +0x1248 (the sponsors list) | none | |
 | +0x124c..+0x1278 | −0x10 | 45 |
-| +0x127c..+0x1298 | −0x14 | 55 |
+| +0x127c (the sponsor panel's slide) | none | |
+| +0x1280..+0x1298 | −0x14 | 55 |
+| +0x129c | none (no room: +0x1298 → +0x1284, +0x12a0 → +0x1288) | |
 | +0x12a0..+0x12e0 | −0x18 | 360 |
-| +0x12e8..+0x1623 | −0x1c (one byte less among +0x12f5..+0x12f8) | 277 |
+| +0x12e4 (the sponsor) | none | |
+| +0x12e8..+0x12f4 | −0x1c | |
+| +0x12f5..+0x12f8 (bytes) | one byte less among these: read by hand | |
+| +0x12f9..+0x12fb | −0x1d | |
+| +0x12fc..+0x1620 | −0x1c | 277 (with the two rows above) |
+| +0x1624 | none (no room: +0x1623 → +0x1607, +0x1628 → +0x1608) | |
 | +0x1628..+0x1690 | −0x20 | 209 |
+
+(10.5.2 read the edges again, offset by offset: the first version of this table ran
++0x124c..+0x1278 into +0x127c..+0x1298 and +0x12e8 into +0x1623, where single sightings
+of +0x1248, +0x127c, +0x129c, +0x12e4 and +0x1624 sit in a neighbour's slot. Those five
+leave no room in PUE2's layout, so they are taken as absent; PUE1 lacks four of them as
+well, the sponsors'. This layout is `pue2_field` in `tools/re/releases.py`; it agrees with
+256 of the 270 offsets `variant_object.py` pairs, the 14 others being the ones above and
+the regions read by hand.)
 
 Every other moved offset `layouts.json` shows is the game object reached from other classes'
 methods (the AI, the game messages, the entities' constructors that link into its lists, the
@@ -266,6 +287,42 @@ moved too, so 10.5.2 has to add them to the release table:
 | +0x116c, +0x1170, +0x1174 | +0x1164, +0x1168, +0x116c | PXDBG's log |
 | +0x1178 | +0x1170 | the win cheat's points |
 
+**Done in 10.5.2** (2026-12-09): `kReleases` in `src/pxrec/pxrec.cpp` has PUE2's entry with
+the values above, the ten fixed offsets are in the table for every release, and a release is
+picked by the PE time stamp and the image size (`SizeOfImage`: PT-BR 0x50000, PUE1 and PUE2
+0x45000). See "Tools per release" below.
+
+## Tools per release (10.5.2)
+
+What the tooling knows about PUE2 (ROADMAP 10.5.2, 2026-12-09):
+
+| Tool | For PUE2 |
+|---|---|
+| `src/pxrec/pxrec.cpp` (`DINPUT.dll`) | `kReleases[2]`: "PUE2, English/Swedish (Pickup2.exe, 2001-10-24)", stamp 0x3bd68527, image size 0x45000; the game object's fifteen fields pxrec reads come from the release (`g_state`, `g_mode`, `g_dt`, `g_clock`, `g_pkg_timer`, `g_laps` and the PXDBG ones), where PT-BR and PUE1 used fixed offsets for ten |
+| `src/pxgame/build.sh`, `src/cc/build.sh` | find `Pickup.exe` or `Pickup2.exe` (any case) in the disc and pick the release by its stamp. pxgame builds `src/pue2/game` with `/DPUX_PUE2` and `src/pxgame/subst-pue2`, and until 10.5.4 makes that tree it stops with "not there yet (ROADMAP 10.5.4)". The Cc.dll build passes `/DPUX_PUE2`, which leaves the engine PT-BR's (`src/cc/release.h`; our Cc.dll built from the two discs differs only in its link time stamp). ccdiff's scene tests load Suburb (`src/cc/test/line.inc`) because PUE2 has no Country. Its RVAs are PT-BR's (`kPoolRva`, `kOrigNextRva`), as the DLLs are the same |
+| `tools/docker/winbuild.sh` | `XPDIR=C:\PickupRecEn` with the EN/SV disc |
+| `tools/xp/refrec.bat`, `refrep.bat` | `REL=en`: `C:\PickupRecEn`, `Pickup2.exe`, its settings `Pickup.cfg` in Local Settings\Application Data, the original only (no standalone exe of ours). `GAMELANG=<language>` adds `-language <language>`. The scripts set no variable of their own that reaches the game: the environment and the command line stay as they were for PT-BR and PUE1 (msvcrt copies both into the exe's heap) |
+| `tools/xp/pxrec.bat` | starts `Pickup2.exe` when the folder has one (`C:\PickupRecEn`) |
+| `tools/re/pue1_*.py` | each takes `--release pue2` (PUE1 by default): `releases.py` gives the exe, the tree (`src/pue2`, `tests/pue2`), `analysis/pue2-exe`, `analysis/pue2-cc-dll`, `src/pxgame/subst-pue2`, `pux::pue2`, the language table (0x80 ids at 0x440560; PT-BR 0x83 at 0x441558) and the layout above. The rewriting passes (`remap`, `game_offsets`, `lang_ids`) record their run in `src/pue2/rewritten.txt` and refuse a second one. For PUE2 `pue1_game_offsets.py` rewrites the whole object in one pass (+0x58..+0x1698) and lists the absent and by-hand offsets |
+| `tools/cue2ccd.py` | takes a CUE with one BIN per track. Each FILE's INDEX times count from that file, so the files are taken one after the other. `PUE2.cue` → 297,693 sectors, 6 tracks, INDEX 01 of tracks 2-6 at LBA 186,773, 209,737, 232,210, 254,047, 277,492 (150 after each INDEX 00). The `.img` is the six BINs end to end |
+
+Checked: for PUE1 every `pue1_*` tool prints what it printed before the change (all 13 run
+side by side with their previous versions). Every one runs on PUE2, against a scratch copy of
+`src/game` standing in for `src/pue2`. A dry run there:
+
+| Tool | PUE2 dry run |
+|---|---|
+| `pue1_remap.py` | 3,679 function and 1,211 image addresses; 259 left (5 PT-BR-only, 157 code, 97 data) |
+| `pue1_imports.py` | 103 slots |
+| `pue1_strings.py` | 415 string addresses; 112 left |
+| `pue1_lang_ids.py` | 91 of PT-BR's 131 ids differ or are missing (the help and sponsor strings) |
+| `pue1_game_offsets.py` | 1,443 `(g, offset)` rewritten, 42 absent, 25 by hand |
+| `pue1_ready.py` | 68 functions in tier 1 |
+| `pue1_cc_nan.py` | 1,041 Cc.dll pairs, none with compares that differ |
+
+The Swedish image comes out of the new `cue2ccd.py` byte for byte as before (`.ccd`, `.sub`
+and `.img`).
+
 ## `Cc.dll`
 
 PUE2's `Cc.dll` is **PT-BR's code**. The two files are the same size (385,024 bytes), and
@@ -278,7 +335,9 @@ exported functions the same. `variant_dll.py`: all 1,041 functions the same. Aga
 other).
 
 So `src/cc` and our `Cc.dll`, bit-exact to PT-BR's, are bit-exact to PUE2's: 10.5.5 has
-nothing to do unless ccdiff in 10.5.3 disagrees (it should report bit for bit). ccdiff's
+nothing to do. 10.5.3 confirmed it: ccdiff reports our `Cc.dll` bit for bit against PUE2's
+in the three precisions, as against PT-BR's
+([cc-replacement.md](../port/cc-replacement.md#differential-test-ccdiffexe)). ccdiff's
 PT-BR RVAs (`kPoolRva`, `kOrigNextRva`) are PUE2's as well.
 
 ## The compiler

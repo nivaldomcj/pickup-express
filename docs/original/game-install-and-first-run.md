@@ -133,6 +133,49 @@ Towns Unlocked" (`norrkoping`), "All Championships Unlocked" (`champion`) and "A
 Gamemodes Unlocked" (`globalfun`), as [cheats.md](cheats.md) has them from the code; that
 settings file is `C:\PickupRecSv\ref.cfg`, the recordings' starting point.
 
+## PUE2, the English/Swedish release (VM1 and VM2, 2026-12-09; ROADMAP 10.5.3)
+
+Its image (`PUE2.cue`, one BIN per track) converted by `tools/cue2ccd.py <PUE2.cue> <out>
+pue2` (297,693 sectors, 6 tracks) and mounted as `D:` (volume `PUE2`; `mcicd.exe` lists 6
+tracks: data, then five audio tracks of 05:06:14, 04:59:48, 04:51:12, 05:12:45 and 04:29:25).
+Put in place without its installer, as PUE1: the files `setup.lst` lists (960 entries,
+253,029,215 bytes as listed) copied from `D:` to `C:\PickupRecEn` with `xcopy /e` and an
+exclude list (`\Internet Explorer 5.5 SP2\`, `\NT4 Service Pack 6\`, `\directx\`,
+`autorun.inf`, `english.lang`, `english.lst`, `swedish.lst`: the disc's files the list does
+not name), read-only attributes cleared: 960 files, 253,029,236 bytes (`setup.lst` lists
+itself at 40,485 bytes, its real size is 40,506). The 13 town textures with å/ä/ö in their
+names that a Mac-side comparison of the list with the extracted tree reports missing are a
+Unicode normalisation difference on the Mac only; the VM's copy has them.
+
+| | PUE2 | PUE1 |
+|---|---|---|
+| Installer's language | Swedish; `Setup.exe` copies `swedish.lang` only, and no string in it holds `-language`, so its shortcut `Pickup Express 2.lnk` starts the game in Swedish (inferred from its strings: the installer was not run) | Swedish |
+| Renderer dialog | titled "Pickup Express 2": "Vanligt grafikkort" (gtSoftware), "3D grafikkort med hårdvaruacceleration" (gtDirect3D), Avbryt | the same, titled otherwise |
+| Main menu under gtDirect3D | **its text and picture not drawn** on this VM, as PUE1's; the items work | the same |
+| Language at the first run | **Swedish** (no `-language`): EN SPELARE, Expresstävling, Bombrace, Tävlingsrace | Swedish |
+| Frame rate | **not capped**: about 500 keyboard polls a second in the main menus, 230 on a setup screen, 115-145 in a race in Suburb (`race1.pxr`, the clock values of its keyboard records) | 700, 230-380, 100-190 (PT-BR about 36) |
+| Settings | **`%USERPROFILE%\Local Settings\Application Data\Pickup.cfg`**, written at the first exit (152 bytes after the four unlock cheats: the header alone, no records, no locks; [pickupexpress-cfg.md](../formats/pickupexpress-cfg.md#pue2s-pickupcfg-1053)) | `C:\Pickup.cfg` |
+| Quitting | Avsluta spelet, Ja, then a **Tele2 screen** ("Free2Connect", "Vill Du ha skönt Internet utan abonnemangsavgift från Tele2?"): "Ja tack! Hjälp mig installera det!" is selected and would start the disc's `TELE2.EXE` installer (not tried); Down to "Nej tack, avsluta spelet." quits | an AddGames "Internetjakten" screen, Avsluta spelet selected |
+| After a championship | "Vill du skicka ditt resultat till GlobalFun?" Ja/Nej, **Ja selected**: Ja opens `http://www.globalfun.com/addgames/pue2/?data=…` in Internet Explorer (seen: the site is dead, and IE takes the focus from the game). Asked after the championship's poänglistan and again after "Avbryt spelomgång" on "Vill du fortsätta till nästa svårighetsgrad?" | not asked |
+
+The menus are PUE1's (the same Swedish strings, the same items in the same places): En
+spelare (Expresstävling, Bombrace, Tävlingsrace, Tillbaka); Expresstävling (Mästerskap, En
+spelomgång, Tillbaka); a race's setup (Namn, Förare, Bilmodell, Bana, Speltid, Motståndare,
+Starta spelet, Tillbaka); Inställningar (Upplösning, Styrsätt, Ljudvolym, Musikvolym,
+Handledning, Tillbaka); the pause (Fortsätt spela, Ljudvolym, Musikvolym, Styrsätt, Avbryt
+spelomgång; Avbryt asks "Är du säker?" and lands on the setup); Nytt mästerskap (Lätt, Normal,
+Svår nivå; Lätt is Suburb with one opponent, then Downtown with two, 03:00 each). Bana lists
+**five** towns from the default: Suburb, Downtown, Chinatown, Docks, Up'n DownTown. The cars
+are Toyotas (YarisVerso, Avensis, Corolla, Yaris, Hiace, Prius…); the player starts as Biker
+in a YarisVerso. A Delivery Express race shows the tutorial's hints at first ("Följ pilen
+till närmaste karta!"; the tutorial flag is 1 in the first settings).
+
+The unlock cheats, typed on the main menu: `toyota` ("All Vehicles Unlocked"), `norrkoping`
+("All Towns Unlocked"), `champion` ("All Championships Unlocked"), `globalfun` ("All
+Gamemodes Unlocked": Bombrace and Tävlingsrace then open), as [cheats.md](cheats.md) has them
+from the code. The settings written after them are `C:\PickupRecEn\ref.cfg`, the
+recordings' starting point (the same file on VM2).
+
 ## Open questions
 
 - ~~Which plugins the other two renderer buttons load~~ → answered from the code in

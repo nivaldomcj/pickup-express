@@ -985,6 +985,75 @@ blocks, 22,585 `rand` values and callers, 0 differing; 31 typed characters at th
 **all 12,268 sends identical**. So pxrec records and replays a PUE1 network session as
 exactly as a PT-BR one, and this session is the reference for 10.4.7.
 
+## PUE2, the English/Swedish release: two sessions (net1, net2; 10.5.3, 2026-12-09)
+
+The original PUE2 (`Pickup2.exe` 2001-10-24, [pue2-exe.md](../original/pue2-exe.md)) on two XP
+VMs, `C:\PickupRecEn`, as PUE1's net1: each side recorded by pxrec with `PXNETLOG=1` under
+`gtSoftware` (`tools/xp/netrec.bat <name>`) and driven live over VNC; VM2 hosts an
+Expresstävling lobby in Suburb, VM1 joins. Each side then replayed alone, the other VM idle
+(`tools/xp/netrep.bat <name>`: the original, no `PXGAME`, so the callers are compared too).
+Captures in `captures/pxrec/en/net1/` and `net2/` (local).
+
+- **The same protocol as PUE1's and PT-BR's** on everything seen: the server list ("Välj
+  spelserver": "Player's Game", 1 player, Suburb, "Dator: vm-xp2", TCP/IP), UDP 19900, link
+  type `0x36`, the chat (net1: "hej fran vm1") as game message 2 of 0x54 bytes from the
+  client, received by the host at poll 7,543 and sent on to its other links. The menus are
+  PUE1's: the client's lobby Namn, Förare, Bilmodell, Färdig för spel, Chat, Tillbaka; the
+  host's adds Bana, Speltid, Motståndare and Starta spelet (greyed until every human is
+  ready). Speltid cycles 01:30, 03:00, 05:00, 07:30, 10:00 and wraps (Left from 03:00 gives
+  01:30, three Lefts give 07:30). Leaving a lobby lands on the main menu, which starts a demo
+  race ("Laddar demo...") when left idle, as PUE1's.
+- **No loss** (`tools/pxnetstats.py`): net1's host sent the client 7,226 datagrams and the
+  client received 7,226; the client sent 7,231 (and 10 discovery broadcasts), all received;
+  64 reliable messages from the host and 9 from the client, all acked, none resent. net2 the
+  same from the client's side (7,158 sent, 7,168 received, 57 and 8 reliable, none resent).
+- **The environment bonus reads the same on both screens** (net1: 300 and 150 for the two
+  "Player"s on both; net2 the same, the host's still counting up when the client's had
+  finished), where PUE1's two screens listed them in opposite orders. The final results
+  (Slutresultat) are the same on both: net1 640, 480, 300, 150; net2 590, 340, 300, 150.
+
+**Replays.** net1's **client** replays exactly: 18,725 steps, 231,803 forces, 36,612 control
+blocks, 21,204 `rand` values and callers, 17,843 clock callers, 0 differing; 27 typed
+characters at their polls; all 14,246 sends in the same frames (`tools/pxlink.py sends`), one
+message 5 differing at one byte (+0x12, a stack leftover). net1's **host** does not: the
+DirectSound status weakness ([replay.md](../dev/replay.md), 11,395 of 26,066 statuses fed back
+differing from the real playback against 40-45 in the exact replays) swaps `rand` callers
+from the 2,201st step (the crash sound's `0x435241` against `0x406670`), writes back 6,608
+control blocks and changes 27,321 of the 82,201 car states (message 0x12) it sends, in 29
+frames another number of sends; its physics stays exact up to step 18,731 of 19,244, where
+the attract demo the idle host started after the session begins and goes its own way. So the
+session was played again as **net2**, the host quitting before its demo could start (the
+client's started instead, and was left with Escape). net2's **host** replays exactly: 18,427
+steps, 220,926 forces, 36,614 control blocks, 20,691 `rand` values and callers, 10,982 AI
+stack values, 18,095 clock callers, 0 differing; all 187,138 sends in the same frames, the
+82,390 car states identical, 212 differing only in messages 5, 6, 0x11 and 0x14, the ones
+whose unwritten bytes are stack leftovers in PT-BR and PUE1 too. net2's **client** replays exactly too:
+18,900 steps, 226,550 forces, 21,071 `rand` values and callers, 19,377 clock callers, 0
+differing; one control block of 37,084, the +0x130 padding at a car's first update; 12 typed
+characters at their polls; all 14,124 sends in the same frames, one message 5 differing at
++0x12. net2 is the reference for 10.5.6 and 10.5.8.
+
+net2's host was replayed before its recording's `pxlink.log` was fetched, and the replay
+wrote over it; `tools/pxlink.py sends` now takes the recording itself as the recorded side
+(its sends rebuilt from the `.pxr`, which gives a recording's `pxlink.log` send lines byte
+for byte: checked on net1's host, 187,774 lines), and `netrec.bat` keeps each recording's
+logs under its name.
+
+**Across releases (noted, not required; 2026-12-09, no recording).** PUE2 hosting an
+Expresstävling lobby in Suburb on VM2, plain (`Pickup2.exe -driver gtSoftware`):
+- **PUE1** (VM1, `C:\PickupRecSv`) lists it ("Player's Game", Suburb, vm-xp2), joins, and the
+  two play a whole 01:30 race to the results, each in its own Suburb (PUE1's start street
+  differs from PUE2's). Both lobbies show the same four drivers and cars, but PUE1 draws no
+  picture for PUE2's computer driver Diana. The humans' scores agree (300 and 150 on both),
+  the computer drivers' do not: Diana has 470 on the PUE2 host (370 money and a 100 bonus)
+  and 100, the bonus alone, on the PUE1 client. So the two releases share the protocol
+  well enough to race, but not the game state (*why not checked*).
+- **PT-BR** (VM1, `C:\PickupRec`) lists it too ("Cidade: Suburb", a town PT-BR does not have)
+  and joins the lobby, each side showing the other's cars as "[N/A]" (PT-BR has no YarisVerso,
+  Hiace or Avensis, PUE2 no Family). The PT-BR client's "Pronto" shows its check mark on the
+  host, but the host's "Starta spelet" stays greyed, so no race starts (likely the unknown
+  car; *inferred*).
+
 ## Open points for the captures (7.2)
 
 - Why the number of sound buffers at a race's first sound update differs between a host's

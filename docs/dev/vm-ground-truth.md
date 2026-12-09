@@ -238,6 +238,13 @@ nothing). `D:` is then the Swedish disc, and `mcicd.exe` lists its 7 tracks with
 lengths the image gives: data 25:54:05, audio 05:04:14, 04:57:48, 04:49:12, 05:10:45,
 04:27:26 and 05:22:74 (the last one frame short, as XP always reports). Mount the PT-BR
 image again for PT-BR runs that play the music live; replays do not need it (MCI recorded).
+PUE2's image (`PUE2.cue`, the English/Swedish release) has one BIN per track, each audio
+track's 2 s pregap stored in its own file (`INDEX 00`); `tools/cue2ccd.py <PUE2.cue> <out>
+pue2` takes it since 10.5.2 (the files one after the other: 297,693 sectors, 6 tracks).
+**PUE2 (10.5.3, VM1 and VM2 since 2026-12-09)**: that image in `c:\images\pue2\pue2.{ccd,img,sub}`,
+mounted the same way (`vcdmount.exe /d=0 c:\images\pue2\pue2.ccd` from the Run box): `D:` is
+volume `PUE2`, and `mcicd.exe` lists 6 tracks, data 41:30:23 and audio 05:06:14, 04:59:48,
+04:51:12, 05:12:45, 04:29:25.
 
 Track list as MCI reports it (`mcicd.exe`), PT-BR:
 
@@ -277,6 +284,8 @@ Taken by hand in VMware, in order:
 | game installed, never run | after the PT-BR install, before the first launch |
 | before PUE1 (10.4.3) | VM1 on 2026-12-07, idle at its desktop, after the 10.4.2 checks (`C:\PickupRec` with the 10.4.2 `DINPUT.dll` and `pxgame.dll`, the earlier ones as `*-pre1042.dll`), before the Swedish image and `C:\PickupRecSv` |
 | before PUE1 (10.4.3) | VM2 on 2026-12-07 (taken with `vmrun snapshot` over SSH to the laptop, 2.5 minutes), idle at its desktop, before the Swedish image; then, as on VM1: the CloneCD image in `C:\images\pue1` mounted on D: from the Run box, the setup.lst files copied to `C:\PickupRecSv` (836 files, 228,657,385 bytes), `ref.cfg`, the 10.4.2 batch files in `c:\tools` (the earlier ones `*.bat.pre1042`), pxrec by `XP_PORT=2223 XPDIR=C:\PickupRecSv tools/docker/winbuild.sh <SV disc> pxrec`, and a firewall exception `PickupExpressSv` for `C:\PickupRecSv\PickUp.exe` on VM1 and VM2 (subnet) |
+| before PUE2 (10.5.3) | VM1 on 2026-12-09 (`vmrun snapshot` over SSH to the laptop, 2 min 18 s), idle at its desktop, after the 10.5.2 checks, before the English/Swedish image and `C:\PickupRecEn`; then: the CloneCD image in `C:\images\pue2` mounted on D: from the Run box, the setup.lst files copied to `C:\PickupRecEn` (960 files, 253,029,236 bytes; the exclude list `c:\tools\pue2excl.txt`), `ref.cfg`, pxrec by `XPDIR=C:\PickupRecEn tools/docker/winbuild.sh <EN/SV disc> pxrec`, `c:\tools\callers.bat`, ccdiff in `C:\PickupCcEn` (PUE2's Cc.dll as `CcOrig.dll`) and `C:\PickupCcEnPt` (PT-BR's), the original PUE2 on our Cc.dll in `C:\PickupEnOur` (a name as long as `C:\PickupRecEn`), a firewall exception `PickupExpressEn` for `C:\PickupRecEn\Pickup2.exe` (subnet), `c:\tools\snap.bat`, `netrec.bat` and `netrep.bat`, and the 10.5.3 recordings in `C:\PickupRecEn` (the reference ones, `*-take1`/`-take2`, net1-client, net2-client) |
+| before PUE2 (10.5.3) | VM2 on 2026-12-09 (`vmrun`, 2 min 21 s), idle at its desktop, the PT-BR image on D:; then as on VM1: the image on D:, `C:\PickupRecEn`, `ref.cfg`, pxrec (`XP_PORT=2223`), the 10.5.2 batch files in `c:\tools` (the earlier ones `*.bat.pre1052`), `callers.bat`, `snap.bat`, `netrec.bat`, `netrep.bat`, the ccdiff folders, the firewall exception `PickupExpressEn`, net1-host and net2-host in `C:\PickupRecEn`, and `thunder-downtown.pxr`, the one PUE2 reference recorded and replayed on VM2 (its takes `-t6`, `-t7`; [replay.md](replay.md)) |
 
 The last one was taken from the Mac, not by hand: VMware Workstation's `vmrun` works from
 an SSH session to the Windows 11 laptop (`tools/vm/win.sh`), the VM running:
