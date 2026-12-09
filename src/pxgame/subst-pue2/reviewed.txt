@@ -1,0 +1,17 @@
+# PUE2 functions reviewed with no substitute (ROADMAP 10.5.6; read by tools/re/pue1_ready.py
+# --release pue2): the copy mentions them, but the substitution build reaches the original's or
+# needs none. As PUE1's src/pxgame/subst-pue1/reviewed.txt, at PUE2's addresses.
+0x4289c0  a car's slot 13 type test (returns this): the vtable's, the original's
+0x439b30  a wheel node's constructor: only the native build's vehicle (src/pue2/vehicle/build.h)
+0x43b3ca  operator delete (the C runtime, in the exe): reached through the exe
+0x43b3d0  _purecall: never called
+0x43b3d6  operator new (the C runtime, in the exe)
+0x43b3e0  _ftol: compiled inline as the conversion (fpu.h)
+0x43b3f0  _allrem: the compiler's own
+0x43b4b0  _alldiv: the compiler's own
+0x43b560  _allmul: the compiler's own
+0x43b5a0  _chkstk: leaf.cpp calls the original's
+0x43b5d0  _allshr: the compiler's own
+0x408be0  sound: the name entries' helper (PT-BR 0x408be0, the same), inlined in our copies of its callers
+0x414020  the game log's console line (variadic, cdecl): the native build's (src/pue2/game/startup.cpp); not substituted, as PT-BR's 0x4147e0
+0x42b7c0  WinMain: not substituted (the substitution is installed at the entry point, as PT-BR's 0x42c940)

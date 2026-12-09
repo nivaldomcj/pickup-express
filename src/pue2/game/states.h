@@ -27,8 +27,8 @@
 namespace pux::pue2::game {
 
 namespace st {
-constexpr unsigned kMenu = 0x94, kState = 0x294, kSub = 0x298, kSub2 = 0x29c, kMode = 0x2a0, kNet = 0x2a4, kHost = 0x10ac,
-                   kLang = 0x12c4, kLocal = 0x12dc;
+constexpr unsigned kMenu = 0x88, kState = 0x288, kSub = 0x28c, kSub2 = 0x290, kMode = 0x294, kNet = 0x298, kHost = 0x10a0,
+                   kLang = 0x12ac, kLocal = 0x12c4;
 // "Connecting" (state 2, sub-state 4) or a network client: the test the
 // original repeats inline.
 inline bool joining(Game* g) {
@@ -104,9 +104,9 @@ inline void announce_town(Game* g, const char* name) {
     while (t && crt::stricmp(ptr<const char>(t, 0x154), name)) t = game_next_town_0x41beb0(g, t);
     if (!t) return;
     u8 msg[0x50];
-    set_ptr(g, 0x12c8, t);
+    set_ptr(g, 0x12b0, t);
     msg_init_0x41a190(msg, 0, 0xf);
-    const char* s = ptr<const char>(ptr<u8>(g, 0x12c8), 0x154);
+    const char* s = ptr<const char>(ptr<u8>(g, 0x12b0), 0x154);
     char* d = reinterpret_cast<char*>(msg + 0x10);
     while ((*d++ = *s++)) {
     }
@@ -127,17 +127,17 @@ template <class X>
 void state3_enter_0x41a1c0(Game* g) {
     using namespace st;
     if (joining(g)) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xb8);
+        at<u32>(g, kMenu) = at<u32>(g, 0xac);
     } else if (at<u32>(g, kNet) == 3) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xbc);
+        at<u32>(g, kMenu) = at<u32>(g, 0xb0);
     } else {
-        at<u32>(g, kMenu) = at<u32>(g, 0xb4);
+        at<u32>(g, kMenu) = at<u32>(g, 0xa8);
     }
-    at<u32>(g, 0x12a8) = 2;
-    at<u8>(g, 0x12ac) = 0;
-    at<u8>(g, 0x12ad) = 0;
-    at<u8>(g, 0x12ae) = 0;
-    at<u32>(g, 0x12b0) = 0x420c0000;  // 35.0f
+    at<u32>(g, 0x1290) = 2;
+    at<u8>(g, 0x1294) = 0;
+    at<u8>(g, 0x1295) = 0;
+    at<u8>(g, 0x1296) = 0;
+    at<u32>(g, 0x1298) = 0x420c0000;  // 35.0f
     for (u8* p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p)) {
         at<u8>(p, 0x1a) = 0;
         at<u32>(p, 0x20) = 0xbf800000;  // -1.0f
@@ -154,10 +154,10 @@ void state3_enter_0x41a1c0(Game* g) {
     }
 }
 
-// 0x41a320: leaving state 2, by sub-state +0x29c: 5 (results) each player's
+// 0x41a320: leaving state 2, by sub-state +0x290: 5 (results) each player's
 // money +0x4c += its points +0x54; 8 (championship won) the unlocks of the
-// difficulty +0x1228 ("Easy", "Medium", "Hard"); 11-13 the menu dropped; 14
-// and 15 also the images +0x11b8 / +0x11bc freed.
+// difficulty +0x121c ("Easy", "Medium", "Hard"); 10-12 the menu dropped; 13
+// and 14 also the images +0x11ac / +0x11b0 freed.
 template <class X>
 void state2_leave_0x41a320(Game* g) {
     using namespace st;
@@ -167,37 +167,39 @@ void state2_leave_0x41a320(Game* g) {
             at<float>(p, 0x4c) = F(X(at<int32_t>(p, 0x54)) + X(at<float>(p, 0x4c)));
         return;
     case 8: {
-        void* cfg = ptr<u8>(g, 0x74);
-        const char* level = ptr<const char>(g, 0x1228);
-        // The unlock lists' strings: "Championship: Medium", "Gamemode: Stuntrace", ...
-        static const u32 easy[] = {0x4428a8, 0x4417f8, 0x4417e4};
-        static const u32 medium[] = {0x442894, 0x442934, 0x44291c, 0x4417f8, 0x4417e4, 0x4417e4};
-        static const u32 hard[] = {0x442934, 0x44291c, 0x442908, 0x4428f4, 0x4428d8, 0x4428c0, 0x4417f8, 0x4417e4, 0x441ac4};
+        void* cfg = ptr<u8>(g, 0x68);
+        const char* level = ptr<const char>(g, 0x121c);
+        // PUE2's unlock lists (0x41a320): Easy "Championship: Medium", Stuntrace, Hotgoods;
+        // Medium "Championship: Hard", Chinatown express and bomb, Stuntrace, Hotgoods; Hard
+        // Chinatown, Docks and UpnDown express and bomb, Stuntrace, Hotgoods.
+        static const u32 easy[] = {0x441820, 0x4417f8, 0x4417e4};
+        static const u32 medium[] = {0x44180c, 0x4418a4, 0x44188c, 0x4417f8, 0x4417e4};
+        static const u32 hard[] = {0x4418a4, 0x44188c, 0x441878, 0x441864, 0x44184c, 0x441838, 0x4417f8, 0x4417e4};
         const u32* list = nullptr;
         unsigned n = 0;
-        if (!crt::stricmp(level, exe::str(0x442d9c))) list = easy, n = 3;          // "Easy"
-        else if (!crt::stricmp(level, exe::str(0x441c88))) list = medium, n = 6;   // "Medium"
-        else if (!crt::stricmp(level, exe::str(0x441c78))) list = hard, n = 9;     // "Hard"
+        if (!crt::stricmp(level, exe::str(0x441c88))) list = easy, n = 3;          // "Easy"
+        else if (!crt::stricmp(level, exe::str(0x441c80))) list = medium, n = 5;   // "Medium"
+        else if (!crt::stricmp(level, exe::str(0x441c78))) list = hard, n = 8;     // "Hard"
         for (unsigned i = 0; i < n; ++i) unlock(cfg, exe::str(list[i]));
         return;
     }
+    // PUE2 has no help screen (PT-BR's sub-state 10): PT-BR's 11-15 are its 10-14.
+    case 10:
     case 11:
-    case 12:
-    case 13: close_menu(g); return;
-    case 14: free_image(g, 0x11b8), close_menu(g); return;
-    case 15: free_image(g, 0x11bc), close_menu(g); return;
+    case 12: close_menu(g); return;
+    case 13: free_image(g, 0x11ac), close_menu(g); return;
+    case 14: free_image(g, 0x11b0), close_menu(g); return;
     default: return;
     }
 }
 
-// 0x41b2c0: state 2's frame, by sub-state +0x29c: 1 the local player's
+// 0x41b2c0: state 2's frame, by sub-state +0x290: 1 the local player's
 // state (message 0xa: id, +0x20 or 0.0 when below) to the host and everyone;
 // 3 (loaded) when everyone is ready (network host: every human's +0x1a;
 // message 0xe), the town's CD track and state 3; a network client waits; 4
 // (connecting) after 5 s back to the menus (sub-state 1, state 1); 5 the
-// time +0x1148 runs; 9 +0x58 rises at 25 per second; 10 the help text
-// scrolls (+0x5c, by the keys +0x64 / +0x65, the static speed 0x443b18),
-// kept between 0 and (lines +0x60 - 33) x 15.
+// time +0x1140 runs; 9 +0x58 rises at 25 per second. (PT-BR's 10, the help
+// text's scroll, is not in PUE2.)
 template <class X>
 void state2_frame_0x41b2c0(Game* g) {
     using namespace st;
@@ -226,41 +228,18 @@ void state2_frame_0x41b2c0(Game* g) {
             msg_init(msg, 0, 0xe);
             msg_broadcast_0x40f780(msg, g, 1);
         }
-        if (const u32 track = at<u32>(ptr<u8>(g, 0x12c8), 0x134)) fn_0x4243e0(g, track);
-        at<u32>(g, 0x284) = 3;
+        if (const u32 track = at<u32>(ptr<u8>(g, 0x12b0), 0x134)) fn_0x4243e0(g, track);
+        at<u32>(g, 0x278) = 3;
         return;
     }
     case 4:
-        if (at<i64>(g, 0x10e0) > gm::add64(at<i64>(g, 0x10f8), 500000)) {
-            at<u32>(g, 0x288) = 1;
-            at<u32>(g, 0x284) = 1;
+        if (at<i64>(g, 0x10d8) > gm::add64(at<i64>(g, 0x10f0), 500000)) {
+            at<u32>(g, 0x27c) = 1;
+            at<u32>(g, 0x278) = 1;
         }
         return;
-    case 5: at<i64>(g, 0x1148) = gm::add64(at<i64>(g, 0x1148), at<i64>(g, gm::kFrameTicks)); return;
+    case 5: at<i64>(g, 0x1140) = gm::add64(at<i64>(g, 0x1140), at<i64>(g, gm::kFrameTicks)); return;
     case 9: at<float>(g, 0x58) = F(X(at<float>(g, gm::kFrameSeconds)) * X(25.0f) + X(at<float>(g, 0x58))); return;  // 0x43c570
-    case 10: {
-        int32_t& speed = exe::ref<int32_t>(0x443b18);
-        int32_t v = speed;
-        if (at<u8>(g, 0x64)) v -= 20;
-        else if (at<u8>(g, 0x65)) v += 20;
-        if (v > 10) speed = v - 10;
-        else if (v < -10) speed = v + 10;
-        else speed = 0;
-        const X y = X(speed) * X(at<float>(g, gm::kFrameSeconds)) + X(at<float>(g, 0x5c));
-        const float yf = F(y);
-        at<float>(g, 0x5c) = yf;
-        if (y < X(0.0f)) {  // test ah, 5; jp: less only (0x43c518)
-            at<u32>(g, 0x5c) = 0;
-            speed = 0;
-            return;
-        }
-        const X end = X(int32_t(at<u32>(g, 0x60) - 0x21)) * X(15.0f);  // 0x43c6bc
-        if (X(yf) > end) {  // and 0x4100; jne: greater only
-            at<float>(g, 0x5c) = F(end);
-            speed = 0;
-        }
-        return;
-    }
     default: return;
     }
 }
@@ -277,7 +256,7 @@ inline bool town_usable(Game* g, u8* t) {
     if (mode == 1 && !at<u8>(t, 0x145)) return false;
     if (mode == 2 && !at<u8>(t, 0x146)) return false;
     if (mode == 3 && !at<u8>(t, 0x147)) return false;
-    if (!at<u8>(g, 0x12c3) && at<u8>(t, 0x144)) return false;
+    if (!at<u8>(g, 0x12ab) && at<u8>(t, 0x144)) return false;
     return ptr<GtTextureReference>(t, 0x178)->GetTexture() != nullptr;
 }
 // The network host's lobby (state 1, sub-state 3, the menu open): "start"
@@ -290,7 +269,7 @@ void host_lobby(Game* g);
 }  // namespace st
 
 // 0x41a540: state 1's frame, by sub-state +0x298.
-//   1 (title): +0x127c settles to 0; past 40 s idle (+0x1288) the attract
+//   1 (title): past 40 s idle (+0x1274) the attract
 //     demo: a random Delivery town (+0x145) announced (message 0xf), player
 //     mode 0, the AI drivers (0x41c190) and a DemoAI (0xc0: 0x40bbb0,
 //     0x40bc50) made, the camera on the first player's car (0x438cd0), mode
@@ -298,11 +277,11 @@ void host_lobby(Game* g);
 //     before that the title menu reopened if closed.
 //   2 (server list): back to sub-state 1 when the menu closes; "Polling
 //     Servers" every second (+0x10f8); servers silent for 10 s dropped.
-//   3 (game setup): +0x1278, +0x1280, +0x1284 settle to 0; +0x54 falls to
-//     -80. The menu closed: the network links shut (slot 5), every player
+//   3 (game setup): +0x1268, +0x126c, +0x1270 settle to 0; +0x54 slides
+//     (by (x - 78) x 2 per second) down to -80. The menu closed: the network links shut (slot 5), every player
 //     deleted, back to sub-state 1. Open: +0x12a0 runs when set; the host's
 //     lobby, a client's or the single player's "start" items enabled.
-//   Others (and 1, 2): +0x54 rises to 0.
+//   Others (and 1, 2): +0x54 below -1 rises (by -5 x per second) to 0.
 // Then the selected item's arrows (+0x161f / +0x1620: a previous / next
 // item; +0x1621 / +0x1622 the left / right arrows by the item: towns,
 // values, drivers and players, the two volumes, the on/off choices).
@@ -311,18 +290,21 @@ void state1_frame_0x41a540(Game* g) {
     using namespace st;
     const u32 sub = at<u32>(g, kSub);
     const X dt = X(at<float>(g, gm::kFrameSeconds));
+    // PUE2's slide of +0x54 (PT-BR's differs, and settles its sponsor slide +0x127c in
+    // sub-state 1, which PUE2 does not have).
     if (sub == 3) {
-        settle<X>(g, 0x1278);
-        settle<X>(g, 0x1280);
-        settle<X>(g, 0x1284);
-        if (X(at<float>(g, 0x54)) > X(-80.0f))  // 0x43d990; and 0x4100; jne: greater only
-            at<float>(g, 0x54) = F(X(at<float>(g, 0x54)) - (X(at<float>(g, 0x54)) + X(85.0f)) * dt * X(5.0f));  // 0x43d98c, 0x43c580
+        settle<X>(g, 0x1268);
+        settle<X>(g, 0x126c);
+        settle<X>(g, 0x1270);
+        if (X(at<float>(g, 0x54)) > X(-80.0f)) {  // 0x43c980; and 0x4100; jne: greater only
+            const X d = (X(at<float>(g, 0x54)) - X(78.0f)) * dt;  // 0x43c97c
+            at<float>(g, 0x54) = F(d + d + X(at<float>(g, 0x54)));  // fadd st(0), st; fadd
+        }
         if (X(at<float>(g, 0x54)) < X(-80.0f)) at<u32>(g, 0x54) = 0xc2a00000;  // test ah, 5; jp: less only; -80.0f
     } else {
-        if (sub == 1) settle<X>(g, 0x127c);
-        if (X(at<float>(g, 0x54)) < X(0.0f))
-            at<float>(g, 0x54) = F(X(at<float>(g, 0x54)) - (X(at<float>(g, 0x54)) - X(5.0f)) * dt * X(5.0f));
-        if (X(at<float>(g, 0x54)) > X(0.0f)) at<u32>(g, 0x54) = 0;
+        if (X(at<float>(g, 0x54)) < X(-1.0f))  // 0x43c790; test ah, 5; jp: less only
+            at<float>(g, 0x54) = F(X(at<float>(g, 0x54)) - dt * X(at<float>(g, 0x54)) * X(5.0f));  // 0x43c580; fsubr
+        if (X(at<float>(g, 0x54)) > X(0.0f)) at<u32>(g, 0x54) = 0;  // and 0x4100; jne: greater only
     }
     switch (sub) {
     case 1: {
@@ -347,35 +329,35 @@ void state1_frame_0x41a540(Game* g) {
         if (!town) break;
         announce_town(g, ptr<const char>(town, 0x154));
         at<u32>(g, st::kNet) = 0;
-        at<u32>(g, 0x1170) = 0;
+        at<u32>(g, 0x1168) = 0;
         game_create_drivers_0x41c190(g);
         void* mem = ::operator new(0xc0);
         u8* demo = mem ? static_cast<u8*>(demoai_ctor_0x40bbb0(mem, g)) : nullptr;
         demoai_setup_0x40bc50(demo);
         at<u8>(demo, 0x1d) = 0;
-        if (u8* car = ptr<u8>(ptr<u8>(g, 0x1230), 0x44)) {
-            set_ptr(g, 0x12e0, car);
+        if (u8* car = ptr<u8>(ptr<u8>(g, 0x1224), 0x44)) {
+            set_ptr(g, 0x12c8, car);
             car_camera_0x438cd0<pux::cc::Real>(car, 1);
         }
-        at<u32>(g, 0x290) = 4;
-        at<u32>(g, 0x28c) = 1;
-        at<u32>(g, 0x284) = 2;
+        at<u32>(g, 0x284) = 4;
+        at<u32>(g, 0x280) = 1;
+        at<u32>(g, 0x278) = 2;
         return;
     }
     case 2: {
         if (!at<u8>(ptr<u8>(g, kMenu), 0x44)) {
-            at<u32>(g, 0x288) = 1;
-            at<u32>(g, 0x284) = at<u32>(g, kState);
+            at<u32>(g, 0x27c) = 1;
+            at<u32>(g, 0x278) = at<u32>(g, kState);
             break;
         }
-        if (at<i64>(g, 0x10e0) > gm::add64(at<i64>(g, 0x10f8), 100000)) {
+        if (at<i64>(g, 0x10d8) > gm::add64(at<i64>(g, 0x10f0), 100000)) {
             sys::log(g, exe::str(0x441c08));  // "Polling Servers"
-            vcall(ptr<u8>(g, 0x10b4), 6, u32(0x4dbc));
-            at<i64>(g, 0x10f8) = at<i64>(g, 0x10e0);
+            vcall(ptr<u8>(g, 0x10a8), 6, u32(0x4dbc));
+            at<i64>(g, 0x10f0) = at<i64>(g, 0x10d8);
         }
-        for (u8* s = ptr<u8>(g, 0x1254); s;) {
+        for (u8* s = ptr<u8>(g, 0x1244); s;) {
             u8* next = ptr<u8>(s, 0x0);
-            if (at<i64>(g, 0x10e0) > gm::add64(at<i64>(s, 0x10), 1000000)) server_dtor_0x4287e0(s), ::operator delete(s);
+            if (at<i64>(g, 0x10d8) > gm::add64(at<i64>(s, 0x10), 1000000)) server_dtor_0x4287e0(s), ::operator delete(s);
             s = next;
         }
         break;
@@ -383,18 +365,18 @@ void state1_frame_0x41a540(Game* g) {
     case 3: {
         if (!at<u8>(ptr<u8>(g, kMenu), 0x44)) {
             if (at<u32>(g, kNet) == 2 && at<u8>(g, kHost)) {
-                vcall(ptr<u8>(g, 0x10b4), 5);
-                vcall(ptr<u8>(g, 0x10b0), 5);
+                vcall(ptr<u8>(g, 0x10a8), 5);
+                vcall(ptr<u8>(g, 0x10a4), 5);
             } else if (joining(g)) {
-                vcall(ptr<u8>(g, 0x10b4), 5);
+                vcall(ptr<u8>(g, 0x10a8), 5);
             }
-            while (u8* p = ptr<u8>(g, 0x1230)) vcall<void*>(p, 0, 1);
-            at<u32>(g, 0x288) = 1;
-            at<u32>(g, 0x284) = at<u32>(g, kState);
+            while (u8* p = ptr<u8>(g, 0x1224)) vcall<void*>(p, 0, 1);
+            at<u32>(g, 0x27c) = 1;
+            at<u32>(g, 0x278) = at<u32>(g, kState);
             break;
         }
-        if (ptr<u8>(g, 0x128c) && at<i64>(g, 0x12a0) != -1) at<i64>(g, 0x12a0) = gm::add64(at<i64>(g, 0x12a0), at<i64>(g, gm::kFrameTicks));
-        void* cfg = ptr<u8>(g, 0x74);
+        if (ptr<u8>(g, 0x1278) && at<i64>(g, 0x1288) != -1) at<i64>(g, 0x1288) = gm::add64(at<i64>(g, 0x1288), at<i64>(g, gm::kFrameTicks));
+        void* cfg = ptr<u8>(g, 0x68);
         if (at<u32>(g, kNet) == 2 && at<u8>(g, kHost)) {
             host_lobby(g);
         } else if (joining(g)) {
@@ -411,7 +393,7 @@ void state1_frame_0x41a540(Game* g) {
                 at<u8>(a, 0x19) = v, at<u8>(b, 0x19) = v, at<u8>(c, 0x19) = v;
             }
         } else if (u8* item = item_named(g, 0x24)) {
-            u8* town = ptr<u8>(g, 0x12c8);
+            u8* town = ptr<u8>(g, 0x12b0);
             bool off = town && locked(cfg, exe::str(0x441aec), ptr<const char>(town, 0x154));  // "Town: %s"
             if (!off) off = locked(cfg, exe::str(0x441ac4), player_vehicle_name_0x42b2d0(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
             if (!off) off = !vehicletype_loaded_0x4313d0(ptr<u8>(ptr<u8>(g, kLocal), 0x40));
@@ -426,64 +408,64 @@ void state1_frame_0x41a540(Game* g) {
     if (!menu) return;
     u8* item = ptr<u8>(menu, 0x50);
     if (!item) return;
-    at<u8>(g, 0x161f) = menu_prev_0x4290e0(menu, item, 0) != nullptr;
-    at<u8>(g, 0x1620) = menu_next_0x429130(ptr<u8>(g, kMenu), item, 0) != nullptr;
+    at<u8>(g, 0x1603) = menu_prev_0x4290e0(menu, item, 0) != nullptr;
+    at<u8>(g, 0x1604) = menu_next_0x429130(ptr<u8>(g, kMenu), item, 0) != nullptr;
     if (item_is(g, item, 0x14)) {  // the town
         int32_t n = 0;
         for (u8* t = game_next_town_0x41beb0(g, nullptr); t; t = game_next_town_0x41beb0(g, t))
             if (town_usable(g, t)) ++n;
-        at<u8>(g, 0x1621) = at<u8>(g, 0x1622) = n > 1;
+        at<u8>(g, 0x1605) = at<u8>(g, 0x1606) = n > 1;
         return;
     }
-    if (item_is(g, item, 0x2f) || item_is(g, item, 0x30) || item_is(g, item, 0x31)) {  // a value
+    if (item_is(g, item, 0x2d) || item_is(g, item, 0x2e) || item_is(g, item, 0x2f)) {  // a value
         u8* v = ptr<u8>(item, 0x30);
-        at<u8>(g, 0x1621) = at<int32_t>(v, 0x20) > 0;
-        at<u8>(g, 0x1622) = int32_t(at<u32>(v, 0x20) + 4) < at<int32_t>(v, 0x24);
+        at<u8>(g, 0x1605) = at<int32_t>(v, 0x20) > 0;
+        at<u8>(g, 0x1606) = int32_t(at<u32>(v, 0x20) + 4) < at<int32_t>(v, 0x24);
         return;
     }
     if (item_is(g, item, 0x19)) {  // the computer drivers
         int32_t n = 0;
         for (u8* d = game_next_driver_0x41be50(g, nullptr); d; d = game_next_driver_0x41be50(g, d)) ++n;
-        at<u8>(g, 0x1621) = at<u32>(g, kNet) == 2 ? n > 0 : n > 1;
-        at<u8>(g, 0x1622) = int32_t(game_count_players_0x41bed0(g)) < 6;
+        at<u8>(g, 0x1605) = at<u32>(g, kNet) == 2 ? n > 0 : n > 1;
+        at<u8>(g, 0x1606) = int32_t(game_count_players_0x41bed0(g)) < 6;
         return;
     }
     X level;
-    if (item_is(g, item, 0x70)) {  // the sound volume (+0x12f0's +0xc)
-        level = X(at<float>(ptr<u8>(g, 0x12f0), 0xc));
-    } else if (item_is(g, item, 0x71)) {  // the CD volume, from the mixer
+    if (item_is(g, item, 0x6e)) {  // the sound volume (+0x12f0's +0xc)
+        level = X(at<float>(ptr<u8>(g, 0x12d4), 0xc));
+    } else if (item_is(g, item, 0x6f)) {  // the CD volume, from the mixer
         u32 value = 0;
         if (at<u8>(g, 0x21) || mixer_value(g, &value)) {
-            at<u8>(g, 0x1622) = 1;
-            at<u8>(g, 0x1621) = 0;  // 0.0 > 0.0
+            at<u8>(g, 0x1606) = 1;
+            at<u8>(g, 0x1605) = 0;  // 0.0 > 0.0
             return;
         }
         level = X(i64(value)) * X(exe::ref<float>(0x43c910));  // fild qword: 0..65535 / 65535
     } else {  // an on/off choice
         bool any = false;
-        static const u32 ids[] = {0x13, 0x12, 0x2a, 0x15, 0x16, 0x17, 0x2b};
+        static const u32 ids[] = {0x13, 0x12, 0x15, 0x16, 0x17, 0x29};  // PUE2 (PT-BR also 0x2a; 0x2b is PUE2's 0x29)
         for (u32 id : ids) any = item_is(g, item, id) || any;
-        at<u8>(g, 0x1622) = at<u8>(g, 0x1621) = any;
+        at<u8>(g, 0x1606) = at<u8>(g, 0x1605) = any;
         return;
     }
-    at<u8>(g, 0x1622) = level < X(1.0f);  // 0x43c548; test ah, 5; jp
-    at<u8>(g, 0x1621) = level > X(0.0f);  // and 0x4100; jne
+    at<u8>(g, 0x1606) = level < X(1.0f);  // 0x43c548; test ah, 5; jp
+    at<u8>(g, 0x1605) = level > X(0.0f);  // and 0x4100; jne
 }
 
 namespace st {
-inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12e8); }
+inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12cc); }
 // The loading screen's background: the picture +0x11b0 written to the
 // screen at (0, 211), the town's picture (+0x178) at (26, 234), and the
 // caption (lang `id`) in the font +0x1654 at (26, 225).
 inline void loading_screen(Game* g, u32 id) {
-    device(g)->WriteScreen(ptr<GtImage>(g, 0x11b0), 0, 0xd3);
-    u8* town = ptr<u8>(g, 0x12c8);
+    device(g)->WriteScreen(ptr<GtImage>(g, 0x11a4), 0, 0xd3);
+    u8* town = ptr<u8>(g, 0x12b0);
     if (ptr<GtTextureReference>(town, 0x178)->GetTexture())
-        device(g)->Blit(ptr<GtTextureReference>(ptr<u8>(g, 0x12c8), 0x178)->GetTexture(), 26.0f, 234.0f, false);
-    u8* font = ptr<u8>(g, 0x1654);
+        device(g)->Blit(ptr<GtTextureReference>(ptr<u8>(g, 0x12b0), 0x178)->GetTexture(), 26.0f, 234.0f, false);
+    u8* font = ptr<u8>(g, 0x1634);
     at<u32>(font, 0x10) = 0;
     at<u32>(font, 0x14) = 1;
-    ptr<GtFont>(g, 0x1654)->Print(26.0f, 225.0f, lang_get_0x411850(ptr<u8>(g, kLang), id));
+    ptr<GtFont>(g, 0x1634)->Print(26.0f, 225.0f, lang_get_0x411850(ptr<u8>(g, kLang), id));
 }
 // A GtImage (0x50) loaded from `file` in the screen's format into the game's
 // `off`, unless there is one; dropped if it does not load.
@@ -513,10 +495,11 @@ inline void load_image(Game* g, unsigned off, u32 file) {
 //   2 two frames of "100%" (lang 0x4c, a bar), 3 two frames of lang 0x3d and
 //     message 0xb to the host; 5 +0x1148 = 0; 6 the local player's +0x50 +=
 //     +0x4c; 7 the debug lines and, single player in modes 1-2, the first
-//     usable town (+0x12cc; it waits forever for one); 9 +0x58 = -25.0; 10
-//     the help text at the top; 11-13 the menus +0xc0, +0xc4, +0xc8 (13: the
-//     points cleared); 14, 15 the menus +0xcc, +0xd0 and the pictures
-//     "Menu\quit.gti", "Menu\info-gfun.gti" (+0x11b8, +0x11bc).
+//     usable town (+0x12b0; it waits forever for one); 9 +0x58 = -25.0;
+//     10-12 the menus +0xb4, +0xb8, +0xbc (12: the points cleared); 13, 14
+//     the menus +0xc0, +0xc4 and the pictures "Menu\quit.gti",
+//     "Menu\info-gfun.gti" (+0x11ac, +0x11b0). (PT-BR's 10, the help text, is
+//     not in PUE2.)
 template <class X>
 void state2_enter_0x419730(Game* g) {
     using namespace st;
@@ -524,23 +507,23 @@ void state2_enter_0x419730(Game* g) {
     case 1: {
         cd_stop(g);
         if (at<u32>(g, kNet) == 3) {
-            u8* champ = ptr<u8>(g, 0x1228);
+            u8* champ = ptr<u8>(g, 0x121c);
             u8* race = exe::ptr<u8>(at<u32>(champ, 0x28)) + at<int32_t>(champ, 0x20) * 0x30;  // the races: an address in .data
-            unlock(ptr<u8>(g, 0x74), exe::str(0x441aec), reinterpret_cast<const char*>(race));  // "Town: %s"
+            unlock(ptr<u8>(g, 0x68), exe::str(0x441aec), reinterpret_cast<const char*>(race));  // "Town: %s"
             announce_town(g, reinterpret_cast<const char*>(race));
             int32_t opt = at<int32_t>(race, 0x20);
             if (opt >= 5) opt = 0;
             else if (opt < 0) opt = 4;
-            if (u32(opt) != at<u32>(g, 0x116c)) {
-                at<int32_t>(g, 0x116c) = opt;
+            if (u32(opt) != at<u32>(g, 0x1164)) {
+                at<int32_t>(g, 0x1164) = opt;
                 u8 msg[0x14];
                 msg_init(msg, 0, 0xc);
-                at<u32>(msg, 0x10) = at<u32>(g, 0x116c);
+                at<u32>(msg, 0x10) = at<u32>(g, 0x1164);
                 at<u32>(msg, 0xc) = 0x14;
                 msg_broadcast_0x40f780(msg, g, 1);
             }
-            at<u32>(g, 0x1170) = at<u32>(race, 0x24);
-            at<u32>(g, 0x1174) = at<u32>(race, 0x28);
+            at<u32>(g, 0x1168) = at<u32>(race, 0x24);
+            at<u32>(g, 0x116c) = at<u32>(race, 0x28);
             at<u8>(g, 0x24) = 0;
             game_create_drivers_0x41c190(g);
             for (u8* p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p)) {
@@ -548,11 +531,11 @@ void state2_enter_0x419730(Game* g) {
                 at<u32>(p, 0x48) = 0;
             }
         } else {
-            at<u32>(g, 0x1174) = game_count_players_0x41bed0(g);
+            at<u32>(g, 0x116c) = game_count_players_0x41bed0(g);
         }
         for (int frame = 2; frame; --frame) {
             device(g)->Clear();
-            loading_screen(g, at<u32>(g, kMode) == 4 ? 0x3c : 0x3b);
+            loading_screen(g, at<u32>(g, kMode) == 4 ? 0x3a : 0x39);  // PUE2 (PT-BR 0x3c, 0x3b)
             if (at<u32>(g, kNet) == 3) {
                 const int32_t n = int32_t(game_count_players_0x41bed0(g));
                 float x = F(X(device(g)->screen_w) * X(0.5f) - X(n) * X(74.0f) * X(0.5f));  // 0x43c524, 0x43c970
@@ -563,10 +546,10 @@ void state2_enter_0x419730(Game* g) {
                         device(g)->Fill(CcColorInt{0}, x, 100.0f, 64.0f, 64.0f, false);
                     }
                     if (face) device(g)->Blit(face, x, 100.0f, false);
-                    u8* font = ptr<u8>(g, 0x164c);
+                    u8* font = ptr<u8>(g, 0x162c);
                     at<u32>(font, 0x10) = 1;
                     at<u32>(font, 0x14) = 0;
-                    ptr<GtFont>(g, 0x164c)->Print(F(X(x) + X(32.0f)), 170.0f, player_name_0x42b2a0(p));  // 0x43c54c
+                    ptr<GtFont>(g, 0x162c)->Print(F(X(x) + X(32.0f)), 170.0f, player_name_0x42b2a0(p));  // 0x43c54c
                     x = F(X(x) + X(74.0f));
                 }
             }
@@ -577,39 +560,39 @@ void state2_enter_0x419730(Game* g) {
             at<u32>(h, 0x20) = 0xbf800000;  // -1.0f
         }
         if (!game_load_town_0x423dc0<X>(g)) {
-            at<u32>(g, 0x288) = at<u32>(g, kMode) == 4 ? 1 : 3;
-            at<u32>(g, 0x284) = at<u32>(g, kState);
-            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x27c) = at<u32>(g, kMode) == 4 ? 1 : 3;
+            at<u32>(g, 0x278) = at<u32>(g, kState);
+            at<u32>(g, 0x278) = 1;
             return;
         }
         if (u8* p = ptr<u8>(g, kLocal)) at<u8>(p, 0x1a) = 1;
         if (at<u32>(g, kNet) == 3) {
-            at<u32>(g, 0x28c) = 2;
-            at<u32>(g, 0x284) = at<u32>(g, kState);
+            at<u32>(g, 0x280) = 2;
+            at<u32>(g, 0x278) = at<u32>(g, kState);
         } else if (at<u32>(g, kNet) == 2) {
-            at<u32>(g, 0x28c) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, kState);
+            at<u32>(g, 0x280) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, kState);
         } else {
-            if (const u32 track = at<u32>(ptr<u8>(g, 0x12c8), 0x134)) fn_0x4243e0(g, track);
-            at<u32>(g, 0x284) = 3;
+            if (const u32 track = at<u32>(ptr<u8>(g, 0x12b0), 0x134)) fn_0x4243e0(g, track);
+            at<u32>(g, 0x278) = 3;
         }
         return;
     }
     case 2:
         for (int frame = 2; frame; --frame) {
-            loading_screen(g, 0x4c);
+            loading_screen(g, 0x4a);  // PUE2 (PT-BR 0x4c)
             const float w = F(X(device(g)->screen_w) - X(255.0f));  // 0x43c56c
             device(g)->Fill(CcColorInt{0xff2e4851u}, 255.0f, 250.0f, w, 16.0f, GT_ALPHA_BLEND, false);
-            u8* font = ptr<u8>(g, 0x164c);
+            u8* font = ptr<u8>(g, 0x162c);
             at<u32>(font, 0x10) = 0;
             at<u32>(font, 0x14) = 1;
-            ptr<GtFont>(g, 0x164c)->Printf(258.0f, 258.0f, const_cast<char*>(exe::str(0x441c4c)));  // "100%%"
+            ptr<GtFont>(g, 0x162c)->Printf(258.0f, 258.0f, const_cast<char*>(exe::str(0x441c4c)));  // "100%%"
             device(g)->Present();
         }
         return;
     case 3: {
         for (int frame = 2; frame; --frame) {
-            loading_screen(g, 0x3d);
+            loading_screen(g, 0x3b);  // PUE2 (PT-BR 0x3d)
             device(g)->Present();
         }
         u8 msg[0x10];
@@ -617,51 +600,47 @@ void state2_enter_0x419730(Game* g) {
         msg_send_host_0x40f8c0(msg, g, 1);
         return;
     }
-    case 5: at<i64>(g, 0x1148) = 0; return;
+    case 5: at<i64>(g, 0x1140) = 0; return;
     case 6:
         if (u8* p = ptr<u8>(g, kLocal)) at<float>(p, 0x50) = F(X(at<float>(p, 0x4c)) + X(at<float>(p, 0x50)));
         return;
     case 7: {
         crt::output_debug_string(exe::str(0x441c3c));  // "running yes\n"
         char line[0x100];
-        at<u32>(g, 0x12cc) = 0;
-        at<u32>(g, 0x12d0) = 0;
-        at<u32>(g, 0x12d4) = 1;
-        at<u32>(g, 0x12d8) = 3;
+        at<u32>(g, 0x12b4) = 0;
+        at<u32>(g, 0x12b8) = 0;
+        at<u32>(g, 0x12bc) = 1;
+        at<u32>(g, 0x12c0) = 3;
         crt::sprintf(line, exe::str(0x441c18), at<u32>(g, kNet), at<u32>(g, kMode));  // "playermode: %ld, game-mode: %ld\n"
         crt::output_debug_string(line);
         if (at<u32>(g, kNet) != 0 || (at<u32>(g, kMode) != 1 && at<u32>(g, kMode) != 2)) return;
         u8* t = nullptr;
         do t = game_next_town_0x41beb0(g, t);  // past the end it starts again
         while (!t || !town_usable(g, t));
-        set_ptr(g, 0x12cc, t);
-        at<u32>(g, 0x12d4) = 1;
-        at<u32>(g, 0x12d8) = 3;
+        set_ptr(g, 0x12b4, t);
+        at<u32>(g, 0x12bc) = 1;
+        at<u32>(g, 0x12c0) = 3;
         return;
     }
     case 9: at<u32>(g, 0x58) = 0xc1c80000; return;  // -25.0f
-    case 10:
-        at<u8>(g, 0x64) = 0;
-        at<u8>(g, 0x65) = 0;
-        at<u32>(g, 0x5c) = 0;
-        return;
-    case 11: open_menu(g, 0xc0); return;
-    case 12: open_menu(g, 0xc4); return;
-    case 13:
+    // (PT-BR's 10, the help text's reset, is not in PUE2: its 11-15 are PUE2's 10-14.)
+    case 10: open_menu(g, 0xb4); return;
+    case 11: open_menu(g, 0xb8); return;
+    case 12:
         for (u8* p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p)) {
             at<u32>(p, 0x4c) = 0;
             at<u32>(p, 0x50) = 0;
             at<u32>(p, 0x48) = 0;
         }
-        open_menu(g, 0xc8);
+        open_menu(g, 0xbc);
+        return;
+    case 13:
+        open_menu(g, 0xc0);
+        load_image(g, 0x11ac, 0x441c68);  // "Menu\quit.gti"
         return;
     case 14:
-        open_menu(g, 0xcc);
-        load_image(g, 0x11b8, 0x441c68);  // "Menu\quit.gti"
-        return;
-    case 15:
-        open_menu(g, 0xd0);
-        load_image(g, 0x11bc, 0x441c54);  // "Menu\info-gfun.gti"
+        open_menu(g, 0xc4);
+        load_image(g, 0x11b0, 0x441c54);  // "Menu\info-gfun.gti"
         return;
     default: return;
     }

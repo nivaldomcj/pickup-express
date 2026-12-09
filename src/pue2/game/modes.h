@@ -32,23 +32,23 @@ inline void obj_0x4088a0(void* o) {
 // +0x1290 (a GtTextureReference), +0x1294 (a GtImage), +0x1298 (0x408d80);
 // each destroyed, freed, its slot cleared.
 inline void game_0x4286b0(Game* g) {
-    if (u8* p = ptr<u8>(g, 0x128c)) obj_0x439c10(p), ::operator delete(p);
-    at<u32>(g, 0x128c) = 0;
-    if (GtTextureReference* p = ptr<GtTextureReference>(g, 0x1290)) p->~GtTextureReference(), ::operator delete(p);
-    at<u32>(g, 0x1290) = 0;
-    if (GtImage* p = ptr<GtImage>(g, 0x1294)) p->GtImage::~GtImage(), ::operator delete(p);
-    at<u32>(g, 0x1294) = 0;
-    if (u8* p = ptr<u8>(g, 0x1298)) obj_0x408d80(p), ::operator delete(p);
-    at<u32>(g, 0x1298) = 0;
+    if (u8* p = ptr<u8>(g, 0x1278)) obj_0x439c10(p), ::operator delete(p);
+    at<u32>(g, 0x1278) = 0;
+    if (GtTextureReference* p = ptr<GtTextureReference>(g, 0x127c)) p->~GtTextureReference(), ::operator delete(p);
+    at<u32>(g, 0x127c) = 0;
+    if (GtImage* p = ptr<GtImage>(g, 0x1280)) p->GtImage::~GtImage(), ::operator delete(p);
+    at<u32>(g, 0x1280) = 0;
+    if (u8* p = ptr<u8>(g, 0x1284)) obj_0x408d80(p), ::operator delete(p);
+    at<u32>(g, 0x1284) = 0;
 }
 
 // 0x406910: leaving a Thunder Race (mode 3): 0x42c920 on +0x12c8, the camera
 // +0x12ec reset, +0x1128 = 0, the display back to 640 x 480 (0x41b4a0), or
 // the game quits.
 inline void mode3_leave(Game* g) {
-    obj_0x42c920(ptr<u8>(g, 0x12c8));
-    ptr<CcCamera>(g, 0x12ec)->Reset();
-    at<u32>(g, 0x1128) = 0;
+    obj_0x42c920(ptr<u8>(g, 0x12b0));
+    ptr<CcCamera>(g, 0x12d0)->Reset();
+    at<u32>(g, 0x1120) = 0;
     if (!game_set_mode_0x41b4a0(g, 640, 480)) sys::post_quit(-1);
 }
 
@@ -56,13 +56,13 @@ inline void mode3_leave(Game* g) {
 // deleted (the list +0x1230 unlinks itself), +0x161d = 1, +0x1288 = 0,
 // +0x1110 (i64) = 0.
 inline void mode4_leave(Game* g) {
-    obj_0x42c920(ptr<u8>(g, 0x12c8));
-    ptr<CcCamera>(g, 0x12ec)->Reset();
+    obj_0x42c920(ptr<u8>(g, 0x12b0));
+    ptr<CcCamera>(g, 0x12d0)->Reset();
     if (!game_set_mode_0x41b4a0(g, 640, 480)) sys::post_quit(-1);
-    while (u8* d = ptr<u8>(g, 0x1230)) vcall<void*>(d, 0, 1);
-    at<u8>(g, 0x161d) = 1;
-    at<u32>(g, 0x1288) = 0;
-    at<i64>(g, 0x1110) = 0;
+    while (u8* d = ptr<u8>(g, 0x1224)) vcall<void*>(d, 0, 1);
+    at<u8>(g, 0x1601) = 1;
+    at<u32>(g, 0x1274) = 0;
+    at<i64>(g, 0x1108) = 0;
 }
 
 // 0x42b4d0 (driver, float seconds): a driver's restart. Nothing if a restart

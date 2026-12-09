@@ -30,8 +30,8 @@
 namespace pux::pue2::game {
 
 namespace camera {
-constexpr unsigned kMode = 0x12a8, kBackApplied = 0x12ac, kBack = 0x12ad, kOverhead = 0x12ae, kZoom = 0x12b0, kFixedEye = 0x12b4,
-                   kFollowed = 0x12e0, kCamera = 0x12ec;
+constexpr unsigned kMode = 0x1290, kBackApplied = 0x1294, kBack = 0x1295, kOverhead = 0x1296, kZoom = 0x1298, kFixedEye = 0x129c,
+                   kFollowed = 0x12c8, kCamera = 0x12d0;
 constexpr unsigned kCarGame = 0x10, kCarTime = 0x4c, kCarDelta = 0x50, kCarRecord = 0xf0, kCarPos = 0x1190, kCarRoom = 0x123c;
 constexpr unsigned kSlotPosition = 6, kSlotRotation = 8;
 }  // namespace camera
@@ -403,7 +403,7 @@ inline X car_side_speed_0x433cb0(void* car) {
 // 0) turned to the town's game time (+0x4c) about y: SetAxisRotation, axis
 // angle y (+0xd4) = the time, NotifyChange.
 inline void town_spin_props_0x42d2e0(void* town) {
-    if (ptr<void>(ptr<Game>(town, 0x118), 0x12c8) != town) return;
+    if (ptr<void>(ptr<Game>(town, 0x118), 0x12b0) != town) return;
     for (u8* a = nullptr;;) {
         a = a ? ptr<u8>(a, 0x4) : ptr<u8>(town, 0x19c);
         if (!a) return;

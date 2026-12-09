@@ -55,11 +55,11 @@
 namespace pux::pue2::game {
 
 namespace gm {
-constexpr unsigned kSettings = 0x74, kNet = 0x2a4, kHost = 0x10ac, kFrameTicks = 0x10e8, kFrameSeconds = 0x10f4, kClock = 0x1110,
-                   kSecond = 0x1120, kEndTimer = 0x1124, kEndDelay = 0x1128, kEndFlag = 0x112c, kPhase = 0x1130,
-                   kPhaseTimer = 0x1138, kNextPackage = 0x1140, kNextBomb = 0x1150, kBombFlag = 0x1158, kNextProp = 0x1160,
-                   kEndless = 0x1168, kTimeOption = 0x116c, kMaxPackages = 0x1174, kLaps = 0x1178, kDemoTimer = 0x1288,
-                   kShot = 0x12a8, kCamPoint = 0x12b4, kTown = 0x12c8, kLocal = 0x12dc, kCamera = 0x12ec, kBeep = 0x165c;
+constexpr unsigned kSettings = 0x68, kNet = 0x298, kHost = 0x10a0, kFrameTicks = 0x10e0, kFrameSeconds = 0x10ec, kClock = 0x1108,
+                   kSecond = 0x1118, kEndTimer = 0x111c, kEndDelay = 0x1120, kEndFlag = 0x1124, kPhase = 0x1128,
+                   kPhaseTimer = 0x1130, kNextPackage = 0x1138, kNextBomb = 0x1148, kBombFlag = 0x1150, kNextProp = 0x1158,
+                   kEndless = 0x1160, kTimeOption = 0x1164, kMaxPackages = 0x116c, kLaps = 0x1170, kDemoTimer = 0x1274,
+                   kShot = 0x1290, kCamPoint = 0x129c, kTown = 0x12b0, kLocal = 0x12c4, kCamera = 0x12d0, kBeep = 0x163c;
 // A network game (+0x2a4 = 2) on a client (not the host +0x10ac): the
 // original's "cmp eax, eax; je" skips.
 inline bool net_client(Game* g) { return at<u32>(g, kNet) == 2 && !at<u8>(g, kHost); }
@@ -123,7 +123,7 @@ void ai_think(void* driver, Game* g);
 // rounded down to whole 30 s (_allshr 2, _allrem).
 inline i64 race_time_0x423ba0(Game* g) {
     const i64 t = exe::ref<i64>(0x43c878 + 8 * at<u32>(g, gm::kTimeOption));
-    if (at<u32>(g, 0x2a0) != 3) return t;
+    if (at<u32>(g, 0x294) != 3) return t;
     const i64 x = gm::add64(t >> 2, 3000000);
     return gm::sub64(x, x % 3000000);
 }
@@ -140,7 +140,7 @@ template <class X>
 void mode4_enter_0x405280(Game* g) {
     if (!game_set_mode_0x41b4a0(g, gm::mode_w(g), gm::mode_h(g))) sys::post_quit(-1);
     driver_restart<X>(game_next_driver_0x41be50(g, nullptr), 0.0f);
-    at<u8>(g, 0x161d) = 0;
+    at<u8>(g, 0x1601) = 0;
     at<u32>(g, gm::kDemoTimer) = 0x40a00000;  // 5.0f
     at<i64>(g, gm::kClock) = 0;
 }
@@ -256,8 +256,8 @@ void mode1_enter_0x4059a0(Game* g) {
         const X r = X(crt::rand());
         at<i64>(g, kNextPackage) = msg_detail::ftol<X>(r * X(exe::ref<float>(0x43c534)) * X(30.0f) * X(100000.0));
     }
-    at<u32>(g, 0x126c) = 0;
-    at<u32>(g, 0x1270) = 0;
+    at<u32>(g, 0x125c) = 0;
+    at<u32>(g, 0x1260) = 0;
     at<i64>(g, kClock) = race_time_0x423ba0(g);
     at<u32>(g, kEndDelay) = 0;
     at<u32>(g, kEndTimer) = 0;

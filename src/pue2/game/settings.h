@@ -10,9 +10,10 @@
 //   +0x00 player name  +0x04 character name  +0x08 vehicle name  +0x0c a name
 //   ("None" by default)  +0x10 (byte)  +0x14 second name  +0x18 (word)
 //   +0x1c second character  +0x20 second vehicle (all _strdup, 0 = default)
-//   +0x24 (word, 1)  +0x28 effects volume  +0x2c CD volume (floats, 1.0)
-//   +0x30, +0x31 (bytes)  +0x34 the file's path  +0x38 the game
-//   +0x3c records (list)  +0x40 locked items (list)
+//   PUE2: +0x24 the file's path  +0x28 the game  +0x2c records (list)  +0x30 locked
+//   items (list)  +0x34 (word, 1)  +0x38, +0x39 (bytes)  +0x3c effects volume  +0x40 CD
+//   volume (floats, 1.0); PT-BR's order is +0x24 word, +0x28/+0x2c volumes, +0x30/+0x31
+//   bytes, +0x34 path, +0x38 game, +0x3c records, +0x40 locks
 // Record (0x1a0): six entries of 0x40 (+0x00 byte 0, +0x01 driver, +0x11
 //   character, +0x21 vehicle (char[16] each), +0x34 rank 5..0, +0x38 points,
 //   +0x3c time in 10 us ticks), +0x180 next, +0x184 previous, +0x188 the
@@ -29,9 +30,12 @@ namespace pux::pue2::game {
 struct Game;
 
 namespace cfg {
+// PUE2's order of the fields from +0x24 (10.5.1, docs/original/pue2-exe.md): PT-BR's +0x24 int,
+// +0x28/+0x2c floats, +0x30/+0x31 bytes, +0x34 path, +0x38 game, +0x3c records, +0x40 locks are
+// PUE2's +0x34, +0x3c/+0x40, +0x38/+0x39, +0x24, +0x28, +0x2c, +0x30.
 constexpr unsigned kSize = 0x44, kName = 0x0, kCharacter = 0x4, kVehicle = 0x8, kC = 0xc, kB10 = 0x10, kName2 = 0x14, kW18 = 0x18,
-                   kCharacter2 = 0x1c, kVehicle2 = 0x20, kW24 = 0x24, kVolume = 0x28, kCdVolume = 0x2c, kB30 = 0x30, kB31 = 0x31,
-                   kPath = 0x34, kGame = 0x38, kRecords = 0x3c, kLocks = 0x40;
+                   kCharacter2 = 0x1c, kVehicle2 = 0x20, kW24 = 0x34, kVolume = 0x3c, kCdVolume = 0x40, kB30 = 0x38, kB31 = 0x39,
+                   kPath = 0x24, kGame = 0x28, kRecords = 0x2c, kLocks = 0x30;
 constexpr unsigned kRecordSize = 0x1a0, kRecNext = 0x180, kRecPrev = 0x184, kRecOwner = 0x188, kRecName = 0x18c, kRecNumber = 0x19c;
 constexpr unsigned kLockSize = 0x4c, kLockNext = 0x40, kLockPrev = 0x44, kLockOwner = 0x48;
 }  // namespace cfg

@@ -39,7 +39,7 @@ cd /work
 put() { od -An -v -tx1 "$1" | tr -d " \n" | fold -w 128 > "/xfer/$(basename "$1").b64" && echo "$2" > "/xfer/$(basename "$1").dest"; }
 for what in "$@"; do
   case "$what" in
-    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; put /work/out/pxgame/pxgame.dll "$XPDIR" ;;
+    pxgame) OUT=/work/out/pxgame src/pxgame/build.sh /disc | tail -1; cp /work/out/pxgame/pxgame.map /xfer/; put /work/out/pxgame/pxgame.dll "$XPDIR" ;;
     pxrec)  src/pxrec/build.sh | tail -1; put build-pxrec/DINPUT.dll "$XPDIR" ;;
     pickup) src/pickup/build.sh /disc | tail -1; cp build-pickup/Pickup.map /xfer/; put build-pickup/Pickup.exe "C:\\PickupStandalone" ;;
     cc)     src/cc/build.sh /disc | tail -1; put build-cc/Cc.dll "C:\\PickupAll" ;;

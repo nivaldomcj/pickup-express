@@ -1,2 +1,4 @@
 # The rewriting passes run on src/pue2 (tools/re/releases.py): each runs once.
 remap  # tools/re/pue1_remap.py --release pue2
+game_offsets  # tools/re/pue1_game_offsets.py --release pue2
+lang_ids  # tools/re/pue1_lang_ids.py --release pue2

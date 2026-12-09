@@ -18,7 +18,7 @@ struct EnvBase {
     int update_game_mode() { return 1; }
     float& update_camera_zoom() { return zoom; }
     int update_gear_count() { return 2; }                         // 0x4427fc
-    float update_gear_ratio(int i) { return i ? 1.0f : 0.5f; }    // 0x443a20
+    float update_gear_ratio(int i) { return i ? 1.0f : 0.5f; }    // 0x4427f4
     template <class X>
     void update_wheel_node(Car&, Wheel&, X, bool, float) {}
     void* update_next_pump(Car&, void*) { return nullptr; }

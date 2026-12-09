@@ -47,11 +47,11 @@ void host_lobby(Game* g) {
     int32_t humans = 0;
     for (u8* h = game_next_human_0x41be20(g, nullptr); h; h = game_next_human_0x41be20(g, h)) ++humans;
     if (humans < 2) ready = 0;
-    void* cfg = ptr<u8>(g, 0x74);
+    void* cfg = ptr<u8>(g, 0x68);
     if (u8* item = item_named(g, 0x24)) {
         bool off = true;
         if (ready && loaded) {
-            u8* town = ptr<u8>(g, 0x12c8);
+            u8* town = ptr<u8>(g, 0x12b0);
             off = (town && locked(cfg, exe::str(0x441aec), ptr<const char>(town, 0x154))) ||  // "Town: %s"
                   locked(cfg, exe::str(0x441ac4), player_vehicle_name_0x42b2d0(ptr<u8>(g, kLocal)));  // "Vehicle: %s"
         }
@@ -60,14 +60,14 @@ void host_lobby(Game* g) {
     // The game's info (0x401060 copies +0x0..+0x12 and the strings at +0x13,
     // +0x33, +0x53; the original leaves +0x13 as it finds the stack: empty here).
     u8 info[0x100] = {};
-    for (unsigned i = 0; i < 0x10; ++i) info[i] = at<u8>(g, 0x1258 + i);
+    for (unsigned i = 0; i < 0x10; ++i) info[i] = at<u8>(g, 0x1248 + i);
     info[0x10] = 0;
     info[0x11] = at<u8>(g, kMode);
     info[0x12] = u8(humans);
     crt::sprintf(reinterpret_cast<char*>(info + 0x33), exe::str(0x441c90), player_name_0x42b2a0(ptr<u8>(g, kLocal)));  // "%s's Game"
-    crt::sprintf(reinterpret_cast<char*>(info + 0x53), ptr<const char>(ptr<u8>(g, 0x12c8), 0x14c));
-    fn_0x401060(ptr<u8>(g, 0x10b8), info);
-    fn_0x401060(ptr<u8>(g, 0x10b0), info);
+    crt::sprintf(reinterpret_cast<char*>(info + 0x53), ptr<const char>(ptr<u8>(g, 0x12b0), 0x14c));
+    fn_0x401060(ptr<u8>(g, 0x10ac), info);
+    fn_0x401060(ptr<u8>(g, 0x10a4), info);
 }
 }  // namespace st
 
@@ -81,17 +81,17 @@ void host_lobby(Game* g) {
 // game's images converted to the screen's format.
 bool game_set_mode_0x41b4a0(Game* g, int32_t w, int32_t h) {
     using X = pux::cc::Real;
-    GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
+    GtDevice* dev = ptr<GtDevice>(g, 0x12cc);
     if (!dev) return false;
     const int32_t old_h = dev->mode_h, old_w = dev->mode_w;
     if (!dev->SetMode(w, h, at<u8>(g, 0x38) != 0)) {
         at<u8>(g, 0x38) = !at<u8>(g, 0x38);
-        if (!ptr<GtDevice>(g, 0x12e8)->SetMode(w, h, at<u8>(g, 0x38) != 0)) {
+        if (!ptr<GtDevice>(g, 0x12cc)->SetMode(w, h, at<u8>(g, 0x38) != 0)) {
             at<u8>(g, 0x38) = !at<u8>(g, 0x38);
-            if (!ptr<GtDevice>(g, 0x12e8)->SetMode(old_w, old_h, at<u8>(g, 0x38) != 0)) return false;
+            if (!ptr<GtDevice>(g, 0x12cc)->SetMode(old_w, old_h, at<u8>(g, 0x38) != 0)) return false;
         }
     }
-    dev = ptr<GtDevice>(g, 0x12e8);
+    dev = ptr<GtDevice>(g, 0x12cc);
     at<int32_t>(g, 0x3c) = dev->mode_w;
     at<int32_t>(g, 0x40) = dev->mode_h;
     const X fw = X(at<int32_t>(g, 0x3c)), fh = X(at<int32_t>(g, 0x40));
@@ -99,7 +99,7 @@ bool game_set_mode_0x41b4a0(Game* g, int32_t w, int32_t h) {
     at<float>(g, 0x48) = F(fh);
     at<float>(g, 0x4c) = F(fw * X(exe::ref<float>(0x43c988)));
     at<float>(g, 0x50) = F(fh * X(exe::ref<float>(0x43c984)));
-    if (CcCamera* cam = ptr<CcCamera>(g, 0x12ec)) {
+    if (CcCamera* cam = ptr<CcCamera>(g, 0x12d0)) {
         cam->SetWindow(dev->clip_x0, dev->clip_y0, dev->clip_x1, dev->clip_y1);
         const float cy = F((X(dev->clip_y1) - X(dev->clip_y0)) * X(0.5f) + X(dev->clip_y0));  // 0x43c524
         const float cx = F((X(dev->clip_x1) - X(dev->clip_x0)) * X(0.5f) + X(dev->clip_x0));
@@ -109,20 +109,20 @@ bool game_set_mode_0x41b4a0(Game* g, int32_t w, int32_t h) {
     const auto rect = [g](unsigned off, float x, float y, float rw, float rh) {
         at<float>(g, off) = x, at<float>(g, off + 4) = y, at<float>(g, off + 8) = rw, at<float>(g, off + 12) = rh;
     };
-    rect(0xd4, 29.0f, 183.0f, 276.0f, 277.0f);
-    rect(0xe4, 340.0f, 203.0f, 276.0f, 277.0f);
-    rect(0xf4, 475.0f, 75.0f, 138.0f, 101.0f);
+    rect(0xc8, 29.0f, 183.0f, 276.0f, 277.0f);
+    rect(0xd8, 340.0f, 203.0f, 276.0f, 277.0f);
+    rect(0xe8, 475.0f, 75.0f, 138.0f, 101.0f);
     for (unsigned i = 0; i < 8; ++i) {
         const float x = float(31 + 74 * int32_t(i));
-        rect(0x104 + i * 0x30, x, 75.0f, 64.0f, 71.0f);
-        rect(0x114 + i * 0x30, x, 146.0f, 64.0f, 12.0f);
-        rect(0x124 + i * 0x30, x, 162.0f, 64.0f, 12.0f);
+        rect(0xf8 + i * 0x30, x, 75.0f, 64.0f, 71.0f);
+        rect(0x108 + i * 0x30, x, 146.0f, 64.0f, 12.0f);
+        rect(0x118 + i * 0x30, x, 162.0f, 64.0f, 12.0f);
     }
-    static const unsigned images[] = {0x119c, 0x11a0, 0x11a4, 0x11bc, 0x11a8, 0x11ac, 0x11b0, 0x11b4, 0x11b8, 0x1294};
+    static const unsigned images[] = {0x1194, 0x1198, 0x11b0, 0x119c, 0x11a0, 0x11a4, 0x11a8, 0x11ac, 0x1280};  // PUE2: no Info-help
     for (unsigned off : images) {
         GtImage* im = ptr<GtImage>(g, off);
         if (!im) continue;
-        const GT_FMT f = ptr<GtDevice>(g, 0x12e8)->GetScreenFormat();
+        const GT_FMT f = ptr<GtDevice>(g, 0x12cc)->GetScreenFormat();
         im->Convert(f, true);
     }
     return true;
@@ -147,26 +147,26 @@ void state1_enter_0x4193e0(Game* g) {
     using namespace st;
     switch (at<u32>(g, kSub)) {
     case 1:
-        at<u32>(g, 0x1288) = 0;
-        at<u32>(g, kMenu) = at<u32>(g, 0x98);
+        at<u32>(g, 0x1274) = 0;
+        at<u32>(g, kMenu) = at<u32>(g, 0x8c);
         menu_activate_0x428c10(ptr<u8>(g, kMenu));
         return;
     case 2: {
-        while (u8* s = ptr<u8>(g, 0x1254)) server_dtor_0x4287e0(s), ::operator delete(s);
+        while (u8* s = ptr<u8>(g, 0x1244)) server_dtor_0x4287e0(s), ::operator delete(s);
         for (;;) {
-            u8* menu = ptr<u8>(g, 0x9c);
+            u8* menu = ptr<u8>(g, 0x90);
             u8* first = static_cast<u8*>(menu_next_0x429130(menu, nullptr, 0));
-            u8* item = static_cast<u8*>(menu_next_0x429130(ptr<u8>(g, 0x9c), first, 0));
+            u8* item = static_cast<u8*>(menu_next_0x429130(ptr<u8>(g, 0x90), first, 0));
             if (!item) break;
             vcall<void*>(item, 0, 1);
         }
-        at<u32>(g, kMenu) = at<u32>(g, 0x9c);
+        at<u32>(g, kMenu) = at<u32>(g, 0x90);
         obj_0x428c00(ptr<u8>(g, kMenu));
         menu_activate_0x428c10(ptr<u8>(g, kMenu));
-        vcall(ptr<u8>(g, 0x10b4), 4);
+        vcall(ptr<u8>(g, 0x10a8), 4);
         sys::log(g, exe::str(0x441c08));  // "Polling Servers"
-        vcall(ptr<u8>(g, 0x10b4), 6, u32(0x4dbc));
-        at<i64>(g, 0x10f8) = at<i64>(g, 0x10e0);
+        vcall(ptr<u8>(g, 0x10a8), 6, u32(0x4dbc));
+        at<i64>(g, 0x10f0) = at<i64>(g, 0x10d8);
         return;
     }
     case 3:
@@ -175,15 +175,15 @@ void state1_enter_0x4193e0(Game* g) {
         return;
     }
     if (at<u32>(g, kNet) == 2 && at<u8>(g, kHost)) {
-        vcall(ptr<u8>(g, 0x10b0), 4, u32(5));
-        vcall(ptr<u8>(g, 0x10b8), 4, u32(5));
+        vcall(ptr<u8>(g, 0x10a4), 4, u32(5));
+        vcall(ptr<u8>(g, 0x10ac), 4, u32(5));
     }
     if (joining(g))
         if (u8* p = ptr<u8>(g, kLocal)) player_broadcast(p);
     if (at<u32>(g, kNet) != 3) game_create_drivers_0x41c190(g);
     if (joining(g)) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xac);
-        if (u8* item = static_cast<u8*>(menu_next_0x429130(ptr<u8>(g, 0xac), nullptr, 1))) {
+        at<u32>(g, kMenu) = at<u32>(g, 0xa0);
+        if (u8* item = static_cast<u8*>(menu_next_0x429130(ptr<u8>(g, 0xa0), nullptr, 1))) {
             u32 id = 0;
             switch (at<u32>(g, kMode)) {
             case 1: id = 0x1d; break;
@@ -194,18 +194,18 @@ void state1_enter_0x4193e0(Game* g) {
             if (id) menuitem_set_text_0x4292d0(item, lang_get_0x411850(ptr<u8>(g, kLang), id));
         }
     } else if (at<u32>(g, kNet) == 3) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xb0);
-    } else if (at<u32>(g, kMode) == 1) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xa0);
-    } else if (at<u32>(g, kMode) == 2) {
-        at<u32>(g, kMenu) = at<u32>(g, 0xa8);
-    } else {
         at<u32>(g, kMenu) = at<u32>(g, 0xa4);
+    } else if (at<u32>(g, kMode) == 1) {
+        at<u32>(g, kMenu) = at<u32>(g, 0x94);
+    } else if (at<u32>(g, kMode) == 2) {
+        at<u32>(g, kMenu) = at<u32>(g, 0x9c);
+    } else {
+        at<u32>(g, kMenu) = at<u32>(g, 0x98);
     }
     menu_activate_0x428c10(ptr<u8>(g, kMenu));
     obj_0x428c00(ptr<u8>(g, kMenu));
-    at<u8>(g, 0x2a8) = 1;
-    if (u8* item = static_cast<u8*>(menuitem_find_0x429390(ptr<u8>(g, kMenu), lang_get_0x411850(ptr<u8>(g, kLang), 0x32), 0)))
+    at<u8>(g, 0x29c) = 1;
+    if (u8* item = static_cast<u8*>(menuitem_find_0x429390(ptr<u8>(g, kMenu), lang_get_0x411850(ptr<u8>(g, kLang), 0x30), 0)))
         at<u8>(item, 0x1a) = at<u32>(g, kNet) == 2 ? 0 : 1;
     for (u8* p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p)) {
         at<u32>(p, 0x4c) = 0;
@@ -214,18 +214,18 @@ void state1_enter_0x4193e0(Game* g) {
     }
     at<u8>(ptr<u8>(g, kLocal), 0x1a) = joining(g) ? 0 : 1;
     player_broadcast(ptr<u8>(g, kLocal));
-    at<u8>(g, 0x30a) = 0;
+    at<u8>(g, 0x2fe) = 0;
     const char* empty = exe::str(0x4428f0);  // ""
     const auto copy = [](char* d, const char* s) {
         while ((*d++ = *s++)) {
         }
     };
     for (unsigned i = 0; i < 32; ++i) {
-        at<int32_t>(g, 0x70c + i * 0x4c) = -1;
-        copy(&at<char>(g, 0x710 + i * 0x4c), empty);
-        copy(&at<char>(g, 0x718 + i * 0x4c), empty);
+        at<int32_t>(g, 0x700 + i * 0x4c) = -1;
+        copy(&at<char>(g, 0x704 + i * 0x4c), empty);
+        copy(&at<char>(g, 0x70c + i * 0x4c), empty);
     }
-    copy(&at<char>(g, 0x108c), empty);
+    copy(&at<char>(g, 0x1080), empty);
 }
 
 }  // namespace pux::pue2::game

@@ -263,21 +263,19 @@ inline void* skidseg_delete_0x430d50(void* self, u32 flags) {
     return self;
 }
 
-// 0x430d70: ends the mark: unless its last point is its start, the open
-// segment's layers released and, with a positive average, a finished segment
-// from the last point (0x430e00). The mark closes.
+// 0x430d70: ends the mark: the open segment's layers released and, with a
+// positive average, a finished segment from the last point (0x430e00). The mark
+// closes. PUE2 has no test of the last point against the start (PT-BR's
+// 0x4322a0 skips both when they are equal, three float compares).
 template <class X>
 void skid_end_0x430d70(void* self) {
     using namespace skid;
     if (at<u8>(self, kOpen)) {
-        if (!(at<float>(self, kPoint) == at<float>(self, kStart) && at<float>(self, kPoint + 4) == at<float>(self, kStart + 4) &&
-              at<float>(self, kPoint + 8) == at<float>(self, kStart + 8))) {
-            skid_detail::release_refs(self, kRefs);
-            if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43c518
-                if (void* seg = ::operator new(kSegSize))
-                    skidseg_ctor_0x430e00<X>(seg, self, &at<u8>(self, kPoint),
-                                             F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
-            }
+        skid_detail::release_refs(self, kRefs);
+        if (X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints)) > X(0.0f)) {  // 0x43c518; and 0x4100; jne
+            if (void* seg = ::operator new(kSegSize))
+                skidseg_ctor_0x430e00<X>(seg, self, &at<u8>(self, kPoint),
+                                         F(X(at<float>(self, kSum)) / X(at<int32_t>(self, kPoints))));
         }
     }
     at<u8>(self, kOpen) = 0;

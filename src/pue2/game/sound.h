@@ -144,8 +144,8 @@ inline void sound_voice_free_0x409870(void* b) {
 // sample's and its device's lists; is 3D when the device is (+0x05) and 3D was
 // asked for. With an IDirectSound: the sample's own buffer for its first voice
 // (+0x1e), a DuplicateSoundBuffer for the others; on a 3D device every voice's
-// IDirectSound3DBuffer; then SetVolume(-9999). Counted (+0x6c 3D, +0x68), all
-// its levels to be set (+0x5b..+0x5f).
+// IDirectSound3DBuffer (PUE2 sets no volume here, as PUE1; PT-BR then SetVolume(-9999),
+// 10.5.6). Counted (+0x6c 3D, +0x68), all its levels to be set (+0x5b..+0x5f).
 inline void* sound_voice_ctor_0x409740(void* b, void* sample, u32 want3d) {
     using namespace sound_detail;
     at<u8>(b, snd::kVWant3D) = u8(want3d);
@@ -186,7 +186,6 @@ inline void* sound_voice_ctor_0x409740(void* b, void* sample, u32 want3d) {
         if (at<u8>(dev, snd::kIs3D))
             com(at<u32>(b, snd::kVBuffer), ds::kQueryInterface, exe::ptr<const void>(ds::kIID3DBuffer), &at<u32>(b, snd::kV3D));
     }
-    com(at<u32>(b, snd::kVBuffer), ds::kSetVolume, int32_t(-9999));
     const unsigned c = at<u8>(b, snd::kVIs3D) ? snd::kCount3D : snd::kCount2D;
     at<u32>(dev, c) = at<u32>(dev, c) + 1;
     for (unsigned f = snd::kVVolDirty; f <= snd::kVVelDirty; ++f) at<u8>(b, f) = 1;

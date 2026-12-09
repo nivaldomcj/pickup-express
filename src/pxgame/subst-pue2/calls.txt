@@ -1,0 +1,8 @@
+# Calls our copy makes directly where PUE2's code calls through a vtable (ROADMAP 10.5.6, as
+# PUE1's src/pxgame/subst-pue1/calls.txt; read by tools/re/pue1_ready.py --release pue2 as
+# call-graph edges): a substitute calls our copy of each, so each must be reviewed first.
+# "caller callee..." (PUE2 addresses).
+# The collisions (src/pue2/vehicle/collide.h): the car's slots, on-collide, the contact.
+0x436eb0 0x4328f0 0x4329f0 0x432ce0 0x411140 0x432170 0x436e50 0x436db0 0x437830 0x437370
+# The world contact response: the wheels (vehicle_impl.h).
+0x437370 0x437b10

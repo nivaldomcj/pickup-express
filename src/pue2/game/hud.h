@@ -62,9 +62,9 @@ inline u32 colour_argb_0x4167f0(void* c) {
 //   +0x168 the map (GtTextureReference)  +0x16c the points texture
 //   +0x184 cars (next +0xe8)  +0x18c packages (next +0xe8)  +0x1c4 fuel
 //   points (next +0x08, node +0x04)
-// The game's: +0x74 settings (0x40eda0: < 1 the small layout), +0x161d u8
-// HUD shown, +0x12c4 language table, +0x12c8 the current town, +0x12e0 the
-// local car, +0x12e8 device, +0x164c / +0x1650 fonts (large, small).
+// The game's: +0x68 settings (0x40eda0: < 1 the small layout), +0x1601 u8
+// HUD shown, +0x12ac language table, +0x12b0 the current town, +0x12c8 the
+// local car, +0x12cc device, +0x162c / +0x1630 fonts (large, small).
 // A car: +0xf4 its player (+0x18 u8 no name tag, +0x48 i32 (> 0: Thunder
 // Race, the others shown), +0x4c f32 money, +0x58 i32 (x 2e-6: the others'
 // opacity, Thunder Race)), +0x160 u8 bit 0 the map shown (Delivery
@@ -83,10 +83,10 @@ inline X fabs(X v) {
 }
 // The lists' inlined step (p ? p->next : head).
 inline u8* step(void* owner, unsigned head, u8* p, unsigned next) { return p ? ptr<u8>(p, next) : ptr<u8>(owner, head); }
-inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12e8); }
+inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, 0x12cc); }
 // 0x436d90 (car, p): the car's next package after p (its list +0xfc, next +0xf0).
 inline u8* car_next_package(void* car, void* p) { return static_cast<u8*>(vehicle_next_package_0x436d90(car, p)); }
-inline char* text(Game* g, u32 id) { return lang_get_0x411850(ptr<u8>(g, 0x12c4), id); }
+inline char* text(Game* g, u32 id) { return lang_get_0x411850(ptr<u8>(g, 0x12ac), id); }
 inline CcColorInt colour(u32 v) {
     CcColorInt c;
     c.value = v;
@@ -141,7 +141,7 @@ inline float* town_map_point_0x42e860(void* t, float* out, const float* p) {
     Game* g = ptr<Game>(t, 0x118);
     float x = F(a + X(at<float>(t, 0x124)));
     float y = F(sy + X(at<float>(t, 0x128)));
-    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) {
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x68))) < 1) {
         x = F(X(x) * X(0.5f));  // 0x43c524
         y = F(X(y) * X(0.5f));
     }
@@ -203,8 +203,8 @@ void town_overlay_0x42d340(void* t) {
     using Fp = pux::cc::Fpu<X>;
     using msg_detail::ftol;
     Game* g = ptr<Game>(t, 0x118);
-    if (ptr<void>(g, 0x12c8) != t) return;
-    if (!at<u8>(g, 0x161d)) return;
+    if (ptr<void>(g, 0x12b0) != t) return;
+    if (!at<u8>(g, 0x1601)) return;
     GtTexture* map = ptr<GtTextureReference>(t, 0x168)->GetTexture();
     GtTexture* points = ptr<GtTextureReference>(t, 0x16c)->GetTexture();
     if (!map || !points) return;
@@ -215,8 +215,8 @@ void town_overlay_0x42d340(void* t) {
     g = ptr<Game>(t, 0x118);
     u8 show_map = 1, others = 1;
     float opacity = 1.0f;
-    if (u8* car = ptr<u8>(g, 0x12e0)) {
-        const u32 mode = at<u32>(g, 0x2a0);
+    if (u8* car = ptr<u8>(g, 0x12c8)) {
+        const u32 mode = at<u32>(g, 0x294);
         if (mode == 1) show_map = at<u8>(car, 0x160) & 1;
         if (mode == 3) {
             u8* drv = ptr<u8>(car, 0xf4);
@@ -300,7 +300,7 @@ void town_overlay_0x42d340(void* t) {
             }
         }
         // 1b. The local car's packages' drop points; 1c. the fuel points.
-        if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0)) {
+        if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12c8)) {
             for (u8* p = car_next_package(car, nullptr); p; p = car_next_package(car, p)) {
                 if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
                 if (package_since_delivery_0x42a100<X>(p) > X(0.0f)) continue;  // fcomp 0x43c518; and 0x4100; je
@@ -430,12 +430,12 @@ void town_overlay_0x42d340(void* t) {
             if (player_is_local_0x42b1e0(drv)) continue;
         }
         if (at<u8>(drv, 0x18)) continue;
-        ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650)->SetColor(colour(white<X>(alpha)));
+        ptr<GtFont>(ptr<Game>(t, 0x118), 0x1630)->SetColor(colour(white<X>(alpha)));
         char* name = player_name_0x42b2a0(drv);
-        const X h = X(gtfont_string_height(ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650), player_name_0x42b2a0(drv)));
+        const X h = X(gtfont_string_height(ptr<GtFont>(ptr<Game>(t, 0x118), 0x1630), player_name_0x42b2a0(drv)));
         const float y = F(X(int32_t(ftol<X>(X(ty) - h * X(0.5f)))));
         const float x = F(X(int32_t(ftol<X>(X(px) + X(hw)))));
-        ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650)->Print(x, y, name);
+        ptr<GtFont>(ptr<Game>(t, 0x118), 0x1630)->Print(x, y, name);
     }
 
     // 3. The message.
@@ -454,19 +454,19 @@ void town_overlay_0x42d340(void* t) {
             add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
             ++n;
         }
-        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x5d);
-        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x5e);
+        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x5b);
+        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x5c);
         n = 0;
         break;
     }
     case 2:
-        if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0)) {
+        if (u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12c8)) {
             u32 buf[4];
             float pt[2];
             add_point(pts, 0, town_map_point_0x42e860<X>(t, pt, vcall<float*>(car, 6, static_cast<void*>(buf))));
             n = 1;
         }
-        msg = text(ptr<Game>(t, 0x118), 0x5f);
+        msg = text(ptr<Game>(t, 0x118), 0x5d);
         break;
     case 3:
         for (u8* c = nullptr; (c = step(t, 0x184, c, 0xe8));) {
@@ -476,8 +476,8 @@ void town_overlay_0x42d340(void* t) {
             add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(c, 6, static_cast<void*>(buf))));
             ++n;
         }
-        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x60);
-        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x61);
+        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x5e);
+        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x5f);
         else return;
         break;
     case 4:
@@ -490,16 +490,16 @@ void town_overlay_0x42d340(void* t) {
             add_point(pts, n, town_map_point_0x42e860<X>(t, pt, vcall<float*>(p, 6, static_cast<void*>(buf))));
             ++n;
         }
-        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x62);
-        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x63);
-        else msg = text(ptr<Game>(t, 0x118), 0x64);
+        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x60);
+        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x61);
+        else msg = text(ptr<Game>(t, 0x118), 0x62);
         break;
     case 5: {
-        u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0);
+        u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12c8);
         if (!car) return;
         u8* p = car_next_package(car, nullptr);
         if (!p) return;
-        for (; p; p = car_next_package(ptr<u8>(ptr<Game>(t, 0x118), 0x12e0), p)) {
+        for (; p; p = car_next_package(ptr<u8>(ptr<Game>(t, 0x118), 0x12c8), p)) {
             if (at<u8>(ptr<u8>(p, 0x114), 0x11)) continue;
             u8* drop = ptr<u8>(p, 0x10c);
             if (!drop) continue;
@@ -513,13 +513,13 @@ void town_overlay_0x42d340(void* t) {
             add_point(pts, n, town_map_point_0x42e860<X>(t, pt, pos));
             ++n;
         }
-        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x65);
-        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x66);
+        if (n > 1) msg = text(ptr<Game>(t, 0x118), 0x63);
+        else if (n == 1) msg = text(ptr<Game>(t, 0x118), 0x64);
         else return;
         break;
     }
     case 6: {
-        u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12e0);
+        u8* car = ptr<u8>(ptr<Game>(t, 0x118), 0x12c8);
         if (!car) return;
         if (!(at<float>(car, 0x1128) < 10.0f)) return;  // fcomp 0x43c55c; test ah, 5; jp
         for (u8* f = nullptr; (f = step(t, 0x1c4, f, 0x8));) {
@@ -537,14 +537,14 @@ void town_overlay_0x42d340(void* t) {
         u32 id;
         if (at<float>(car, 0x1128) == 0.0f) {  // fcomp 0x43c518; test ah, 0x44; jp
             if (at<float>(ptr<u8>(car, 0xf4), 0x4c) < 0.5f) {  // fcomp 0x43c524; test ah, 5; jp
-                if (vehicle_package_count_0x436d70(car) > 1) id = 0x67;
-                else if (vehicle_package_count_0x436d70(car) == 1) id = 0x68;
-                else id = 0x69;
+                if (vehicle_package_count_0x436d70(car) > 1) id = 0x65;
+                else if (vehicle_package_count_0x436d70(car) == 1) id = 0x66;
+                else id = 0x67;
             } else {
-                id = n > 1 ? 0x6a : 0x6b;
+                id = n > 1 ? 0x68 : 0x69;
             }
         } else {
-            id = n > 1 ? 0x6c : 0x6d;
+            id = n > 1 ? 0x6a : 0x6b;
         }
         msg = text(ptr<Game>(t, 0x118), id);
         break;
@@ -555,8 +555,8 @@ void town_overlay_0x42d340(void* t) {
     if (!msg) return;
 
     g = ptr<Game>(t, 0x118);
-    GtFont* font = ptr<GtFont>(g, 0x164c);
-    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x74))) < 1) font = ptr<GtFont>(ptr<Game>(t, 0x118), 0x1650);
+    GtFont* font = ptr<GtFont>(g, 0x162c);
+    if (int32_t(config_get_24_0x40eda0(ptr<u8>(g, 0x68))) < 1) font = ptr<GtFont>(ptr<Game>(t, 0x118), 0x1630);
     const float left = F(X(mx) + X(10.0f));  // 0x43c55c
     const float top = F(X(my) + X(10.0f));
     float w = F(X(gtfont_string_width(font, msg)));

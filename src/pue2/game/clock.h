@@ -26,8 +26,8 @@
 namespace pux::pue2::game {
 
 namespace clock {
-constexpr unsigned kFrequency = 0x10c0, kZero = 0x10c8, kLast = 0x10d0, kFrameCounts = 0x10d8, kTime = 0x10e0, kFrameTicks = 0x10e8,
-                   kSeconds = 0x10f0, kFrameSeconds = 0x10f4, kCountdown = 0x1108, kWarmup = 0x1118, kSteer = 0x78, kPlayer = 0x12dc;
+constexpr unsigned kFrequency = 0x10b8, kZero = 0x10c0, kLast = 0x10c8, kFrameCounts = 0x10d0, kTime = 0x10d8, kFrameTicks = 0x10e0,
+                   kSeconds = 0x10e8, kFrameSeconds = 0x10ec, kCountdown = 0x1100, kWarmup = 0x1110, kSteer = 0x6c, kPlayer = 0x12c4;
 constexpr i64 kTicksPerSecond = 100000;
 }  // namespace clock
 
@@ -68,9 +68,9 @@ inline void clock_reset(Game* g) {
     at<u32>(g, kFrameSeconds) = 0;
     for (u8* t = ptr<u8>(g, game::kTasks); t; t = ptr<u8>(t, task::kNext))
         for (unsigned off = task::kNextRun; off <= task::kDelta; off += 4) at<u32>(t, off) = 0;
-    for (unsigned off = 0x1628; off <= 0x1640; off += 8) at<i64>(g, off) = -100000;
-    at<i64>(g, 0x1100) = 0;
+    for (unsigned off = 0x1608; off <= 0x1620; off += 8) at<i64>(g, off) = -100000;
     at<i64>(g, 0x10f8) = 0;
+    at<i64>(g, 0x10f0) = 0;
 }
 
 // 0x41c480: one frame. Paused: game time stops (the zero follows the counter).

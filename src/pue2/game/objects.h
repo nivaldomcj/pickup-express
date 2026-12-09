@@ -26,7 +26,7 @@ constexpr unsigned kSlotDelete = 0, kSlotUpdate = 2;  // MSVC scalar deleting de
 }  // namespace task
 
 namespace game {
-constexpr unsigned kTasks = 0x122c, kObjects = 0x123c, kNextId = 0x1268;
+constexpr unsigned kTasks = 0x1220, kObjects = 0x1230, kNextId = 0x1258;
 }
 
 }  // namespace pux::pue2::game

@@ -24,7 +24,7 @@
 //   - in the car: the CcProjector shadow (+0x1104, only when the record has
 //     the shadow texture +0x38), the skid-mark objects (each wheel's +0x48:
 //     0x4307b0(level, 0.3f, 1.7e38f), 0x54 bytes: Wheel::skid stays nullptr),
-//     the camera call (0x438cd0(this, 1) when game +0x12e0 == this) and the
+//     the camera call (0x438cd0(this, 1) when game +0x12c8 == this) and the
 //     engine sound source (+0x1108 = 0x409320(rec+0x44, 1), then 0x409710 /
 //     0x409eb0 / 0x409f10 / 0x409e40(0.3) / 0x409e70(50, 200) / 0x409d80(1));
 //   - the lists the bases link the object into (native in the port, the

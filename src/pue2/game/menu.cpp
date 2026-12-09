@@ -169,51 +169,54 @@ inline void confirm(Game* g, void* parent, u32 id, u32 action) {
     back(g, s, 9);
 }
 // The three in-race menus (server, client, championship): a title (0),
-// back (0xb), the items 0x70, 0x71 and 0x76 (actions 0x28, 0x29, 0x24, data
-// 1), and the confirmation submenu 5 (action 6).
+// back (0xb), the items 0x6e, 0x6f and 0x74 (actions 0x26, 0x27, 0x24, data
+// 1), and the confirmation submenu 5 (action 6). (PUE2's ids; PT-BR's items
+// 0x70, 0x71, 0x76, actions 0x28, 0x29.)
 inline void ingame(Game* g, unsigned off, u32 name) {
     new_menu(g, off, name);
     text(g, ptr<u8>(g, off), 0);
     back(g, ptr<u8>(g, off), 0xb);
-    set(item(g, ptr<u8>(g, off), 0x70), g, 0x28, 1);
-    set(item(g, ptr<u8>(g, off), 0x71), g, 0x29, 1);
-    set(item(g, ptr<u8>(g, off), 0x76), g, 0x24, 1);
+    set(item(g, ptr<u8>(g, off), 0x6e), g, 0x26, 1);
+    set(item(g, ptr<u8>(g, off), 0x6f), g, 0x27, 1);
+    set(item(g, ptr<u8>(g, off), 0x74), g, 0x24, 1);
     confirm(g, ptr<u8>(g, off), 5, 6);
 }
 }  // namespace build_detail
 
 // 0x4245c0: every menu of the game deleted (when there) and made again, the
 // texts from the language file (titles in 0xff69aaa2 unless said). The
-// action ids are those of the menu action handler (0x41f9d0).
-//   Main (+0x98): title 0; submenu 0x1b { title; submenu 0x1d (action 8) {
-//     title; submenu 0x20 (9) { title; submenu 0xe (9) { title; items 0x2f,
-//     0x30, 0x31 (action 0xc, data "Easy", "Medium", "Hard"); back 0xa };
+// action ids are those of the menu action handler (0x41f9d0). PUE2 drops PT-BR's
+// main-menu item 0x29 (action 0x26) and the sponsors' value item 0x2a (action
+// 0x27): its language ids from 0x2b on are PT-BR's - 2, and so are its actions
+// from 0x28 on.
+//   Main (+0x8c): title 0; submenu 0x1b { title; submenu 0x1d (action 8) {
+//     title; submenu 0x20 (9) { title; submenu 0xe (9) { title; items 0x2d,
+//     0x2e, 0x2f (action 0xc, data "Easy", "Medium", "Hard"); back 0xa };
 //     item 0xf (0x1e); back 0xa }; item 0x21 (0xb); back 0xa }; items 0x1e
 //     (0xf), 0x1f (0x11); back 0xa }; submenu 0x1c { title; item 3 (0x21);
 //     submenu 2 { title; items 0x1d (0xd), 0x1e (0x10), 0x1f (0x12); back
 //     0xa }; back 0xa }; submenu 0x27 { title; submenus 0x20 (0xa), 0x1d
-//     (0xe), 0x1f (0x13); back 0xa }; submenu 0x26 { title; items 0x2b
-//     (0x23), 0x76 (0x24), 0x70 (0x28), 0x71 (0x29), 0x72 (0x2a); back 0xa };
-//     items 0x28 (0x25), 0x29 (0x26); with any sponsor (+0x1248) a value item
-//     0x2a (0x27); submenu 6 { title 7; item 8 (3); back 9 }
-//   Server / Client / Championship in-race (+0xb4, +0xb8, +0xbc): title 0,
-//     back 0xb, items 0x70 (0x28), 0x71 (0x29), 0x76 (0x24) with data 1,
+//     (0xe), 0x1f (0x13); back 0xa }; submenu 0x26 { title; items 0x29
+//     (0x23), 0x74 (0x24), 0x6e (0x26), 0x6f (0x27), 0x70 (0x28); back 0xa };
+//     item 0x28 (0x25); submenu 6 { title 7; item 8 (3); back 9 }
+//   Server / Client / Championship in-race (+0xa8, +0xac, +0xb0): title 0,
+//     back 0xb, items 0x6e (0x26), 0x6f (0x27), 0x74 (0x24) with data 1,
 //     confirmation submenu 5 (6)
-//   Express / Bomb / Stunt (+0xa0, +0xa4, +0xa8; titles 0x1d, 0x1e, 0x1f):
+//   Express / Bomb / Stunt (+0x94, +0x98, +0x9c; titles 0x1d, 0x1e, 0x1f):
 //     item 0x11 (no action); value items 0x12 (0x15), 0x13 (0x16), 0x14
 //     (0x17), then 0x15 (0x18) / 0x16 (0x18) / 0x17 (0x19), and 0x19 (0x1a);
-//     item 0x32 hidden (0x22); item 0x24 (0x1c); confirmation submenu 0xa (5)
-//   Client (+0xac, title 0x1c): item 0x11; items 0x12 (0x15), 0x13 (0x16),
-//     0x25 (0x1b), 0x32 (0x22); confirmation submenu 0xa (5)
-//   Championship (+0xb0, title 0x20): item 0x11; value items 0x12 (0x15),
+//     item 0x30 hidden (0x22); item 0x24 (0x1c); confirmation submenu 0xa (5)
+//   Client (+0xa0, title 0x1c): item 0x11; items 0x12 (0x15), 0x13 (0x16),
+//     0x25 (0x1b), 0x30 (0x22); confirmation submenu 0xa (5)
+//   Championship (+0xa4, title 0x20): item 0x11; value items 0x12 (0x15),
 //     0x13 (0x16); item 0x24 (0x1c); confirmation submenu 0xa (5)
-//   Retry (+0xc0, title 0xd): item 8 (0x1d), back 9 (7)
-//   Save (+0xc4): item 0x10 (0x1f), back 0xb (0x20), back 5 (7)
-//   Continue (+0xc8, title 0x74): item 0xb (0x2b), back 5 (7)
-//   Server (+0x9c): title 0x1a in 0xffff0000 (the servers found are added
+//   Retry (+0xb4, title 0xd): item 8 (0x1d), back 9 (7)
+//   Save (+0xb8): item 0x10 (0x1f), back 0xb (0x20), back 5 (7)
+//   Continue (+0xbc, title 0x72): item 0xb (0x29), back 5 (7)
+//   Server (+0x90): title 0x1a in 0xffff0000 (the servers found are added
 //     by 0x428740)
-//   Quit (+0xcc, centred): items 0x7a (2), 0x81 (1)
-//   Globalfun (+0xd0, centred): items 8 (0x2d), 9 (0x2e)
+//   Quit (+0xc0, centred): items 0x78 (2), 0x7f (1)
+//   Globalfun (+0xc4, centred): items 8 (0x2b), 9 (0x2c)
 void menus_build_0x4245c0(Game* g) {
     using namespace build_detail;
     // ---- Main
@@ -230,9 +233,9 @@ void menus_build_0x4245c0(Game* g) {
     void* lvl = sub(g, c1, 0xe);
     set(lvl, g, 9);
     text(g, lvl, 0xe);
-    set(item(g, lvl, 0x2f), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441628)));  // "Easy"
-    set(item(g, lvl, 0x30), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441654)));  // "Medium"
-    set(item(g, lvl, 0x31), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441680)));  // "Hard"
+    set(item(g, lvl, 0x2d), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441628)));  // "Easy"
+    set(item(g, lvl, 0x2e), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441654)));  // "Medium"
+    set(item(g, lvl, 0x2f), g, 0xc, pux::cc::ptr_bits(exe::ptr<u8>(0x441680)));  // "Hard"
     back(g, lvl, 0xa);
     set(item(g, c1, 0xf), g, 0x1e);
     back(g, c1, 0xa);
@@ -259,17 +262,14 @@ void menus_build_0x4245c0(Game* g) {
     back(g, rec, 0xa);
     void* opt = sub(g, ptr<u8>(g, game::kMainMenu), 0x26);
     text(g, opt, 0x26);
-    set(item(g, opt, 0x2b), g, 0x23);
-    set(item(g, opt, 0x76), g, 0x24);
+    set(item(g, opt, 0x29), g, 0x23);
+    set(item(g, opt, 0x74), g, 0x24);
+    set(item(g, opt, 0x6e), g, 0x26);
+    set(item(g, opt, 0x6f), g, 0x27);
     set(item(g, opt, 0x70), g, 0x28);
-    set(item(g, opt, 0x71), g, 0x29);
-    set(item(g, opt, 0x72), g, 0x2a);
     back(g, opt, 0xa);
     set(item(g, ptr<u8>(g, game::kMainMenu), 0x28), g, 0x25);
-    set(item(g, ptr<u8>(g, game::kMainMenu), 0x29), g, 0x26);
-    int32_t sponsors = 0;
-    for (u8* s = ptr<u8>(g, game::kSponsors); s; s = ptr<u8>(s, 0x0)) ++sponsors;
-    if (sponsors > 0) set(value(g, ptr<u8>(g, game::kMainMenu), 0x2a), g, 0x27);
+    // (PT-BR's item 0x29 (0x26) and the sponsors' value item 0x2a (0x27) are not in PUE2.)
     void* quit = sub(g, ptr<u8>(g, game::kMainMenu), 6);
     text(g, quit, 7);
     set(item(g, quit, 8), g, 3);
@@ -294,7 +294,7 @@ void menus_build_0x4245c0(Game* g) {
         set(value(g, ptr<u8>(g, md.off), 0x14), g, 0x17);
         set(value(g, ptr<u8>(g, md.off), md.fifth), g, md.fifth_action);
         set(value(g, ptr<u8>(g, md.off), 0x19), g, 0x1a);
-        u8* hidden = static_cast<u8*>(item(g, ptr<u8>(g, md.off), 0x32));
+        u8* hidden = static_cast<u8*>(item(g, ptr<u8>(g, md.off), 0x30));
         at<u8>(hidden, mitem::kHidden) = 1;
         set(hidden, g, 0x22);
         set(item(g, ptr<u8>(g, md.off), 0x24), g, 0x1c);
@@ -307,7 +307,7 @@ void menus_build_0x4245c0(Game* g) {
     set(item(g, ptr<u8>(g, game::kClientMenu), 0x12), g, 0x15);
     set(item(g, ptr<u8>(g, game::kClientMenu), 0x13), g, 0x16);
     set(item(g, ptr<u8>(g, game::kClientMenu), 0x25), g, 0x1b);
-    set(item(g, ptr<u8>(g, game::kClientMenu), 0x32), g, 0x22);
+    set(item(g, ptr<u8>(g, game::kClientMenu), 0x30), g, 0x22);
     confirm(g, ptr<u8>(g, game::kClientMenu), 0xa, 5);
     // ---- Championship
     new_menu(g, game::kChampMenu, 0x441fdc);  // "Championship menu"
@@ -327,19 +327,19 @@ void menus_build_0x4245c0(Game* g) {
     set(back(g, ptr<u8>(g, game::kSaveMenu), 0xb), g, 0x20);
     set(back(g, ptr<u8>(g, game::kSaveMenu), 5), g, 7);
     new_menu(g, game::kContinueMenu, 0x441fb4);  // "Continue menu"
-    text(g, ptr<u8>(g, game::kContinueMenu), 0x74);
-    set(item(g, ptr<u8>(g, game::kContinueMenu), 0xb), g, 0x2b);
+    text(g, ptr<u8>(g, game::kContinueMenu), 0x72);
+    set(item(g, ptr<u8>(g, game::kContinueMenu), 0xb), g, 0x29);
     set(back(g, ptr<u8>(g, game::kContinueMenu), 5), g, 7);
     // ---- Server (the list of servers found)
     new_menu(g, game::kServerMenu, 0x441fa8);  // "Server Menu"
     text(g, ptr<u8>(g, game::kServerMenu), 0x1a, 0xffff0000u);
     // ---- Quit, Globalfun (centred)
     at<u8>(new_menu(g, game::kQuitMenu, 0x441f9c), menu::kCentred) = 1;  // "Quit menu"
-    set(item(g, ptr<u8>(g, game::kQuitMenu), 0x7a), g, 2);
-    set(item(g, ptr<u8>(g, game::kQuitMenu), 0x81), g, 1);
+    set(item(g, ptr<u8>(g, game::kQuitMenu), 0x78), g, 2);
+    set(item(g, ptr<u8>(g, game::kQuitMenu), 0x7f), g, 1);
     at<u8>(new_menu(g, game::kGlobalfunMenu, 0x441f8c), menu::kCentred) = 1;  // "Globalfun menu"
-    set(item(g, ptr<u8>(g, game::kGlobalfunMenu), 8), g, 0x2d);
-    set(item(g, ptr<u8>(g, game::kGlobalfunMenu), 9), g, 0x2e);
+    set(item(g, ptr<u8>(g, game::kGlobalfunMenu), 8), g, 0x2b);
+    set(item(g, ptr<u8>(g, game::kGlobalfunMenu), 9), g, 0x2c);
 }
 
 // ---- the menu action handler (0x41f9d0) -----------------------------------------
@@ -425,7 +425,7 @@ inline void link_connect(void* link, u32 fn, const char* addr, u32 port) {
 inline char* lang(Game* g, u32 id) { return lang_get_0x411850(ptr<void>(g, game::kLang), id); }
 inline void* settings(Game* g) { return ptr<void>(g, game::kSettings); }
 inline GtDevice* device(Game* g) { return ptr<GtDevice>(g, game::kDevice); }
-inline GtFont* font(Game* g) { return ptr<GtFont>(g, 0x164c); }
+inline GtFont* font(Game* g) { return ptr<GtFont>(g, 0x162c); }
 inline float& fl(Game* g, unsigned off) { return at<float>(g, off); }
 template <class X>
 inline int32_t ftol(X v) { return static_cast<int32_t>(msg_detail::ftol<X>(v)); }
@@ -449,14 +449,14 @@ inline void copy(char* d, const char* s) {  // the inlined strcpy
     while (*s++);
 }
 inline void delete_players(Game* g) {
-    while (u8* p = ptr<u8>(g, 0x1230)) vcall<void*>(p, 0, 1u);
+    while (u8* p = ptr<u8>(g, 0x1224)) vcall<void*>(p, 0, 1u);
 }
 // The tail most cases share (0x420a74): the main menu's cursor cleared,
 // state 1 sub-state 1 requested.
 inline void back_to_main(Game* g) {
     obj_0x428c00(ptr<u8>(g, game::kMainMenu));
-    at<u32>(g, 0x288) = 1;
-    at<u32>(g, 0x284) = 1;
+    at<u32>(g, 0x27c) = 1;
+    at<u32>(g, 0x278) = 1;
 }
 inline void flags(void* it, u8 enter, u8 back, u8 side) {
     at<u8>(it, mitem::kEnterSound) = enter;
@@ -468,7 +468,7 @@ inline void send_time_index(Game* g) {
     u8 msg[0x14];
     msg_init(msg, 0, 0xc);
     at<u32>(msg, 0xc) = 0x14;
-    at<u32>(msg, 0x10) = at<u32>(g, 0x116c);
+    at<u32>(msg, 0x10) = at<u32>(g, 0x1164);
     msg_broadcast_0x40f780(msg, g, 1);
 }
 // The town of the game becomes t; message 0xf (0x50 bytes: +0x10 its name).
@@ -486,7 +486,7 @@ inline void send_town(Game* g, u8* t) {
 inline bool choose_town(Game* g, unsigned flag) {
     u8* t = nullptr;
     do {
-        t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
+        t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1234);
         if (!t) return false;
     } while (!at<u8>(t, flag));
     const char* name = ptr<char>(t, 0x154);
@@ -505,9 +505,9 @@ inline void new_player(Game* g) {
 // Hosting: a server GUID (+0x1258), the host link's socket on port 0x4dbc
 // (0x402f50), the client link's slot 4.
 inline void host_open(Game* g) {
-    uuid_create(reinterpret_cast<u8*>(g) + 0x1258);
-    fn_0x402f50(ptr<void>(g, 0x10b0), 0x4dbc);
-    vcall<void>(ptr<u8>(g, 0x10b4), 4);
+    uuid_create(reinterpret_cast<u8*>(g) + 0x1248);
+    fn_0x402f50(ptr<void>(g, 0x10a4), 0x4dbc);
+    vcall<void>(ptr<u8>(g, 0x10a8), 4);
 }
 // The CD paused (inlined twice): its position asked (MCI_STATUS, item 2),
 // MCI_STOP, the position kept (+0x14, +0x18 = 1) if the status worked.
@@ -540,8 +540,8 @@ bool blit_centred(Game* g, unsigned ref, float k) {
     const float wf = fild(t->GetOriginalWidth(0));
     const int32_t h = t->GetOriginalHeight(0);
     GtDevice* d = device(g);
-    const int32_t y = ftol<X>(X(fl(g, 0xf0)) * X(k) + X(fl(g, 0xe8)) - X(h) * X(0.5f));
-    const int32_t x = ftol<X>(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)) - X(wf) * X(0.5f));
+    const int32_t y = ftol<X>(X(fl(g, 0xe4)) * X(k) + X(fl(g, 0xdc)) - X(h) * X(0.5f));
+    const int32_t x = ftol<X>(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)) - X(wf) * X(0.5f));
     d->Blit(t, fild(x), fild(y), false);
     return true;
 }
@@ -557,20 +557,20 @@ void print_race_time(Game* g, u8* race, float tx, float y) {
         v = 0;
     else if (v < 0)
         v = 4;
-    if (v != at<int32_t>(g, 0x116c)) {
-        at<int32_t>(g, 0x116c) = v;
+    if (v != at<int32_t>(g, 0x1164)) {
+        at<int32_t>(g, 0x1164) = v;
         send_time_index(g);
     }
-    const u32 i = at<u32>(g, 0x116c);
+    const u32 i = at<u32>(g, 0x1164);
     i64 t = exe::ref<i64>(0x43c878 + 8 * i);
-    if (at<u32>(g, 0x2a0) == 3) {
+    if (at<u32>(g, 0x294) == 3) {
         t = (t >> 2) + 3000000;  // _allshr, then 30 s
         t -= t % 3000000;        // _allrem
     }
     const int32_t lo = static_cast<int32_t>(t);
     const int32_t sec = lo / 100000 % 60;
     const int32_t min = lo / 6000000 % 24;
-    font(g)->Printf(tx, F(X(y) + X(16.0f)), xstr(0x441e80), lang(g, 0x45), min, sec);  // 0x43c550
+    font(g)->Printf(tx, F(X(y) + X(16.0f)), xstr(0x441e80), lang(g, 0x43), min, sec);  // 0x43c550
 }
 
 // A volume bar (the sound's or the music's) in the info panel, or (item
@@ -579,8 +579,8 @@ void print_race_time(Game* g, u8* race, float tx, float y) {
 template <class X>
 void volume_bar(Game* g, void* it, float v) {
     float h = 20.0f;
-    float bx = F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)) - X(50.0f));  // 0x43c820
-    float by = F(X(fl(g, 0xf0)) * X(0.5f) + X(fl(g, 0xe8)) - X(10.0f));  // 0x43c55c
+    float bx = F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)) - X(50.0f));  // 0x43c820
+    float by = F(X(fl(g, 0xe4)) * X(0.5f) + X(fl(g, 0xdc)) - X(10.0f));  // 0x43c55c
     if (at<u32>(it, mitem::kData) == 1) {
         h = 10.0f;
         bx = F(menuitem_width_0x429310<X>(it) + X(at<float>(it, mitem::kX)) + X(5.0f));  // 0x43c580
@@ -618,20 +618,20 @@ void send_result(Game* g) {
     char url[0x3f0];
     u8 b[0x178];  // (the names are copied unbounded)
     at<u8>(g, 0x24) = 1;
-    crt::sprintf(url, exe::str(0x441ed0), lang(g, 0x80));
+    crt::sprintf(url, exe::str(0x441ed0), lang(g, 0x7e));
     for (unsigned i = 0; i < 0x40; ++i) b[i] = u8(crt::rand());
-    copy(reinterpret_cast<char*>(b) + 0x04, player_name_0x42b2a0(ptr<void>(g, 0x12dc)));
-    copy(reinterpret_cast<char*>(b) + 0x14, player_character_name_0x42b2b0(ptr<void>(g, 0x12dc)));
-    copy(reinterpret_cast<char*>(b) + 0x24, player_vehicle_name_0x42b2d0(ptr<void>(g, 0x12dc)));
+    copy(reinterpret_cast<char*>(b) + 0x04, player_name_0x42b2a0(ptr<void>(g, 0x12c4)));
+    copy(reinterpret_cast<char*>(b) + 0x14, player_character_name_0x42b2b0(ptr<void>(g, 0x12c4)));
+    copy(reinterpret_cast<char*>(b) + 0x24, player_vehicle_name_0x42b2d0(ptr<void>(g, 0x12c4)));
     u32 level;
-    if (crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bd8)) == 0)  // "easy"
+    if (crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bd8)) == 0)  // "easy"
         level = 0x16;
-    else if (crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bd0)) == 0)  // "medium"
+    else if (crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bd0)) == 0)  // "medium"
         level = 0x25;
     else
-        level = crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bc8)) != 0 ? 0x78 : 0x37;  // "hard"
+        level = crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bc8)) != 0 ? 0x78 : 0x37;  // "hard"
     at<u32>(b, 0x34) = level ^ 0x56877343u;
-    at<u32>(b, 0x38) = u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12dc), 0x50)))) ^ 0x75785643u;
+    at<u32>(b, 0x38) = u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12c4), 0x50)))) ^ 0x75785643u;
     u32 s1 = 0;
     at<u32>(b, 0) = 0;
     for (unsigned i = 4; i < 0x24; ++i) {
@@ -666,20 +666,20 @@ void send_result(Game* g) {
 // info (GUID +0x1258, 1, the mode, the human players, "%s's Game", the
 // town) to both host links (0x401060), message 9 to everyone.
 inline void announce_server(Game* g) {
-    vcall<void>(ptr<u8>(g, 0x10b0), 4, 0u);
-    vcall<void>(ptr<u8>(g, 0x10b8), 4, 0u);
+    vcall<void>(ptr<u8>(g, 0x10a4), 4, 0u);
+    vcall<void>(ptr<u8>(g, 0x10ac), 4, 0u);
     u8 info[0x100] = {};  // (the bytes not written are the stack's)
-    for (unsigned i = 0; i < 16; ++i) info[i] = at<u8>(g, 0x1258 + i);
+    for (unsigned i = 0; i < 16; ++i) info[i] = at<u8>(g, 0x1248 + i);
     info[0x10] = 1;
-    info[0x11] = at<u8>(g, 0x2a0);
+    info[0x11] = at<u8>(g, 0x294);
     u8 n = 0;
-    for (u8* p = ptr<u8>(g, 0x1230); p; p = ptr<u8>(p, 0x4))
+    for (u8* p = ptr<u8>(g, 0x1224); p; p = ptr<u8>(p, 0x4))
         if (!at<u8>(p, 0x18)) ++n;
     info[0x12] = n;
-    crt::sprintf(reinterpret_cast<char*>(info) + 0x33, exe::str(0x441c90), player_name_0x42b2a0(ptr<void>(g, 0x12dc)));
+    crt::sprintf(reinterpret_cast<char*>(info) + 0x33, exe::str(0x441c90), player_name_0x42b2a0(ptr<void>(g, 0x12c4)));
     crt::sprintf(reinterpret_cast<char*>(info) + 0x53, ptr<char>(ptr<u8>(g, game::kTown), 0x14c));  // (the name as the format)
-    fn_0x401060(ptr<void>(g, 0x10b8), info);
-    fn_0x401060(ptr<void>(g, 0x10b0), info);
+    fn_0x401060(ptr<void>(g, 0x10ac), info);
+    fn_0x401060(ptr<void>(g, 0x10a4), info);
     u8 msg[0x10];
     msg_init(msg, 0, 9);
     msg_broadcast_0x40f780(msg, g, 1);
@@ -689,20 +689,20 @@ inline void announce_server(Game* g) {
 // unlocked (+0x12c2). The current one is looked up by the player's name of
 // it (0x42b2d0) each time.
 inline u8* find_vtype(Game* g) {
-    const char* name = player_vehicle_name_0x42b2d0(ptr<void>(g, 0x12dc));
+    const char* name = player_vehicle_name_0x42b2d0(ptr<void>(g, 0x12c4));
     u8* v = nullptr;
-    do v = v ? ptr<u8>(v, 0x4) : ptr<u8>(g, 0x124c);
+    do v = v ? ptr<u8>(v, 0x4) : ptr<u8>(g, 0x123c);
     while (v && crt::stricmp(ptr<char>(v, 0x14), name) != 0);
     return v;
 }
 // The towns the town choice can stop on: of the mode, unlocked (+0x144)
 // unless every town is (+0x12c3), with a picture (+0x178).
 inline bool town_ok(Game* g, u8* t) {
-    const u32 mode = at<u32>(g, 0x2a0);
+    const u32 mode = at<u32>(g, 0x294);
     if (mode == 1 && !at<u8>(t, 0x145)) return false;
     if (mode == 2 && !at<u8>(t, 0x146)) return false;
     if (mode == 3 && !at<u8>(t, 0x147)) return false;
-    if (!at<u8>(g, 0x12c3) && at<u8>(t, 0x144)) return false;
+    if (!at<u8>(g, 0x12ab) && at<u8>(t, 0x144)) return false;
     return texture(ptr<GtTextureReference>(t, 0x178)) != nullptr;
 }
 // After a town step: Esc only when it stayed, else the new town (by its
@@ -711,11 +711,11 @@ inline void town_step(Game* g, void* it, u8* t, u32 slide) {
     flags(it, 0, 1, 0);
     if (t == ptr<u8>(g, game::kTown)) return;
     flags(it, 0, 1, 1);
-    at<u32>(g, 0x1284) = slide;
+    at<u32>(g, 0x1270) = slide;
     const char* name = ptr<char>(t, 0x154);
     u8* e = nullptr;
     do {
-        e = e ? ptr<u8>(e, 0x110) : ptr<u8>(g, 0x1240);
+        e = e ? ptr<u8>(e, 0x110) : ptr<u8>(g, 0x1234);
         if (!e) return;
     } while (crt::stricmp(ptr<char>(e, 0x154), name) != 0);
     send_town(g, e);
@@ -727,11 +727,11 @@ inline void town_step(Game* g, void* it, u8* t, u32 slide) {
 template <class X>
 void champ_races(Game* g, u8* c) {
     float wf = 0.0f, hf = 0.0f;
-    const float x0 = F(X(fl(g, 0xe4)) + X(10.0f));  // 0x43c55c
+    const float x0 = F(X(fl(g, 0xd8)) + X(10.0f));  // 0x43c55c
     int32_t i = at<int32_t>(c, 0x20);
     const int32_t n = at<int32_t>(c, 0x24);
     int32_t k = 0;
-    float y = F(X(fl(g, 0xe8)) + X(10.0f));
+    float y = F(X(fl(g, 0xdc)) + X(10.0f));
     if (i >= n) {
         i = 0;
         at<int32_t>(c, 0x20) = 0;
@@ -742,7 +742,7 @@ void champ_races(Game* g, u8* c) {
         if (k++ >= 4) return;
         u8* race = exe::ptr<u8>(at<u32>(c, 0x28)) + off;  // the races: an address in .data (exe.h)
         u8* t = nullptr;
-        do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
+        do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1234);
         while (t && crt::stricmp(ptr<char>(t, 0x154), reinterpret_cast<char*>(race)) != 0);
         if (t) {
             if (GtTexture* tex = texture(ptr<GtTextureReference>(t, 0x17c))) {
@@ -752,7 +752,7 @@ void champ_races(Game* g, u8* c) {
             }
         }
         const float tx = F(X(wf) + X(x0) + X(2.0f));  // 0x43c758
-        font(g)->Printf(tx, y, xstr(0x441bb4), lang(g, 0x43), at<int32_t>(race, 0x24));
+        font(g)->Printf(tx, y, xstr(0x441bb4), lang(g, 0x41), at<int32_t>(race, 0x24));
         print_race_time<X>(g, race, tx, y);
         y = F(X(hf) + X(y) + X(2.0f));
         ++i;
@@ -778,24 +778,26 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
             break;
         case 2:  // quit to the web site (string 0x7c)
             sys::post_quit(0);
-            shell_open(lang(g, 0x7c));
+            shell_open(lang(g, 0x7a));
             break;
+        // PUE2's state-2 sub-states from 0xd on are PT-BR's - 1 (no help screen),
+        // and its Enter actions from 41 on PT-BR's - 2 (PT-BR's 38, the help, is gone).
         case 3:
-            at<u32>(g, 0x28c) = 0xe;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 0xd;
+            at<u32>(g, 0x278) = 2;
             break;
-        case 44:
-            at<u32>(g, 0x28c) = 0xf;
-            at<u32>(g, 0x284) = 2;
+        case 42:
+            at<u32>(g, 0x280) = 0xe;
+            at<u32>(g, 0x278) = 2;
             break;
-        case 45:  // the championship result to the web site, then as 46
+        case 43:  // the championship result to the web site, then as 44
             send_result<X>(g);
             [[fallthrough]];
-        case 46:  // after a championship: a record (not on Hard) or the main menu
-            if (!at<u8>(g, 0x1623) && game_rank_0x41ba80(g) == ptr<u8>(g, 0x12dc) &&
-                crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bc8)) != 0) {
-                at<u32>(g, 0x28c) = 0xd;
-                at<u32>(g, 0x284) = at<u32>(g, 0x294);
+        case 44:  // after a championship: a record (not on Hard) or the main menu
+            if (!at<u8>(g, 0x1607) && game_rank_0x41ba80(g) == ptr<u8>(g, 0x12c4) &&
+                crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bc8)) != 0) {
+                at<u32>(g, 0x280) = 0xc;
+                at<u32>(g, 0x278) = at<u32>(g, 0x288);
                 break;
             }
             delete_players(g);
@@ -803,62 +805,62 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
             break;
         case 6:  // resume: unpaused; network clients and championships end the race
             at<u8>(ptr<u8>(g, game::kMenu), menu::kActive) = 0;
-            at<u8>(g, 0x161c) = 0;
-            if (at<u32>(g, 0x2a4) == 3 || (at<u32>(g, 0x2a4) == 2 && !at<u8>(g, 0x10ac))) {
+            at<u8>(g, 0x1600) = 0;
+            if (at<u32>(g, 0x298) == 3 || (at<u32>(g, 0x298) == 2 && !at<u8>(g, 0x10a0))) {
                 delete_players(g);
                 obj_0x428c00(ptr<u8>(g, game::kMainMenu));
-                at<u32>(g, 0x288) = 1;
-                at<u32>(g, 0x284) = 1;
+                at<u32>(g, 0x27c) = 1;
+                at<u32>(g, 0x278) = 1;
                 fn_0x4243e0(g, 2);
             } else {
                 u8 msg[0x10];
                 msg_init(msg, 0, 0x10);
                 msg_broadcast_0x40f780(msg, g, 1);
-                at<u32>(g, 0x288) = 3;
-                at<u32>(g, 0x284) = 1;
+                at<u32>(g, 0x27c) = 3;
+                at<u32>(g, 0x278) = 1;
                 fn_0x4243e0(g, 2);
             }
             break;
         case 5: {  // leave the network game: the links' slot 5
-            const u32 net = at<u32>(g, 0x2a4);
-            if (net == 2 && at<u8>(g, 0x10ac)) {
-                vcall<void>(ptr<u8>(g, 0x10b4), 5);
-                vcall<void>(ptr<u8>(g, 0x10b0), 5);
-            } else if ((at<u32>(g, 0x294) == 2 && at<u32>(g, 0x29c) == 4) || (net == 2 && !at<u8>(g, 0x10ac))) {
-                vcall<void>(ptr<u8>(g, 0x10b4), 5);
+            const u32 net = at<u32>(g, 0x298);
+            if (net == 2 && at<u8>(g, 0x10a0)) {
+                vcall<void>(ptr<u8>(g, 0x10a8), 5);
+                vcall<void>(ptr<u8>(g, 0x10a4), 5);
+            } else if ((at<u32>(g, 0x288) == 2 && at<u32>(g, 0x290) == 4) || (net == 2 && !at<u8>(g, 0x10a0))) {
+                vcall<void>(ptr<u8>(g, 0x10a8), 5);
             }
             delete_players(g);
             back_to_main(g);
             break;
         }
         case 7:  // give up the championship
-            at<u8>(g, 0x1623) = 1;
+            at<u8>(g, 0x1607) = 1;
             if (!at<u8>(g, 0x24)) {
-                at<u32>(g, 0x28c) = 0xf;
-                at<u32>(g, 0x284) = at<u32>(g, 0x294);
+                at<u32>(g, 0x280) = 0xe;
+                at<u32>(g, 0x278) = at<u32>(g, 0x288);
                 break;
             }
             delete_players(g);
             back_to_main(g);
             break;
         case 4:  // restart: the local player at once, the menu hidden
-            if (void* p = ptr<void>(g, 0x12dc)) driver_restart<X>(p, 0.0f);
+            if (void* p = ptr<void>(g, 0x12c4)) driver_restart<X>(p, 0.0f);
             at<u8>(ptr<u8>(g, game::kMenu), menu::kActive) = 0;
             break;
-        case 43: {  // the next championship level, if not locked
-            u8* c = ptr<u8>(g, 0x1228);
+        case 41: {  // the next championship level, if not locked (PT-BR 43)
+            u8* c = ptr<u8>(g, 0x121c);
             if (!c)
                 c = exe::ptr<u8>(0x441628);
-            else if (crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bd8)) == 0)
+            else if (crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bd8)) == 0)
                 c = exe::ptr<u8>(0x441654);
             else
-                c = crt::stricmp(ptr<char>(g, 0x1228), exe::str(0x441bd0)) == 0 ? exe::ptr<u8>(0x441680) : nullptr;
-            set_ptr(g, 0x1228, c);
-            if (!locked(g, 0x441e98, ptr<char>(g, 0x1228)) && ptr<u8>(g, 0x1228)) {
+                c = crt::stricmp(ptr<char>(g, 0x121c), exe::str(0x441bd0)) == 0 ? exe::ptr<u8>(0x441680) : nullptr;
+            set_ptr(g, 0x121c, c);
+            if (!locked(g, 0x441e98, ptr<char>(g, 0x121c)) && ptr<u8>(g, 0x121c)) {
                 at<u8>(g, 0x24) = 0;
-                at<u32>(ptr<u8>(g, 0x1228), 0x20) = 0;
-                at<u32>(g, 0x28c) = 1;
-                at<u32>(g, 0x284) = 2;
+                at<u32>(ptr<u8>(g, 0x121c), 0x20) = 0;
+                at<u32>(g, 0x280) = 1;
+                at<u32>(g, 0x278) = 2;
                 break;
             }
             delete_players(g);
@@ -866,72 +868,69 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
             break;
         }
         case 31: {  // save the championship in the settings
-            config_set_c_0x40efc0(settings(g), ptr<char>(g, 0x1228));
-            config_set_b10_0x40f000(settings(g), at<u32>(ptr<u8>(g, 0x1228), 0x20));
-            config_set_name2_0x40f020(settings(g), player_name_0x42b2a0(ptr<void>(g, 0x12dc)));
-            config_set_w18_0x40f010(settings(g), u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12dc), 0x50)))));
-            config_set_character2_0x40f0a0(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x3c));
-            config_set_vehicle_type2_0x40f060(settings(g), ptr<void>(ptr<u8>(g, 0x12dc), 0x40));
+            config_set_c_0x40efc0(settings(g), ptr<char>(g, 0x121c));
+            config_set_b10_0x40f000(settings(g), u8(at<u32>(ptr<u8>(g, 0x121c), 0x20)));  // a byte
+            config_set_name2_0x40f020(settings(g), player_name_0x42b2a0(ptr<void>(g, 0x12c4)));
+            config_set_w18_0x40f010(settings(g), u32(ftol<X>(X(at<float>(ptr<u8>(g, 0x12c4), 0x50)))));
+            config_set_character2_0x40f0a0(settings(g), ptr<void>(ptr<u8>(g, 0x12c4), 0x3c));
+            config_set_vehicle_type2_0x40f060(settings(g), ptr<void>(ptr<u8>(g, 0x12c4), 0x40));
             if (!at<u8>(g, 0x20)) config_save_0x40e7f0(settings(g));
             at<u8>(g, 0x24) = 0;
-            at<u32>(g, 0x28c) = 1;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 1;
+            at<u32>(g, 0x278) = 2;
             break;
         }
         case 32:
             at<u8>(g, 0x24) = 0;
-            at<u32>(g, 0x28c) = 1;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 1;
+            at<u32>(g, 0x278) = 2;
             break;
         case 27:  // ready (network): the local player's +0x1a toggled, shared
-            if (u8* p = ptr<u8>(g, 0x12dc)) {
+            if (u8* p = ptr<u8>(g, 0x12c4)) {
                 at<u8>(p, 0x1a) = !at<u8>(p, 0x1a);
-                player_broadcast(ptr<void>(g, 0x12dc));
+                player_broadcast(ptr<void>(g, 0x12c4));
             }
             break;
         case 28:  // start: championships at once; a network host announces
-            if (at<u32>(g, 0x2a4) == 3) {
-                at<u32>(g, 0x28c) = 1;
-                at<u32>(g, 0x284) = 2;
+            if (at<u32>(g, 0x298) == 3) {
+                at<u32>(g, 0x280) = 1;
+                at<u32>(g, 0x278) = 2;
                 break;
             }
-            if (at<u32>(g, 0x2a4) == 2 && at<u8>(g, 0x10ac)) announce_server(g);
-            at<u32>(g, 0x28c) = 1;
-            at<u32>(g, 0x284) = 2;
+            if (at<u32>(g, 0x298) == 2 && at<u8>(g, 0x10a0)) announce_server(g);
+            at<u32>(g, 0x280) = 1;
+            at<u32>(g, 0x278) = 2;
             break;
         case 29:
-            at<u32>(g, 0x28c) = 1;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 1;
+            at<u32>(g, 0x278) = 2;
             break;
         case 33:
-            at<u32>(g, 0x288) = 2;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
+            at<u32>(g, 0x27c) = 2;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
             break;
         case 10:  // network games: mode 5 (none)
-            at<u32>(g, 0x290) = 5;
-            at<u32>(g, 0x2a4) = 0;
-            at<u32>(g, 0x28c) = 7;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x284) = 5;
+            at<u32>(g, 0x298) = 0;
+            at<u32>(g, 0x280) = 7;
+            at<u32>(g, 0x278) = 2;
             break;
         case 14:
-            at<u32>(g, 0x290) = 1;
-            at<u32>(g, 0x2a4) = 0;
-            at<u32>(g, 0x28c) = 7;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x298) = 0;
+            at<u32>(g, 0x280) = 7;
+            at<u32>(g, 0x278) = 2;
             break;
         case 19:
-            at<u32>(g, 0x2a4) = 0;
-            at<u32>(g, 0x290) = 2;
-            at<u32>(g, 0x28c) = 7;
+            at<u32>(g, 0x298) = 0;
             at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 7;
+            at<u32>(g, 0x278) = 2;
             break;
-        case 38:
-            at<u32>(g, 0x28c) = 9;
-            at<u32>(g, 0x284) = 2;
-            break;
+        // (PT-BR's 38, the help screen, sub-state 9, is not in PUE2.)
         case 37:
-            at<u32>(g, 0x28c) = 0xa;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 9;
+            at<u32>(g, 0x278) = 2;
             break;
         default: break;
         }
@@ -945,9 +944,9 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         if (code == 8) {
             if (!menuitem_selected_0x4292b0(item)) return;
             GtDevice* d = device(g);
-            d->SetClipWindow(fl(g, 0xe4), fl(g, 0xe8), F(X(fl(g, 0xe4)) + X(fl(g, 0xec))), F(X(fl(g, 0xe8)) + X(fl(g, 0xf0))));
+            d->SetClipWindow(fl(g, 0xd8), fl(g, 0xdc), F(X(fl(g, 0xd8)) + X(fl(g, 0xe0))), F(X(fl(g, 0xdc)) + X(fl(g, 0xe4))));
             const u32 idx = config_get_24_0x40eda0(settings(g));
-            if (blit_centred<X>(g, 0x1190 + 4 * idx, k04)) {
+            if (blit_centred<X>(g, 0x1188 + 4 * idx, k04)) {
                 device(g)->ResetClipWindow();
                 return;
             }
@@ -956,8 +955,8 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                          exe::ref<int32_t>(0x43c8a4 + 8 * config_get_24_0x40eda0(settings(g))));
             const float tw = F(X(gtfont_string_width(font(g), buf)));
             const X th = X(gtfont_string_height(font(g), buf));
-            const int32_t y = ftol<X>(X(fl(g, 0xf0)) * X(0.5f) + X(fl(g, 0xe8)) - th * X(0.5f));
-            const int32_t x = ftol<X>(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)) - X(tw) * X(0.5f));
+            const int32_t y = ftol<X>(X(fl(g, 0xe4)) * X(0.5f) + X(fl(g, 0xdc)) - th * X(0.5f));
+            const int32_t x = ftol<X>(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)) - X(tw) * X(0.5f));
             font(g)->Print(fild(x), fild(y), buf);
             device(g)->ResetClipWindow();
             return;
@@ -975,11 +974,11 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         flags(item, 0, 1, 1);
         if (code == 8) {
             if (!menuitem_selected_0x4292b0(item)) return;
-            char* s = lang(g, config_get_30_0x40edc0(settings(g)) ? 0x78 : 0x77);
+            char* s = lang(g, config_get_30_0x40edc0(settings(g)) ? 0x76 : 0x75);
             const float tw = F(X(gtfont_string_width(font(g), s)));
             const X th = X(gtfont_string_height(font(g), s));
-            float x = F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)) - X(tw) * X(0.5f));
-            float y = F(X(fl(g, 0xf0)) * X(0.5f) + X(fl(g, 0xe8)) - th * X(0.5f));
+            float x = F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)) - X(tw) * X(0.5f));
+            float y = F(X(fl(g, 0xe4)) * X(0.5f) + X(fl(g, 0xdc)) - th * X(0.5f));
             if (at<u32>(item, mitem::kData) == 1) {
                 x = F(menuitem_width_0x429310<X>(item) + X(at<float>(item, mitem::kX)) + X(5.0f));  // 0x43c580
                 y = F(menuitem_height_0x429330<X>(item) * X(0.5f) + X(at<float>(item, mitem::kY)) - X(5.0f));
@@ -991,72 +990,72 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         return;
     }
     case 8:  // Delivery Express: its picture
-        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d0, k04);
+        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11c4, k04);
         return;
     case 9:  // its picture; Enter: mode 1 requested
         if (code == 8) {
-            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11e0, k04);
+            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d4, k04);
             return;
         }
         if (code == 1) {
             at<u8>(g, 0x23) = 1;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 1;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 1;
         }
         return;
     case 11:  // Delivery Express, single: a Delivery town, time index 1, the player
         if (code == 1) {
             if (!choose_town(g, 0x145)) return;
-            if (at<u32>(g, 0x116c) != 1) {
-                at<u32>(g, 0x116c) = 1;
+            if (at<u32>(g, 0x1164) != 1) {
+                at<u32>(g, 0x1164) = 1;
                 send_time_index(g);
             }
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1168) = 2;
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 1;
-            at<u32>(g, 0x2a4) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x298) = 1;
             return;
         }
         if (code == 2) {
             delete_players(g);
             return;
         }
-        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d0, k04);
+        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11c4, k04);
         return;
     case 13:  // Delivery Express, network host
         if (code == 1) {
             if (!choose_town(g, 0x145)) return;
-            if (at<u32>(g, 0x116c) != 1) {
-                at<u32>(g, 0x116c) = 1;
+            if (at<u32>(g, 0x1164) != 1) {
+                at<u32>(g, 0x1164) = 1;
                 send_time_index(g);
             }
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1168) = 2;
             host_open(g);
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 1;
-            at<u32>(g, 0x2a4) = 2;
-            at<u8>(g, 0x10ac) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x298) = 2;
+            at<u8>(g, 0x10a0) = 1;
             return;
         }
-        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d0, k04);
+        if (code == 8 && menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11c4, k04);
         return;
     case 12: {  // a championship level (data: its record)
         if (code == 1) {
             u8* c = ptr<u8>(item, mitem::kData);
-            set_ptr(g, 0x1228, c);
+            set_ptr(g, 0x121c, c);
             at<u32>(c, 0x20) = 0;
-            if (locked(g, 0x441e98, ptr<char>(g, 0x1228))) return;
-            at<u32>(g, 0x1170) = 0;
+            if (locked(g, 0x441e98, ptr<char>(g, 0x121c))) return;
+            at<u32>(g, 0x1168) = 0;
             at<u8>(g, 0x24) = 0;
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 1;
-            at<u32>(g, 0x2a4) = 3;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x298) = 3;
             return;
         }
         if (code == 8) {
@@ -1067,7 +1066,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                 at<u8>(g, 0x23) = 0;
             }
             handler_detail::champ_races<X>(g, c);
-            if (locked(g, 0x441e98, c)) blit_centred<X>(g, 0x11c8, k04);
+            if (locked(g, 0x441e98, c)) blit_centred<X>(g, 0x11bc, k04);
             return;
         }
         if (code == 4) {  // the next page of four
@@ -1087,79 +1086,79 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
     case 17:  // Stunt, single (unless locked)
         if (code == 1) {
             if (!choose_town(g, 0x146)) return;
-            at<u32>(g, 0x1178) = 3;
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1170) = 3;
+            at<u32>(g, 0x1168) = 2;
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 2;
-            at<u32>(g, 0x2a4) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x298) = 1;
             return;
         }
         if (code == 8) {
             at<u8>(item, mitem::kDisabled) = locked(g, 0x4417f8) ? 1 : 0;  // "Gamemode: Stuntrace"
-            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d4, k04);
+            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11c8, k04);
         }
         return;
     case 18:  // Stunt, network host
         if (code == 1) {
             if (!choose_town(g, 0x146)) return;
-            at<u32>(g, 0x1178) = 3;
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1170) = 3;
+            at<u32>(g, 0x1168) = 2;
             host_open(g);
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 2;
-            at<u32>(g, 0x2a4) = 2;
-            at<u8>(g, 0x10ac) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x298) = 2;
+            at<u8>(g, 0x10a0) = 1;
             return;
         }
         if (code == 8) {
             at<u8>(item, mitem::kDisabled) = locked(g, 0x4417f8) ? 1 : 0;
-            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d4, k04);
+            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11c8, k04);
         }
         return;
     case 15:  // Hotgoods, single
         if (code == 1) {
             if (!choose_town(g, 0x147)) return;
-            if (at<u32>(g, 0x116c) != 1) {
-                at<u32>(g, 0x116c) = 1;
+            if (at<u32>(g, 0x1164) != 1) {
+                at<u32>(g, 0x1164) = 1;
                 send_time_index(g);
             }
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1168) = 2;
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 3;
-            at<u32>(g, 0x2a4) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 3;
+            at<u32>(g, 0x298) = 1;
             return;
         }
         if (code == 8) {
             at<u8>(item, mitem::kDisabled) = locked(g, 0x4417e4) ? 1 : 0;  // "Gamemode: Hotgoods"
-            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d8, k04);
+            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11cc, k04);
         }
         return;
     case 16:  // Hotgoods, network host
         if (code == 1) {
             if (!choose_town(g, 0x147)) return;
-            if (at<u32>(g, 0x116c) != 1) {
-                at<u32>(g, 0x116c) = 1;
+            if (at<u32>(g, 0x1164) != 1) {
+                at<u32>(g, 0x1164) = 1;
                 send_time_index(g);
             }
-            at<u32>(g, 0x1170) = 2;
+            at<u32>(g, 0x1168) = 2;
             host_open(g);
             new_player(g);
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x290) = 3;
-            at<u32>(g, 0x2a4) = 2;
-            at<u8>(g, 0x10ac) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x284) = 3;
+            at<u32>(g, 0x298) = 2;
+            at<u8>(g, 0x10a0) = 1;
             return;
         }
         if (code == 8) {
             at<u8>(item, mitem::kDisabled) = locked(g, 0x4417e4) ? 1 : 0;
-            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11d8, k04);
+            if (menuitem_selected_0x4292b0(item)) blit_centred<X>(g, 0x11cc, k04);
         }
         return;
     case 30: {  // continue the saved championship (the settings' level, race, player)
@@ -1170,21 +1169,21 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                 if (crt::stricmp(config_c_0x40ed90(settings(g)), exe::str(c)) == 0) break;
             if (c >= 0x4416ac) return;
             if (lv >= 3) return;
-            at<u32>(g, 0x1170) = 0;
+            at<u32>(g, 0x1168) = 0;
             u8* p = nullptr;
             if (void* m = ::operator new(0x7c)) p = static_cast<u8*>(player_ctor(m, g, nullptr, 0));
             u8* champ = exe::ptr<u8>(0x441628 + 0x2c * u32(lv));
-            set_ptr(g, 0x1228, champ);
+            set_ptr(g, 0x121c, champ);
             at<u32>(champ, 0x20) = at<u8>(settings(g), 0x10);
             player_set_name(p, config_name2_0x40ee40(settings(g)));
             at<float>(p, 0x50) = fild(at<int32_t>(settings(g), 0x18));
             player_set_character(p, ptr<char>(static_cast<u8*>(config_character2_0x40eeb0(settings(g))), 0xc));
             player_set_vehicle_type(p, ptr<char>(static_cast<u8*>(config_vehicle_type2_0x40ee60(settings(g))), 0x14));
             at<u8>(p, 0x1d) = 0;
-            at<u32>(g, 0x28c) = 1;
-            at<u32>(g, 0x290) = 1;
-            at<u32>(g, 0x2a4) = 3;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 1;
+            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x298) = 3;
+            at<u32>(g, 0x278) = 2;
             return;
         }
         if (code != 8 || !menuitem_selected_0x4292b0(item)) return;
@@ -1195,22 +1194,22 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         if (c >= 0x4416ac || lv >= 3) {  // none saved (string 0x5a), centred
             font(g)->halign = GTFONTALIGN(1);
             font(g)->valign = GTFONTALIGN(1);
-            font(g)->Print(F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4))), F(X(fl(g, 0xf0)) * X(0.5f) + X(fl(g, 0xe8))), lang(g, 0x5a));
+            font(g)->Print(F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8))), F(X(fl(g, 0xe4)) * X(0.5f) + X(fl(g, 0xdc))), lang(g, 0x58));
             return;
         }
-        char* names[3] = {lang(g, 0x2f), lang(g, 0x30), lang(g, 0x31)};  // the levels' names
-        device(g)->Fill(CcColorInt{0x7f000000u}, F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)) - X(40.0f)),  // 0x43c978
-                        F(X(fl(g, 0xe8)) + X(2.0f)), 80.0f, 16.0f, GT_ALPHA(3), false);
+        char* names[3] = {lang(g, 0x2d), lang(g, 0x2e), lang(g, 0x2f)};  // the levels' names
+        device(g)->Fill(CcColorInt{0x7f000000u}, F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)) - X(40.0f)),  // 0x43c978
+                        F(X(fl(g, 0xdc)) + X(2.0f)), 80.0f, 16.0f, GT_ALPHA(3), false);
         font(g)->halign = GTFONTALIGN(1);
         font(g)->valign = GTFONTALIGN(0);
-        font(g)->Print(F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4))), F(X(fl(g, 0xe8)) + X(2.0f)), names[lv]);
+        font(g)->Print(F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8))), F(X(fl(g, 0xdc)) + X(2.0f)), names[lv]);
         // The races: the saved race (settings +0x10) framed in white, the
         // earlier ones greyed (0x7fffffff), each "%s: %d" and its time.
-        const float x0 = F(X(fl(g, 0xe4)) + X(10.0f));
+        const float x0 = F(X(fl(g, 0xd8)) + X(10.0f));
         float wf = 0.0f, hf = 0.0f;
         u8* champ = exe::ptr<u8>(0x441628 + 0x2c * u32(lv));
         const int32_t saved = at<u8>(settings(g), 0x10);
-        float y = F(X(fl(g, 0xe8)) + X(20.0f));  // 0x43c710
+        float y = F(X(fl(g, 0xdc)) + X(20.0f));  // 0x43c710
         const int32_t n = at<int32_t>(champ, 0x24);
         if (n <= 0) return;
         const float x1 = F(X(x0) + X(6.0f));  // 0x43c6e8
@@ -1218,7 +1217,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         for (int32_t i = 0; i < n; ++i, off += 0x30) {
             u8* race = exe::ptr<u8>(at<u32>(champ, 0x28)) + off;  // the races: an address in .data
             u8* t = nullptr;
-            do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
+            do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1234);
             while (t && crt::stricmp(ptr<char>(t, 0x154), reinterpret_cast<char*>(race)) != 0);
             if (t) {
                 if (GtTexture* tex = texture(ptr<GtTextureReference>(t, 0x17c))) {
@@ -1234,7 +1233,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                 }
             }
             const float tx = F(X(wf) + X(x1));
-            font(g)->Printf(tx, y, xstr(0x441bb4), lang(g, 0x43), at<int32_t>(race, 0x24));
+            font(g)->Printf(tx, y, xstr(0x441bb4), lang(g, 0x41), at<int32_t>(race, 0x24));
             print_race_time<X>(g, race, tx, y);
             y = F(X(hf) + X(y) + X(7.0f));  // 0x43c998
         }
@@ -1247,93 +1246,63 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
             menuitem_set_text_0x4292d0(item, ptr<char>(s, 0x3c));
             if (!menuitem_selected_0x4292b0(item)) return;
             lang(g, 0x1d), lang(g, 0x1f), lang(g, 0x1e);  // (unused)
-            GtTexture* pics[3] = {texture(ptr<GtTextureReference>(g, 0x11d0)), texture(ptr<GtTextureReference>(g, 0x11d4)),
-                                  texture(ptr<GtTextureReference>(g, 0x11d8))};
-            const float cx = F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4)));
+            GtTexture* pics[3] = {texture(ptr<GtTextureReference>(g, 0x11c4)), texture(ptr<GtTextureReference>(g, 0x11c8)),
+                                  texture(ptr<GtTextureReference>(g, 0x11cc))};
+            const float cx = F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8)));
             GtTexture* pic = pics[at<u32>(s, 0x34) - 1];  // its mode, 1..3
             const int32_t w = pic->GetOriginalWidth(0);
-            device(g)->Blit(pic, F(X(cx) - X(w) * X(0.5f)), fl(g, 0xe8), false);
-            const float lx = F(X(fl(g, 0xe4)) + X(5.0f));
+            device(g)->Blit(pic, F(X(cx) - X(w) * X(0.5f)), fl(g, 0xdc), false);
+            const float lx = F(X(fl(g, 0xd8)) + X(5.0f));
             const int32_t h = pic->GetOriginalHeight(0);
             GtFont* f = font(g);
             f->halign = GTFONTALIGN(0), f->valign = GTFONTALIGN(0);
-            float ly = F(X(h) + X(fl(g, 0xe8)) + X(5.0f));
-            font(g)->Printf(lx, ly, xstr(0x441bb4), lang(g, 0x44), at<int32_t>(s, 0x44));  // players
+            float ly = F(X(h) + X(fl(g, 0xdc)) + X(5.0f));
+            font(g)->Printf(lx, ly, xstr(0x441bb4), lang(g, 0x42), at<int32_t>(s, 0x44));  // players
             ly = F(X(ly) + X(20.0f));
             font(g)->halign = GTFONTALIGN(0), font(g)->valign = GTFONTALIGN(0);
-            font(g)->Printf(lx, ly, xstr(0x441e78), lang(g, 0x4a), ptr<char>(s, 0x40));  // town
+            font(g)->Printf(lx, ly, xstr(0x441e78), lang(g, 0x48), ptr<char>(s, 0x40));  // town
             ly = F(X(ly) + X(20.0f));
             font(g)->halign = GTFONTALIGN(0), font(g)->valign = GTFONTALIGN(0);
-            font(g)->Printf(lx, ly, xstr(0x441e78), lang(g, 0x49), ptr<char>(s, 0x38));  // address
+            font(g)->Printf(lx, ly, xstr(0x441e78), lang(g, 0x47), ptr<char>(s, 0x38));  // address
             ly = F(X(ly) + X(20.0f));
             font(g)->halign = GTFONTALIGN(0), font(g)->valign = GTFONTALIGN(0);
             const u32 link = at<u32>(s, 0x18);
-            const u32 fmt = link == at<u32>(g, 0x10bc) ? 0x441e70 : link == at<u32>(g, 0x10b4) ? 0x441e64 : 0x441e5c;  // IPX, TCP/IP, N/A
-            font(g)->Printf(lx, ly, xstr(fmt), lang(g, 0x4b));
-            if (at<u8>(s, 0x30)) blit_centred<X>(g, 0x11c8, k05);  // locked
+            const u32 fmt = link == at<u32>(g, 0x10b0) ? 0x441e70 : link == at<u32>(g, 0x10a8) ? 0x441e64 : 0x441e5c;  // IPX, TCP/IP, N/A
+            font(g)->Printf(lx, ly, xstr(fmt), lang(g, 0x49));
+            if (at<u8>(s, 0x30)) blit_centred<X>(g, 0x11bc, k05);  // locked
             return;
         }
         if (code == 1 && !at<u8>(s, 0x30)) {  // connect through its link
             const u32 link = at<u32>(s, 0x18);
-            if (link == at<u32>(g, 0x10bc)) {
-                link_connect(ptr<void>(g, 0x10bc), 0x401f00, ptr<char>(s, 0x38), 0x4dbc);
-                at<i64>(g, 0x10f8) = at<i64>(g, 0x10e0);
-            } else if (link == at<u32>(g, 0x10b4)) {
-                link_connect(ptr<void>(g, 0x10b4), 0x404400, ptr<char>(s, 0x38), 0x4dbc);
-                at<i64>(g, 0x10f8) = at<i64>(g, 0x10e0);
+            if (link == at<u32>(g, 0x10b0)) {
+                link_connect(ptr<void>(g, 0x10b0), 0x401f00, ptr<char>(s, 0x38), 0x4dbc);
+                at<i64>(g, 0x10f0) = at<i64>(g, 0x10d8);
+            } else if (link == at<u32>(g, 0x10a8)) {
+                link_connect(ptr<void>(g, 0x10a8), 0x404400, ptr<char>(s, 0x38), 0x4dbc);
+                at<i64>(g, 0x10f0) = at<i64>(g, 0x10d8);
             }
-            at<u32>(g, 0x28c) = 4;
-            at<u32>(g, 0x284) = 2;
+            at<u32>(g, 0x280) = 4;
+            at<u32>(g, 0x278) = 2;
         }
         return;
     }
-    case 39: {  // the sponsors: left / right step (the picture slides), Enter opens its site
-        flags(item, 0, 1, 1);
-        if (code == 4) {
-            u8* sp;
-            do {
-                sp = ptr<u8>(g, 0x12e4) ? ptr<u8>(ptr<u8>(g, 0x12e4), 0x0) : ptr<u8>(g, 0x1248);
-                set_ptr(g, 0x12e4, sp);
-            } while (!sp);
-            at<u32>(g, 0x127c) = 0x3e4ccccd;  // 0.2
-            return;
-        }
-        if (code == 3) {
-            u8* sp;
-            do {
-                if (u8* cur = ptr<u8>(g, 0x12e4)) {
-                    sp = ptr<u8>(cur, 0x4);
-                } else {
-                    sp = ptr<u8>(g, 0x1248);
-                    if (sp)
-                        while (u8* n = ptr<u8>(sp, 0x0)) sp = n;
-                }
-                set_ptr(g, 0x12e4, sp);
-            } while (!sp);
-            at<u32>(g, 0x127c) = 0xbe4ccccd;  // -0.2
-            return;
-        }
-        if (code != 1) return;
-        cd_pause(g);
-        if (char* url = ptr<char>(ptr<u8>(g, 0x12e4), 0x10)) shell_open(url);
-        return;
-    }
+    // (PT-BR's 39, the sponsors, is not in PUE2; its 40-42 are PUE2's 38-40.)
     case 22: {  // the car: left / right through the vehicle types; Enter plays its .avi
         flags(item, 0, 1, 1);
-        if (!ptr<u8>(g, 0x12dc)) return;
-        const bool had_avi = ptr<u8>(g, 0x128c) != nullptr;
+        if (!ptr<u8>(g, 0x12c4)) return;
+        const bool had_avi = ptr<u8>(g, 0x1278) != nullptr;
         if (code != 8) game_0x4286b0(g);  // the AVI, its frame and sound released
         if (code == 4 || code == 3) {
             u8* v = find_vtype(g);
             for (;;) {
                 if (code == 4) {
-                    do v = v ? ptr<u8>(v, 0x4) : ptr<u8>(g, 0x124c);
+                    do v = v ? ptr<u8>(v, 0x4) : ptr<u8>(g, 0x123c);
                     while (!v);
                 } else {
                     do {
                         if (v) {
                             v = ptr<u8>(v, 0x8);
-                        } else if (u8* e = ptr<u8>(g, 0x124c)) {
+                        } else if (u8* e = ptr<u8>(g, 0x123c)) {
                             while (u8* n = ptr<u8>(e, 0x4)) e = n;
                             v = e;
                         } else {
@@ -1341,82 +1310,82 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                         }
                     } while (!v);
                 }
-                if (v == find_vtype(g) || at<u8>(g, 0x12c2) || !at<u8>(v, 0x11)) break;
+                if (v == find_vtype(g) || at<u8>(g, 0x12aa) || !at<u8>(v, 0x11)) break;
             }
             if (v == find_vtype(g)) return;
-            at<u32>(g, 0x1280) = code == 4 ? 0x3e4ccccdu : 0xbe4ccccdu;  // +-0.2
-            player_set_vehicle_type(ptr<void>(g, 0x12dc), ptr<char>(v, 0x14));
+            at<u32>(g, 0x126c) = code == 4 ? 0x3e4ccccdu : 0xbe4ccccdu;  // +-0.2
+            player_set_vehicle_type(ptr<void>(g, 0x12c4), ptr<char>(v, 0x14));
             game_create_drivers_0x41c190(g);
             return;
         }
         if (code != 1 || had_avi) return;
-        u8* vt = ptr<u8>(ptr<u8>(g, 0x12dc), 0x40);
+        u8* vt = ptr<u8>(ptr<u8>(g, 0x12c4), 0x40);
         if (!vt) return;
         cd_pause(g);
         if (!vehicletype_loaded_0x4313d0(vt)) {  // no .avi: the web site (string 0x7b)
-            shell_open(lang(g, 0x7b));
+            shell_open(lang(g, 0x79));
             return;
         }
         char path[0x100];
         crt::sprintf(path, exe::str(0x441e48), ptr<char>(vt, 0x18), ptr<char>(vt, 0x14));  // "Vehicles\%s\%s.avi"
         void* avi = ::operator new(0x1c);
         avi = avi ? fn_0x439be0(avi) : nullptr;
-        set_ptr(g, 0x128c, avi);
+        set_ptr(g, 0x1278, avi);
         if (!fn_0x439c60(avi, path)) {
-            if (u8* a = ptr<u8>(g, 0x128c)) {
+            if (u8* a = ptr<u8>(g, 0x1278)) {
                 obj_0x439c10(a);
                 ::operator delete(a);
             }
-            at<u32>(g, 0x128c) = 0;
+            at<u32>(g, 0x1278) = 0;
             fn_0x424500(g);
             return;
         }
-        set_ptr(g, 0x1294, cc_new<GtImage>());
-        u8* a = ptr<u8>(g, 0x128c);
+        set_ptr(g, 0x1280, cc_new<GtImage>());
+        u8* a = ptr<u8>(g, 0x1278);
         const int32_t ah = at<int32_t>(a, 0x18), aw = at<int32_t>(a, 0x14);
         const GT_FMT fmt = device(g)->GetScreenFormat();
-        ptr<GtImage>(g, 0x1294)->Create(aw, ah, fmt);
-        set_ptr(g, 0x1298, sound_load_0x408c90(ptr<void>(g, 0x1180), exe::str(0x441e34), ptr<char>(vt, 0x18), ptr<char>(vt, 0x14)));
-        at<u32>(g, 0x12a0) = 0xffffffffu;
-        at<u32>(g, 0x12a4) = 0xffffffffu;
+        ptr<GtImage>(g, 0x1280)->Create(aw, ah, fmt);
+        set_ptr(g, 0x1284, sound_load_0x408c90(ptr<void>(g, 0x1178), exe::str(0x441e34), ptr<char>(vt, 0x18), ptr<char>(vt, 0x14)));
+        at<u32>(g, 0x1288) = 0xffffffffu;
+        at<u32>(g, 0x128c) = 0xffffffffu;
         return;
     }
     case 21: {  // the character: left / right through the portraits (+0x1244)
         flags(item, 0, 1, 1);
-        if (!ptr<u8>(g, 0x12dc)) return;
+        if (!ptr<u8>(g, 0x12c4)) return;
         if (code != 4 && code != 3) return;
-        const char* name = player_character_name_0x42b2b0(ptr<void>(g, 0x12dc));
+        const char* name = player_character_name_0x42b2b0(ptr<void>(g, 0x12c4));
         u8* c = nullptr;
-        do c = c ? ptr<u8>(c, 0x0) : ptr<u8>(g, 0x1244);
+        do c = c ? ptr<u8>(c, 0x0) : ptr<u8>(g, 0x1238);
         while (c && crt::stricmp(ptr<char>(c, 0xc), name) != 0);
         if (code == 4) {
-            c = c ? ptr<u8>(c, 0x0) : ptr<u8>(g, 0x1244);
-            if (!c) c = ptr<u8>(g, 0x1244);
-            at<u32>(g, 0x1278) = 0x3e4ccccd;
+            c = c ? ptr<u8>(c, 0x0) : ptr<u8>(g, 0x1238);
+            if (!c) c = ptr<u8>(g, 0x1238);
+            at<u32>(g, 0x1268) = 0x3e4ccccd;
         } else {
             if (c) {
                 c = ptr<u8>(c, 0x4);
-            } else if (u8* e = ptr<u8>(g, 0x1244)) {
+            } else if (u8* e = ptr<u8>(g, 0x1238)) {
                 while (u8* n = ptr<u8>(e, 0x0)) e = n;
                 c = e;
             }
             if (!c) {
-                c = ptr<u8>(g, 0x1244);
+                c = ptr<u8>(g, 0x1238);
                 if (c)
                     while (u8* n = ptr<u8>(c, 0x0)) c = n;
             }
-            at<u32>(g, 0x1278) = 0xbe4ccccd;
+            at<u32>(g, 0x1268) = 0xbe4ccccd;
         }
-        player_set_character(ptr<void>(g, 0x12dc), ptr<char>(c, 0xc));  // (a null list reads 0xc)
+        player_set_character(ptr<void>(g, 0x12c4), ptr<char>(c, 0xc));  // (a null list reads 0xc)
         game_create_drivers_0x41c190(g);
         return;
     }
     case 23: {  // the town: left / right through the towns the mode allows
-        if (!ptr<u8>(g, 0x12dc)) return;
+        if (!ptr<u8>(g, 0x12c4)) return;
         u8* t = ptr<u8>(g, game::kTown);
         if (code == 4) {
             for (;;) {
-                do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1240);
+                do t = t ? ptr<u8>(t, 0x110) : ptr<u8>(g, 0x1234);
                 while (!t);
                 if (t == ptr<u8>(g, game::kTown) || town_ok(g, t)) break;
             }
@@ -1429,7 +1398,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                     if (t) {
                         t = ptr<u8>(t, 0x114);
                     } else {
-                        t = ptr<u8>(g, 0x1240);
+                        t = ptr<u8>(g, 0x1234);
                         if (t)
                             while (u8* n = ptr<u8>(t, 0x110)) t = n;
                     }
@@ -1443,21 +1412,21 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
     case 24: {  // the time limit (0-4, wrapping), shared
         flags(item, 0, 1, 1);
         if (code != 4 && code != 3) return;
-        const int32_t cur = at<int32_t>(g, 0x116c);
+        const int32_t cur = at<int32_t>(g, 0x1164);
         int32_t v = code == 4 ? cur + 1 : cur - 1;
         if (v >= 5)
             v = 0;
         else if (v < 0)
             v = 4;
         if (v == cur) return;
-        at<int32_t>(g, 0x116c) = v;
+        at<int32_t>(g, 0x1164) = v;
         send_time_index(g);
         return;
     }
     case 25: {  // the laps (1-5, wrapping): message 0xd
         flags(item, 0, 1, 1);
         if (code != 4 && code != 3) return;
-        const int32_t cur = at<int32_t>(g, 0x1178);
+        const int32_t cur = at<int32_t>(g, 0x1170);
         int32_t v = code == 4 ? cur + 1 : cur - 1;
         if (v > 5)
             v = 1;
@@ -1466,35 +1435,35 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         if (v == cur) return;
         u8 msg[0x14];
         msg_init(msg, 0, 0xd);
-        at<int32_t>(g, 0x1178) = v;
+        at<int32_t>(g, 0x1170) = v;
         at<int32_t>(msg, 0x10) = v;
         at<u32>(msg, 0xc) = 0x14;
         msg_broadcast_0x40f780(msg, g, 1);
         return;
     }
     case 26: {  // the computer opponents (up to 6; at least 1 unless networked)
-        const int32_t min = at<u32>(g, 0x2a4) != 2 ? 1 : 0;
+        const int32_t min = at<u32>(g, 0x298) != 2 ? 1 : 0;
         if (code == 4) {
             at<u8>(item, mitem::kBackSound) = 1;
             at<u8>(item, mitem::kEnterSound) = 0;
-            if (at<int32_t>(g, 0x1170) >= 6) {
+            if (at<int32_t>(g, 0x1168) >= 6) {
                 at<u8>(item, mitem::kSideSound) = 0;
                 return;
             }
             at<u8>(item, mitem::kSideSound) = 1;
-            at<int32_t>(g, 0x1170) = at<int32_t>(g, 0x1170) + 1;
+            at<int32_t>(g, 0x1168) = at<int32_t>(g, 0x1168) + 1;
             game_create_drivers_0x41c190(g);
             return;
         }
         if (code == 3) {
             at<u8>(item, mitem::kBackSound) = 1;
             at<u8>(item, mitem::kEnterSound) = 0;
-            if (at<int32_t>(g, 0x1170) <= min) {
+            if (at<int32_t>(g, 0x1168) <= min) {
                 at<u8>(item, mitem::kSideSound) = 0;
                 return;
             }
             at<u8>(item, mitem::kSideSound) = 1;
-            at<int32_t>(g, 0x1170) = at<int32_t>(g, 0x1170) - 1;
+            at<int32_t>(g, 0x1168) = at<int32_t>(g, 0x1168) - 1;
             game_create_drivers_0x41c190(g);
         }
         return;
@@ -1503,10 +1472,10 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         if (code == 8) {
             if (!menuitem_selected_0x4292b0(item)) {
                 // not selected: the cursor picture blinks after the item
-                if (!at<u8>(g, 0x30a)) return;
-                const i64 r = (at<i64>(g, 0x10e0) / 100) % 1000;  // _alldiv, _allrem
+                if (!at<u8>(g, 0x2fe)) return;
+                const i64 r = (at<i64>(g, 0x10d8) / 100) % 1000;  // _alldiv, _allrem
                 if (r > 499) return;
-                GtTexture* t = texture(ptr<GtTextureReference>(g, 0x11f8));
+                GtTexture* t = texture(ptr<GtTextureReference>(g, 0x11ec));
                 if (!t) return;
                 t->GetOriginalWidth(0);
                 const float hf = fild(t->GetOriginalHeight(0));
@@ -1516,28 +1485,28 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
                 device(g)->Blit(t, fild(xi), fild(y), false);
                 return;
             }
-            at<u8>(g, 0x30a) = 0;
-            device(g)->SetClipWindow(fl(g, 0xe4), fl(g, 0xe8), F(X(fl(g, 0xec)) + X(fl(g, 0xe4))), F(X(fl(g, 0xe8)) + X(fl(g, 0xf0))));
-            const float x0 = fl(g, 0xe4);
-            char* input = reinterpret_cast<char*>(g) + 0x108c;
-            const float yb = F(X(fl(g, 0xe8)) + X(fl(g, 0xf0)));
+            at<u8>(g, 0x2fe) = 0;
+            device(g)->SetClipWindow(fl(g, 0xd8), fl(g, 0xdc), F(X(fl(g, 0xe0)) + X(fl(g, 0xd8))), F(X(fl(g, 0xdc)) + X(fl(g, 0xe4))));
+            const float x0 = fl(g, 0xd8);
+            char* input = reinterpret_cast<char*>(g) + 0x1080;
+            const float yb = F(X(fl(g, 0xdc)) + X(fl(g, 0xe4)));
             const X iw = X(gtfont_string_width(font(g), xstr(0x441e30), input));  // "%s_"
             float shift = iw > X(200.0f) ? F(X(200.0f) - iw) : 0.0f;  // 0x43c960
             const float y1 = F(X(yb) - X(16.0f));
             device(g)->Fill(CcColorInt{0x7f000000u}, x0, y1, 200.0f, 16.0f, GT_ALPHA(3), false);
             font(g)->halign = GTFONTALIGN(0), font(g)->valign = GTFONTALIGN(0);
-            const i64 r = (at<i64>(g, 0x10e0) / 100) % 1000;
+            const i64 r = (at<i64>(g, 0x10d8) / 100) % 1000;
             const char cursor = r > 499 ? ' ' : '_';
             font(g)->Printf(F(X(shift) + X(x0)), y1, xstr(0x441e28), input, int32_t(cursor));  // "%s%c"
             // the chat lines upwards from the input: "[sender] " in white, the text grey
             float y = y1;
-            char* line = reinterpret_cast<char*>(g) + 0x718;
+            char* line = reinterpret_cast<char*>(g) + 0x70c;
             for (int32_t n = 0x20; n; --n, line += 0x4c) {
                 if (crt::strlen(line) < 1) continue;
                 font(g)->halign = GTFONTALIGN(0), font(g)->valign = GTFONTALIGN(2);
                 font(g)->SetColor(CcColorInt{0xffffffffu});
                 u8* p = nullptr;
-                do p = p ? ptr<u8>(p, 0x4) : ptr<u8>(g, 0x1230);
+                do p = p ? ptr<u8>(p, 0x4) : ptr<u8>(g, 0x1224);
                 while (p && at<u32>(p, 0x34) != at<u32>(line - 0xc, 0));
                 if (p) {
                     shift = F(X(gtfont_string_width(font(g), xstr(0x441e20), player_name_0x42b2a0(p))));  // "[%s] "
@@ -1558,7 +1527,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         // Enter: trailing spaces cut; a non-empty line is delivered here
         // (message 2, 0x54 bytes: +0x10 the player's id, +0x14 the text) and
         // sent to the host; the input emptied.
-        char* input = reinterpret_cast<char*>(g) + 0x108c;
+        char* input = reinterpret_cast<char*>(g) + 0x1080;
         if (crt::strlen(input) != 0) {
             do {
                 if (input[crt::strlen(input) - 1] != 0x20) break;
@@ -1569,16 +1538,16 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         u8 msg[0x54];
         msg_init(msg, 0, 2);
         at<u32>(msg, 0xc) = 0x54;
-        at<u32>(msg, 0x10) = at<u32>(ptr<u8>(g, 0x12dc), 0x34);
+        at<u32>(msg, 0x10) = at<u32>(ptr<u8>(g, 0x12c4), 0x34);
         copy(reinterpret_cast<char*>(msg) + 0x14, input);
         msg_deliver_0x40f6a0(msg, g);
         msg_send_host_0x40f8c0(msg, g, 1);
         copy(input, exe::str(0x4428f0));  // ""
         return;
     }
-    case 40: {  // the sound volume (the sound device +0x12f0: +0xc, slot 4)
+    case 38: {  // the sound volume (the sound device +0x12f0: +0xc, slot 4)
         flags(item, 0, 1, 1);
-        void* snd = ptr<void>(g, 0x12f0);
+        void* snd = ptr<void>(g, 0x12d4);
         if (code == 8) {
             if (!at<u32>(item, mitem::kData) && !menuitem_selected_0x4292b0(item)) return;
             const float v = clamp_volume<X>(X(at<float>(snd, 0xc)));
@@ -1600,7 +1569,7 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         }
         return;
     }
-    case 41: {  // the music volume: the mixer's CD line (65535 = 1.0)
+    case 39: {  // the music volume: the mixer's CD line (65535 = 1.0)
         flags(item, 0, 1, 1);
         if (code == 8) {
             if (!at<u32>(item, mitem::kData) && !menuitem_selected_0x4292b0(item)) return;
@@ -1633,15 +1602,15 @@ void PUX_THISCALL menu_action_0x41f9d0(Game* g, u32 code, void* item) {
         mixer_set(&d);
         return;
     }
-    case 42: {  // the Delivery Express tutorial (settings +0x31) on / off (strings 8 / 9; info 0x73)
+    case 40: {  // the Delivery Express tutorial (settings +0x31) on / off (strings 8 / 9; info 0x73)
         flags(item, 0, 1, 1);
         if (code == 8) {
             if (!menuitem_selected_0x4292b0(item)) return;
-            font(g)->Print(fl(g, 0xe4), fl(g, 0xe8), lang(g, 0x73));
-            GtFont* f2 = ptr<GtFont>(g, 0x1654);
+            font(g)->Print(fl(g, 0xd8), fl(g, 0xdc), lang(g, 0x71));
+            GtFont* f2 = ptr<GtFont>(g, 0x1634);
             f2->halign = GTFONTALIGN(1), f2->valign = GTFONTALIGN(1);
             char* s = lang(g, config_get_31_0x40ee20(settings(g)) ? code : 9);
-            ptr<GtFont>(g, 0x1654)->Print(F(X(fl(g, 0xec)) * X(0.5f) + X(fl(g, 0xe4))), F(X(fl(g, 0xf0)) * X(0.5f) + X(fl(g, 0xe8))), s);
+            ptr<GtFont>(g, 0x1634)->Print(F(X(fl(g, 0xe0)) * X(0.5f) + X(fl(g, 0xd8))), F(X(fl(g, 0xe4)) * X(0.5f) + X(fl(g, 0xdc))), s);
             return;
         }
         if (code == 4 || code == 3) config_set_31_0x40ee30(settings(g), config_get_31_0x40ee20(settings(g)) == 0);
@@ -1657,12 +1626,11 @@ template void menu_action_0x41f9d0<pux::cc::Real>(Game*, u32, void*);
 // 0x426830: the menus' graphics, each unless the game has it: the pictures
 // (GtImage, 0x50, loaded as the screen's format, not mipmapped, kept in
 // memory; dropped when they do not load), then the textures of the game's
-// texture group (+0x117c; the name is LoadTexture's format). +0x11b8 is not
-// loaded here.
+// texture group (+0x1174; the name is LoadTexture's format).
 void menu_graphics_0x426830(Game* g) {
     static constexpr u32 kImages[][2] = {
-        {0x119c, 0x442224}, {0x11a0, 0x442214}, {0x11a4, 0x442200}, {0x11bc, 0x4421ec},  // Menu\Back, Info, Info-help, Info-gfun
-        {0x11a8, 0x4421d8}, {0x11ac, 0x4421c8}, {0x11b0, 0x4421b8}, {0x11b4, 0x4421a8},  // DarkInfo, Info-miljo, Border, matare
+        {0x1194, 0x442224}, {0x1198, 0x442214}, {0x11b0, 0x442200},                       // Menu\Back, Info, Info-gfun (PUE2 has no Info-help)
+        {0x119c, 0x4421ec}, {0x11a0, 0x4421d8}, {0x11a4, 0x4421c8}, {0x11a8, 0x4421b8},  // DarkInfo, Info-miljo, Border, matare
     };
     for (const auto& e : kImages) {
         if (at<u32>(g, e[0])) continue;
@@ -1673,31 +1641,31 @@ void menu_graphics_0x426830(Game* g) {
         at<u32>(g, e[0]) = 0;
     }
     static constexpr u32 kTextures[][2] = {
-        {0x1184, 0x4421a0}, {0x1188, 0x44218c}, {0x118c, 0x442178},                       // top1..3
-        {0x1190, 0x442164}, {0x1194, 0x44215c}, {0x1198, 0x442154},                       // Menu\res_320x240 ...
-        {0x11c0, 0x44214c}, {0x11c4, 0x442140}, {0x11c8, 0x442138}, {0x11cc, 0x442130},  // bock, miljo, lock, computer
-        {0x11d0, 0x442128}, {0x11d4, 0x442120}, {0x11d8, 0x441aa0}, {0x11dc, 0x442118},  // express, race, bomb, paket
-        {0x11e0, 0x442110}, {0x11e4, 0x442108}, {0x11e8, 0x4420f4}, {0x11ec, 0x4420e0},  // champion, Clock, Coin, bomb32
-        {0x11f0, 0x4420d8}, {0x11f4, 0x4420d0}, {0x11f8, 0x4420c4}, {0x11fc, 0x4420b0},  // General\explosion, \pue_logo, Chat, BarBack
-        {0x1200, 0x4420ac}, {0x1204, 0x4420a4}, {0x1208, 0x44209c}, {0x120c, 0x442094},  // BarFront, Vehicles\default, Up, Down
-        {0x1210, 0x44208c}, {0x1214, 0x442084}, {0x1218, 0x44207c}, {0x121c, 0x442074},  // Left, Right, Up_b, Down_b
-        {0x1220, 0x4431c0}, {0x1224, 0x4431b8},                                           // Left_b, Right_b
+        {0x117c, 0x4421b0}, {0x1180, 0x4421a8}, {0x1184, 0x4421a0},                       // top1..3
+        {0x1188, 0x44218c}, {0x118c, 0x442178}, {0x1190, 0x442164},                       // Menu\res_320x240 ...
+        {0x11b4, 0x44215c}, {0x11b8, 0x442154}, {0x11bc, 0x44214c}, {0x11c0, 0x442140},  // bock, miljo, lock, computer
+        {0x11c4, 0x442138}, {0x11c8, 0x442130}, {0x11cc, 0x442128}, {0x11d0, 0x442120},  // express, race, bomb, paket
+        {0x11d4, 0x441aa0}, {0x11d8, 0x442118}, {0x11dc, 0x442110}, {0x11e0, 0x442108},  // champion, Clock, Coin, bomb32
+        {0x11e4, 0x4420f4}, {0x11e8, 0x4420e0}, {0x11ec, 0x4420d8}, {0x11f0, 0x4420d0},  // General\explosion, \pue_logo, Chat, BarBack
+        {0x11f4, 0x4420c4}, {0x11f8, 0x4420b0}, {0x11fc, 0x4420ac}, {0x1200, 0x4420a4},  // BarFront, Vehicles\default, Up, Down
+        {0x1204, 0x44209c}, {0x1208, 0x442094}, {0x120c, 0x44208c}, {0x1210, 0x442084},  // Left, Right, Up_b, Down_b
+        {0x1214, 0x44207c}, {0x1218, 0x442074},                                           // Left_b, Right_b
     };
     for (const auto& e : kTextures)
-        if (!at<u32>(g, e[0])) set_ptr(g, e[0], ptr<GtTextureGroup>(g, 0x117c)->LoadTexture(xstr(e[1])));
+        if (!at<u32>(g, e[0])) set_ptr(g, e[0], ptr<GtTextureGroup>(g, 0x1174)->LoadTexture(xstr(e[1])));
 }
 
 // 0x426f80: the general sounds, each unless the game has it, loaded into the
-// game's sound object (+0x1180; 0x408c90).
+// game's sound object (+0x1178; 0x408c90).
 void general_sounds_0x426f80(Game* g) {
     static constexpr u32 kSounds[][2] = {
-        {0x165c, 0x44233c}, {0x1660, 0x44232c}, {0x1664, 0x442318}, {0x1668, 0x442304},  // General\timeblip, Menu\chat, horny, Pickup
-        {0x166c, 0x4422f0}, {0x1670, 0x4422dc}, {0x1674, 0x4422c8}, {0x1678, 0x4422b0},  // Deliver, Package, LowFuel, Refuling
-        {0x167c, 0x442298}, {0x1680, 0x442284}, {0x1684, 0x442270}, {0x1688, 0x44225c},  // skidhard, boom, wcrashs, wcrashh
-        {0x168c, 0x442248}, {0x1690, 0x442234},                                           // vcrashs, vcrashh
+        {0x163c, 0x44233c}, {0x1640, 0x44232c}, {0x1644, 0x442318}, {0x1648, 0x442304},  // General\timeblip, Menu\chat, horny, Pickup
+        {0x164c, 0x4422f0}, {0x1650, 0x4422dc}, {0x1654, 0x4422c8}, {0x1658, 0x4422b0},  // Deliver, Package, LowFuel, Refuling
+        {0x165c, 0x442298}, {0x1660, 0x442284}, {0x1664, 0x442270}, {0x1668, 0x44225c},  // skidhard, boom, wcrashs, wcrashh
+        {0x166c, 0x442248}, {0x1670, 0x442234},                                           // vcrashs, vcrashh
     };
     for (const auto& e : kSounds)
-        if (!at<u32>(g, e[0])) set_ptr(g, e[0], sound_load_0x408c90(ptr<void>(g, 0x1180), exe::str(e[1]), nullptr, nullptr));
+        if (!at<u32>(g, e[0])) set_ptr(g, e[0], sound_load_0x408c90(ptr<void>(g, 0x1178), exe::str(e[1]), nullptr, nullptr));
 }
 
 }  // namespace pux::pue2::game

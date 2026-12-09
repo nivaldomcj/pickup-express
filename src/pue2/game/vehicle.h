@@ -88,7 +88,7 @@ constexpr unsigned kRecord = 0xf0, kDriver = 0xf4, kCarried = 0xf8, kPackages = 
                    kLevelPrev = 0xec, kShadow = 0x1104, kEngineSound = 0x1108, kRoom = 0x123c, kFrontCam = 0x1240,
                    kBackCam = 0x1244, kModel = 0x1248;
 constexpr unsigned kTownVehicles = 0x184, kTownWorld = 0x15c;  // town fields
-constexpr unsigned kGamePlayerCar = 0x12e0, kGameLocal = 0x12dc;
+constexpr unsigned kGamePlayerCar = 0x12c8, kGameLocal = 0x12c4;
 }  // namespace vehicle
 
 // A field of a const object (at<> takes non-const ones).
@@ -174,10 +174,10 @@ struct GameEnv : pux::pue2::vehicle::EnvBase {
 
     void restart(pv::Car& car, float mode) { driver_restart<X>(drv(car), mode); }
 
-    int update_game_mode() { return at<int32_t>(g, 0x2a0); }
-    float& update_camera_zoom() { return at<float>(g, 0x12b0); }
-    int update_gear_count() { return exe::ref<int32_t>(0x4427fc); }
-    float update_gear_ratio(int i) { return exe::ref<float>(0x443a20 + 4u * u32(i)); }
+    int update_game_mode() { return at<int32_t>(g, 0x294); }
+    float& update_camera_zoom() { return at<float>(g, 0x1298); }
+    int update_gear_count() { return exe::ref<int32_t>(0x4427fc); }  // PUE2 (PT-BR 0x44179c)
+    float update_gear_ratio(int i) { return exe::ref<float>(0x4427f4 + 4u * u32(i)); }  // PUE2 (PT-BR 0x443a20)
     // 0x435cdf..0x435d5a: the wheel's node, spin angle and steering.
     template <class Y>
     void update_wheel_node(pv::Car&, pv::Wheel& w, Y spin_step, bool steered, float steer) {
@@ -235,9 +235,9 @@ struct GameEnv : pux::pue2::vehicle::EnvBase {
     bool collide_is_local_player(pv::Car& car) { return player_is_local_0x42b1e0(drv(car)); }
     void collide_sound(pv::Car&, const CcPosition* at_pos) {
         if (!at_pos)
-            fn_0x409350(ptr<void>(g, 0x1668), 0, 0);
+            fn_0x409350(ptr<void>(g, 0x1648), 0, 0);
         else
-            fn_0x409440(ptr<void>(g, 0x1668), const_cast<CcPosition*>(at_pos), 0);
+            fn_0x409440(ptr<void>(g, 0x1648), const_cast<CcPosition*>(at_pos), 0);
     }
     // message 0x15 for the item (its id +0x0c), with the car's id: broadcast,
     // then to the host
@@ -257,8 +257,8 @@ struct GameEnv : pux::pue2::vehicle::EnvBase {
     void collide_take_boost(void* boost) { prop_take_0x42ad50(boost); }
     // 0x439029..0x4390de: Thunder Race's bomb passes to the car hit.
     void collide_bump(pv::Car& car, const Body& other) {
-        const u32 mode = at<u32>(g, 0x2a4);
-        if (mode == 2 && !at<u8>(g, 0x10ac)) return;  // a network client (the original's `cmp ecx, ecx; je`)
+        const u32 mode = at<u32>(g, 0x298);
+        if (mode == 2 && !at<u8>(g, 0x10a0)) return;  // a network client (the original's `cmp ecx, ecx; je`)
         u8* d = drv(car);
         if (at<int32_t>(d, 0x48) <= 0) return;
         if (at<int32_t>(d, 0x58) <= 500000) return;
@@ -346,7 +346,7 @@ inline void vehicle_horn_0x432860(void* car, bool on) {
         at<u8>(car, 0x15b) = 0;
         return;
     }
-    if (fn_0x409710(ptr<void>(ptr<u8>(car, entity::kGame), 0x1664), at<u32>(car, 0x1118))) return;
+    if (fn_0x409710(ptr<void>(ptr<u8>(car, entity::kGame), 0x1644), at<u32>(car, 0x1118))) return;
     u8 msg[0x10];
     msg_init(msg, at<u32>(car, entity::kId), 3);
     msg_send_host_0x40f8c0(msg, ptr<Game>(car, entity::kGame), 1);
@@ -846,9 +846,9 @@ void PUX_THISCALL vehicle_visual_0x433020(void* o) {
     // 70 + speed^2 / 100 degrees, at most 100
     {
         u8* g = ptr<u8>(o, entity::kGame);
-        if (ptr<u8>(g, vehicle::kGamePlayerCar) == static_cast<u8*>(o) && at<u32>(g, 0x12a8) == 3 && !at<u8>(g, 0x12ae)) {
-            CcCamera* cam = ptr<CcCamera>(g, 0x12ec);
-            CcNamedSrtNode* node = ptr<CcNamedSrtNode>(o, at<u8>(g, 0x12ad) ? vehicle::kBackCam : vehicle::kFrontCam);
+        if (ptr<u8>(g, vehicle::kGamePlayerCar) == static_cast<u8*>(o) && at<u32>(g, 0x1290) == 3 && !at<u8>(g, 0x1296)) {
+            CcCamera* cam = ptr<CcCamera>(g, 0x12d0);
+            CcNamedSrtNode* node = ptr<CcNamedSrtNode>(o, at<u8>(g, 0x1295) ? vehicle::kBackCam : vehicle::kFrontCam);
             if (node) {
                 node->GetWorldRelation();
                 cam->SetMatrixRotation();
@@ -927,12 +927,12 @@ template <class X>
 inline u32 white(X v) {
     return (u32(msg_detail::ftol<X>(v)) << 24) | 0xffffffu;
 }
-inline GtDevice* device(void* car) { return ptr<GtDevice>(ptr<u8>(car, entity::kGame), 0x12e8); }
+inline GtDevice* device(void* car) { return ptr<GtDevice>(ptr<u8>(car, entity::kGame), 0x12cc); }
 // The car's package list as the loops step it inline (p ? p +0xf0 : car +0xfc).
 inline u8* next_package(void* car, u8* p) { return p ? ptr<u8>(p, 0xf0) : ptr<u8>(car, vehicle::kPackages); }
 // The settings' 0x40eda0 below 1: the small layout.
 inline bool small_layout(void* car) {
-    return int32_t(config_get_24_0x40eda0(ptr<u8>(ptr<u8>(car, entity::kGame), 0x74))) < 1;
+    return int32_t(config_get_24_0x40eda0(ptr<u8>(ptr<u8>(car, entity::kGame), 0x68))) < 1;
 }
 // 64 or 32 / the icon's larger side: height, width, then the larger one read again.
 inline int32_t larger_side(GtTexture* t) {
@@ -997,7 +997,7 @@ float engine_pitch(pv::Car& car) {
 //  1. 0x434920..0x436420: with the game's debug flag (+0x12c1) and the
 //     driver's +0x18, the AI's path as lines from the car's front (by game
 //     mode, +0x2a0, the jump table 0x4382a8): 1 Delivery Express the
-//     driver's AI graph nodes +0xa8 (green), +0xac (red), +0xa4 (blue); 2 the
+//     driver's AI graph nodes +0xa8 (green), +0xac (red); 2 the
 //     point +0xa0 (green); 3 and 4 the nodes +0xa4 (green), +0xa8 (red).
 //  2. 0x436420..0x43657d: the engine sound (the type's sound +0x44, buffer
 //     id +0x1108; started looping, pitch 0.3 (ctor), 50..200, when it is
@@ -1042,8 +1042,8 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     auto velocity = [o](void* buf) { return vcall<CcCoord3d*>(o, 11, buf); };
 
     // 1. 0x434920..0x436420: the AI's path (debug)
-    if (at<u8>(game(), 0x12c1) && at<u8>(drv(), 0x18)) {
-        const u32 mode = at<u32>(game(), 0x2a0) - 1u;
+    if (at<u8>(game(), 0x12a9) && at<u8>(drv(), 0x18)) {
+        const u32 mode = at<u32>(game(), 0x294) - 1u;
         if (mode <= 3) {
             alignas(8) u8 ob[sizeof(PhOBB)];  // filled by slot 9 in place
             alignas(4) u8 rot[sizeof(CcMatrixRot)];
@@ -1051,21 +1051,19 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
             CcPosition* at_pos = reinterpret_cast<CcPosition*>(pb);
             ai_line_start<X>(o, at_pos, reinterpret_cast<PhOBB*>(ob), rot);
             auto node = [&](unsigned off) {
-                return aigraph_pos_0x40dcf0(ptr<u8>(ptr<u8>(game(), 0x12c8), 0x11c), at<int32_t>(drv(), off));
+                return aigraph_pos_0x40dcf0(ptr<u8>(ptr<u8>(game(), 0x12b0), 0x11c), at<int32_t>(drv(), off));
             };
-            auto cam = [&] { return ptr<CcCamera>(game(), 0x12ec); };
-            if (mode == 0) {  // 0x435f25: Delivery Express
+            auto cam = [&] { return ptr<CcCamera>(game(), 0x12d0); };
+            if (mode == 0) {  // 0x434965: Delivery Express (PUE2: no third, blue line to +0xa4)
                 CcCoord3d* a = node(0xa8);
                 CcCoord3d* b = node(0xac);
-                CcCoord3d* c = node(0xa4);
                 cam()->RenderLine(at_pos->pos, *a, 0xff00, 0xff00, true, true);
                 cam()->RenderLine(*a, *b, 0xff0000, 0xff0000, true, true);
-                cam()->RenderLine(*b, *c, 0xff, 0xff, true, true);
-            } else if (mode == 1) {  // 0x43618a: a copy of the driver's +0xa0
+            } else if (mode == 1) {  // 0x434bb4: a copy of the driver's +0xa0
                 CcCoord3d t;
                 for (unsigned i = 0; i < 12; i += 4) at<u32>(&t, i) = at<u32>(drv(), 0xa0 + i);
                 cam()->RenderLine(at_pos->pos, t, 0xff00, 0xff00, true, true);
-            } else {  // 0x4360c2 (3), 0x4362bf (4): the same code
+            } else {  // 0x434a61 (3), 0x434ce3 (4): the same code
                 CcCoord3d* a = node(0xa4);
                 CcCoord3d* b = node(0xa8);
                 cam()->RenderLine(at_pos->pos, *a, 0xff00, 0xff00, true, true);
@@ -1100,41 +1098,41 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     u32 pb[4], vb[4];
 
     // 3. 0x43657d..0x436616: the horn
-    if (void* b = fn_0x409710(ptr<void>(game(), 0x1664), at<u32>(o, 0x1118))) {
+    if (void* b = fn_0x409710(ptr<void>(game(), 0x1644), at<u32>(o, 0x1118))) {
         fn_0x409eb0(b, position(vb));
         fn_0x409f10(b, velocity(vb));
         at<u8>(o, 0x15b) = 0;
     } else if (at<u8>(o, 0x15b)) {
         CcCoord3d* v = velocity(vb);
         CcPosition* p = position(pb);
-        at<u32>(o, 0x1118) = fn_0x409590(ptr<void>(game(), 0x1664), p, v, 10.0f, 50.0f, 1.0f, 1.0f, 0);
+        at<u32>(o, 0x1118) = fn_0x409590(ptr<void>(game(), 0x1644), p, v, 10.0f, 50.0f, 1.0f, 1.0f, 0);
         at<u8>(o, 0x15b) = 0;
     }
 
     // 4. 0x436616..0x4366ca: the refuelling sound; started (looping) when missing,
     // then looked up again with the result unused (as the original)
     if (at<u8>(o, 0x15e)) {
-        if (void* b = fn_0x409710(ptr<void>(game(), 0x1678), at<u32>(o, 0x110c))) {
+        if (void* b = fn_0x409710(ptr<void>(game(), 0x1658), at<u32>(o, 0x110c))) {
             fn_0x409eb0(b, position(vb));
             fn_0x409f10(b, velocity(vb));
         } else {
             CcCoord3d* v = velocity(vb);
             CcPosition* p = position(pb);
-            at<u32>(o, 0x110c) = fn_0x4094c0(ptr<void>(game(), 0x1678), p, v, 1);
-            fn_0x409710(ptr<void>(game(), 0x1678), at<u32>(o, 0x110c));
+            at<u32>(o, 0x110c) = fn_0x4094c0(ptr<void>(game(), 0x1658), p, v, 1);
+            fn_0x409710(ptr<void>(game(), 0x1658), at<u32>(o, 0x110c));
         }
-    } else if (void* b = fn_0x409710(ptr<void>(game(), 0x1678), at<u32>(o, 0x110c))) {
+    } else if (void* b = fn_0x409710(ptr<void>(game(), 0x1658), at<u32>(o, 0x110c))) {
         fn_0x409db0(b, 0);
     }
 
     // 5. 0x4366ca..0x436800: the tyre skid (fcomp 0x43c518; and 0x4100)
     if (X(f(0x14c)) > X(0.0f)) {
-        void* b = fn_0x409710(ptr<void>(game(), 0x167c), at<u32>(o, 0x1110));
+        void* b = fn_0x409710(ptr<void>(game(), 0x165c), at<u32>(o, 0x1110));
         if (!b) {
             CcCoord3d* v = velocity(vb);
             CcPosition* p = position(pb);
-            at<u32>(o, 0x1110) = fn_0x409590(ptr<void>(game(), 0x167c), p, v, 50.0f, 200.0f, 1.0f, 1.0f, 1);
-            b = fn_0x409710(ptr<void>(game(), 0x167c), at<u32>(o, 0x1110));
+            at<u32>(o, 0x1110) = fn_0x409590(ptr<void>(game(), 0x165c), p, v, 50.0f, 200.0f, 1.0f, 1.0f, 1);
+            b = fn_0x409710(ptr<void>(game(), 0x165c), at<u32>(o, 0x1110));
         }
         if (b) {
             const X half = X(f(0x14c)) * X(0.5f);  // fst: compared unrounded below
@@ -1146,29 +1144,29 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
             fn_0x409eb0(b, position(vb));
             fn_0x409f10(b, velocity(vb));
         }
-    } else if (void* b = fn_0x409710(ptr<void>(game(), 0x167c), at<u32>(o, 0x1110))) {
+    } else if (void* b = fn_0x409710(ptr<void>(game(), 0x165c), at<u32>(o, 0x1110))) {
         fn_0x409db0(b, 0);
     }
 
     // 6. 0x436800..0x4369c2: a crash sound
-    if (!fn_0x408850(ptr<void>(game(), 0x12f0), at<u32>(o, 0x1114))) {
+    if (!fn_0x408850(ptr<void>(game(), 0x12d4), at<u32>(o, 0x1114))) {
         const int32_t r = crt::rand() - 0x3fff;
         float pitch = F(X(r) * X(1e-5f) + X(1.0f));  // 0x43c760, 0x43c548
         void* smp = nullptr;
         float vol = 0.0f;
         if (X(f(0x1134)) > X(20.0f)) {  // 0x43c710
-            smp = ptr<void>(game(), 0x1688);
+            smp = ptr<void>(game(), 0x1668);
             vol = F((X(f(0x1134)) - X(15.0f)) * X(0.1f));  // 0x43c6bc, 0x43c5c8
         } else if (X(f(0x1134)) > X(7.5f)) {  // 0x43cc50
-            smp = ptr<void>(game(), 0x1684);
+            smp = ptr<void>(game(), 0x1664);
             vol = F((X(f(0x1134)) - X(6.0f)) * X(0.1f));  // 0x43c6e8
         }
         if (!smp) {
             if (X(f(0x1138)) > X(20000.0f)) {  // 0x43cc4c
-                smp = ptr<void>(game(), 0x1690);
+                smp = ptr<void>(game(), 0x1670);
                 vol = F((X(f(0x1138)) - X(10000.0f)) * X(5e-5f));  // 0x43c538, 0x43c91c
             } else if (X(f(0x1138)) > X(10000.0f)) {
-                smp = ptr<void>(game(), 0x168c);
+                smp = ptr<void>(game(), 0x166c);
                 vol = F((X(f(0x1138)) - X(5000.0f)) * X(1e-4f));  // 0x43cc48, 0x43caa8
             }
         }
@@ -1190,7 +1188,7 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     at<u32>(o, 0x1134) = 0;
 
     // 7. 0x4369c2..0x436c6a: the name tag and Thunder Race's bomb
-    if (!at<u8>(game(), 0x161d)) return;
+    if (!at<u8>(game(), 0x1601)) return;
     CcCoord3d P;  // [esp+0x38]: the point over the car, then on the screen
     {
         const CcPosition* q = position(vb);
@@ -1198,16 +1196,16 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     }
     float depth = 1.0f;  // [esp+0x28]
     P.y = F(((X(rd<float>(rec(), 0x7c)) * X(0.5f) + X(rd<float>(rec(), 0x88))) + X(P.y)) + X(1.0f));
-    if (ptr<CcCamera>(game(), 0x12ec)->ScalePoint(P, &depth)) {
+    if (ptr<CcCamera>(game(), 0x12d0)->ScalePoint(P, &depth)) {
         if (!(ptr<u8>(game(), vehicle::kGamePlayerCar) == static_cast<u8*>(o) && player_is_local_0x42b1e0(drv()))) {
-            GtFont* font = ptr<GtFont>(game(), 0x1650);
+            GtFont* font = ptr<GtFont>(game(), 0x1630);
             font->halign = GTFONTALIGN_CENTRE;  // the fields written, not Align
             font->valign = GTFONTALIGN_CENTRE;
             char* name = player_name_0x42b2a0(drv());
-            ptr<GtFont>(game(), 0x1650)->PrintDepth(P.x, P.y, P.z, depth, name);
+            ptr<GtFont>(game(), 0x1630)->PrintDepth(P.x, P.y, P.z, depth, name);
         }
-        if (at<u32>(game(), 0x2a0) == 3 && at<int32_t>(drv(), 0x48) > 0) {
-            if (GtTexture* bomb = ptr<GtTextureReference>(game(), 0x11ec)->GetTexture()) {
+        if (at<u32>(game(), 0x294) == 3 && at<int32_t>(drv(), 0x48) > 0) {
+            if (GtTexture* bomb = ptr<GtTextureReference>(game(), 0x11e0)->GetTexture()) {
                 float scale = 1.0f;  // [esp+0x2c]
                 const X n = X(at<int32_t>(drv(), 0x58));
                 if (X(1e-5f) * n < X(5.0f))  // 0x43c760, 0x43c580; test ah, 5; jp
@@ -1242,7 +1240,7 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     // packages' icons
     if (ptr<u8>(game(), vehicle::kGamePlayerCar) != static_cast<u8*>(o)) return;
     float x = 0.0f;  // [esp+0x1c]: the row's next slot, then the gauges' left
-    if (at<u32>(game(), 0x2a0) == 1) {
+    if (at<u32>(game(), 0x294) == 1) {
         const bool small = small_layout(o);  // [esp+0x17]
         auto since_pickup = [](u8* p) { return package_since_pickup_0x42a0d0<X>(p); };
         auto since_delivery = [](u8* p) { return package_since_delivery_0x42a100<X>(p); };
@@ -1444,8 +1442,8 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     // 9. 0x437930..0x43829d: the gauges, from the town's points texture
     GtTexture* pts = ptr<GtTextureReference>(town(), 0x16c)->GetTexture();
     if (!pts) return;
-    GtFont* font = ptr<GtFont>(game(), 0x1650);
-    auto scale_of = [o] { return int32_t(config_get_24_0x40eda0(ptr<u8>(ptr<u8>(o, entity::kGame), 0x74))) >= 1 ? 1.0f : 0.5f; };
+    GtFont* font = ptr<GtFont>(game(), 0x1630);
+    auto scale_of = [o] { return int32_t(config_get_24_0x40eda0(ptr<u8>(ptr<u8>(o, entity::kGame), 0x68))) >= 1 ? 1.0f : 0.5f; };
     // Each needle's batch: gouraud, no blending, no texture (the material
     // [esp+0x4c], alive until End), triangles.
     auto begin = [o](GtBatchMaterial& mat) {
@@ -1459,7 +1457,7 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
     // left, the odometer, the needle (speed x 0.00625, 15.12 per unit less
     // 0.8 rad; 35 long, 3 wide at the hub)
     const float kmh = F(absx(X(f(0x148)) * X(0.00625f)));  // 0x43cc38
-    const bool mode1 = at<u32>(game(), 0x2a0) == 1;          // [esp+0x17]
+    const bool mode1 = at<u32>(game(), 0x294) == 1;          // [esp+0x17]
     {
         u8* t = town();
         const float w = at<float>(t, 0xd8), h = at<float>(t, 0xdc);
@@ -1563,7 +1561,7 @@ void PUX_THISCALL vehicle_frame_0x434920(void* o) {
         device(o)->Blit(pts, x, y0, u0, v0, u1, v1, false);
         GtTexture* warn = ptr<GtTextureReference>(rec(), 0x34)->GetTexture();
         if (X(f(0x1128)) < X(10.0f) && (msg_detail::ftol<X>(X(at<float>(o, 0x4c))) & 1) && warn) {  // 0x43c55c
-            if (!at<u8>(o, 0x15f)) fn_0x409350(ptr<void>(game(), 0x1674), 0, 0);
+            if (!at<u8>(o, 0x15f)) fn_0x409350(ptr<void>(game(), 0x1654), 0, 0);
             const float wy = F(X(device(o)->screen_h) - X(17.0f));  // 0x43c950
             const float wx = F(X(x) + X(25.0f));                    // 0x43c570
             device(o)->Blit(warn, wx, wy, false);

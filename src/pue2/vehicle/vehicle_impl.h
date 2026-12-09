@@ -48,9 +48,10 @@ void vehicle_collide(Car& car, Env& env);
 template <class X, class Env>
 void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys);
 
-// 0x437b10: the wheel forces (polys: as vehicle_contact got them).
+// 0x437b10: the wheel forces (polys: as vehicle_contact got them); false
+// when a wheel touched a kill surface.
 template <class X, class Env>
-void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys);
+bool vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys);
 
 }  // namespace pux::pue2::vehicle
 

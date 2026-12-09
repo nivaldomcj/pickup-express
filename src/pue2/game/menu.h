@@ -55,6 +55,7 @@
 #include "cc/gttexture.h"
 #include "game/content.h"
 #include "game/lang.h"
+#include "game/settings.h"  // crtx::toupper (MenuText, 0x429400)
 
 // GtFont's measures (src/cc/gtfont.cpp): exports returning their ST(0).
 extern "C" pux::cc::Real __cdecl gtfont_string_width(GtFont* f, char* fmt, ...) CC_MSVC_NAME("?GetStringWidth@GtFont@@QAAMPADZZ");
@@ -78,10 +79,10 @@ constexpr u32 kEnter = 1, kBack = 2, kLeft = 3, kRight = 4, kUp = 5, kDown = 6, 
 }  // namespace menu
 // The game's menus (built by 0x4245c0) and the one shown (+0x94).
 namespace game {
-constexpr unsigned kMenu = 0x94, kMainMenu = 0x98, kServerMenu = 0x9c, kExpressMenu = 0xa0, kBombMenu = 0xa4, kStuntMenu = 0xa8,
-                   kClientMenu = 0xac, kChampMenu = 0xb0, kServerIngame = 0xb4, kClientIngame = 0xb8, kChampIngame = 0xbc,
-                   kRetryMenu = 0xc0, kSaveMenu = 0xc4, kContinueMenu = 0xc8, kQuitMenu = 0xcc, kGlobalfunMenu = 0xd0,
-                   kLang = 0x12c4, kServers = 0x1254, kLocalPlayer = 0x12dc;
+constexpr unsigned kMenu = 0x88, kMainMenu = 0x8c, kServerMenu = 0x90, kExpressMenu = 0x94, kBombMenu = 0x98, kStuntMenu = 0x9c,
+                   kClientMenu = 0xa0, kChampMenu = 0xa4, kServerIngame = 0xa8, kClientIngame = 0xac, kChampIngame = 0xb0,
+                   kRetryMenu = 0xb4, kSaveMenu = 0xb8, kContinueMenu = 0xbc, kQuitMenu = 0xc0, kGlobalfunMenu = 0xc4,
+                   kLang = 0x12ac, kServers = 0x1244, kLocalPlayer = 0x12c4;
 }
 
 // ---- vtables -------------------------------------------------------------------
@@ -98,7 +99,7 @@ namespace vt {
 #ifdef PUX_SUBST
 inline void* const* menu() { return reinterpret_cast<void* const*>(0x43c9bc); }
 inline void* const* menuitem() { return reinterpret_cast<void* const*>(0x43c9d4); }
-inline void* const* menutext() { return reinterpret_cast<void* const*>(0x43d9fc); }
+inline void* const* menutext() { return reinterpret_cast<void* const*>(0x43c9ec); }
 inline void* const* menusub() { return reinterpret_cast<void* const*>(0x43ca04); }
 inline void* const* menuback() { return reinterpret_cast<void* const*>(0x43ca1c); }
 inline void* const* menuvalue() { return reinterpret_cast<void* const*>(0x43ca34); }
@@ -264,21 +265,25 @@ inline void* PUX_THISCALL menuitem_first_0x429570(void* it) {
 inline void* PUX_THISCALL menuitem_parent_0x429380(void* it) { return ptr<void>(it, mitem::kParent); }
 
 // 0x429400 (parent, text, colour): kind 2, a text not selectable in its own
-// colour; in the copy of the text a tab becomes a line break and a line
-// break a space; the height is the lines times the menu's line height.
+// colour; the copy of the text upper-cased (below); the height is the lines
+// times the menu's line height.
 template <class X>
 void* menutext_ctor_0x429400(void* it, void* parent, const char* text, u32 colour) {
     menuitem_ctor_0x429170(it, parent, text);
     set_vtable(it, vt::menutext());
     at<u8>(it, mitem::kSelectable) = 0;
     at<u32>(it, mitem::kExtra) = colour;
+    // PUE2 upper-cases the text: a line feed counts a line, å ä ö become Å Ä Ö, any other
+    // byte goes through msvcrt's toupper (sign-extended: the C locale changes a-z only).
+    // PT-BR's 0x42a470 turns a tab into a line feed and a line feed into a space instead.
     int32_t lines = 1;
     for (char* p = ptr<char>(it, mitem::kText); *p; ++p) {  // a null text is read (as the original)
-        if (*p == 9) {
-            ++lines;
-            *p = 10;
-        } else if (*p == 10) {
-            *p = 0x20;
+        switch (static_cast<u8>(*p)) {
+        case 0x0a: ++lines; break;
+        case 0xe5: *p = char(0xc5); break;  // å
+        case 0xe4: *p = char(0xc4); break;  // ä
+        case 0xf6: *p = char(0xd6); break;  // ö
+        default: *p = char(crtx::toupper(int(*p))); break;
         }
     }
     at<float>(it, mitem::kHeight) = F(X(lines) * X(at<float>(ptr<u8>(it, mitem::kRoot), menu::kLineHeight)));
@@ -633,7 +638,7 @@ inline void server_dtor_0x4287e0(void* s) {
 
 // ---- the game's side (menu.cpp) ----------------------------------------------------
 
-// 0x4245c0: (re)builds every menu of the game (+0x98..+0xd0).
+// 0x4245c0: (re)builds every menu of the game (+0x8c..+0xc4).
 void menus_build_0x4245c0(Game* g);
 // 0x426830: the menus' pictures and textures, each unless the game has it.
 void menu_graphics_0x426830(Game* g);

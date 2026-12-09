@@ -166,7 +166,7 @@ void PUX_THISCALL prop_message_0x42acf0(void* self, void* msg) {
     if (!town_car_by_id_0x42cc30(level(self), at<u32>(msg, 0x10))) return;
     msg_broadcast_0x40f780(msg, ptr<Game>(self, 0x10), 1);
     alignas(4) u8 p[0x10];  // a CcPosition (not constructed)
-    fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x1668), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
+    fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x1648), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
 }
 
 // 0x42ad50: taken (from the car's on-collide 0x437830): with a model, hidden

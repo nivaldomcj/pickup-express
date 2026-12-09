@@ -43,7 +43,7 @@ void* package_ctor_0x429eb0(void* self, void* type, Game* g, u32 id, void* spot,
 
 
 namespace game {
-constexpr unsigned kSponsors = 0x1248, kVehicleTypes = 0x124c, kPackageTypes = 0x1250, kSponsor = 0x12e4, kSound = 0x12f0;
+constexpr unsigned kSponsors = 0x1248, kVehicleTypes = 0x123c, kPackageTypes = 0x1240, kSponsor = 0x12e4, kSound = 0x12d4;
 }
 namespace vtype {
 constexpr unsigned kSize = 0xe8, kNext = 0x04, kPrev = 0x08, kGame = 0x0c, kLoaded = 0x10, kFlag = 0x11, kVideo = 0x12,
@@ -93,7 +93,7 @@ inline void* vehicletype_ctor_0x431110(void* t, Game* g, const char* folder, con
     set_ptr(t, vtype::kTextures, tg);
     tg->AddSearchPath(xstr(0x442800), folder);  // "Vehicles\%s\Textures"
     ptr<GtTextureGroup>(t, vtype::kTextures)->AddSearchPath(xstr(0x440100), folder);  // "." (with a stray argument)
-    ptr<GtTextureGroup>(t, vtype::kTextures)->AddSearchPath(xstr(0x4436ac), folder);  // "General\Textures"
+    ptr<GtTextureGroup>(t, vtype::kTextures)->AddSearchPath(xstr(0x442504), folder);  // "General\Textures"
     for (unsigned off = 0x28; off <= 0x3c; off += 4) at<u32>(t, off) = 0;
     set_ptr(t, vtype::kSoundObj, vcall<void*>(ptr<u8>(ptr<u8>(t, vtype::kGame), game::kSound), 9));
     at<u32>(t, vtype::kSound) = 0;

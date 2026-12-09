@@ -43,7 +43,7 @@ char* strnset(char* s, int c, unsigned n) {
     for (unsigned i = 0; i < n && s[i]; ++i) s[i] = static_cast<char>(c);
     return s;
 }
-int toupper(int c) { return std::toupper(c); }  // msvcrt's in the C locale
+int toupper(int c) { return c >= 'a' && c <= 'z' ? c - 0x20 : c; }  // msvcrt's in the C locale (a negative char kept)
 int vsprintf(char* d, const char* fmt, __builtin_va_list ap) { return std::vsprintf(d, fmt, ap); }
 #endif
 }  // namespace crtx
@@ -146,13 +146,13 @@ bool config_load_0x40e410(void* c) {
     crtx::fseek(f, 0, 2);
     const u32 size = u32(crtx::ftell(f));
     crtx::fseek(f, 0, 0);
-    if (size < 0x94) {
+    if (size < 0x98) {  // PUE2's header is 0x98 (PT-BR's 0x94; docs/formats/pickupexpress-cfg.md)
         crt::fclose(f);
         return false;
     }
-    u8 h[0x94];
-    crt::fread(h, 0x94, 1, f);
-    crypt(h, 0x94, u8(size));
+    u8 h[0x98];
+    crt::fread(h, 0x98, 1, f);
+    crypt(h, 0x98, u8(size));
     // "PCF3", the bytes sign-extended (movsx) and shifted in.
     u32 magic = u32(int32_t(int8_t(h[0])));
     for (int i = 1; i < 4; ++i) magic = (magic << 8) + u32(int32_t(int8_t(h[i])));
@@ -172,11 +172,12 @@ bool config_load_0x40e410(void* c) {
     at<u32>(c, kW18) = at<u32>(h, 0x58);
     replace(c, kCharacter2, hs + 0x14);
     replace(c, kVehicle2, hs + 0x24);
-    at<u32>(c, kVolume) = at<u32>(h, 0x88);  // fld / fstp of a float
-    at<u8>(c, kB30) = h[0x90];
-    at<u8>(c, kB31) = h[0x91];
-    at<u32>(c, kCdVolume) = at<u32>(h, 0x8c);
+    // PUE2's tail: +0x84 the word, +0x88 a byte, +0x8c and +0x90 the volumes, +0x94 a byte.
+    at<u32>(c, kVolume) = at<u32>(h, 0x8c);  // fld / fstp of a float
+    at<u8>(c, kB31) = h[0x94];
+    at<u32>(c, kCdVolume) = at<u32>(h, 0x90);
     at<u32>(c, kW24) = at<u32>(h, 0x84);
+    at<u8>(c, kB30) = h[0x88];
     const u32 records = at<u32>(h, 0x7c), locks = at<u32>(h, 0x80);
     if (records) {
         u32 n = records;
@@ -223,14 +224,14 @@ bool config_load_0x40e410(void* c) {
 bool config_save_0x40e7f0(void* c) {
     crt::File* f = crt::fopen(ptr<char>(c, kPath), exe::str(0x44048c));  // "wb"
     if (!f) return false;
-    u32 size = 0x94, records = 0, locks = 0;
+    u32 size = 0x98, records = 0, locks = 0;
     for (u8* r = leaf_detail::step(c, kRecords, nullptr, kRecNext); r; r = leaf_detail::step(c, kRecords, r, kRecNext))
         size += 0x164, ++records;
     for (u8* l = leaf_detail::step(c, kLocks, nullptr, kLockNext); l; l = leaf_detail::step(c, kLocks, l, kLockNext))
         size += 0x40, ++locks;
     // The header. The original clears only the name fields and writes the
     // rest of its stack as it finds it; cleared here.
-    u8 h[0x94] = {};
+    u8 h[0x98] = {};
     char* hs = reinterpret_cast<char*>(h);
     h[0] = 'P', h[1] = 'C', h[2] = 'F', h[3] = '3';
     const char* name = ptr<char>(c, kName);
@@ -253,14 +254,14 @@ bool config_save_0x40e7f0(void* c) {
     if (!vt2) vt2 = static_cast<u8*>(config_vehicle_type_0x40ed10(c));
     crt::strcpy(hs + 0x6c, ptr<char>(vt2, 0x14));
     at<u32>(h, 0x84) = at<u32>(c, kW24);
-    at<u32>(h, 0x88) = at<u32>(c, kVolume);  // fld / fstp of a float
-    at<u32>(h, 0x8c) = at<u32>(c, kCdVolume);
-    h[0x90] = at<u8>(c, kB30);
-    h[0x91] = at<u8>(c, kB31);
+    h[0x88] = at<u8>(c, kB30);  // PUE2's tail (load above)
+    at<u32>(h, 0x8c) = at<u32>(c, kVolume);  // fld / fstp of a float
+    at<u32>(h, 0x90) = at<u32>(c, kCdVolume);
+    h[0x94] = at<u8>(c, kB31);
     at<u32>(h, 0x7c) = records;
     at<u32>(h, 0x80) = locks;
-    crypt(h, 0x94, u8(size));
-    crtx::fwrite(h, 0x94, 1, f);
+    crypt(h, 0x98, u8(size));
+    crtx::fwrite(h, 0x98, 1, f);
     // One buffer for every record (the bytes after each string are the
     // previous record's, as on the original's stack).
     u8 b[0x164] = {};
@@ -396,10 +397,10 @@ void* record_ctor_0x40f230(void* rp, void* c, const char* name, u32 number) {
         crt::strcpy(reinterpret_cast<char*>(r + kRecName), name);
     else
         crtx::strnset(reinterpret_cast<char*>(r + kRecName), 0, 0x10);
-    // David/Benny/City, Carina/Diana/Utility, Linus/Johnny/Truck,
-    // Jenny/Sarah/Sedan, Eva/Penny/Family, Lennart/Spike/Company.
+    // David/Silvio/Corolla, Carina/Diana/Yaris, Linus/Dakha/Helux, Jenny/Yio/Prius,
+    // Eva/Sarah/YarisVerso, Lennart/Spike/Hiace (PUE2's; copied inline, as strcpy).
     static constexpr u32 kDrivers[6] = {0x440508, 0x440500, 0x4404f8, 0x4404f0, 0x4404ec, 0x4404e4};
-    static constexpr u32 kCharacters[6] = {0x4414d8, 0x4414d0, 0x4414c8, 0x4404c8, 0x4414b8, 0x44047c};
+    static constexpr u32 kCharacters[6] = {0x4404dc, 0x4404d4, 0x4404cc, 0x4404c8, 0x4404c0, 0x4404b8};
     static constexpr u32 kVehicles[6] = {0x4404b0, 0x4404a8, 0x4404a0, 0x440498, 0x440470, 0x440490};
     for (unsigned k = 0; k < 6; ++k) {
         u8* e = r + 0x40 * k;
@@ -459,18 +460,18 @@ void* record_add_time_0x40f5c0(void* rec, void* player) {
 }
 
 // ---- characters (0x40e0e0-0x40e5ad) ----------------------------------------------------
-// Character (0x20; the game's list +0x1244): +0x00 next, +0x04 previous,
+// Character (0x20; the game's list +0x1238): +0x00 next, +0x04 previous,
 // +0x08 the game, +0x0c name (_strdup), +0x10 GtTextureGroup ("Characters"),
 // +0x14 / +0x18 / +0x1c the portraits <name>32, <name>64, <name>128
 // (GtTextureReference).
 void* character_ctor_0x40e0e0(void* o, Game* g, const char* name) {
     set_ptr(o, 0x8, g);
-    at<u32>(o, 0x0) = at<u32>(g, 0x1244);
+    at<u32>(o, 0x0) = at<u32>(g, 0x1238);
     if (u8* n = ptr<u8>(o, 0x0)) set_ptr(n, 0x4, o);
-    set_ptr(ptr<u8>(o, 0x8), 0x1244, o);
+    set_ptr(ptr<u8>(o, 0x8), 0x1238, o);
     at<u32>(o, 0x4) = 0;
     set_ptr(o, 0xc, name ? crt::strdup(name) : nullptr);
-    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), 0x12e8));
+    GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(o, 0x8), 0x12cc));
     set_ptr(o, 0x10, tg);
     tg->AddSearchPath(xstr(0x440438));  // "Characters"
     at<u32>(o, 0x14) = 0;
@@ -487,7 +488,7 @@ void character_dtor_0x40e170(void* o) {
     if (u8* p = ptr<u8>(o, 0x4))
         at<u32>(p, 0x0) = at<u32>(o, 0x0);
     else
-        at<u32>(ptr<u8>(o, 0x8), 0x1244) = at<u32>(o, 0x0);
+        at<u32>(ptr<u8>(o, 0x8), 0x1238) = at<u32>(o, 0x0);
     if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x1c)) cc_delete(r);
     at<u32>(o, 0x1c) = 0;
     if (GtTextureReference* r = ptr<GtTextureReference>(o, 0x14)) cc_delete(r);

@@ -46,7 +46,7 @@ namespace body {
 constexpr unsigned kNext = 0x58, kPrev = 0x5c, kTown = 0x60, kCollide = 0x64, kObb = 0x68, kRot = 0x88, kExt = 0xb4, kPos = 0xc0,
                    kRoom = 0xcc, kVel = 0xd4, kMass = 0xe0;
 constexpr unsigned kTownBodies = 0x188, kTownWorld = 0x15c;  // town fields
-constexpr unsigned kGameTown = 0x12c8;                      // game: the current town
+constexpr unsigned kGameTown = 0x12b0;                      // game: the current town
 }  // namespace body
 
 // The spawn record slot 5 and the ctor read (and 0x430040 writes).
@@ -139,15 +139,15 @@ inline void* task_ctor(void* o, Game* g, u32 id) {
     at<u8>(o, task::kRemove) = 0;
     at<u32>(o, task::kPeriod) = 100000;
     at<u32>(o, task::kPeriod + 4) = 0;
-    at<u32>(o, task::kStart) = at<u32>(gg, 0x10e0);  // game time (i64), as two dwords
-    at<u32>(o, task::kStart + 4) = at<u32>(gg, 0x10e4);
-    at<u32>(o, task::kNextRun) = at<u32>(gg, 0x10e0);
-    at<u32>(o, task::kNextRun + 4) = at<u32>(gg, 0x10e4);
+    at<u32>(o, task::kStart) = at<u32>(gg, 0x10d8);  // game time (i64), as two dwords
+    at<u32>(o, task::kStart + 4) = at<u32>(gg, 0x10dc);
+    at<u32>(o, task::kNextRun) = at<u32>(gg, 0x10d8);
+    at<u32>(o, task::kNextRun + 4) = at<u32>(gg, 0x10dc);
     at<u32>(o, task::kLastDelta) = 0;
     at<u32>(o, task::kLastDelta + 4) = 0;
     at<u32>(o, task::kSinceStart) = 0;
     at<u32>(o, task::kDelta) = 0;
-    at<u32>(o, task::kGameTime) = at<u32>(gg, 0x10f0);  // the game's seconds (float), copied
+    at<u32>(o, task::kGameTime) = at<u32>(gg, 0x10e8);  // the game's seconds (float), copied
     return o;
 }
 

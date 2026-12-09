@@ -5,7 +5,7 @@
 // (the constructor's argument). An entry (0x14): +0x0 next, +0x4 prev, +0x8
 // the table (its head word), +0xc the string id, +0x10 the text (_strdup'ed,
 // freed with free). The .lang file has lines "KEY = text"; the keys are the
-// exe's table at 0x440560 (0x83 pairs {id, name}, read from the exe).
+// exe's table at 0x440560 (0x80 pairs {id, name} in PUE2, read from the exe).
 #pragma once
 
 #include "game/crt.h"
@@ -56,8 +56,8 @@ inline void lang_free_0x411580(void* t) {
 }
 
 // 0x411880 (entry, table, id, text): the entry for id with a copy of text in
-// which "\n"/"\N" become a newline, "\t"/"\T" a tab, "\0".."\7" that byte
-// value; any other "\x" stays as is (both bytes, so a "\" at the end copies
+// which "\n"/"\N" become a newline, "\0".."\7" that byte value (PUE2 has no
+// "\t"/"\T" escape, as PUE1; PT-BR's tab: 10.5.6); any other "\x" stays as is (both bytes, so a "\" at the end copies
 // the terminator and the scan goes on past it, as the original's). Then put
 // first in the table. A null text is read through (0), as the original.
 inline void* lang_entry_0x411880(void* e, void* table, u32 id, const char* text) {
@@ -71,8 +71,6 @@ inline void* lang_entry_0x411880(void* e, void* table, u32 id, const char* text)
             const char n = s[1];
             if (n == 'n' || n == 'N') {
                 *d++ = '\n', s += 2;
-            } else if (n == 't' || n == 'T') {
-                *d++ = '\t', s += 2;
             } else if (static_cast<signed char>(n) >= '0' && static_cast<signed char>(n) <= '7') {
                 *d++ = char(n - '0'), s += 2;
             } else {
@@ -97,7 +95,7 @@ inline void* lang_entry_0x411880(void* e, void* table, u32 id, const char* text)
 // sentinel of the backward trims): end of line (\n, \r) trimmed; split at the
 // first '='; the text without leading and trailing blanks (space, tab), the
 // key the same; a line with an empty part is skipped. The key is looked up
-// (_stricmp) among the exe's 0x83 key names (0x440560); a known key replaces
+// (_stricmp) among the exe's 0x80 key names (0x440560); a known key replaces
 // any entry of its id (freed) with a new one (new 0x14, 0x411880). False if
 // the file does not open.
 inline bool lang_load_0x4115e0(void* t, const char* path) {
@@ -126,9 +124,9 @@ inline bool lang_load_0x4115e0(void* t, const char* path) {
         for (char* p = key + lang_detail::slen(key) - 1; blank(*p); --p) *p = 0;
         if (lang_detail::slen(key) < 1) continue;
         int32_t i = 0;
-        for (; i < 0x83; ++i)
+        for (; i < 0x80; ++i)  // PUE2's 0x80 keys (PT-BR 0x83)
             if (crt::stricmp(exe::deref<char>(0x440564 + 8 * u32(i)), key) == 0) break;
-        if (i >= 0x83) continue;
+        if (i >= 0x80) continue;
         const u32 id = exe::ref<u32>(0x440560 + 8 * u32(i));
         u8* e = ptr<u8>(t, 0x0);
         while (e && at<u32>(e, 0xc) != id) e = ptr<u8>(e, 0x0);

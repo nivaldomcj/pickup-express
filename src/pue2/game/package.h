@@ -179,8 +179,8 @@ using NextFn = void* (*)(void*, void*);
 using TestFn = bool (*)(void*, void*);
 template <class X>
 inline bool point_taken(void* type, void* p, unsigned which) {
-    for (u8* pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), nullptr)); pk;
-         pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8), pk))) {
+    for (u8* pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0), nullptr)); pk;
+         pk = static_cast<u8*>(town_next_package_0x42cf90(ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0), pk))) {
         if (at<u32>(pk, package::kCarrier)) continue;
         const float* a = &marker_pos_0x4300a0(p)->x;
         const float* b = &marker_pos_0x4300a0(ptr<u8>(pk, which))->x;
@@ -199,7 +199,7 @@ inline bool point_taken(void* type, void* p, unsigned which) {
 template <class X>
 inline int32_t ptype_pickup_count_0x429a90(void* type) {
     using namespace package_detail;
-    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
+    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0);
     if (!lv) return 0;
     int32_t n = 0;
     for (void* p = town_next_pickup_0x42cf10(lv, nullptr); p; p = town_next_pickup_0x42cf10(lv, p)) {
@@ -214,7 +214,7 @@ inline int32_t ptype_pickup_count_0x429a90(void* type) {
 template <class X>
 inline void* ptype_pickup_nth_0x429b90(void* type, int32_t n) {
     using namespace package_detail;
-    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
+    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0);
     if (!lv) return nullptr;
     void* p = town_next_pickup_0x42cf10(lv, nullptr);
     for (; p; p = town_next_pickup_0x42cf10(lv, p)) {
@@ -231,7 +231,7 @@ inline void* ptype_pickup_nth_0x429b90(void* type, int32_t n) {
 template <class X>
 inline int32_t ptype_drop_count_0x429ca0(void* type) {
     using namespace package_detail;
-    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
+    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0);
     if (!lv) return 0;
     int32_t n = 0;
     for (void* p = town_next_drop_0x42cf50(lv, nullptr); p; p = town_next_drop_0x42cf50(lv, p)) {
@@ -245,7 +245,7 @@ inline int32_t ptype_drop_count_0x429ca0(void* type) {
 template <class X>
 inline void* ptype_drop_nth_0x429da0(void* type, int32_t n) {
     using namespace package_detail;
-    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12c8);
+    u8* lv = ptr<u8>(ptr<u8>(type, 0x0c), 0x12b0);
     if (!lv) return nullptr;
     void* p = town_next_drop_0x42cf50(lv, nullptr);
     for (; p; p = town_next_drop_0x42cf50(lv, p)) {
@@ -367,10 +367,10 @@ void PUX_THISCALL package_update_0x42a130(void* self) {
             droppoint_hide_0x4305e0(ptr<u8>(self, kDrop));
             u8* g = game_of(self);
             if (vehicle_is_player_0x4328d0(ptr<u8>(self, kCarrier))) {
-                fn_0x409350(ptr<u8>(g, 0x166c), 0, 0);
+                fn_0x409350(ptr<u8>(g, 0x164c), 0, 0);
             } else {
                 alignas(4) u8 at_[0x10];  // a CcPosition (not constructed)
-                fn_0x409440(ptr<u8>(g, 0x166c), vcall<void*>(self, 6, static_cast<void*>(at_)), 0);
+                fn_0x409440(ptr<u8>(g, 0x164c), vcall<void*>(self, 6, static_cast<void*>(at_)), 0);
             }
             package_send_delivered(self, at<u32>(self, kReward));
             at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43caac
@@ -441,19 +441,19 @@ void PUX_THISCALL package_message_0x42a730(void* self, void* msg) {
             at<float>(drv, 0x4c) = F(X(at<int32_t>(msg, 0x14)) + X(at<float>(drv, 0x4c)));
         }
         alignas(4) u8 p[0x10];  // a CcPosition (not constructed)
-        fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x166c), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
+        fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x164c), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
         at<float>(self, kDeliveredAt) = F(X(at<float>(self, 0x48)) - X(0.001f));  // 0x43caac
         return;
     }
     if (type != 0x15) return;
-    if (at<u32>(g, 0x2a4) == 2 && at<u8>(g, 0x10ac) && at<u32>(self, kCarrier)) return;
+    if (at<u32>(g, 0x298) == 2 && at<u8>(g, 0x10a0) && at<u32>(self, kCarrier)) return;
     u8* car = static_cast<u8*>(town_car_by_id_0x42cc30(package_detail::level(self), at<u32>(msg, 0x10)));
     if (!car) return;
     msg_broadcast_0x40f780(msg, ptr<Game>(self, 0x10), 1);
     package_detach_0x42a940(self);
     if (!at<u32>(self, kCarrier)) package_attach(self, car);
     alignas(4) u8 p[0x10];  // a CcPosition (not constructed)
-    fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x1668), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
+    fn_0x409440(ptr<u8>(ptr<u8>(self, 0x10), 0x1648), vcall<void*>(self, 6, static_cast<void*>(p)), 0);
     if (at<u8>(ptr<u8>(self, kType), 0x11)) at<u8>(car, 0x160) = 1;
 }
 
@@ -474,23 +474,23 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
     if (name) {
         type = static_cast<u8*>(game_find_package_type_0x41c0a0(g, name));
     } else {
-        int32_t i = at<int32_t>(g, 0x126c);
-        if (!(i < at<int32_t>(g, 0x1270))) {
-            at<int32_t>(g, 0x126c) = 0;
-            at<int32_t>(g, 0x1270) = 0;
+        int32_t i = at<int32_t>(g, 0x125c);
+        if (!(i < at<int32_t>(g, 0x1260))) {
+            at<int32_t>(g, 0x125c) = 0;
+            at<int32_t>(g, 0x1260) = 0;
             if (types > 0) {
                 do {
                     const int32_t left = game_count_free_package_types_0x41c0e0(g);
                     const int32_t r = crt::rand() % left;
                     void* t = game_free_package_type_0x41c130(g, r);
-                    ptr<u32>(g, 0x1274)[at<int32_t>(g, 0x1270)] = pux::cc::ptr_bits(t);
-                    ++at<int32_t>(g, 0x1270);
-                } while (at<int32_t>(g, 0x1270) < types);
+                    ptr<u32>(g, 0x1264)[at<int32_t>(g, 0x1260)] = pux::cc::ptr_bits(t);
+                    ++at<int32_t>(g, 0x1260);
+                } while (at<int32_t>(g, 0x1260) < types);
             }
-            i = at<int32_t>(g, 0x126c);
+            i = at<int32_t>(g, 0x125c);
         }
-        type = pux::cc::ptr_from_bits<u8>(ptr<u32>(g, 0x1274)[i]);
-        at<int32_t>(g, 0x126c) = i + 1;
+        type = pux::cc::ptr_from_bits<u8>(ptr<u32>(g, 0x1264)[i]);
+        at<int32_t>(g, 0x125c) = i + 1;
     }
     const int32_t np = ptype_pickup_count_0x429a90<X>(type);
     if (!np) return nullptr;
@@ -503,7 +503,7 @@ void* delivery_new_package_0x406600(Game* g, const char* name) {
     marker_place_0x430040(pickup, &spot);
     u8* body = static_cast<u8*>(vcall<void*>(type, 2, 0u, static_cast<void*>(&spot), pickup, drop));
     if (!body) return nullptr;
-    if (!name) fn_0x409350(ptr<u8>(g, 0x1670), 0, 0);
+    if (!name) fn_0x409350(ptr<u8>(g, 0x1650), 0, 0);
     // Bytes the strings leave are the stack's (sent as they are).
     alignas(4) u8 msg[0x78];
     msg_init(msg, 0, 0x14);

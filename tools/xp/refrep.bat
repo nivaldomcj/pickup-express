@@ -38,9 +38,13 @@ rem replay), REPGAME and TAG are cleared before the game starts: the exe's msvcr
 rem the environment into its heap, so a different environment moves the heap blocks and
 rem the leftovers the original reads (docs/dev/replay.md, 10.4.5).
 rem "if defined": a long list expanded twice on one line passes cmd's 8,191 characters.
-if not defined REPGAME if exist %RDIR%\pxgame.txt del %RDIR%\pxgame.txt
+rem REPFILE=<file>: the list from a file instead (a batch or a half of one, longer than the
+rem Run box takes); copied as pxgame.txt.
+if not defined REPGAME if not defined REPFILE if exist %RDIR%\pxgame.txt del %RDIR%\pxgame.txt
 if defined REPGAME echo %REPGAME%> %RDIR%\pxgame.txt
+if defined REPFILE copy /y "%REPFILE%" %RDIR%\pxgame.txt >nul
 set REPGAME=
+set REPFILE=
 set PXGAME=@pxgame.txt
 set TAG=
 set PXDBG=1

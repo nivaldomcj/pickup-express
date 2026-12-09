@@ -78,8 +78,8 @@ inline Wheel* first_wheel(Car& c) { return word_ptr<Wheel>(&c, 0x100); }
 inline Wheel* next_wheel(Car&, Wheel& w) { return word_ptr<Wheel>(&w, 0x00); }
 inline void*& wheel_node(Wheel& w) { return *reinterpret_cast<void**>(w.raw + 0x0c); }
 inline void*& wheel_skid(Wheel& w) { return *reinterpret_cast<void**>(w.raw + 0x48); }
-// 0x4328d0: game (+0x10) +0x12e0 == this.
-inline bool is_player(Car& c) { return word_ptr<uint8_t>(word_ptr<uint8_t>(&c, 0x10), 0x12e0) == reinterpret_cast<uint8_t*>(&c); }
+// 0x4328d0: game (+0x10) +0x12c8 == this.
+inline bool is_player(Car& c) { return word_ptr<uint8_t>(word_ptr<uint8_t>(&c, 0x10), 0x12c8) == reinterpret_cast<uint8_t*>(&c); }
 inline void* user(Car& c) { return &c; }
 
 #else
@@ -102,7 +102,7 @@ struct Car {
     Driver* driver = nullptr;    // +0xf4
     Wheel wheels[4];             // +0x100, in list order
     int nwheels = 0;
-    bool player = false;         // game +0x12e0 == this (the camera follows it)
+    bool player = false;         // game +0x12c8 == this (the camera follows it)
     void* user = nullptr;        // the environment's
 };
 

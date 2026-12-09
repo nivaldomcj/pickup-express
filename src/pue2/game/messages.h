@@ -20,8 +20,8 @@
 namespace pux::pue2::game {
 
 namespace msg_detail {
-inline bool net_game(Game* g) { return at<u32>(g, 0x2a4) == 2; }
-inline bool host(Game* g) { return at<u8>(g, 0x10ac) != 0; }
+inline bool net_game(Game* g) { return at<u32>(g, 0x298) == 2; }
+inline bool host(Game* g) { return at<u8>(g, 0x10a0) != 0; }
 // The packet (0x401000 zeroes +0x0, +0x4, +0x8 and the word at +0xd, not the
 // byte +0xc) around a message. Natively the message (mostly a stack buffer,
 // outside the arena) is copied into one in the image, whose address fits the
@@ -112,7 +112,7 @@ inline void msg_send(void* msg, u32 to, u32 flag) {
     if (msg_detail::net_game(g) && !msg_detail::host(g)) {
         u8 pkt[0x14];
         msg_detail::packet(pkt, msg, flag);
-        msg_detail::send(g, 0x10bc, 0x10b4, pkt);
+        msg_detail::send(g, 0x10b0, 0x10a8, pkt);
         fn_0x401030(pkt);
         return;
     }
@@ -135,7 +135,7 @@ inline void msg_broadcast_0x40f780(void* msg, Game* g, u32 flag) {
     for (u8* p = game_next_player_0x41be00(g, nullptr); p; p = game_next_player_0x41be00(g, p)) {
         if (at<u32>(p, 0x34) == at<u32>(msg, 0x4)) continue;
         msg_detail::set_peer(pkt, at<u32>(p, 0x38));
-        msg_detail::send(g, 0x10b8, 0x10b0, pkt);
+        msg_detail::send(g, 0x10ac, 0x10a4, pkt);
     }
     fn_0x401030(pkt);
 }
@@ -147,7 +147,7 @@ inline void msg_send_to_0x40f830(void* msg, Game* g, void* player, u32 flag) {
     u8 pkt[0x14];
     msg_detail::packet(pkt, msg, flag);
     msg_detail::set_peer(pkt, at<u32>(player, 0x38));
-    msg_detail::send(g, 0x10b8, 0x10b0, pkt);
+    msg_detail::send(g, 0x10ac, 0x10a4, pkt);
     fn_0x401030(pkt);
 }
 
@@ -155,11 +155,11 @@ inline void msg_send_to_0x40f830(void* msg, Game* g, void* player, u32 flag) {
 // client links, when connecting (state 2, sub-state +0x29c = 4) or on a
 // network client; otherwise nothing.
 inline void msg_send_host_0x40f8c0(void* msg, Game* g, u32 flag) {
-    const bool connecting = at<u32>(g, 0x294) == 2 && at<u32>(g, 0x29c) == 4;
+    const bool connecting = at<u32>(g, 0x288) == 2 && at<u32>(g, 0x290) == 4;
     if (!connecting && !(msg_detail::net_game(g) && !msg_detail::host(g))) return;
     u8 pkt[0x14];
     msg_detail::packet(pkt, msg, flag);
-    msg_detail::send(g, 0x10bc, 0x10b4, pkt);
+    msg_detail::send(g, 0x10b0, 0x10a8, pkt);
     fn_0x401030(pkt);
 }
 

@@ -43,8 +43,8 @@ namespace pux::pue2::game {
 struct Game;
 
 namespace startup {
-constexpr unsigned kGameSize = 0x1698;
-constexpr u32 kGlobalGame = 0x442cf8, kHelpLines = 0x4428f8, kCreditLines = 0x4428f8;
+constexpr unsigned kGameSize = 0x1678;
+constexpr u32 kGlobalGame = 0x442cf8, kCreditLines = 0x4428f8;  // (PUE2 has no help lines)
 }  // namespace startup
 
 // 0x411930 (instance, window, command line): the fields' defaults, then the

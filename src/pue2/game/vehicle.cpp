@@ -14,9 +14,9 @@ void vehicle_dtor_0x4321c0(void* o) {
     // car's +0x110c, +0x1110, +0x1118: the horn is the last)
     if (void* b = fn_0x409710(ptr<void>(ptr<u8>(o, vehicle::kRecord), vtype::kSound), at<u32>(o, vehicle::kEngineSound)))
         fn_0x409db0(b, 0);
-    if (void* b = fn_0x409710(ptr<void>(g, 0x1678), at<u32>(o, 0x110c))) fn_0x409db0(b, 0);
-    if (void* b = fn_0x409710(ptr<void>(ptr<u8>(o, entity::kGame), 0x167c), at<u32>(o, 0x1110))) fn_0x409db0(b, 0);
-    if (void* b = fn_0x409710(ptr<void>(ptr<u8>(o, entity::kGame), 0x1664), at<u32>(o, 0x1118))) fn_0x409db0(b, 0);
+    if (void* b = fn_0x409710(ptr<void>(g, 0x1658), at<u32>(o, 0x110c))) fn_0x409db0(b, 0);
+    if (void* b = fn_0x409710(ptr<void>(ptr<u8>(o, entity::kGame), 0x165c), at<u32>(o, 0x1110))) fn_0x409db0(b, 0);
+    if (void* b = fn_0x409710(ptr<void>(ptr<u8>(o, entity::kGame), 0x1644), at<u32>(o, 0x1118))) fn_0x409db0(b, 0);
     if (CcProjector* p = ptr<CcProjector>(o, vehicle::kShadow)) cc_delete(p);
     // the camera's car: the next vehicle of the town, else the previous
     g = ptr<u8>(o, entity::kGame);

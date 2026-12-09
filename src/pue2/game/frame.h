@@ -25,8 +25,8 @@
 namespace pux::pue2::game {
 
 namespace frame {
-constexpr unsigned kActive = 0x25, kPaused = 0x161c, kRequest = 0x284, kSubRequest = 0x288, kSub2Request = 0x28c, kModeRequest = 0x290,
-                   kState = 0x294, kSub = 0x298, kSub2 = 0x29c, kMode = 0x2a0, kHeld = 0x94, kDrivers = 0x1230;
+constexpr unsigned kActive = 0x25, kPaused = 0x1600, kRequest = 0x278, kSubRequest = 0x27c, kSub2Request = 0x280, kModeRequest = 0x284,
+                   kState = 0x288, kSub = 0x28c, kSub2 = 0x290, kMode = 0x294, kHeld = 0x88, kDrivers = 0x1224;
 }
 
 template <class X>
@@ -36,14 +36,14 @@ void frame_tick(Game* g) {
         sys::sleep(50);
         return;
     }
-    net_poll(g, at<u32>(g, 0x10b8));
-    net_poll(g, at<u32>(g, 0x10bc));
+    net_poll(g, at<u32>(g, 0x10ac));
     net_poll(g, at<u32>(g, 0x10b0));
-    net_poll(g, at<u32>(g, 0x10b4));
+    net_poll(g, at<u32>(g, 0x10a4));
+    net_poll(g, at<u32>(g, 0x10a8));
     clock_tick<X>(g, at<u8>(g, kPaused) != 0);
-    game_update_0x41dc50(g, at<u32>(g, 0x6c));
-    game_update_0x41dc50(g, at<u32>(g, 0x68));
-    game_update_0x41dc50(g, at<u32>(g, 0x70));
+    game_update_0x41dc50(g, at<u32>(g, 0x60));
+    game_update_0x41dc50(g, at<u32>(g, 0x5c));
+    game_update_0x41dc50(g, at<u32>(g, 0x64));
     if (at<u8>(g, kPaused)) return;
 
     if (at<u32>(g, kRequest)) {
@@ -78,7 +78,7 @@ void frame_tick(Game* g) {
             case 4: mode4_leave(g); break;
             default: break;
             }
-            obj_0x4088a0(ptr<u8>(g, 0x12f0));
+            obj_0x4088a0(ptr<u8>(g, 0x12d4));
             break;
         default:
             break;

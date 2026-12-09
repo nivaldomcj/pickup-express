@@ -61,7 +61,7 @@ inline u32 cached_count(void* t, unsigned head, unsigned next, unsigned cache) {
 // the players already placed: the inlined prologue of 0x41ba80 & co., which
 // clears the three fields of every player.
 inline void sort_clear(Game* g) {
-    for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+    for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
         at<u32>(p, 0xc) = 0;
         at<u32>(p, 0x10) = 0;
         at<u8>(p, 0x1b) = 0;
@@ -92,16 +92,16 @@ inline bool listed(const char* list, void* type, bool found_means) {
 // ---- the game object (0x41ba30-0x41c130) ---------------------------------------------------
 
 // 0x41ba30: request state s (+0x284), applied at the next frame (frame.h).
-inline void game_request_state_0x41ba30(Game* g, u32 s) { at<u32>(g, 0x284) = s; }
+inline void game_request_state_0x41ba30(Game* g, u32 s) { at<u32>(g, 0x278) = s; }
 // 0x41ba40: request sub-state +0x288 = s, re-entering the current state.
 inline void game_request_sub_0x41ba40(Game* g, u32 s) {
-    at<u32>(g, 0x284) = at<u32>(g, 0x294);
-    at<u32>(g, 0x288) = s;
+    at<u32>(g, 0x278) = at<u32>(g, 0x288);
+    at<u32>(g, 0x27c) = s;
 }
 // 0x41ba60: request sub-state +0x28c = s, re-entering the current state.
 inline void game_request_sub2_0x41ba60(Game* g, u32 s) {
-    at<u32>(g, 0x284) = at<u32>(g, 0x294);
-    at<u32>(g, 0x28c) = s;
+    at<u32>(g, 0x278) = at<u32>(g, 0x288);
+    at<u32>(g, 0x280) = s;
 }
 
 // 0x41ba80: the players sorted by the float +0x4c, highest first; returns the
@@ -115,7 +115,7 @@ inline u8* game_rank_0x41ba80(Game* g) {
     for (;;) {
         float best = -1.0f;  // 0x43c790
         u8* pick = nullptr;
-        for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+        for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
             if (at<u8>(p, 0x1b)) continue;
             const float v = at<float>(p, 0x4c);
             if (best <= v) best = v, pick = p;  // fcom; test ah, 0x41; jp: less or equal, not unordered
@@ -134,7 +134,7 @@ inline u8* game_rank_0x41bb10(Game* g) {
     for (;;) {
         int32_t best = 0x7fffffff;
         u8* pick = nullptr;
-        for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+        for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
             if (at<u8>(p, 0x1b)) continue;
             const int32_t v = at<int32_t>(p, 0x48);
             if (v == 0 || v > best) continue;
@@ -165,7 +165,7 @@ u8* game_race_order_0x41bba0(Game* g) {
     for (;;) {
         u8* pick = nullptr;
         int32_t best = 0x7fffffff;
-        for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+        for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
             if (!at<u32>(p, 0x44) || at<u8>(p, 0x1b) || !player_finished_0x42b240(p)) continue;
             const int32_t v = at<int32_t>(p, 0x48);
             if (v >= best) continue;
@@ -177,7 +177,7 @@ u8* game_race_order_0x41bba0(Game* g) {
     for (;;) {
         u8* pick = nullptr;
         int32_t best = int32_t(0x80000000u);
-        for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+        for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
             if (!at<u32>(p, 0x44) || at<u8>(p, 0x1b)) continue;
             const int32_t v = at<int32_t>(p, 0x6c);
             if (v > best) {
@@ -211,7 +211,7 @@ inline u8* game_rank_0x41bd70(Game* g) {
     for (;;) {
         int32_t best = -1;
         u8* pick = nullptr;
-        for (u8* p = step(g, 0x1230, nullptr, 0x4); p; p = step(g, 0x1230, p, 0x4)) {
+        for (u8* p = step(g, 0x1224, nullptr, 0x4); p; p = step(g, 0x1224, p, 0x4)) {
             if (at<u8>(p, 0x1b)) continue;
             const int32_t v = at<int32_t>(p, 0x54);
             if (v < best) continue;
@@ -224,50 +224,50 @@ inline u8* game_rank_0x41bd70(Game* g) {
 
 // 0x41be00: the player after p in the game's list (+0x1230, next +0x4); the
 // first for p = 0.
-inline u8* game_next_player_0x41be00(Game* g, void* p) { return leaf_detail::step(g, 0x1230, static_cast<u8*>(p), 0x4); }
+inline u8* game_next_player_0x41be00(Game* g, void* p) { return leaf_detail::step(g, 0x1224, static_cast<u8*>(p), 0x4); }
 // 0x41be20: the next player after p whose byte +0x18 (computer driver) is clear.
 inline u8* game_next_human_0x41be20(Game* g, u8* p) {
-    do p = leaf_detail::step(g, 0x1230, p, 0x4);
+    do p = leaf_detail::step(g, 0x1224, p, 0x4);
     while (p && at<u8>(p, 0x18));
     return p;
 }
 // 0x41be50: the next computer driver (list +0x1238, next +0x7c).
-inline u8* game_next_driver_0x41be50(Game* g, void* p) { return leaf_detail::step(g, 0x1238, static_cast<u8*>(p), 0x7c); }
+inline u8* game_next_driver_0x41be50(Game* g, void* p) { return leaf_detail::step(g, 0x122c, static_cast<u8*>(p), 0x7c); }
 // 0x41be70: the next character (portrait list +0x1244, next +0x0).
-inline u8* game_next_character_0x41be70(Game* g, void* p) { return leaf_detail::step(g, 0x1244, static_cast<u8*>(p), 0x0); }
+inline u8* game_next_character_0x41be70(Game* g, void* p) { return leaf_detail::step(g, 0x1238, static_cast<u8*>(p), 0x0); }
 // 0x41be90: the next vehicle type (list +0x124c, next +0x4).
-inline u8* game_next_vehicle_type_0x41be90(Game* g, void* p) { return leaf_detail::step(g, 0x124c, static_cast<u8*>(p), 0x4); }
+inline u8* game_next_vehicle_type_0x41be90(Game* g, void* p) { return leaf_detail::step(g, 0x123c, static_cast<u8*>(p), 0x4); }
 // 0x41beb0: the next town (list +0x1240, next +0x110).
-inline u8* game_next_town_0x41beb0(Game* g, void* p) { return leaf_detail::step(g, 0x1240, static_cast<u8*>(p), 0x110); }
+inline u8* game_next_town_0x41beb0(Game* g, void* p) { return leaf_detail::step(g, 0x1234, static_cast<u8*>(p), 0x110); }
 // 0x41bed0: the number of players (+0x1230).
-inline u32 game_count_players_0x41bed0(Game* g) { return leaf_detail::count(g, 0x1230, 0x4); }
+inline u32 game_count_players_0x41bed0(Game* g) { return leaf_detail::count(g, 0x1224, 0x4); }
 // 0x41bef0: the object with id `id` (+0xc) in the game's object list (+0x123c,
 // next +0x4), or 0.
 inline u8* game_object_by_id_0x41bef0(Game* g, u32 id) {
     u8* p = nullptr;
-    do p = leaf_detail::step(g, 0x123c, p, 0x4);
+    do p = leaf_detail::step(g, 0x1230, p, 0x4);
     while (p && at<u32>(p, 0xc) != id);
     return p;
 }
 // 0x41bf20: the number of characters (+0x1244, next +0x0).
-inline u32 game_count_characters_0x41bf20(Game* g) { return leaf_detail::count(g, 0x1244, 0x0); }
+inline u32 game_count_characters_0x41bf20(Game* g) { return leaf_detail::count(g, 0x1238, 0x0); }
 // 0x41bf40: character idx (0-based; a negative index gives the first), or 0.
-inline u8* game_character_0x41bf40(Game* g, int32_t idx) { return leaf_detail::nth(g, 0x1244, 0x0, idx); }
+inline u8* game_character_0x41bf40(Game* g, int32_t idx) { return leaf_detail::nth(g, 0x1238, 0x0, idx); }
 // 0x41bf70: the character whose name (+0xc) is `name` (_stricmp), or 0.
 inline u8* game_find_character_0x41bf70(Game* g, const char* name) {
     u8* p = nullptr;
-    do p = leaf_detail::step(g, 0x1244, p, 0x0);
+    do p = leaf_detail::step(g, 0x1238, p, 0x0);
     while (p && crt::stricmp(ptr<char>(p, 0xc), name) != 0);
     return p;
 }
 // 0x41bfb0: the number of vehicle types (+0x124c, next +0x4).
-inline u32 game_count_vehicle_types_0x41bfb0(Game* g) { return leaf_detail::count(g, 0x124c, 0x4); }
+inline u32 game_count_vehicle_types_0x41bfb0(Game* g) { return leaf_detail::count(g, 0x123c, 0x4); }
 // 0x41bfd0: vehicle type idx (as 0x41bf40), or 0.
-inline u8* game_vehicle_type_0x41bfd0(Game* g, int32_t idx) { return leaf_detail::nth(g, 0x124c, 0x4, idx); }
+inline u8* game_vehicle_type_0x41bfd0(Game* g, int32_t idx) { return leaf_detail::nth(g, 0x123c, 0x4, idx); }
 // 0x41c000: the vehicle type named `name` (+0x14, _stricmp), or 0.
 inline u8* game_find_vehicle_type_0x41c000(Game* g, const char* name) {
     u8* p = nullptr;
-    do p = leaf_detail::step(g, 0x124c, p, 0x4);
+    do p = leaf_detail::step(g, 0x123c, p, 0x4);
     while (p && crt::stricmp(ptr<char>(p, 0x14), name) != 0);
     return p;
 }
@@ -275,7 +275,7 @@ inline u8* game_find_vehicle_type_0x41c000(Game* g, const char* name) {
 // is clear.
 inline u32 game_count_package_types_0x41c040(Game* g) {
     u32 n = 0;
-    for (u8* p = leaf_detail::step(g, 0x1250, nullptr, 0x4); p; p = leaf_detail::step(g, 0x1250, p, 0x4))
+    for (u8* p = leaf_detail::step(g, 0x1240, nullptr, 0x4); p; p = leaf_detail::step(g, 0x1240, p, 0x4))
         if (!at<u8>(p, 0x11)) ++n;
     return n;
 }
@@ -284,7 +284,7 @@ inline u32 game_count_package_types_0x41c040(Game* g) {
 inline u8* game_package_type_0x41c070(Game* g, u32 idx) {
     u8* p = nullptr;
     for (;;) {
-        p = leaf_detail::step(g, 0x1250, p, 0x4);
+        p = leaf_detail::step(g, 0x1240, p, 0x4);
         if (!p) return nullptr;
         if (at<u8>(p, 0x11)) continue;
         if (idx-- == 0) return p;
@@ -294,7 +294,7 @@ inline u8* game_package_type_0x41c070(Game* g, u32 idx) {
 // +0x11 not looked at).
 inline u8* game_find_package_type_0x41c0a0(Game* g, const char* name) {
     u8* p = nullptr;
-    do p = leaf_detail::step(g, 0x1250, p, 0x4);
+    do p = leaf_detail::step(g, 0x1240, p, 0x4);
     while (p && crt::stricmp(ptr<char>(p, 0x14), name) != 0);
     return p;
 }
@@ -304,10 +304,10 @@ namespace leaf_detail {
 // every type out).
 inline bool package_type_free(Game* g, u8* p) {
     if (at<u8>(p, 0x11)) return false;
-    const int32_t n = at<int32_t>(g, 0x1270);
+    const int32_t n = at<int32_t>(g, 0x1260);
     int32_t i = 0;
     if (n > 0) {
-        const u32* a = ptr<u32>(g, 0x1274);
+        const u32* a = ptr<u32>(g, 0x1264);
         const u32 w = bits(p);
         for (; i < n; ++i)
             if (a[i] == w) break;
@@ -319,7 +319,7 @@ inline bool package_type_free(Game* g, u8* p) {
 // array +0x1274.
 inline u32 game_count_free_package_types_0x41c0e0(Game* g) {
     u32 n = 0;
-    for (u8* p = leaf_detail::step(g, 0x1250, nullptr, 0x4); p; p = leaf_detail::step(g, 0x1250, p, 0x4))
+    for (u8* p = leaf_detail::step(g, 0x1240, nullptr, 0x4); p; p = leaf_detail::step(g, 0x1240, p, 0x4))
         if (leaf_detail::package_type_free(g, p)) ++n;
     return n;
 }
@@ -328,7 +328,7 @@ inline u32 game_count_free_package_types_0x41c0e0(Game* g) {
 inline u8* game_free_package_type_0x41c130(Game* g, u32 idx) {
     u8* p = nullptr;
     for (;;) {
-        p = leaf_detail::step(g, 0x1250, p, 0x4);
+        p = leaf_detail::step(g, 0x1240, p, 0x4);
         if (!p) return nullptr;
         if (!leaf_detail::package_type_free(g, p)) continue;
         if (idx-- == 0) return p;
@@ -477,15 +477,15 @@ inline bool drop_denies_0x4306b0(void* m, void* type) {
 // +0x40 vehicle type, +0x48 (mode 2: finish time; mode 3: bomb time left).
 
 // 0x42b1e0: is the local player (the game's +0x12dc); false for 0.
-inline bool player_is_local_0x42b1e0(void* p) { return p && p == ptr<void>(ptr<u8>(p, 0x14), 0x12dc); }
+inline bool player_is_local_0x42b1e0(void* p) { return p && p == ptr<void>(ptr<u8>(p, 0x14), 0x12c4); }
 // 0x42b200: is run on this machine: the local player, or a computer driver
 // unless this machine is a network client (game +0x2a4 = 2, +0x10ac clear).
 // p = 0 reads +0x18 of 0, as the original.
 inline bool player_is_here_0x42b200(void* p) {
-    if (p && p == ptr<void>(ptr<u8>(p, 0x14), 0x12dc)) return true;
+    if (p && p == ptr<void>(ptr<u8>(p, 0x14), 0x12c4)) return true;
     if (!at<u8>(p, 0x18)) return false;
     u8* g = ptr<u8>(p, 0x14);
-    return !(at<u32>(g, 0x2a4) == 2 && !at<u8>(g, 0x10ac));
+    return !(at<u32>(g, 0x298) == 2 && !at<u8>(g, 0x10a0));
 }
 // 0x42b240: +0x48 > 0 (signed).
 inline bool player_finished_0x42b240(void* p) { return at<int32_t>(p, 0x48) > 0; }
@@ -509,17 +509,17 @@ inline char* player_vehicle_name_0x42b2d0(void* p) {
 // +0x24 a word, +0x28 and +0x2c floats (the volumes?), +0x30 and +0x31 bytes;
 // +0x40 the list of locked items (each its name inline at +0x0, next +0x40).
 
-inline u32 config_get_24_0x40eda0(void* c) { return at<u32>(c, 0x24); }
-inline void config_set_24_0x40edb0(void* c, u32 v) { at<u32>(c, 0x24) = v; }
-inline float config_get_28_0x40ede0(void* c) { return at<float>(c, 0x28); }
+inline u32 config_get_24_0x40eda0(void* c) { return at<u32>(c, 0x34); }  // PUE2 +0x34 (PT-BR +0x24)
+inline void config_set_24_0x40edb0(void* c, u32 v) { at<u32>(c, 0x34) = v; }
+inline float config_get_28_0x40ede0(void* c) { return at<float>(c, 0x3c); }  // PUE2 +0x3c
 // The float setters copy the argument's dword (no FPU load).
-inline void config_set_28_0x40edf0(void* c, float v) { at<u32>(c, 0x28) = __builtin_bit_cast(u32, v); }
-inline float config_get_2c_0x40ee00(void* c) { return at<float>(c, 0x2c); }
-inline void config_set_2c_0x40ee10(void* c, float v) { at<u32>(c, 0x2c) = __builtin_bit_cast(u32, v); }
-inline u8 config_get_30_0x40edc0(void* c) { return at<u8>(c, 0x30); }
-inline void config_set_30_0x40edd0(void* c, u8 v) { at<u8>(c, 0x30) = v; }
-inline u8 config_get_31_0x40ee20(void* c) { return at<u8>(c, 0x31); }
-inline void config_set_31_0x40ee30(void* c, u8 v) { at<u8>(c, 0x31) = v; }
+inline void config_set_28_0x40edf0(void* c, float v) { at<u32>(c, 0x3c) = __builtin_bit_cast(u32, v); }
+inline float config_get_2c_0x40ee00(void* c) { return at<float>(c, 0x40); }  // PUE2 +0x40
+inline void config_set_2c_0x40ee10(void* c, float v) { at<u32>(c, 0x40) = __builtin_bit_cast(u32, v); }
+inline u8 config_get_30_0x40edc0(void* c) { return at<u8>(c, 0x38); }  // PUE2 +0x38
+inline void config_set_30_0x40edd0(void* c, u8 v) { at<u8>(c, 0x38) = v; }
+inline u8 config_get_31_0x40ee20(void* c) { return at<u8>(c, 0x39); }  // PUE2 +0x39
+inline void config_set_31_0x40ee30(void* c, u8 v) { at<u8>(c, 0x39) = v; }
 
 namespace leaf_detail {
 int vsprintf(char* d, const char* fmt, __builtin_va_list ap);  // msvcrt's (leaf.cpp)
@@ -531,7 +531,7 @@ inline bool config_is_locked_0x40ec10(void* c, const char* fmt, __builtin_va_lis
     char buf[0x100];
     leaf_detail::vsprintf(buf, fmt, ap);
     u8* p = nullptr;
-    do p = leaf_detail::step(c, 0x40, p, 0x40);
+    do p = leaf_detail::step(c, 0x30, p, 0x40);  // PUE2's locks +0x30 (PT-BR +0x40)
     while (p && crt::stricmp(reinterpret_cast<char*>(p), buf) != 0);
     return p != nullptr;
 }

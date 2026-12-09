@@ -13,10 +13,11 @@
 //   2. the contact: D = E − S, its unit vector U, t and the hit normal n from
 //      the list, the contact point C = D·t + R·(attach − CoM) (relative to the
 //      body's position), V = GetPointVel(C).
-//   3. the spring: Fn = sqrt(t)·(V·U)·mass·8 + (1 − t)·rec+0xd8·mass, 0 when
-//      negative; grip G = min(Fn / (3·mass), 1), times every hit polygon's
-//      material +0x58 (material +0x54 = 0x0f: the kill flag);
-//      ApplyForce(−U·Fn, C) when Fn > 0 and no kill so far.
+//   3. the spring: Fn = sqrt(t)·(V·U)·mass·8 + (1 − t)·rec+0xd8·mass; when it
+//      is above 0 (ordered), ApplyForce(−U·Fn, C) at once (PUE2; PT-BR applies
+//      it after the materials, unless the kill flag is set); grip G =
+//      min(Fn / (3·mass), 1) (0 when Fn is not above 0), times every hit
+//      polygon's material +0x58 (material +0x54 = 0x0f: the kill flag).
 //   4. type 3 (slide only): ApplyForce(−rec+0xb4·mass·G · unit tangent of
 //      (V + v), C) when that tangent is long enough. Else:
 //   5. forward (R row 2) and side (R row 0) axes, rotated by −steer about
@@ -28,10 +29,12 @@
 //      +0x144 ≠ 0 on driven wheels (types 1, 2): a damping along forward
 //      (−(forward·v)·rec+0xc8·mass), then forward rotated again by −steer and
 //      ApplyForce(+0x144·mass·G · forward).
-//   6. skid marks (visual) unless the kill flag is set, adding the intensity
-//      to +0x14c; every hit ends with +0x14 = 1, car +0x124 = 0.
+//   6. skid marks (visual), adding the intensity to +0x14c (PUE2 draws them
+//      whatever the kill flag; PT-BR skips them); every hit ends with +0x14 =
+//      1, car +0x124 = 0.
 // After the wheels: the kill flag requests a restart (0x42b4d0(driver, 1.0)).
-// The original returns !kill in al; its caller (0x437370) ignores it.
+// Returns !kill (al); PUE2's caller (0x437370) stops there when it is false
+// (PT-BR's ignores it).
 //
 // The Env members this part calls:
 //
@@ -77,7 +80,7 @@ inline X fabsx(X v) {  // fabs
 }  // namespace wheels_detail
 
 template <class X, class Env>
-void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
+bool vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
     using pux::cc::F;
     using Fp = pux::cc::Fpu<X>;
     const auto cf = [&car](unsigned off) -> float { return field<float>(car, off); };
@@ -169,14 +172,21 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
 
         float W[3] = {F(X(Rx) - Qx), F(X(Ry) - Qy), F(X(Rz) - Qz)};  // @0x60 = −D
 
-        // ---- the spring (0x4395e5) ----
+        // ---- the spring (0x438048): applied at once when above 0 ----
         X fs = Fp::sqrt(X(t)) * ((X(V.z) * U[2] + X(V.y) * U[1]) + X(U[0]) * V.x);
         fs = fs * cf(0xe0) * X(k8);
         fs = fs + (X(k1) - t) * rf(0xd8) * cf(0xe0);
-        float Fn = F(fs);  // @0x14
-        if (fs < X(k0)) Fn = 0.0f;
-        const X g = X(Fn) / (X(cf(0xe0)) * k3);
-        float G = F(g);  // @0x18
+        const float Fn = F(fs);  // @0x24 (fst)
+        X fg = X(k0);            // the force the grip takes: Fn, or 0.0
+        if (fs > X(k0)) {        // and 0x4100; jne: greater only
+            const X l2 = (X(W[2]) * W[2] + X(W[1]) * W[1]) + X(W[0]) * W[0];
+            const X k = !(l2 == X(k1)) ? X(Fn) / Fp::sqrt(l2) : X(Fn);
+            CcCoord3d f{F(X(W[0]) * k), F(X(W[1]) * k), F(X(W[2]) * k)};  // @0x108
+            car.body.ApplyForce(f, C, 0);
+            fg = X(Fn);
+        }
+        const X g = fg / (X(cf(0xe0)) * k3);
+        float G = F(g);  // @0x10
         if (g > X(k1)) G = 1.0f;
 
         for (PhCollidedPoly* p = polys->GetNextPoly(nullptr); p; p = polys->GetNextPoly(p)) {
@@ -189,13 +199,6 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
             if (!mat) continue;
             if (mat->unknown_54 == 0x0f) kill = true;
             G = F(X(G) * mat->unknown_58);
-        }
-
-        if (Fn > k0 && !kill) {  // 0x4396e1: the stored value
-            const X l2 = (X(W[1]) * W[1] + X(W[2]) * W[2]) + X(W[0]) * W[0];
-            const X k = !(l2 == X(k1)) ? X(Fn) / Fp::sqrt(l2) : X(Fn);
-            CcCoord3d f{F(X(W[0]) * k), F(X(W[1]) * k), F(X(W[2]) * k)};  // in place at @0x60
-            car.body.ApplyForce(f, C, 0);
         }
 
         const int32_t type = field<int32_t>(w, 0x10);
@@ -306,13 +309,13 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
             CcCoord3d f{F(X(fw.x) * q), F(X(fw.y) * q), F(X(fw.z) * q)};  // @0x1e4
             car.body.ApplyForce(f, C, 0);
             fw.RotateByVector(CcCoord3d{m[3], m[4], m[5]}, F(Fp::neg(X(cf(0x154)))));
-            const X e = X(cf(0x144)) * cf(0xe0) * G;
+            const X e = X(cf(0xe0)) * cf(0x144) * G;  // (PUE2's order; PT-BR's +0x144 first)
             CcCoord3d fe{F(X(fw.x) * e), F(X(fw.y) * e), F(X(fw.z) * e)};  // @0x1fc
             car.body.ApplyForce(fe, C, 0);
         }
 
-        // ---- skid marks (0x43a0ee) ----
-        if (!kill) {
+        // ---- skid marks (0x438b5d; PUE2: whatever the kill flag) ----
+        {
             const X d = (X(V.z) * sd.z + X(V.y) * sd.y) + X(sd.x) * V.x;
             float sk = F(wheels_detail::fabsx<X>(d) * X(kSkid));  // @0x14
             bool add = true;
@@ -332,6 +335,7 @@ void vehicle_wheels(Car& car, Env& env, PhCollidedPolyList* polys) {
     }
 
     if (kill) env.restart(car, 1.0f);
+    return !kill;
 }
 
 }  // namespace pux::pue2::vehicle

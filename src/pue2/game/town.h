@@ -331,7 +331,7 @@ constexpr unsigned kCars = 0x184, kBodies = 0x188, kPackages = 0x18c, kAnims = 0
                    kDrops = 0x1b4, kAiPoints = 0x1bc, kFuels = 0x1c4;
 }  // namespace town
 namespace game {
-constexpr unsigned kTowns = 0x1240, kMode = 0x2a0, kTown = 0x12c8, kDevice = 0x12e8, kCamera = 0x12ec, kSettings = 0x74;
+constexpr unsigned kTowns = 0x1234, kMode = 0x294, kTown = 0x12b0, kDevice = 0x12cc, kCamera = 0x12d0, kSettings = 0x68;
 }
 
 // 0x42bd20 (game, town, variant): the Town constructor (town.cpp).
@@ -383,7 +383,7 @@ constexpr unsigned kSpawnSize = 0x14, kFuelSize = 0x14, kAiSize = 0x20, kPickupS
 constexpr u32 kAIP0 = 0x41495030, kDRP0 = 0x44525030, kDRP1 = 0x44525031, kFUEL = 0x4655454c, kPKP0 = 0x504b5030,
               kPKP1 = 0x504b5031, kSPWN = 0x5350574e;
 constexpr unsigned kTownRing = 0x1dc, kTownAiCount = 0x1c0, kTownProps = 0x194, kTownPyramid = 0x60, kTownArrow = 0x5c;
-constexpr unsigned kGameDebugMarkers = 0x12c0;  // byte: the pyramid markers (markers.md)
+constexpr unsigned kGameDebugMarkers = 0x12a8;  // byte: the pyramid markers (markers.md)
 }  // namespace marker
 
 // The rep movsd of 11 dwords from a null's world SRT (+0x58: rotation, scale,
@@ -739,10 +739,10 @@ inline void marker_anim_objects(void* t) {
 
 // The links of the Delivery and Thunder graphs (inline in both): every
 // ordered pair of nodes whose PhLine (portals followed, dynamic objects off)
-// hits nothing either way, and whose slope dy / distance is strictly between
-// -0.5 and 0.5, gets an edge i -> j; else, for two names that differ,
-// "warning: angle too high from <j> to: <i>" to the debug output. Then the
-// next-hop table, whose result the loader returns.
+// hits nothing either way gets an edge i -> j (PT-BR also wants the slope
+// dy / distance strictly between -0.5 and 0.5, and warns "angle too high"
+// otherwise; PUE2 has neither, as PUE1). Then the next-hop table, whose result
+// the loader returns.
 template <class X>
 inline bool marker_link_graph(void* t) {
     aigraph_alloc_0x40dd10(ptr<void>(t, town::kGraph));
@@ -763,27 +763,7 @@ inline bool marker_link_graph(void* t) {
             line.dynamic = false;
             line.end = ni->world.t;
             if (line.GetBspCollision()) continue;
-            const CcCoord3d& a = nj->world.t;
-            const CcCoord3d& b = ni->world.t;
-            const float dx = F(X(a.x) - X(b.x));
-            const float dy = F(X(a.y) - X(b.y));
-            const float dz = F(X(a.z) - X(b.z));
-            const X sum = X(dz) * X(dz) + X(dy) * X(dy) + X(dx) * X(dx);
-            X s;
-            if (sum == X(1.0f))  // fcom [0x43c548]; test ah, 0x44; jnp: equal (a NaN takes the root)
-                s = X(dy);
-            else
-                s = X(1.0f) / pux::cc::Fpu<X>::sqrt(sum) * X(dy);
-            if (s < X(0.5f) && s > X(-0.5f)) {  // 0x43c524, 0x43c6b4
-                aigraph_link_0x40dd60<X>(ptr<void>(t, town::kGraph), i, j);
-                continue;
-            }
-            char* from = ni->name().GetName();
-            char* to = nj->name().GetName();
-            if (!crt::strcmp(to, from)) continue;
-            char buf[256];
-            crt::sprintf(buf, exe::str(0x44381c), nj->name().GetName(), ni->name().GetName());  // "warning: angle too high from %s to: %s\n"
-            crt::output_debug_string(buf);
+            aigraph_link_0x40dd60<X>(ptr<void>(t, town::kGraph), i, j);  // (PUE2, as PUE1: no PT-BR slope test, no warning)
         }
     }
     return pathfinder_build_0x40ded0<X>(ptr<void>(t, town::kGraph));
@@ -1126,8 +1106,8 @@ inline void rect_scale_0x428870(void* r, float sx, float sy) {
 // direction instances (hidden) and the Delivery markers, 4 the Delivery
 // markers, 2 Formula, 3 Thunder Race (false if they fail). Then the
 // camera's far distance (+0x13c), a partial grey projector added to the
-// world (+0x1e8, disabled), and the scene's rooms and static BSP nodes
-// written to the debug output.
+// world (+0x1e8, disabled). (PT-BR then writes the rooms and static BSP nodes
+// to the debug output; PUE2 does not.)
 template <class X>
 inline bool town_load_0x42c350(void* t) {
     if (at<u8>(t, town::kLoaded)) return true;
@@ -1219,22 +1199,7 @@ inline bool town_load_0x42c350(void* t) {
         set_ptr(t, 0x1e8, p);
         p->enabled = 0;
     }
-    crt::output_debug_string(exe::str(0x443760));  // "Bsp tree:\n"
-    char line[0x100];
-    for (CcRoom* r = ptr<CcLoadedScene>(t, town::kScene)->GetNextRoom(nullptr); r;
-         r = ptr<CcLoadedScene>(t, town::kScene)->GetNextRoom(r)) {
-        // "room: %s\n" with the name and (unused) prefix words of the room's CcName
-        crt::sprintf(line, exe::str(0x443754), static_cast<char*>(r->name().name), static_cast<char*>(r->name().prefix));
-        crt::output_debug_string(line);
-        for (CcBspTree* b = r->static_bsp; b; b = b->next) {
-            CcBspNode* n = b->root;
-            const CcCoord3d p = n->point, nn = n->normal;  // copied to the stack first, as the original
-            crt::sprintf(line, exe::str(0x443734), double(p.x), double(p.y), double(p.z));  // "bsp node pos ..."
-            crt::output_debug_string(line);
-            crt::sprintf(line, exe::str(0x443714), double(nn.x), double(nn.y), double(nn.z));  // "bsp node normal ..."
-            crt::output_debug_string(line);
-        }
-    }
+    // (PT-BR then writes the scene's rooms and static BSP nodes to the debug output; PUE2 does not.)
     at<u8>(t, town::kLoaded) = 1;
     return true;
 }
@@ -1292,7 +1257,7 @@ inline void PUX_THISCALL town_update_0x42cfc0(void* t) {
     u8* car;
     switch (at<int32_t>(t, 0x78)) {  // jump table 0x42e574
     case 1:
-        if (!(car = ptr<u8>(g, 0x12e0))) return;
+        if (!(car = ptr<u8>(g, 0x12c8))) return;
         if (at<u8>(car, 0x160)) {
             at<int32_t>(t, 0x7c) = 0;
             at<int32_t>(t, 0x78) = 2;
@@ -1308,7 +1273,7 @@ inline void PUX_THISCALL town_update_0x42cfc0(void* t) {
         }
         break;
     case 4: {
-        if (!(car = ptr<u8>(g, 0x12e0))) return;
+        if (!(car = ptr<u8>(g, 0x12c8))) return;
         bool any = false;
         u8* p = static_cast<u8*>(vehicle_next_package_0x436d90(car, nullptr));
         if (!p) break;
@@ -1322,7 +1287,7 @@ inline void PUX_THISCALL town_update_0x42cfc0(void* t) {
         return;
     }
     case 5:
-        if (!(car = ptr<u8>(g, 0x12e0))) return;
+        if (!(car = ptr<u8>(g, 0x12c8))) return;
         if (!(at<float>(ptr<u8>(car, 0xf4), 0x4c) == 0.0f)) {  // test ah, 0x44; jnp: only "equal" waits
             at<int32_t>(t, 0x7c) = 0;
             at<int32_t>(t, 0x78) = 6;
@@ -1330,7 +1295,7 @@ inline void PUX_THISCALL town_update_0x42cfc0(void* t) {
         }
         break;
     case 6:
-        if (!(car = ptr<u8>(g, 0x12e0))) return;
+        if (!(car = ptr<u8>(g, 0x12c8))) return;
         if (!(at<float>(car, 0x1128) < 10.0f)) return;  // 0x43c55c; test ah, 5; jp
         break;
     default:

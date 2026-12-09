@@ -41,27 +41,27 @@
 //              inverted), every axis at every poll         DIJoystick
 //
 // The game fields the handlers use: +0x20 (byte) -cdrun: no screenshots, +0x24 (byte)
-// a championship is on, +0x64 / +0x65 (bytes) up / down held (sub-state 10),
-// +0x74 the settings (+0x30: the joystick steers), +0x78 (float) the mouse's
-// steering (-1..1), +0x84 any modifier, +0x85 Ctrl, +0x86 / +0x87 left /
-// right Ctrl, +0x88 Shift (+0x89, +0x8a), +0x8b Alt (+0x8c, +0x8d), +0x8e the
-// Windows keys (+0x8f, +0x90), +0x94 the frontend (its menu: +0x44 shown,
-// +0x50 the item; an item's label +0x1c), +0x98 the second frontend object,
-// +0x1118 (i64) the time the mouse's steering is applied (clock tick), +0x10e0
-// (i64) the game time, +0x1148 (i64), +0x1168 (byte), +0x116c the time-limit
-// index (table of i64 at 0x43c878), +0x1178 the laps, +0x1228 the
-// championship (+0x20 next race, +0x24 races), +0x1230 the drivers (next
-// +0x4), +0x1240 the towns (next +0x110, prev +0x114; +0x144 locked,
-// +0x145..+0x147 the modes it has, +0x178 its picture), +0x1288 (float) the
-// attract-mode timer, +0x128c the intro AVI, +0x12a8 the camera (0-5), +0x12ac
-// / +0x12ad the rear-view mirror (before, now), +0x12c3 (byte) every town
-// unlocked, +0x12c4 the language table, +0x12c8 the town (+0x134 its CD track,
-// +0x14c its name), +0x12cc the town chosen, +0x12d0 / +0x12d4 / +0x12d8 menu
-// choices, +0x12dc the local player (+0x44 its car), +0x12e0 the car the
-// camera follows, +0x12e8 the GtDevice, +0x12f4..+0x12f9 and +0x309 (bytes)
-// debug displays (Ctrl+B P L S I F, Ctrl+D), +0x161c (byte) paused, +0x161d
-// (byte) the HUD shown (Ctrl+Tab toggles), +0x161f..+0x1622 (bytes) an arrow's press
-// time wanted (+0x1628..+0x1640: up, down, left, right), +0x1623 (byte), +0x2a0
+// a championship is on, PT-BR's +0x64 / +0x65 (up / down held on its help screen) absent,
+// +0x68 the settings (+0x38: the joystick steers), +0x6c (float) the mouse's
+// steering (-1..1), +0x78 any modifier, +0x79 Ctrl, +0x7a / +0x7b left /
+// right Ctrl, +0x7c Shift (+0x7d, +0x7e), +0x7f Alt (+0x80, +0x81), +0x82 the
+// Windows keys (+0x83, +0x84), +0x88 the frontend (its menu: +0x44 shown,
+// +0x50 the item; an item's label +0x1c), +0x8c the second frontend object,
+// +0x1110 (i64) the time the mouse's steering is applied (clock tick), +0x10d8
+// (i64) the game time, +0x1140 (i64), +0x1160 (byte), +0x1164 the time-limit
+// index (table of i64 at 0x43c878), +0x1170 the laps, +0x121c the
+// championship (+0x20 next race, +0x24 races), +0x1224 the drivers (next
+// +0x4), +0x1234 the towns (next +0x110, prev +0x114; +0x144 locked,
+// +0x145..+0x147 the modes it has, +0x178 its picture), +0x1274 (float) the
+// attract-mode timer, +0x1278 the intro AVI, +0x1290 the camera (0-5), +0x1294
+// / +0x1295 the rear-view mirror (before, now), +0x12ab (byte) every town
+// unlocked, +0x12ac the language table, +0x12b0 the town (+0x134 its CD track,
+// +0x14c its name), +0x12b4 the town chosen, +0x12b8 / +0x12bc / +0x12c0 menu
+// choices, +0x12c4 the local player (+0x44 its car), +0x12c8 the car the
+// camera follows, +0x12cc the GtDevice, +0x12d8..+0x12dc and +0x2fd (bytes)
+// debug displays (Ctrl+B P L S I F, Ctrl+D), +0x1600 (byte) paused, +0x1601
+// (byte) the HUD shown (Ctrl+Tab toggles), +0x1603..+0x1606 (bytes) an arrow's press
+// time wanted (+0x1608..+0x1620: up, down, left, right), +0x1607 (byte), +0x294
 // the mode, +0x2a4 the game kind (2 network, 3 championship), +0x2a8 (byte),
 // +0x284 / +0x288 / +0x28c / +0x290 state requests, +0x294 the state, +0x298
 // / +0x29c its sub-states.
@@ -740,80 +740,80 @@ namespace input_detail {
 // press time wanted (+0x161f..+0x1622: the game time +0x10e0 copied to
 // +0x1628..+0x1640 when it goes down).
 inline void arrow(Game* g, bool down, unsigned want, unsigned when) {
-    if (down && at<u8>(g, want)) at<i64>(g, when) = at<i64>(g, 0x10e0);
+    if (down && at<u8>(g, want)) at<i64>(g, when) = at<i64>(g, 0x10d8);
 }
 inline void modifiers_dik(Game* g, bool down, int32_t v) {
     const u8 d = down ? 1 : 0;
     switch (v) {
-    case 0x1d: at<u8>(g, 0x86) = d; break;  // DIK_LCONTROL
-    case 0x9d: at<u8>(g, 0x87) = d; break;  // DIK_RCONTROL
-    case 0x2a: at<u8>(g, 0x89) = d; break;  // DIK_LSHIFT
-    case 0x36: at<u8>(g, 0x8a) = d; break;  // DIK_RSHIFT
-    case 0x38: at<u8>(g, 0x8c) = d; break;  // DIK_LMENU
-    case 0xb8: at<u8>(g, 0x8d) = d; break;  // DIK_RMENU
-    case 0xdb: at<u8>(g, 0x8f) = d; break;  // DIK_LWIN
-    case 0xdc: at<u8>(g, 0x90) = d; break;  // DIK_RWIN
-    case 0xc8: arrow(g, down, 0x161f, 0x1628); break;
-    case 0xd0: arrow(g, down, 0x1620, 0x1630); break;
-    case 0xcb: arrow(g, down, 0x1621, 0x1638); break;
-    case 0xcd: arrow(g, down, 0x1622, 0x1640); break;
+    case 0x1d: at<u8>(g, 0x7a) = d; break;  // DIK_LCONTROL
+    case 0x9d: at<u8>(g, 0x7b) = d; break;  // DIK_RCONTROL
+    case 0x2a: at<u8>(g, 0x7d) = d; break;  // DIK_LSHIFT
+    case 0x36: at<u8>(g, 0x7e) = d; break;  // DIK_RSHIFT
+    case 0x38: at<u8>(g, 0x80) = d; break;  // DIK_LMENU
+    case 0xb8: at<u8>(g, 0x81) = d; break;  // DIK_RMENU
+    case 0xdb: at<u8>(g, 0x83) = d; break;  // DIK_LWIN
+    case 0xdc: at<u8>(g, 0x84) = d; break;  // DIK_RWIN
+    case 0xc8: arrow(g, down, 0x1603, 0x1608); break;
+    case 0xd0: arrow(g, down, 0x1604, 0x1610); break;
+    case 0xcb: arrow(g, down, 0x1605, 0x1618); break;
+    case 0xcd: arrow(g, down, 0x1606, 0x1620); break;
     default: break;
     }
-    at<u8>(g, 0x85) = at<u8>(g, 0x87) | at<u8>(g, 0x86);
-    at<u8>(g, 0x88) = at<u8>(g, 0x8a) | at<u8>(g, 0x89);
-    at<u8>(g, 0x8b) = at<u8>(g, 0x8d) | at<u8>(g, 0x8c);
-    at<u8>(g, 0x8e) = at<u8>(g, 0x90) | at<u8>(g, 0x8f);
-    at<u8>(g, 0x84) = at<u8>(g, 0x8e) | at<u8>(g, 0x8b) | at<u8>(g, 0x88) | at<u8>(g, 0x85);
+    at<u8>(g, 0x79) = at<u8>(g, 0x7b) | at<u8>(g, 0x7a);
+    at<u8>(g, 0x7c) = at<u8>(g, 0x7e) | at<u8>(g, 0x7d);
+    at<u8>(g, 0x7f) = at<u8>(g, 0x81) | at<u8>(g, 0x80);
+    at<u8>(g, 0x82) = at<u8>(g, 0x84) | at<u8>(g, 0x83);
+    at<u8>(g, 0x78) = at<u8>(g, 0x82) | at<u8>(g, 0x7f) | at<u8>(g, 0x7c) | at<u8>(g, 0x79);
 }
 // From window keys (3 down, 4 up): Shift and Ctrl set both sides; Alt and the
 // Windows keys cleared.
 inline void modifiers_vk(Game* g, bool down, int32_t v) {
     const u8 d = down ? 1 : 0;
     switch (v) {
-    case 0x10: at<u8>(g, 0x8a) = d, at<u8>(g, 0x89) = d, at<u8>(g, 0x88) = d; break;  // VK_SHIFT
-    case 0x11: at<u8>(g, 0x87) = d, at<u8>(g, 0x86) = d, at<u8>(g, 0x85) = d; break;  // VK_CONTROL
-    case 0x26: arrow(g, down, 0x161f, 0x1628); break;
-    case 0x28: arrow(g, down, 0x1620, 0x1630); break;
-    case 0x25: arrow(g, down, 0x1621, 0x1638); break;
-    case 0x27: arrow(g, down, 0x1622, 0x1640); break;
+    case 0x10: at<u8>(g, 0x7e) = d, at<u8>(g, 0x7d) = d, at<u8>(g, 0x7c) = d; break;  // VK_SHIFT
+    case 0x11: at<u8>(g, 0x7b) = d, at<u8>(g, 0x7a) = d, at<u8>(g, 0x79) = d; break;  // VK_CONTROL
+    case 0x26: arrow(g, down, 0x1603, 0x1608); break;
+    case 0x28: arrow(g, down, 0x1604, 0x1610); break;
+    case 0x25: arrow(g, down, 0x1605, 0x1618); break;
+    case 0x27: arrow(g, down, 0x1606, 0x1620); break;
     default: break;
     }
-    at<u8>(g, 0x8b) = 0;
-    at<u8>(g, 0x84) = at<u8>(g, 0x88) | at<u8>(g, 0x85);
-    at<u8>(g, 0x8e) = 0;
+    at<u8>(g, 0x7f) = 0;
+    at<u8>(g, 0x78) = at<u8>(g, 0x7c) | at<u8>(g, 0x79);
+    at<u8>(g, 0x82) = 0;
 }
 
 inline void request(Game* g, u32 sub, u32 req) {  // +0x288, then +0x284
-    at<u32>(g, 0x288) = sub;
-    at<u32>(g, 0x284) = req;
+    at<u32>(g, 0x27c) = sub;
+    at<u32>(g, 0x278) = req;
 }
 inline void back_to_state(Game* g, u32 sub2) {  // +0x28c, then +0x284 = the state
-    at<u32>(g, 0x28c) = sub2;
-    at<u32>(g, 0x284) = at<u32>(g, 0x294);
+    at<u32>(g, 0x280) = sub2;
+    at<u32>(g, 0x278) = at<u32>(g, 0x288);
 }
-// 0x41ed86: the championship's next race (+0x20 < +0x24: sub-state 0xc) or its
-// end (8).
+// 0x41e328: the championship's next race (+0x20 < +0x24: sub-state 0xb, PT-BR's 0xc)
+// or its end (8).
 inline void championship_next(Game* g) {
-    u8* c = ptr<u8>(g, 0x1228);
-    back_to_state(g, at<int32_t>(c, 0x20) < at<int32_t>(c, 0x24) ? 0xcu : 8u);
+    u8* c = ptr<u8>(g, 0x121c);
+    back_to_state(g, at<int32_t>(c, 0x20) < at<int32_t>(c, 0x24) ? 0xbu : 8u);
 }
 
 // The towns (+0x1240; next +0x110, prev +0x114) the town choice may stop on:
 // one of the mode's (+0x145..+0x147 for modes 1..3), unlocked (+0x144) unless
 // every town is (+0x12c3), with a picture (+0x178).
 inline bool town_choosable(Game* g, u8* t) {
-    const u32 mode = at<u32>(g, 0x2a0);
+    const u32 mode = at<u32>(g, 0x294);
     if (mode == 1 && !at<u8>(t, 0x145)) return false;
     if (mode == 2 && !at<u8>(t, 0x146)) return false;
     if (mode == 3 && !at<u8>(t, 0x147)) return false;
-    if (!at<u8>(g, 0x12c3) && at<u8>(t, 0x144)) return false;
+    if (!at<u8>(g, 0x12ab) && at<u8>(t, 0x144)) return false;
     return ptr<GtTextureReference>(t, 0x178)->GetTexture() != nullptr;
 }
 // The list's first (last) town. With no town at all the original loops for
 // ever (here too: the read is volatile, so the loop is defined).
 inline u8* towns_first(Game* g) {
     u32 w;
-    while (!(w = *reinterpret_cast<volatile u32*>(&at<u32>(g, 0x1240)))) {
+    while (!(w = *reinterpret_cast<volatile u32*>(&at<u32>(g, 0x1234)))) {
     }
     return ptr_from_bits<u8>(w);
 }
@@ -825,38 +825,38 @@ inline u8* towns_last(Game* g) {
 // 0x41ee7d / 0x41ef57: the town choice (+0x12cc) moved back / on, wrapping,
 // to the next choosable town (or back to itself).
 inline void town_prev(Game* g) {
-    u8* t = ptr<u8>(g, 0x12cc);
+    u8* t = ptr<u8>(g, 0x12b4);
     for (;;) {
         t = t ? ptr<u8>(t, 0x114) : towns_last(g);
         if (!t) t = towns_last(g);
-        if (t == ptr<u8>(g, 0x12cc) || town_choosable(g, t)) break;
+        if (t == ptr<u8>(g, 0x12b4) || town_choosable(g, t)) break;
     }
-    set_ptr(g, 0x12cc, t);
+    set_ptr(g, 0x12b4, t);
 }
 inline void town_next(Game* g) {
-    u8* t = ptr<u8>(g, 0x12cc);
+    u8* t = ptr<u8>(g, 0x12b4);
     for (;;) {
         t = t ? ptr<u8>(t, 0x110) : towns_first(g);
         if (!t) t = towns_first(g);
-        if (t == ptr<u8>(g, 0x12cc) || town_choosable(g, t)) break;
+        if (t == ptr<u8>(g, 0x12b4) || town_choosable(g, t)) break;
     }
-    set_ptr(g, 0x12cc, t);
+    set_ptr(g, 0x12b4, t);
 }
 // 0x41effd / 0x41f041: the two choices +0x12d4 (0..4, wrapping) and +0x12d8
 // (1..5, kept) moved together.
 inline void choice_up(Game* g) {
-    int32_t& a = at<int32_t>(g, 0x12d4);
+    int32_t& a = at<int32_t>(g, 0x12bc);
     a = int32_t(u32(a) - 1);
     if (a < 0) a = 4;
-    int32_t& b = at<int32_t>(g, 0x12d8);
+    int32_t& b = at<int32_t>(g, 0x12c0);
     b = int32_t(u32(b) - 1);
     if (b < 1) b = 1;
 }
 inline void choice_down(Game* g) {
-    int32_t& a = at<int32_t>(g, 0x12d4);
+    int32_t& a = at<int32_t>(g, 0x12bc);
     a = int32_t(u32(a) + 1);
     if (a >= 5) a = 0;
-    int32_t& b = at<int32_t>(g, 0x12d8);
+    int32_t& b = at<int32_t>(g, 0x12c0);
     b = int32_t(u32(b) + 1);
     if (b > 5) b = 5;
 }
@@ -866,7 +866,7 @@ inline void choice_down(Game* g) {
 // (0x441dec) that does not open ("rb", 0x440104), the screen read into a TGA
 // image (GtDevice slot 42) and saved.
 inline void screenshot(Game* g) {
-    GtDevice* dev = ptr<GtDevice>(g, 0x12e8);
+    GtDevice* dev = ptr<GtDevice>(g, 0x12cc);
     if (!dev || at<u8>(g, 0x20)) return;
     sys::create_directory(exe::str(0x441e08));
     char name[0x104];
@@ -890,36 +890,35 @@ inline void screenshot(Game* g) {
 #endif
 }
 inline void toggle_with_ctrl(Game* g, unsigned off) {
-    if (at<u8>(g, 0x85)) at<u8>(g, off) = at<u8>(g, off) == 0;
+    if (at<u8>(g, 0x79)) at<u8>(g, off) = at<u8>(g, off) == 0;
 }
-// 0x41f536: the keys of every state: Print Screen a screenshot; Ctrl+D, F, B,
-// P, L, S, I toggle +0x309, +0x12f9, +0x12f4, +0x12f5, +0x12f6, +0x12f7,
-// +0x12f8.
+// 0x41eaff (PUE2): the keys of every state: Print Screen a screenshot; Ctrl+the
+// key left of 1 (DIK 0x29, VK 0xdc; PT-BR: D), F, B, P, S, I toggle +0x2fd,
+// +0x12dc, +0x12d8, +0x12d9, +0x12da, +0x12db. PUE2 has no Ctrl+L (PT-BR's
+// location line, +0x12f6).
 inline void global_keys(Game* g, u8* ev) {
     const u32 type = at<u32>(ev, inev::kType);
     const int32_t v = at<int32_t>(ev, inev::kValue);
     if (type == 1) {
         switch (v) {
         case 0xb7: screenshot(g); break;  // DIK_SYSRQ
-        case 0x20: toggle_with_ctrl(g, 0x309); break;
-        case 0x21: toggle_with_ctrl(g, 0x12f9); break;
-        case 0x30: toggle_with_ctrl(g, 0x12f4); break;
-        case 0x19: toggle_with_ctrl(g, 0x12f5); break;
-        case 0x26: toggle_with_ctrl(g, 0x12f6); break;
-        case 0x1f: toggle_with_ctrl(g, 0x12f7); break;
-        case 0x17: toggle_with_ctrl(g, 0x12f8); break;
+        case 0x29: toggle_with_ctrl(g, 0x2fd); break;  // PUE2 (PT-BR 0x20, D)
+        case 0x21: toggle_with_ctrl(g, 0x12dc); break;
+        case 0x30: toggle_with_ctrl(g, 0x12d8); break;
+        case 0x19: toggle_with_ctrl(g, 0x12d9); break;
+        case 0x1f: toggle_with_ctrl(g, 0x12da); break;
+        case 0x17: toggle_with_ctrl(g, 0x12db); break;
         default: break;
         }
     } else if (type == 3) {
         switch (v) {
         case 0x2c: screenshot(g); break;  // VK_SNAPSHOT
-        case 0x44: toggle_with_ctrl(g, 0x309); break;
-        case 0x46: toggle_with_ctrl(g, 0x12f9); break;
-        case 0x42: toggle_with_ctrl(g, 0x12f4); break;
-        case 0x50: toggle_with_ctrl(g, 0x12f5); break;
-        case 0x4c: toggle_with_ctrl(g, 0x12f6); break;
-        case 0x53: toggle_with_ctrl(g, 0x12f7); break;
-        case 0x49: toggle_with_ctrl(g, 0x12f8); break;
+        case 0xdc: toggle_with_ctrl(g, 0x2fd); break;  // PUE2 (PT-BR 0x44, D)
+        case 0x46: toggle_with_ctrl(g, 0x12dc); break;
+        case 0x42: toggle_with_ctrl(g, 0x12d8); break;
+        case 0x50: toggle_with_ctrl(g, 0x12d9); break;
+        case 0x53: toggle_with_ctrl(g, 0x12da); break;
+        case 0x49: toggle_with_ctrl(g, 0x12db); break;
         default: break;
         }
     }
@@ -935,92 +934,93 @@ template <class X>
 void state1_keys(Game* g, u8* ev) {
     const u32 type = at<u32>(ev, inev::kType);
     const int32_t v = at<int32_t>(ev, inev::kValue);
-    if (type >= 1 && type <= 4) at<u32>(g, 0x1288) = 0;
-    if (ptr<u8>(g, 0x128c) && ok_or_back(type, v)) {
+    if (type >= 1 && type <= 4) at<u32>(g, 0x1274) = 0;
+    if (ptr<u8>(g, 0x1278) && ok_or_back(type, v)) {
         game_0x4286b0(g);
         fn_0x4243e0(g, 2);
-    } else if (!at<u8>(g, 0x84)) {
+    } else if (!at<u8>(g, 0x78)) {
         bool was = false;
-        if (u8* it = ptr<u8>(ptr<u8>(g, 0x94), 0x50))
-            was = crt::strcmp(ptr<char>(it, 0x1c), lang_get_0x411850(ptr<u8>(g, 0x12c4), 0x11)) == 0;
-        menu_key_0x428c20<X>(ptr<void>(g, 0x94), ev);
-        u8* it = ptr<u8>(ptr<u8>(g, 0x94), 0x50);
-        if (!was && it && crt::strcmp(ptr<char>(it, 0x1c), lang_get_0x411850(ptr<u8>(g, 0x12c4), 0x11)) == 0)
-            at<u8>(g, 0x2a8) = 1;
+        if (u8* it = ptr<u8>(ptr<u8>(g, 0x88), 0x50))
+            was = crt::strcmp(ptr<char>(it, 0x1c), lang_get_0x411850(ptr<u8>(g, 0x12ac), 0x11)) == 0;
+        menu_key_0x428c20<X>(ptr<void>(g, 0x88), ev);
+        u8* it = ptr<u8>(ptr<u8>(g, 0x88), 0x50);
+        if (!was && it && crt::strcmp(ptr<char>(it, 0x1c), lang_get_0x411850(ptr<u8>(g, 0x12ac), 0x11)) == 0)
+            at<u8>(g, 0x29c) = 1;
     }
-    if (at<u32>(g, 0x298) == 1 && ((type == 1 && v == 0x20) || (type == 3 && v == 0x44)) && at<u8>(g, 0x85)) {
-        at<u8>(g, 0x1168) = at<u8>(g, 0x88) ? 1 : 0;
-        at<u32>(g, 0x1288) = 0x43960000u;  // 300.0f
+    if (at<u32>(g, 0x28c) == 1 && ((type == 1 && v == 0x20) || (type == 3 && v == 0x44)) && at<u8>(g, 0x79)) {
+        at<u8>(g, 0x1160) = at<u8>(g, 0x7c) ? 1 : 0;
+        at<u32>(g, 0x1274) = 0x43960000u;  // 300.0f
     }
 }
 
-// State 2 (between races; 0x41e9d7), by sub-state +0x29c.
+// State 2 (between races), by sub-state +0x290: PUE2 has no help screen, so its sub-states
+// from 10 are PT-BR's minus one (the switch 0x41dfa2, 2..14; PT-BR 2..15, its 10 the help).
 template <class X>
 void state2_keys(Game* g, u8* ev) {
     const u32 type = at<u32>(ev, inev::kType);
     const int32_t v = at<int32_t>(ev, inev::kValue);
-    switch (at<u32>(g, 0x29c)) {
-    case 0xb: case 0xc: case 0xd: case 0xe: case 0xf:  // menus: the key to the menu, which is shown again
-        if (!at<u8>(g, 0x84)) menu_key_0x428c20<X>(ptr<void>(g, 0x94), ev);
-        if (!at<u8>(ptr<u8>(g, 0x94), 0x44)) menu_activate_0x428c10(ptr<void>(g, 0x94));
+    switch (at<u32>(g, 0x290)) {
+    case 0xa: case 0xb: case 0xc: case 0xd: case 0xe:  // menus: the key to the menu, which is shown again
+        if (!at<u8>(g, 0x78)) menu_key_0x428c20<X>(ptr<void>(g, 0x88), ev);
+        if (!at<u8>(ptr<u8>(g, 0x88), 0x44)) menu_activate_0x428c10(ptr<void>(g, 0x88));
         return;
     case 8: {  // the championship's result: its record
         if (!ok_or_back(type, v)) return;
-        u8* p = ptr<u8>(g, 0x12dc);
+        u8* p = ptr<u8>(g, 0x12c4);
         at<u32>(p, 0x4c) = at<u32>(p, 0x50);
-        void* rec = config_record_0x40ec80(ptr<void>(g, 0x74), ptr<const char>(g, 0x1228), 0xffffffffu);
-        if (record_add_points_0x40f4f0(rec, ptr<void>(g, 0x12dc))) {
-            at<u32>(g, 0x28c) = 7;
-            at<u32>(g, 0x290) = 0;
-            at<u32>(g, 0x284) = 2;
+        void* rec = config_record_0x40ec80(ptr<void>(g, 0x68), ptr<const char>(g, 0x121c), 0xffffffffu);
+        if (record_add_points_0x40f4f0(rec, ptr<void>(g, 0x12c4))) {
+            at<u32>(g, 0x280) = 7;
+            at<u32>(g, 0x284) = 0;
+            at<u32>(g, 0x278) = 2;
             return;
         }
-        at<u32>(g, 0x284) = at<u32>(g, 0x294);
-        at<u8>(g, 0x1623) = 0;
-        at<u32>(g, 0x28c) = 0xf;
+        at<u32>(g, 0x278) = at<u32>(g, 0x288);
+        at<u8>(g, 0x1607) = 0;
+        at<u32>(g, 0x280) = 0xe;  // (PT-BR 0xf)
         [[fallthrough]];  // the original's code runs into sub-state 2's
     }
     case 2:  // the town's CD track, then state 3
         if (!ok_or_back(type, v)) return;
-        if (const u32 track = at<u32>(ptr<u8>(g, 0x12c8), 0x134)) fn_0x4243e0(g, track);
-        at<u32>(g, 0x284) = 3;
+        if (const u32 track = at<u32>(ptr<u8>(g, 0x12b0), 0x134)) fn_0x4243e0(g, track);
+        at<u32>(g, 0x278) = 3;
         return;
     case 4:
         if ((type == 1 && v == 1) || (type == 3 && v == 0x1b)) request(g, 1, 1);
         return;
     case 5:
         if (!ok_or_back(type, v)) return;
-        if (at<i64>(g, 0x1148) < 600000) at<i64>(g, 0x1148) = 600000;
-        else at<u32>(g, 0x284) = 2, at<u32>(g, 0x28c) = 6;
+        if (at<i64>(g, 0x1140) < 600000) at<i64>(g, 0x1140) = 600000;
+        else at<u32>(g, 0x278) = 2, at<u32>(g, 0x280) = 6;
         return;
     case 6: {  // a race's result: a record (modes 1, 2 outside network games), else on
         if (!ok_or_back(type, v)) return;
-        const u32 mode = at<u32>(g, 0x2a0);
+        const u32 mode = at<u32>(g, 0x294);
         void* r = nullptr;
-        u8* town = ptr<u8>(g, 0x12c8);
-        if (mode == 1 && at<u32>(g, 0x2a4) != 2) {
-            const u32 i = at<u32>(g, 0x116c);
-            void* rec = config_record_0x40ec80(ptr<void>(g, 0x74), ptr<const char>(town, 0x14c), exe::ref<u32>(0x43c878 + 8 * i));
-            r = record_add_points_0x40f4f0(rec, ptr<void>(g, 0x12dc));
-        } else if (mode == 2 && at<u32>(g, 0x2a4) != 2) {
-            void* rec = config_record_0x40ec80(ptr<void>(g, 0x74), ptr<const char>(town, 0x14c), at<u32>(g, 0x1178));
-            r = record_add_time_0x40f5c0(rec, ptr<void>(g, 0x12dc));
+        u8* town = ptr<u8>(g, 0x12b0);
+        if (mode == 1 && at<u32>(g, 0x298) != 2) {
+            const u32 i = at<u32>(g, 0x1164);
+            void* rec = config_record_0x40ec80(ptr<void>(g, 0x68), ptr<const char>(town, 0x14c), exe::ref<u32>(0x43c878 + 8 * i));
+            r = record_add_points_0x40f4f0(rec, ptr<void>(g, 0x12c4));
+        } else if (mode == 2 && at<u32>(g, 0x298) != 2) {
+            void* rec = config_record_0x40ec80(ptr<void>(g, 0x68), ptr<const char>(town, 0x14c), at<u32>(g, 0x1170));
+            r = record_add_time_0x40f5c0(rec, ptr<void>(g, 0x12c4));
         }
         if (r) {
             int32_t n = 0;
-            for (u8* d = ptr<u8>(g, 0x1230); d; d = ptr<u8>(d, 4)) ++n;
+            for (u8* d = ptr<u8>(g, 0x1224); d; d = ptr<u8>(d, 4)) ++n;
             at<int32_t>(r, 0x34) = n - 1;
-            at<u32>(g, 0x28c) = 7;
-            at<u32>(g, 0x284) = at<u32>(g, 0x294);
-            at<u32>(g, 0x288) = 3;
+            at<u32>(g, 0x280) = 7;
+            at<u32>(g, 0x278) = at<u32>(g, 0x288);
+            at<u32>(g, 0x27c) = 3;
             return;
         }
-        if (at<u32>(g, 0x2a4) == 3) {
-            if (ptr<u8>(g, 0x12dc) != game_rank_0x41ba80(g)) {
-                at<u32>(g, 0x284) = at<u32>(g, 0x294);
-                at<u32>(g, 0x28c) = 0xb;
+        if (at<u32>(g, 0x298) == 3) {
+            if (ptr<u8>(g, 0x12c4) != game_rank_0x41ba80(g)) {
+                at<u32>(g, 0x278) = at<u32>(g, 0x288);
+                at<u32>(g, 0x280) = 0xa;  // (PT-BR 0xb)
             } else {
-                u8* c = ptr<u8>(g, 0x1228);
+                u8* c = ptr<u8>(g, 0x121c);
                 at<int32_t>(c, 0x20) = int32_t(at<u32>(c, 0x20) + 1);
                 championship_next(g);
             }
@@ -1031,8 +1031,8 @@ void state2_keys(Game* g, u8* ev) {
     }
     case 7: {  // choosing (game kind 0): the town (mode != 0) or a choice (mode 0)
         if (type != 1 && type != 3) return;
-        const u32 kind = at<u32>(g, 0x2a4);
-        if (kind == 0 && at<u32>(g, 0x2a0) != 0) {
+        const u32 kind = at<u32>(g, 0x298);
+        if (kind == 0 && at<u32>(g, 0x294) != 0) {
             if (ok_or_back(type, v)) request(g, 1, 1);
             else if (type == 1 ? v == 0xcb : v == 0x25) town_prev(g);
             else if (type == 1 ? v == 0xcd : v == 0x27) town_next(g);
@@ -1042,28 +1042,28 @@ void state2_keys(Game* g, u8* ev) {
             if (ok_or_back(type, v)) {
                 request(g, 1, 1);
             } else if (type == 1 ? v == 0xcb : v == 0x25) {
-                int32_t& c = at<int32_t>(g, 0x12d0);
+                int32_t& c = at<int32_t>(g, 0x12b8);
                 c = int32_t(u32(c) - 1);
                 if (c < 0) c = 2;
             } else if (type == 1 ? v == 0xcd : v == 0x27) {
-                int32_t& c = at<int32_t>(g, 0x12d0);
+                int32_t& c = at<int32_t>(g, 0x12b8);
                 c = int32_t(u32(c) + 1);
                 if (c >= 3) c = 0;
             }
         } else {
             if (!ok_or_back(type, v)) return;
             if (kind == 3) {
-                if (ptr<u8>(g, 0x12dc) != game_rank_0x41ba80(g)) {
-                    at<u32>(g, 0x284) = at<u32>(g, 0x294);
-                    at<u32>(g, 0x28c) = 0xb;
+                if (ptr<u8>(g, 0x12c4) != game_rank_0x41ba80(g)) {
+                    at<u32>(g, 0x278) = at<u32>(g, 0x288);
+                    at<u32>(g, 0x280) = 0xa;  // (PT-BR 0xb)
                 } else {
-                    u8* c = ptr<u8>(g, 0x1228);
+                    u8* c = ptr<u8>(g, 0x121c);
                     if (at<int32_t>(c, 0x20) >= at<int32_t>(c, 0x24)) {
-                        const u32 s = at<u32>(g, 0x294);
-                        at<u8>(g, 0x1623) = 0;
+                        const u32 s = at<u32>(g, 0x288);
+                        at<u8>(g, 0x1607) = 0;
                         at<u8>(g, 0x24) = 0;
-                        at<u32>(g, 0x284) = s;
-                        at<u32>(g, 0x28c) = 0xf;
+                        at<u32>(g, 0x278) = s;
+                        at<u32>(g, 0x280) = 0xe;  // (PT-BR 0xf)
                     } else {
                         at<int32_t>(c, 0x20) = int32_t(at<u32>(c, 0x20) + 1);
                         championship_next(g);
@@ -1077,21 +1077,10 @@ void state2_keys(Game* g, u8* ev) {
     }
     case 9:
         if (!ok_or_back(type, v)) return;
-        obj_0x428c00(ptr<void>(g, 0x98));
+        obj_0x428c00(ptr<void>(g, 0x8c));
         request(g, 1, 1);
         return;
-    case 0xa:  // up / down held (+0x64 / +0x65), then as 9
-        if (type == 1 || type == 3) {
-            if (type == 1 ? v == 0xc8 : v == 0x26) at<u8>(g, 0x64) = 1, at<u8>(g, 0x65) = 0;
-            else if (type == 1 ? v == 0xd0 : v == 0x28) at<u8>(g, 0x65) = 1, at<u8>(g, 0x64) = 0;
-        } else if (type == 2 || type == 4) {
-            at<u8>(g, 0x64) = 0;
-            at<u8>(g, 0x65) = 0;
-        }
-        if (!ok_or_back(type, v)) return;
-        obj_0x428c00(ptr<void>(g, 0x98));
-        request(g, 1, 1);
-        return;
+    // (PT-BR's 0xa, the help screen's scrolling, is not in PUE2)
     default: return;  // 3 and the others: nothing
     }
 }
@@ -1118,56 +1107,56 @@ void state2_keys(Game* g, u8* ev) {
 template <class X>
 void driving_keys_0x41efa0(Game* g, void* ev) {
     using namespace input_detail;
-    void* fe = ptr<void>(g, 0x94);
+    void* fe = ptr<void>(g, 0x88);
     if (at<u8>(fe, 0x44)) {
-        if (!at<u8>(g, 0x84)) menu_key_0x428c20<X>(fe, ev);
-        if (at<u32>(g, 0x2a4) != 2) at<u8>(g, 0x161c) = at<u8>(ptr<u8>(g, 0x94), 0x44);
+        if (!at<u8>(g, 0x78)) menu_key_0x428c20<X>(fe, ev);
+        if (at<u32>(g, 0x298) != 2) at<u8>(g, 0x1600) = at<u8>(ptr<u8>(g, 0x88), 0x44);
         return;
     }
     const u32 type = at<u32>(ev, inev::kType);
     const auto leave_demo = [&] {  // 0x41fb9c
         at<u8>(fe, 0x44) = 0;
-        at<u8>(g, 0x161c) = 0;
-        obj_0x428c00(ptr<void>(g, 0x98));
+        at<u8>(g, 0x1600) = 0;
+        obj_0x428c00(ptr<void>(g, 0x8c));
         request(g, 1, 1);
     };
-    if ((type == 1 || type == 3 || type == 7 || type == 8 || type == 9) && at<u32>(g, 0x2a0) == 4) {
+    if ((type == 1 || type == 3) && at<u32>(g, 0x294) == 4) {  // PUE2: 1 and 3 only (PT-BR also 7, 8, 9)
         leave_demo();
         return;
     }
-    u8* p = ptr<u8>(g, 0x12dc);
+    u8* p = ptr<u8>(g, 0x12c4);
     u8* car = p ? ptr<u8>(p, 0x44) : nullptr;
     const int32_t v = at<int32_t>(ev, inev::kValue);
     const auto pause_menu = [&] {  // 0x41fb2b
         obj_0x428c00(fe);
-        menu_activate_0x428c10(ptr<void>(g, 0x94));
-        if (at<u32>(g, 0x2a4) != 2) at<u8>(g, 0x161c) = 1;
+        menu_activate_0x428c10(ptr<void>(g, 0x88));
+        if (at<u32>(g, 0x298) != 2) at<u8>(g, 0x1600) = 1;
     };
     const auto hud = [&] {  // 0x41fbc5
-        if (at<u8>(g, 0x85)) at<u8>(g, 0x161d) = at<u8>(g, 0x161d) == 0;
+        if (at<u8>(g, 0x79)) at<u8>(g, 0x1601) = at<u8>(g, 0x1601) == 0;
     };
     const auto pause = [&] {  // 0x41fc91
-        if (at<u8>(g, 0x84) || at<u32>(g, 0x2a4) == 2) return;
-        at<u8>(g, 0x161c) = at<u8>(g, 0x161c) == 0;
+        if (at<u8>(g, 0x78) || at<u32>(g, 0x298) == 2) return;
+        at<u8>(g, 0x1600) = at<u8>(g, 0x1600) == 0;
     };
     const auto camera = [&] {  // 0x41fcc4
-        u32& c = at<u32>(g, 0x12a8);
+        u32& c = at<u32>(g, 0x1290);
         if (c <= 4) c = c + 1;
         else if (c == 5) c = 0;
     };
     const auto mirror = [&](u8 on) {  // 0x41fd4c, 0x41fe21
-        const u8 was = at<u8>(g, 0x12ad);
-        at<u8>(g, 0x12ad) = on;
-        at<u8>(g, 0x12ac) = was;
+        const u8 was = at<u8>(g, 0x1295);
+        at<u8>(g, 0x1295) = on;
+        at<u8>(g, 0x1294) = was;
     };
-    u8* cam = ptr<u8>(g, 0x12e0);
+    u8* cam = ptr<u8>(g, 0x12c8);
     switch (type) {
     case 1:
     case 3: {
         const bool dik = type == 1;
         const float on = 1.0f;
         if (dik ? v == 0x01 : v == 0x1b) {
-            if (dik || at<u32>(g, 0x2a0) != 4) pause_menu();
+            if (dik || at<u32>(g, 0x294) != 4) pause_menu();
             else leave_demo();
         } else if (dik ? v == 0x0f : v == 0x09) {
             hud();
@@ -1239,17 +1228,17 @@ void driving_keys_0x41efa0(Game* g, void* ev) {
         return;
     case 7: {
         // fild; fmul 1/255 (0x43c990); fadd +0x78; compared before the store's rounding
-        const X s = X(v) * X(exe::ref<float>(0x43c990)) + X(at<float>(g, 0x78));
-        at<float>(g, 0x78) = F(s);
-        if (s < X(-1.0f)) at<float>(g, 0x78) = -1.0f;  // 0x43c790
-        else if (s > X(1.0f)) at<float>(g, 0x78) = 1.0f;  // 0x43c548
+        const X s = X(v) * X(exe::ref<float>(0x43c990)) + X(at<float>(g, 0x6c));
+        at<float>(g, 0x6c) = F(s);
+        if (s < X(-1.0f)) at<float>(g, 0x6c) = -1.0f;  // 0x43c790
+        else if (s > X(1.0f)) at<float>(g, 0x6c) = 1.0f;  // 0x43c548
         return;
     }
     case 0xc:
     case 0xe:
         if (!car) return;
         {
-            const float a = config_get_30_0x40edc0(ptr<u8>(g, 0x74)) ? F(X(v) * X(exe::ref<float>(0x43c990))) : 0.0f;
+            const float a = config_get_30_0x40edc0(ptr<u8>(g, 0x68)) ? F(X(v) * X(exe::ref<float>(0x43c990))) : 0.0f;
             if (type == 0xc) analog_steer(car, a);
             else axis(car, a);
         }
@@ -1276,8 +1265,8 @@ void input_events_0x41dc50(Game* g, void* dev) {
             const int32_t v = at<int32_t>(ev, inev::kValue);
             if (type == 1 || type == 2) modifiers_dik(g, type == 1, v);
             if (type == 3 || type == 4) modifiers_vk(g, type == 3, v);
-            if (type == 7) at<i64>(g, 0x1118) = 0;
-            switch (at<u32>(g, 0x294)) {
+            if (type == 7) at<i64>(g, 0x1110) = 0;
+            switch (at<u32>(g, 0x288)) {
             case 1: state1_keys<X>(g, ev); break;
             case 2: state2_keys<X>(g, ev); break;
             case 3: driving_keys_0x41efa0<X>(g, ev); break;

@@ -8,17 +8,18 @@
 namespace pux::pue2::game {
 
 // 0x42bd20 (game, town, variant): the Task base (0x42bc00, id 0), the id by
-// name (_stricmp: Country 1, Downtown 2, Chinatown 3, Docks 4, UpnDown 5,
-// else 6), linked into the game's town list (+0x1240) before the first town
+// name (_stricmp: Suburb 1, Downtown 2, Chinatown 3, Docks 4, else 5), linked
+// into the game's town list (+0x1234) before the first town
 // with a higher id; the names _strdup'd ("<town>-<variant>", credits ""), a
-// CcWorld, the texture group (Towns\<t>\Textures, Posters, General\Textures,
+// CcWorld, the texture group (Posters, Towns\<t>\Textures, General\Textures,
 // "."), the images' group (Towns\<t>\Images-<v>: icon256, icon128,
 // preview), the .tcfg defaults and lists cleared, then
 // Towns\<t>\<t>-<v>.tcfg read field by field when its magic is PET0.
 void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant) {
     task_ctor(t, g, 0);
     set_vtable(t, vtable_of(kTownVtable, 0x43cb2c));
-    if (!crt::stricmp(name, exe::str(0x44255c)))  // "Country"
+    // PUE2 names four towns (PT-BR five: Country .. UpnDown, 6 for the others).
+    if (!crt::stricmp(name, exe::str(0x44255c)))  // "Suburb"
         at<int32_t>(t, town::kId) = 1;
     else if (!crt::stricmp(name, exe::str(0x442550)))  // "Downtown"
         at<int32_t>(t, town::kId) = 2;
@@ -26,10 +27,8 @@ void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant
         at<int32_t>(t, town::kId) = 3;
     else if (!crt::stricmp(name, exe::str(0x44253c)))  // "Docks"
         at<int32_t>(t, town::kId) = 4;
-    else if (!crt::stricmp(name, exe::str(0x4436e4)))  // "UpnDown"
-        at<int32_t>(t, town::kId) = 5;
     else
-        at<int32_t>(t, town::kId) = 6;
+        at<int32_t>(t, town::kId) = 5;
     set_ptr(t, town::kGame, g);
     at<u32>(t, town::kNext) = at<u32>(g, game::kTowns);
     at<u32>(t, town::kPrev) = 0;
@@ -47,7 +46,7 @@ void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant
     set_ptr(t, town::kName, crt::strdup(name));
     char* const v = crt::strdup(variant);
     char buf[0x100];
-    crt::sprintf(buf, exe::str(0x4436dc), ptr<char>(t, town::kName), v);  // "%s-%s"
+    crt::sprintf(buf, exe::str(0x442534), ptr<char>(t, town::kName), v);  // "%s-%s"
     set_ptr(t, town::kVariant, v);
     set_ptr(t, town::kFullName, crt::strdup(buf));
     set_ptr(t, town::kCredits, crt::strdup(exe::str(0x4428f0)));  // ""
@@ -55,9 +54,9 @@ void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant
     at<u32>(t, town::kScene) = 0;
     GtTextureGroup* tg = cc_new<GtTextureGroup>(ptr<GtDevice>(ptr<u8>(t, town::kGame), game::kDevice));
     set_ptr(t, town::kTextures, tg);
-    tg->AddSearchPath(xstr(0x44252c), ptr<char>(t, town::kName));  // "Towns\%s\Textures"
-    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x442504));  // "Posters"
-    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x4436ac));  // "General\Textures"
+    tg->AddSearchPath(xstr(0x44252c));  // "Posters" (PUE2's first; PT-BR's second)
+    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x442518), ptr<char>(t, town::kName));  // "Towns\%s\Textures"
+    ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x442504));  // "General\Textures"
     ptr<GtTextureGroup>(t, town::kTextures)->AddSearchPath(xstr(0x440100));  // "."
     at<u32>(t, 0x168) = 0;
     at<u32>(t, 0x16c) = 0;
@@ -66,9 +65,9 @@ void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant
     set_ptr(t, town::kImages, im);
     im->AddSearchPath(xstr(0x4424f0), ptr<char>(t, town::kName), ptr<char>(t, town::kVariant));  // "Towns\%s\Images-%s"
     // "icon256", "icon128", "preview", each given the town name as an unused argument
-    set_ptr(t, 0x178, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x4424e0), ptr<char>(t, town::kName)));
-    set_ptr(t, 0x17c, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x4424d8), ptr<char>(t, town::kName)));
-    set_ptr(t, 0x180, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x443680), ptr<char>(t, town::kName)));
+    set_ptr(t, 0x178, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x4424e8), ptr<char>(t, town::kName)));
+    set_ptr(t, 0x17c, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x4424e0), ptr<char>(t, town::kName)));
+    set_ptr(t, 0x180, ptr<GtTextureGroup>(t, town::kImages)->LoadTexture(xstr(0x4424d8), ptr<char>(t, town::kName)));
     // the .tcfg defaults (immediates of the code)
     at<float>(t, 0x124) = 0.0f;
     at<float>(t, 0x128) = 0.0f;
@@ -89,7 +88,7 @@ void* town_ctor_0x42bd20(void* t, Game* g, const char* name, const char* variant
                                  0x1cc, 0x1d0, 0x1d4, 0x1d8, 0x194, 0x198, 0x11c, 0x1dc, 0x1e0, 0x1e4, 0x1e8};
     for (unsigned off : kCleared) at<u32>(t, off) = 0;
     char path[0x100];
-    crt::sprintf(path, exe::str(0x440104), ptr<char>(t, town::kName), ptr<char>(t, town::kName),
+    crt::sprintf(path, exe::str(0x4424c4), ptr<char>(t, town::kName), ptr<char>(t, town::kName),
                  ptr<char>(t, town::kVariant));  // "Towns\%s\%s-%s.tcfg"
     crt::File* f = crt::fopen(path, exe::str(0x440104));  // "rb"
     if (!f) return t;

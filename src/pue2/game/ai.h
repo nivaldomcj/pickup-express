@@ -79,7 +79,7 @@ namespace pux::pue2::game {
 
 namespace ai {
 constexpr unsigned kNext = 0x7c, kPrev = 0x80, kGoal = 0x84, kMove = 0x88, kBumped = 0x8c, kAway = 0x90, kHorn = 0x9c;
-constexpr unsigned kGameDrivers = 0x1238, kGameMaxDrivers = 0x1170;
+constexpr unsigned kGameDrivers = 0x122c, kGameMaxDrivers = 0x1168;
 constexpr unsigned kDeliverySize = 0xb8, kFormulaSize = 0xb0, kThunderSize = 0xc8, kDemoSize = 0xc0;
 }  // namespace ai
 
@@ -155,19 +155,23 @@ struct Sense {
     void done() { obb->PhOBB::~PhOBB(); }  // ~PhOBB (0x43c1c0), at every exit after slot 9
 };
 
-// `half`: y = (y - ext.y) + 0.5 (all but DeliveryAI). `xfirst`: the speed
-// summed as (vx fx + vy fy) + vz fz (ThunderRaceAI), else (vy fy + vz fz) +
-// vx fx.
+// `half`: y = (y - ext.y) + 0.5 (PT-BR's ThunderRaceAI and DemoAI; PUE2's
+// DemoAI and FormulaAI have no + 0.5). The speed's sum order: kSpeedXY
+// (vx fx + vy fy) + vz fz (ThunderRaceAI), kSpeedYZ (vy fy + vz fz) + vx fx,
+// kSpeedZX (vz fz + vx fx) + vy fy (PUE2's DemoAI).
+enum SpeedOrder { kSpeedYZ, kSpeedXY, kSpeedZX };
 template <class X>
-inline void sense(void* car, Sense& s, bool half, bool xfirst) {
+inline void sense(void* car, Sense& s, bool half, SpeedOrder order) {
     s.obb = vcall<PhOBB*>(car, 9, reinterpret_cast<PhOBB*>(s.obb_buf));
     alignas(4) u8 rot[sizeof(CcMatrixRot)];
     const CcMatrixRot* r = vcall<CcMatrixRot*>(car, 8, reinterpret_cast<CcMatrixRot*>(rot));
     s.fx = r->m[6], s.fy = r->m[7], s.fz = r->m[8];
     alignas(4) u8 vel[sizeof(CcCoord3d)];
     const CcCoord3d* v = vcall<CcCoord3d*>(car, 11, reinterpret_cast<CcCoord3d*>(vel));
-    if (xfirst)
+    if (order == kSpeedXY)
         s.speed = F((X(v->x) * X(s.fx) + X(v->y) * X(s.fy)) + X(v->z) * X(s.fz));
+    else if (order == kSpeedZX)
+        s.speed = F((X(v->z) * X(s.fz) + X(v->x) * X(s.fx)) + X(v->y) * X(s.fy));
     else
         s.speed = F((X(v->y) * X(s.fy) + X(v->z) * X(s.fz)) + X(v->x) * X(s.fx));
     vcall<CcPosition*>(car, 6, &s.pos());
@@ -499,11 +503,11 @@ inline void* PUX_THISCALL thunderai_vdelete_0x40adf0(void* d, u32 flags) {
 }
 
 // 0x40ae50 (slot 4, dt): Thunder Race. Every frame: controls cleared, the
-// sense (ahead point), the node nearest it (+0xa4; asked twice if -1). With
+// sense (ahead point), the node nearest it (+0xa4). With
 // the bomb (player +0x48): every 3 s the nearest other car (a computer
 // driver's at 1.5x the distance) becomes the quarry (+0xb8); the route to
-// the node nearest it, skipping a node when the next is in sight and not
-// steep; straight at the car when it is in sight. Without: the car with the
+// the node nearest it, skipping a node when the next is in sight (PUE2 asks
+// no slope, PT-BR's 0x40ae60 does); straight at the car when it is in sight. Without: the car with the
 // bomb (0x42cc60) seen from the car's position resets +0xbc and its place
 // (+0xac); for 15 s after, flee: from the current node the neighbour whose
 // direction best opposes the bomb's and agrees with the forward axis; then
@@ -517,10 +521,9 @@ void PUX_THISCALL thunderai_think_0x40ae50(void* d, float dt) {
     void* gr = ptr<void>(tw, town::kGraph);
     if (!at<u32>(gr, aigraph::kCount)) return;
     Sense s;
-    sense<X>(car(d), s, true, true);
+    sense<X>(car(d), s, false, kSpeedZX);  // PUE2: no + 0.5, the speed (vz fz + vx fx) + vy fy
     CcPosition& ah = s.ahead();
     at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e060<X>(gr, &ah.pos);
-    if (at<int32_t>(d, 0xa4) == -1) at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e060<X>(gr, &ah.pos);
     float dx, dy, dz;  // the way, each a float (v178, v174, v170)
     auto toward = [&](const CcCoord3d& p) {
         dx = F(X(p.x) - X(ah.pos.x));
@@ -540,7 +543,7 @@ void PUX_THISCALL thunderai_think_0x40ae50(void* d, float dt) {
                 alignas(4) u8 qb[sizeof(CcPosition)];
                 const CcPosition* q = vcall<CcPosition*>(c, 6, reinterpret_cast<CcPosition*>(qb));
                 const X ex = X(q->pos.x) - X(ah.pos.x), ey = X(q->pos.y) - X(ah.pos.y), ez = X(q->pos.z) - X(ah.pos.z);
-                X d2 = (ez * ez + ey * ey) + ex * ex;
+                X d2 = (ex * ex + ez * ez) + ey * ey;  // PUE2 (PT-BR: (z z + y y) + x x)
                 if (at<u8>(ptr<u8>(c, 0xf4), 0x18)) d2 = d2 * X(2.25f);  // 0x43c6c0
                 if (d2 < X(best)) {
                     best = F(d2);
@@ -559,8 +562,7 @@ void PUX_THISCALL thunderai_think_0x40ae50(void* d, float dt) {
         }
         at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
         if (at<int32_t>(d, 0xa4) != at<int32_t>(d, 0xa8)) {
-            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)))) {  // PUE2: no gentle()
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
                 at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
             }
@@ -620,15 +622,14 @@ void PUX_THISCALL thunderai_think_0x40ae50(void* d, float dt) {
                 }
                 const X away = ((X(az) * nz + X(uy) * X(ay)) + X(ux) * X(ax));
                 const X k = away + away;
-                const X fw = (X(ux) * X(s.fx) + X(uy) * X(s.fy)) + nz * X(s.fz);
+                const X fw = (nz * X(s.fz) + X(ux) * X(s.fx)) + X(uy) * X(s.fy);  // PUE2 (PT-BR: (x + y) + z)
                 const X score = (k + fw) + X(4.0f);  // 0x43c520
                 if (score > X(best)) {
                     at<int32_t>(d, 0xa8) = at<int32_t>(e, 4);
                     best = F(score);
                 }
             }
-            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)), ah.pos))
+            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8))))  // PUE2: no gentle()
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
         } else {
             if (at<u32>(d, ai::kGoal) != 9 || at<int32_t>(d, 0xa4) == at<int32_t>(d, 0xa0)) {
@@ -637,8 +638,7 @@ void PUX_THISCALL thunderai_think_0x40ae50(void* d, float dt) {
             }
             at<u32>(d, ai::kGoal) = 9;
             at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
-            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8))) &&
-                gentle<X>(*aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+            if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)))) {  // PUE2: no gentle()
                 at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
                 at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
             }
@@ -768,7 +768,7 @@ inline void demoai_setup_0x40bc50(void* d) {
 // 0x40bd10 (slot 4, dt): the attract demo: drives to the node nearest a
 // random pickup point (+0x84 2: choose, 6: going), a new one on arrival or
 // after 6 s within 7 m of one place (+0xac, +0xb8); the route skips a node
-// when the next is in sight and not steep. Manoeuvre timer +0xbc.
+// when the next is in sight. Manoeuvre timer +0xbc.
 template <class X>
 void PUX_THISCALL demoai_think_0x40bd10(void* d, float dt) {
     using namespace ai_detail;
@@ -777,7 +777,7 @@ void PUX_THISCALL demoai_think_0x40bd10(void* d, float dt) {
     void* gr = graph_of(d);
     if (!at<u32>(gr, aigraph::kCount)) return;
     Sense s;
-    sense<X>(car(d), s, true, false);
+    sense<X>(car(d), s, false, kSpeedZX);  // PUE2: no + 0.5, the speed (vz fz + vx fx) + vy fy
     const CcPosition& p = s.pos();
     CcPosition& ah = s.ahead();
     {
@@ -805,15 +805,15 @@ void PUX_THISCALL demoai_think_0x40bd10(void* d, float dt) {
             at<int32_t>(d, 0xa0) = pathfinder_nearest_0x40e060<X>(ptr<void>(tw, town::kGraph), marker_pos_0x4300a0(town_pickup_0x42cd90(tw, r)));
         }
     }
+    // PUE2: no second try when no node is found, and a node in sight is skipped whatever
+    // its slope (PT-BR's 0x40bf40 also asks gentle()).
     at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e060<X>(gr, &ah.pos);
-    if (at<int32_t>(d, 0xa4) == -1) at<int32_t>(d, 0xa4) = pathfinder_nearest_0x40e060<X>(gr, &ah.pos);
     at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa4), at<int32_t>(d, 0xa0));
-    if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8))) &&
-        gentle<X>(*aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)), ah.pos)) {
+    if (clear_line(ah, *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa8)))) {
         at<int32_t>(d, 0xa4) = at<int32_t>(d, 0xa8);
         at<int32_t>(d, 0xa8) = pathfinder_next_0x40e020(gr, at<int32_t>(d, 0xa8), at<int32_t>(d, 0xa0));
     }
-    // 0x40c335: the turn toward the current node.
+    // the turn toward the current node.
     const CcCoord3d& q = *aigraph_pos_0x40dcf0(gr, at<int32_t>(d, 0xa4));
     const X dx = X(q.x) - X(ah.pos.x), dy = X(q.y) - X(ah.pos.y), dz = X(q.z) - X(ah.pos.z);
     bool lft = true;
@@ -897,7 +897,7 @@ inline void PUX_THISCALL deliveryai_reset_0x40c5b0(void* d) {
     u8* g = ptr<u8>(d, player::kGame);
     at<u32>(d, ai::kMove) = 1;
     at<u32>(d, 0xb0) = 0x3f800000;  // 1.0
-    if (at<u32>(g, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(g, 0x1228), 0x28)), 0x2c);  // (+0x28: an address in .data)
+    if (at<u32>(g, 0x298) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(g, 0x121c), 0x28)), 0x2c);  // (+0x28: an address in .data)
 }
 // 0x40c500 (game): the same fields as the reset.
 inline void* deliveryai_ctor_0x40c500(void* d, Game* g) {
@@ -912,7 +912,7 @@ inline void* deliveryai_ctor_0x40c500(void* d, Game* g) {
     at<u32>(d, ai::kGoal) = 2;
     at<u32>(d, ai::kMove) = 1;
     at<u32>(d, 0xb0) = 0x3f800000;
-    if (at<u32>(gg, 0x2a4) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(gg, 0x1228), 0x28)), 0x2c);
+    if (at<u32>(gg, 0x298) == 3) at<u32>(d, 0xb0) = at<u32>(exe::ptr<u8>(at<u32>(ptr<u8>(gg, 0x121c), 0x28)), 0x2c);
     return d;
 }
 // 0x40c580 (slot 0).
@@ -975,7 +975,7 @@ int32_t deliveryai_choose_target_0x40c6f0(void* d, const CcCoord3d* p) {
         }
         return false;
     };
-    const i64 time_left = at<i64>(g, 0x1110);  // the race time left (ticks)
+    const i64 time_left = at<i64>(g, 0x1108);  // the race time left (ticks)
     if (!(f(car(d), 0x1128) > 20.0f) && !(f(d, player::kMoney) < 100.0f) && time_left >= 4000000) {  // 0x43c710, 0x43c70c
         bool found = false;
         for (u8* fp = town_next_fuel_0x42cf70(tw, nullptr); fp; fp = town_next_fuel_0x42cf70(town_of(d), fp))
@@ -991,7 +991,7 @@ int32_t deliveryai_choose_target_0x40c6f0(void* d, const CcCoord3d* p) {
         }
         if (found) at<u32>(d, ai::kGoal) = 4;
     }
-    if (at<u32>(car(d), 0xf8) != at<u32>(vtype_of(d), 0x48) && at<i64>(g, 0x1110) > 3000000) {
+    if (at<u32>(car(d), 0xf8) != at<u32>(vtype_of(d), 0x48) && at<i64>(g, 0x1108) > 3000000) {
         if (deliveryai_nearest_package_0x40c610<X>(d, p, &target, &best)) at<u32>(d, ai::kGoal) = 3;
     }
     if (!target) {
@@ -1025,16 +1025,16 @@ void PUX_THISCALL deliveryai_think_0x40c980(void* d, float dt) {
         if (t < X(0.0f)) at<u32>(d, ai::kHorn) = 0;
     }
     Sense s;
-    sense<X>(car(d), s, false, false);
+    sense<X>(car(d), s, false, kSpeedYZ);
     const CcPosition& p = s.pos();
     CcPosition& ah = s.ahead();
     u8* g = reinterpret_cast<u8*>(game_of(d));
     if (at<u32>(d, ai::kGoal) == 5) {
-        X need = X(at<i64>(g, 0x1110)) * X(at<float>(vtype_of(d), 0x6c)) * X(at<float>(vtype_of(d), 0x68)) * X(9.9999997e-06f);  // 0x43c760
+        X need = X(at<i64>(g, 0x1108)) * X(at<float>(vtype_of(d), 0x6c)) * X(at<float>(vtype_of(d), 0x68)) * X(9.9999997e-06f);  // 0x43c760
         if (need > X(100.0f)) need = X(100.0f);  // 0x43c70c
         if (need <= X(f(car(d), 0x1128)) || X(f(d, player::kMoney)) == X(0.0f)) at<u32>(d, ai::kGoal) = 2;
     } else {
-        if (f(car(d), 0x1128) < 5.0f && !(f(car(d), 0x1128) > 20.0f) && !(f(d, player::kMoney) < 100.0f) && at<i64>(g, 0x1110) >= 4000000)
+        if (f(car(d), 0x1128) < 5.0f && !(f(car(d), 0x1128) > 20.0f) && !(f(d, player::kMoney) < 100.0f) && at<i64>(g, 0x1108) >= 4000000)
             at<u32>(d, ai::kGoal) = 2;
     }
     if (at<u32>(d, ai::kGoal) == 6) {
@@ -1233,7 +1233,7 @@ void PUX_THISCALL formulaai_think_0x40d360(void* d, float dt) {
     if (!car(d)) return;
     clear(car(d));
     Sense s;
-    sense<X>(car(d), s, true, false);
+    sense<X>(car(d), s, false, kSpeedYZ);  // PUE2: no + 0.5 on the height (PT-BR's fadd [0x43d52c])
     const CcPosition& p = s.pos();
     CcPosition& ah = s.ahead();
     float best = kFltMax;
@@ -1337,7 +1337,7 @@ void PUX_THISCALL formulaai_think_0x40d360(void* d, float dt) {
 // each set up and announced (message 4 with its info to every human). The
 // number is then the drivers counted.
 inline void game_create_drivers_0x41c190(Game* g) {
-    if (at<u32>(g, 0x2a4) == 2 && !at<u8>(g, 0x10ac)) return;
+    if (at<u32>(g, 0x298) == 2 && !at<u8>(g, 0x10a0)) return;
     auto drivers = [g] {
         int32_t n = 0;
         for (u8* p = ptr<u8>(g, ai::kGameDrivers); p; p = ptr<u8>(p, ai::kNext)) ++n;
@@ -1366,7 +1366,7 @@ inline void game_create_drivers_0x41c190(Game* g) {
         if (drivers() >= at<int32_t>(g, ai::kGameMaxDrivers)) break;
         if (players() >= 6) break;
         void* d;
-        const u32 mode = at<u32>(g, 0x2a0);
+        const u32 mode = at<u32>(g, 0x294);
         if (mode == 1) {
             void* o = ::operator new(ai::kDeliverySize);
             d = o ? deliveryai_ctor_0x40c500(o, g) : nullptr;

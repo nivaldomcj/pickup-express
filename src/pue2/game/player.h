@@ -49,7 +49,7 @@ namespace player {
 constexpr unsigned kNext = 0x04, kPrev = 0x08, kGame = 0x14, kShared = 0x18, kHuman = 0x19, kLocalCfg = 0x1d, kName = 0x28, kId = 0x34,
                    kCharacter = 0x3c, kVehicleType = 0x40, kCar = 0x44, kMoney = 0x4c;
 constexpr unsigned kHumanNext = 0x7c, kHumanPrev = 0x80;
-constexpr unsigned kGamePlayers = 0x1230, kGameHumans = 0x1234, kGameLocal = 0x12dc, kGameSettings = 0x74, kGameFollowed = 0x12e0;
+constexpr unsigned kGamePlayers = 0x1224, kGameHumans = 0x1228, kGameLocal = 0x12c4, kGameSettings = 0x68, kGameFollowed = 0x12c8;
 }  // namespace player
 
 namespace vt {
@@ -73,7 +73,7 @@ inline bool player_shares(void* p) {
     u8* g = player_game(p);
     if (p == ptr<void>(g, player::kGameLocal)) return true;
     if (!at<u8>(p, player::kShared)) return false;
-    if (at<u32>(g, 0x2a4) == 2 && !at<u8>(g, 0x10ac)) return false;
+    if (at<u32>(g, 0x298) == 2 && !at<u8>(g, 0x10a0)) return false;
     return true;
 }
 // Message 5 (0x7c bytes): the player's info, broadcast and sent to the host.
@@ -359,36 +359,36 @@ void game_message_0x41ca40(Game* g, u8* m) {
     using detail::find_player;
     switch (at<u32>(m, 0x8)) {
     case 1: {
-        if (!(at<u32>(g, 0x294) == 2 && at<u32>(g, 0x29c) == 4)) {
-            if (at<u32>(g, 0x2a4) != 2) return;
-            if (at<u8>(g, 0x10ac)) return;
+        if (!(at<u32>(g, 0x288) == 2 && at<u32>(g, 0x290) == 4)) {
+            if (at<u32>(g, 0x298) != 2) return;
+            if (at<u8>(g, 0x10a0)) return;
         }
         if (at<u32>(g, kGameLocal)) return;
         const u32 id = at<u32>(m, 0x10);
         if (void* p = ::operator new(0x7c)) player_ctor(p, g, config_name_0x40ed00(ptr<void>(g, kGameSettings)), id);
-        at<u32>(g, 0x288) = 3;
-        at<u32>(g, 0x284) = at<u32>(g, 0x294);
-        at<u32>(g, 0x2a4) = 2;
-        at<u32>(g, 0x290) = at<u32>(m, 0x14);
-        at<u32>(g, 0x284) = 1;
-        at<u8>(g, 0x10ac) = 0;
+        at<u32>(g, 0x27c) = 3;
+        at<u32>(g, 0x278) = at<u32>(g, 0x288);
+        at<u32>(g, 0x298) = 2;
+        at<u32>(g, 0x284) = at<u32>(m, 0x14);
+        at<u32>(g, 0x278) = 1;
+        at<u8>(g, 0x10a0) = 0;
         return;
     }
     case 2: {
         u8* p = find_player(g, at<u32>(m, 0x10));
         if (!p) return;
         msg_broadcast_0x40f780(m, g, 1);
-        u8* e = &at<u8>(g, 0x1040);
+        u8* e = &at<u8>(g, 0x1034);
         for (int n = 0x1f; n; --n, e -= 0x4c) {
             at<u32>(e, 0) = at<u32>(e - 0x4c, 0);
             detail::copy_str(reinterpret_cast<char*>(e + 4), reinterpret_cast<char*>(e - 0x48));
             detail::copy_str(reinterpret_cast<char*>(e + 0xc), reinterpret_cast<char*>(e - 0x40));
         }
-        at<u32>(g, 0x70c) = at<u32>(m, 0x10);
-        detail::copy_str(&at<char>(g, 0x710), player_name_0x42b2a0(p));
-        detail::copy_str(&at<char>(g, 0x718), reinterpret_cast<char*>(m + 0x14));
-        fn_0x409350(ptr<void>(g, 0x1660), 0, 0);
-        at<u8>(g, 0x30a) = 1;
+        at<u32>(g, 0x700) = at<u32>(m, 0x10);
+        detail::copy_str(&at<char>(g, 0x704), player_name_0x42b2a0(p));
+        detail::copy_str(&at<char>(g, 0x70c), reinterpret_cast<char*>(m + 0x14));
+        fn_0x409350(ptr<void>(g, 0x1640), 0, 0);
+        at<u8>(g, 0x2fe) = 1;
         return;
     }
     case 4: {
@@ -418,7 +418,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
             sys::log(g, exe::str(0x441d40));  // "Error, player has no vehicle type"
             return;
         }
-        if (at<u32>(g, 0x2a0) == 2 && at<u32>(p, kCar)) {
+        if (at<u32>(g, 0x294) == 2 && at<u32>(p, kCar)) {
             // Formula Express: at the last checkpoint's node (+0x70 -> +0x14 -> +0x4),
             // its world position, room and rotation (+0xa0), no velocity.
             CcSrtNode* node = ptr<CcSrtNode>(ptr<u8>(ptr<u8>(p, 0x70), 0x14), 0x4);
@@ -466,7 +466,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
                 set_ptr(p, kCar, car2);
                 set_ptr(car2, 0xf4, p);
                 vcall(car2, 5, static_cast<const Spawn*>(nullptr));
-                if (at<u32>(g, 0x2a0) == 1) at<u8>(car2, 0x160) = 0;
+                if (at<u32>(g, 0x294) == 1) at<u8>(car2, 0x160) = 0;
                 u8 c[0x80];  // message 0x11: the car's creation
                 msg_init(c, 0, 0x11);
                 at<u32>(c, 0xc) = 0x80;
@@ -491,8 +491,8 @@ void game_message_0x41ca40(Game* g, u8* m) {
         if (u8* p = find_player(g, at<u32>(m, 0x10))) player_set_48_0x42b250(p, at<u32>(m, 0x14));
         return;
     case 9:
-        at<u32>(g, 0x28c) = 1;
-        at<u32>(g, 0x284) = 2;
+        at<u32>(g, 0x280) = 1;
+        at<u32>(g, 0x278) = 2;
         return;
     case 10:
         if (u8* p = find_player(g, at<u32>(m, 0x10))) {
@@ -505,17 +505,17 @@ void game_message_0x41ca40(Game* g, u8* m) {
         if (u8* p = find_player(g, at<u32>(m, 0x4))) at<u8>(p, 0x1a) = 1;
         return;
     case 12:
-        at<u32>(g, 0x116c) = at<u32>(m, 0x10);
+        at<u32>(g, 0x1164) = at<u32>(m, 0x10);
         return;
     case 13:
-        at<u32>(g, 0x1178) = at<u32>(m, 0x10);
+        at<u32>(g, 0x1170) = at<u32>(m, 0x10);
         return;
     case 14:
         if (const u32 track = at<u32>(ptr<u8>(g, body::kGameTown), 0x134)) fn_0x4243e0(g, track);
-        at<u32>(g, 0x284) = 3;
+        at<u32>(g, 0x278) = 3;
         return;
     case 15: {
-        u8* t = ptr<u8>(g, 0x1240);
+        u8* t = ptr<u8>(g, 0x1234);
         for (; t; t = ptr<u8>(t, 0x110))
             if (crt::stricmp(ptr<char>(t, 0x154), reinterpret_cast<char*>(m + 0x10)) == 0) break;
         if (!t) return;
@@ -528,24 +528,24 @@ void game_message_0x41ca40(Game* g, u8* m) {
         return;
     }
     case 16:
-        at<u8>(ptr<u8>(g, 0x94), 0x44) = 0;
-        at<u8>(g, 0x161c) = 0;
-        if (at<u32>(g, 0x2a0) == 1) {
-            at<u32>(g, 0x28c) = 5;
-            at<u32>(g, 0x284) = 2;
-        } else if (at<u32>(g, 0x2a0) == 2) {
-            at<u32>(g, 0x28c) = 6;
-            at<u32>(g, 0x284) = 2;
+        at<u8>(ptr<u8>(g, 0x88), 0x44) = 0;
+        at<u8>(g, 0x1600) = 0;
+        if (at<u32>(g, 0x294) == 1) {
+            at<u32>(g, 0x280) = 5;
+            at<u32>(g, 0x278) = 2;
+        } else if (at<u32>(g, 0x294) == 2) {
+            at<u32>(g, 0x280) = 6;
+            at<u32>(g, 0x278) = 2;
         } else {
-            at<u32>(g, 0x288) = 3;
-            at<u32>(g, 0x284) = 1;
+            at<u32>(g, 0x27c) = 3;
+            at<u32>(g, 0x278) = 1;
         }
         fn_0x4243e0(g, 2);
         return;
     case 17: {
         u8* p = find_player(g, at<u32>(m, 0x10));
         if (!p) return;
-        u8* type = ptr<u8>(g, 0x124c);
+        u8* type = ptr<u8>(g, 0x123c);
         for (; type; type = ptr<u8>(type, 0x4))
             if (crt::stricmp(ptr<char>(type, 0x14), reinterpret_cast<char*>(m + 0x14)) == 0) break;
         if (!type) return;
@@ -559,7 +559,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
         set_ptr(p, kCar, car);
         set_ptr(car, 0xf4, p);
         vcall(car, 5, static_cast<const Spawn*>(nullptr));
-        if (at<u32>(g, 0x2a0) == 1) at<u8>(car, 0x160) = 0;
+        if (at<u32>(g, 0x294) == 1) at<u8>(car, 0x160) = 0;
         if (player_is_local_0x42b1e0(p)) {
             set_ptr(g, kGameFollowed, car);
             car_camera_0x438cd0<pux::cc::Real>(car, 1);
@@ -570,7 +570,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
         if (u8* car = static_cast<u8*>(town_car_by_id_0x42cc30(ptr<void>(g, body::kGameTown), at<u32>(m, 0x10)))) vcall<void*>(car, 0, 1);
         return;
     case 20: {
-        u8* type = ptr<u8>(g, 0x1250);  // package types
+        u8* type = ptr<u8>(g, 0x1240);  // package types
         for (; type; type = ptr<u8>(type, 0x4))
             if (crt::stricmp(ptr<char>(type, 0x14), reinterpret_cast<char*>(m + 0x14)) == 0) break;
         if (!type) return;
@@ -583,7 +583,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
         u8* pkg = vcall<u8*>(type, 2, at<u32>(m, 0x10), &sp, pick, drop);
         if (!pkg) return;
         at<u32>(pkg, 0xfc) = at<u32>(m, 0x74);
-        fn_0x409350(ptr<void>(g, 0x1670), 0, 0);
+        fn_0x409350(ptr<void>(g, 0x1650), 0, 0);
         return;
     }
     case 28:
@@ -603,7 +603,7 @@ void game_message_0x41ca40(Game* g, u8* m) {
             set_ptr(g, kGameFollowed, car);
             car_camera_0x438cd0<pux::cc::Real>(car, 1);
         }
-        at<u32>(g, 0x1120) = 0xffffffffu;
+        at<u32>(g, 0x1118) = 0xffffffffu;
         return;
     }
     default:  // 3, 18, 21-27, and outside 1-29

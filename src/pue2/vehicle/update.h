@@ -1,5 +1,5 @@
 // 0x433d00, the car's 100 Hz update (vftable 0x43cba0 slot 2), ported from the
-// assembly (analysis/pickup-exe/vehicle/asm/435250.raw) operation by operation;
+// assembly (PT-BR's 0x435250, then PUE2's 0x433d00 read for its changes) operation by operation;
 // conventions in vehicle_impl.h. Ghidra's pseudocode of it is wrong in places
 // (docs/game/vehicle.md); the assembly was followed.
 //
@@ -11,21 +11,23 @@
 //      times that, then a 40,000-tick lock; the lock counts down otherwise
 //   4. no-contact timer +0x124: over 500,000 ticks, restart (env.restart, mode 0)
 //   5. fuel: distance |speed| dt, odometer +0x1130; burns only in game mode 1
-//      with the engine on (fuel term kept for 13.)
+//      with the engine on (fuel term kept for 13.; PUE2 has no x 1.1)
 //   6. boost timer +0x12c counts down; the camera zoom (game +0x12b0)
 //   7. engine force +0x144 (0 when the driver's restart is pending or the
 //      engine is off), the boost (momentum x 1.1 once, force x 1.2), the
 //      coasting +0x158 and braking +0x159 flags
-//   8. steering: target +0x150, smoothed angle +0x154 (digital pair or analog)
-//   9. whether every wheel touches the ground (for 12.); v and P before the
-//      step, with y times 5
-//  10. EulerODE, CalcAuxiliary, ResetForceAndTorque; the room trace (PhLine from
+//   8. steering: target +0x150, smoothed angle +0x154 (digital pair or analog;
+//      PUE2 has no faster return towards the centre)
+//   9. whether every wheel touches the ground (for 10.); v and P, with y
+//      times 5
+//  10. the rest snap (PUE2: before the step): coasting (or engine off), no
+//      object touched last step, all wheels down, |(v.x, 5 v.y, v.z)| < 0.5
+//      and |(P.x, 5 P.y, P.z)| < 2000: the entry position, quaternion and R
+//      come back, v = 0, +0x15c/+0x15d/+0x124 = 0, and 11. and 12. are skipped
+//  11. EulerODE, CalcAuxiliary, ResetForceAndTorque; the room trace (PhLine from
 //      the entry position to the new one) writes +0x123c
-//  11. gravity (ApplyForce, integrated next step); +0x15c/+0x15d cleared; the
+//  12. gravity (ApplyForce, integrated next step); +0x15c/+0x15d cleared; the
 //      collision (vehicle_collide, collide.h)
-//  12. the rest snap: coasting (or engine off), no object touched, all wheels
-//      down, |(v.x, 5 v.y, v.z)| < 0.5 and |(P.x, 5 P.y, P.z)| < 2000 before the
-//      step: the entry position, quaternion and R come back and v = 0
 //  13. consumption history (+0x164..+0x1100, the newest at +0x1100)
 //  14. wheel spin/slip decay and the wheel visuals (when the model exists)
 //  15. refuelling at a pump within 5 m (+0x15e), paid with the driver's money
@@ -44,8 +46,8 @@
 //   float& env.update_camera_zoom()
 //         game +0x12b0, read-modify-write (every car writes it, not only the
 //         player's).
-//   int   env.update_gear_count()            .data 0x4427fc (2 in the PT-BR exe)
-//   float env.update_gear_ratio(int i)       .data 0x443a20[i] ({0.5, 1.0})
+//   int   env.update_gear_count()            .data 0x4427fc (2; PT-BR 0x44179c)
+//   float env.update_gear_ratio(int i)       .data 0x4427f4[i] ({0.5, 1.0}; PT-BR 0x443a20)
 //         The gear table: initialised data, not seen written; read through env
 //         so the harness can supply the captured values.
 //   template <class X>
@@ -69,7 +71,7 @@
 //   void  env.update_money_message(Car& car) 0x42b5d0(car.driver): the money
 //         message (0x1c) after paying for fuel (no physics).
 //   void  env.update_camera(Car& car)        0x438cd0(this, 0), the camera; called
-//         only when car.player (game +0x12e0 == this).
+//         only when car.player (game +0x12c8 == this).
 //
 // What the update reads in the car beside its own fields: car.record (rec<>),
 // car.driver (+0x2c restart pending, +0x4c money, read-modify-write), the
@@ -195,7 +197,7 @@ void vehicle_update(Car& car, Env& env) {
     else if (load < X(0.0f))
         load = X(0.0f);
     const float dist = F(absx(X(f(0x148))) * f(0x50));          // [esp+0x34]
-    const float term = F(X(((X(dist) * r(0x68)) * load) * 1.1));  // [esp+0xc]; f64 1.1 (0x43dc38)
+    const float term = F((X(dist) * r(0x68)) * load);  // [esp+0x1c] (PUE2: no x 1.1; PT-BR's f64 1.1)
     f(0x1130) = F(X(dist) + f(0x1130));
     if (env.update_game_mode() == 1 && (field<uint8_t>(driver, 0x2c) | u8(0x15a)) == 0) {
         if (f(0x1128) > 0.0f) {
@@ -274,10 +276,8 @@ void vehicle_update(Car& car, Env& env) {
             k = X(1.0f) - (X(f(0x148)) - r(0x70)) / (X(r(0x74)) - r(0x70));
             if (k < X(0.3f)) k = X(0.3f);
         }
-        const X d = absx(X(f(0x150))) - absx(X(f(0x154)));
         X e = (X(f(0x150)) - f(0x154)) * r(0xe4);
-        if (fast) e = e * k;
-        if (d < 0.0) e = e * X(5.0f);  // back towards the centre: 5 times faster (d against f64 0.0)
+        if (fast) e = e * k;  // (PUE2 has no faster return towards the centre; PT-BR x 5)
         f(0x154) = F(e + f(0x154));
         if (f(0x154) < -0.5f)
             f(0x154) = -0.5f;
@@ -300,50 +300,20 @@ void vehicle_update(Car& car, Env& env) {
     p5[1] = F(X(f(0x11b0)) * X(5.0f));
     p5[2] = f(0x11b4);
 
-    // ---- 10. the step and the room trace -------------------------------------
-    car.body.EulerODE(f(0x50));
-    car.body.CalcAuxiliary();
-    car.body.ResetForceAndTorque();
-    {
-        PhLine line;
-        detail::copy(&line.start, pos0, sizeof pos0);
-        detail::copy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
-        line.room = room(car);
-        line.dynamic = false;
-        line.follow = true;
-        room(car) = line.GetPortalBspCollision();
-    }
-
-    // ---- 11. gravity, then the collision -------------------------------------
-    {
-        CcCoord3d force;
-        force.x = 0.0f;
-        force.y = F(X(r(0x60)) * f(0xe0));
-        force.z = 0.0f;
-        const float px = r(0xa8), py = r(0xac), pz = r(0xb0);
-        const CcMatrixRot m = update_detail::rotation(car);
-        const X ry = (X(py) * m.m[4] + X(pz) * m.m[7]) + X(px) * m.m[1];
-        const X rz = (X(py) * m.m[5] + X(pz) * m.m[8]) + X(px) * m.m[2];
-        const X rx = (X(py) * m.m[3] + X(pz) * m.m[6]) + X(px) * m.m[0];
-        CcCoord3d at;
-        at.x = F(rx);
-        at.y = F(ry);
-        at.z = F(rz);
-        car.body.ApplyForce(force, at, 0);
-    }
-    u8(0x15d) = 0;
-    u8(0x15c) = 0;
-    vehicle_collide<X>(car, env);
-
-    // ---- 12. the rest snap ---------------------------------------------------
+    // ---- 10. the rest snap, before the step (PUE2; PT-BR tests it after the
+    // collision): coasting (or engine off), no object touched last step, all
+    // wheels down, |(v.x, 5 v.y, v.z)| < 0.5 and |(P.x, 5 P.y, P.z)| < 2000:
+    // the entry position, quaternion and R written back, v = 0, +0x15c/+0x15d
+    // and the no-contact timer cleared, and no step this update.
+    bool held = false;
     {
         bool idle = true;
         if (!u8(0x15a))
             idle = f(0x104) == 0.0f && f(0x108) == 0.0f && f(0x118) > -0.1f && f(0x118) < 0.1f;
         if (idle && !u8(0x15c) && all_down) {
-            const X vm = Fp::sqrt((X(v5[2]) * v5[2] + X(v5[0]) * v5[0]) + X(v5[1]) * v5[1]);
+            const X vm = Fp::sqrt((X(v5[0]) * v5[0] + X(v5[2]) * v5[2]) + X(v5[1]) * v5[1]);
             if (vm < X(0.5f)) {
-                const X pm = Fp::sqrt((X(p5[2]) * p5[2] + X(p5[0]) * p5[0]) + X(p5[1]) * p5[1]);
+                const X pm = Fp::sqrt((X(p5[2]) * p5[2] + X(p5[1]) * p5[1]) + X(p5[0]) * p5[0]);
                 if (pm < X(2000.0f)) {
                     detail::copy(&field<uint32_t>(car, 0x1190), pos0, sizeof pos0);
                     detail::copy(&field<uint32_t>(car, 0x119c), rot0, sizeof rot0);
@@ -351,9 +321,50 @@ void vehicle_update(Car& car, Env& env) {
                     u32(0x120c) = 0;
                     u32(0x1210) = 0;
                     u32(0x1214) = 0;
+                    u8(0x15d) = 0;
+                    u8(0x15c) = 0;
+                    i32(0x124) = 0;
+                    held = true;
                 }
             }
         }
+    }
+
+    if (!held) {
+        // ---- 11. the step and the room trace ---------------------------------
+        car.body.EulerODE(f(0x50));
+        car.body.CalcAuxiliary();
+        car.body.ResetForceAndTorque();
+        {
+            PhLine line;
+            detail::copy(&line.start, pos0, sizeof pos0);
+            detail::copy(&line.end, &field<uint32_t>(car, 0x1190), sizeof line.end);
+            line.room = room(car);
+            line.dynamic = false;
+            line.follow = true;
+            room(car) = line.GetPortalBspCollision();
+        }
+
+        // ---- 12. gravity, then the collision ---------------------------------
+        {
+            CcCoord3d force;
+            force.x = 0.0f;
+            force.y = F(X(r(0x60)) * f(0xe0));
+            force.z = 0.0f;
+            const float px = r(0xa8), py = r(0xac), pz = r(0xb0);
+            const CcMatrixRot m = update_detail::rotation(car);
+            const X ry = (X(py) * m.m[4] + X(pz) * m.m[7]) + X(px) * m.m[1];
+            const X rz = (X(py) * m.m[5] + X(pz) * m.m[8]) + X(px) * m.m[2];
+            const X rx = (X(py) * m.m[3] + X(pz) * m.m[6]) + X(px) * m.m[0];
+            CcCoord3d at;
+            at.x = F(rx);
+            at.y = F(ry);
+            at.z = F(rz);
+            car.body.ApplyForce(force, at, 0);
+        }
+        u8(0x15d) = 0;
+        u8(0x15c) = 0;
+        vehicle_collide<X>(car, env);
     }
 
     // ---- 13. consumption history ---------------------------------------------

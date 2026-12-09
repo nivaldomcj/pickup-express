@@ -146,12 +146,14 @@ void vehicle_on_collide(Car& car, Env& env, const Body& other) {
 }
 
 // 0x437370 (slot +0x40): the response to a world contact. The upside-down
-// timer, then the wheels (called here, before the box, not at the end), then
-// the box against the polygons: each round takes the deepest (GetCollisionAndBestFree),
-// moves the box out of it through a CcConstraint, keeps the peak speed into
-// the walls, and, unless the material's restitution is 0.99 or more, applies
-// StaticCollision at the contact point; the poly is freed and the box tested
-// again. Finally the body follows the box (car_move), +0x124 = 0.
+// timer, then the wheels (called here, before the box, not at the end); when
+// they report a kill surface, nothing more (PUE2). Then the box against the
+// polygons: each round takes the deepest (GetCollisionAndBestFree), tells the
+// AI, moves the box out of it through a CcConstraint, keeps the peak speed
+// into the walls, and, unless the material's restitution is 0.99 or more,
+// applies StaticCollision at the contact point; the poly is freed and the box
+// tested again. A kill-surface material only sets the restart flag (PUE2;
+// PT-BR frees that poly and skips its response). Finally the body follows the box (car_move), +0x124 = 0.
 template <class X, class Env>
 void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
     using Fp = pux::cc::Fpu<X>;
@@ -170,7 +172,7 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
         upside = 0;
     }
 
-    vehicle_wheels<X>(car, env, polys);
+    if (!vehicle_wheels<X>(car, env, polys)) return;  // PUE2: a kill surface under a wheel ends it here
 
     PhOBB obb;
     car_obb<X>(car, obb);
@@ -200,40 +202,36 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
                 do {
                     if (polys->GetCollisionAndBestFree(obb) == 0) break;
                     if (!L.poly_max) break;
+                    env.collide_ai_hit_wall(car, ptr_as<PhCollidedPoly>(L.poly_max));
+                    // out of the deepest poly: -free_max . dir_max, clipped by the planes so far
+                    const X m = Fp::neg(X(L.free_max));
+                    CcCoord3d a;
+                    a.x = F(m * L.dir_max.x);
+                    a.y = F(m * L.dir_max.y);
+                    a.z = F(m * L.dir_max.z);
+                    const CcCoord3d d = con.AttemptMove(a);
+                    obb.center.x = F(X(obb.center.x) + d.x);
+                    obb.center.y = F(X(obb.center.y) + d.y);
+                    obb.center.z = F(X(obb.center.z) + d.z);
+                    CcCoord3d pn;
+                    pn.x = F(Fp::neg(X(L.dir_max.x)));
+                    pn.y = F(Fp::neg(X(L.dir_max.y)));
+                    pn.z = F(Fp::neg(X(L.dir_max.z)));
+                    con.AddPlane(pn);
+                    const CcCoord3d& v = field<CcCoord3d>(car, 0x120c);
+                    const X vn = (X(v.z) * L.dir_max.z + X(v.y) * L.dir_max.y) + X(L.dir_max.x) * v.x;
+                    if (vn > X(peak)) peak = F(vn);  // ordered >
+                    // the material after the move (PUE2): a kill surface only sets the flag
                     float rest = __builtin_bit_cast(float, 0x3f666666u);  // 0.9: no material
-                    bool killed = false;
                     if (CcObjPolygon* op = ptr_as<CcObjPolygon>(L.poly_max->poly)) {
                         if (CcPolygon* mp = op->GetMeshPoly()) {
                             if (CcMaterial* mat = mp->material) {
                                 detail::mov32(&rest, &mat->unknown_5c);
-                                if (mat->unknown_54 == 0x0f) {
-                                    kill = true;
-                                    if (L.poly_max) delete ptr_as<PhCollidedPoly>(L.poly_max);
-                                    killed = true;
-                                }
+                                if (mat->unknown_54 == 0x0f) kill = true;
                             }
                         }
                     }
-                    if (!killed) {
-                        env.collide_ai_hit_wall(car, ptr_as<PhCollidedPoly>(L.poly_max));
-                        // out of the deepest poly: -free_max . dir_max, clipped by the planes so far
-                        const X m = Fp::neg(X(L.free_max));
-                        CcCoord3d a;
-                        a.x = F(m * L.dir_max.x);
-                        a.y = F(m * L.dir_max.y);
-                        a.z = F(m * L.dir_max.z);
-                        const CcCoord3d d = con.AttemptMove(a);
-                        obb.center.x = F(X(obb.center.x) + d.x);
-                        obb.center.y = F(X(obb.center.y) + d.y);
-                        obb.center.z = F(X(obb.center.z) + d.z);
-                        CcCoord3d pn;
-                        pn.x = F(Fp::neg(X(L.dir_max.x)));
-                        pn.y = F(Fp::neg(X(L.dir_max.y)));
-                        pn.z = F(Fp::neg(X(L.dir_max.z)));
-                        con.AddPlane(pn);
-                        const CcCoord3d& v = field<CcCoord3d>(car, 0x120c);
-                        const X vn = (X(v.z) * L.dir_max.z + X(v.y) * L.dir_max.y) + X(L.dir_max.x) * v.x;
-                        if (vn > X(peak)) peak = F(vn);  // ordered >
+                    {
                         if (X(rest) < X(0.99f)) {  // ordered: a NaN restitution skips it
                             const pux::cc::CollidedPoly& q = *L.poly_max;
                             const X tx = X(q.contact.x) - obb.center.x;
@@ -255,7 +253,7 @@ void vehicle_contact(Car& car, Env& env, PhCollidedPolyList* polys) {
                     }
                 } while (L.count != 0);
             }
-            // 0x438d2e: the body follows the box: move by box centre - (off + pos).
+            // 0x437751: the body follows the box: move by box centre - (off + pos).
             const X wx = X(off.x) + field<float>(car, 0x1190);
             const X wy = X(off.y) + field<float>(car, 0x1194);
             const float wz = F(X(off.z) + field<float>(car, 0x1198));
