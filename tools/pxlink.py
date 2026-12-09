@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Read pxrec's link logs (pxlink.log, PXNETLOG=1: src/pxrec, docs/dev/replay.md).
 
-    python3 -I tools/pxlink.py sends <recorded pxlink.log> <replay pxlink.log>
+    python3 -I tools/pxlink.py sends <recorded pxlink.log | recording.pxr> <replay pxlink.log>
         the game's sends compared frame by frame (poll): the frames whose number of sends
         differs, then per link, link message type, game message type and size, how many
-        were sent and which byte offsets of the link payload differ
+        were sent and which byte offsets of the link payload differ. The recorded side may
+        be the recording itself: its sends (R_NETSEND records) at their poll (the keyboard
+        reads before them), which gives the recording's pxlink.log send lines exactly
+        (checked on PUE2's net1 host, 187,774 lines) when that log is gone
 
 pxrec's own count ("N sends compared, M differ") compares the sends in order, so one
 send missing makes every later one differ; this pairs them within each frame instead,
@@ -16,11 +19,35 @@ link message 0x36 the payload is the game message (+0x8 its type). Reads the fil
 path only; standard library only.
 """
 import collections
+import os
+import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pxr import devices, records  # noqa: E402
+
+R_DIDATA, R_NETSEND = 6, 24
+
+
+def pxr_sends(path):
+    """sends() from a recording: its R_NETSEND records (NetMsg {type u32, size u32, flag u8,
+    peer u32} then the bytes; device = the link) at the poll pxrec logs them with."""
+    out = collections.defaultdict(list)
+    keyboard = {d for d, name in devices(path).items() if name == "keyboard"}
+    poll = 0
+    for kind, dev, _value, payload in records(path):
+        if kind == R_DIDATA and dev in keyboard:
+            poll += 1
+        elif kind == R_NETSEND:
+            msg_type = struct.unpack_from("<I", payload)[0]
+            out[poll].append(("L%d" % dev, "%x" % msg_type, bytes(payload[13:])))
+    return out
 
 
 def sends(path):
     """Per poll, the send lines in order: (link, link type, payload bytes)."""
+    if path.endswith(".pxr"):
+        return pxr_sends(path)
     out = collections.defaultdict(list)
     with open(path, encoding="latin-1") as f:
         for line in f:

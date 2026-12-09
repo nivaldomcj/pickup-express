@@ -1,0 +1,54 @@
+# pxrec input script for PUE2 (10.5.3), champ1: a championship to its trophy, with pxrec's `win`
+# (a test aid: the player's points above everyone's and 1 s left, fuel burnt held at 0).
+# En spelare -> Expresstävling -> Mästerskap -> Nytt mästerskap -> Lätt nivå (Suburb with one
+# opponent, then Downtown with two) -> Starta spelet; Space at each race's loading screen
+# ("Tryck (mellanslag)"); `win` about 1,000 polls into each race; after it Space on
+# Miljöbonus, Slutresultat and "Du kom med i poänglistan!" (a Space where no such screen comes
+# lands on a menu, which ignores it); Fortsätt spela; after the second race "Du är mästaren!",
+# the championship's poänglistan, then (PUE2 only) "Vill du skicka ditt resultat till
+# GlobalFun?" Ja/Nej with Ja selected (Ja opens www.globalfun.com/addgames/pue2/?data=... in
+# Internet Explorer): Nej; "Vill du fortsätta till nästa svårighetsgrad?": Avbryt spelomgång;
+# the GlobalFun question again: Nej (back on the main menu); Avsluta spelet, Ja, Nej tack,
+# avsluta spelet. Mapped on VM1 (2026-12-09): the first take had PUE1's ending and opened IE.
+# win: pxrec logs 1,000 points (+0x48), but the results print the money +0x4c, bonus included,
+# as in PT-BR: the player's 300 (the full bonus, the fuel burnt held at 0) against the
+# computer drivers' 100-150 wins. PUE1's menus mapped on VM2 (2026-12-07, docs/dev/replay.md). Frames are keyboard polls,
+# with gtDirect3D: 340-1,000 a second on the result screens; the Spaces are 3,000 apart.
+500  tap 1c   # En spelare
+620  tap 1c   # Expresstävling
+740  tap 1c   # Mästerskap
+860  tap 1c   # Nytt mästerskap
+980  tap 1c   # Lätt nivå
+1100 tap d0
+1130 tap d0
+1160 tap d0   # Starta spelet
+1220 tap 1c
+1400 tap 39   # Space: loading screen, race 1
+2400 win
+10400 tap 39   # Miljöbonus
+13400 tap 39   # Slutresultat
+16400 tap 39   # Du kom med i poänglistan (or nothing)
+19400 tap d0
+19460 tap 1c   # Fortsätt spela
+23460 tap 39   # Space: loading screen, race 2
+24460 win
+32460 tap 39   # Miljöbonus
+35460 tap 39   # Slutresultat
+38460 tap 39   # Du kom med i poänglistan (or nothing)
+41460 tap 39   # Du är mästaren!
+44460 tap 39   # Du kom med i poänglistan (the championship's)
+47460 tap d0
+47520 tap 1c   # Nej (Vill du skicka ditt resultat till GlobalFun?)
+50520 tap d0
+50580 tap 1c   # Avbryt spelomgång (not the next level)
+53580 tap d0
+53640 tap 1c   # Nej (the GlobalFun question again)
+56640 tap d0
+56670 tap d0
+56700 tap d0
+56730 tap d0
+56760 tap d0
+56820 tap 1c   # Avsluta spelet
+56880 tap 1c   # Ja
+58880 tap d0   # Nej tack, avsluta spelet (the Tele2 screen: Ja tack would start TELE2.EXE)
+58940 tap 1c

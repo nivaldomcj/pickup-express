@@ -1,0 +1,26 @@
+# pxrec input script for PUE2, the English/Swedish release (10.5.3; REL=en, docs/dev/replay.md):
+# PT-BR's race1 in PUE2's Swedish menus (its default language), which have PUE1's items in the
+# same places: main menu -> En spelare -> Expresstävling -> En spelomgång -> Starta spelet (the
+# saved setup, Suburb, 03:00), then the race1 drive: throttle (Up) with a left and a right
+# turn, then brake (Down). No way out: the recording is ended by closing the window.
+# Frames are keyboard polls. Record with REL=en (c:\tools\refrec.bat, from
+# C:\PickupRecEn\ref.cfg: everything unlocked).
+500  tap 1c   # En spelare
+620  tap 1c   # Expresstävling
+740  tap d0
+800  tap 1c   # En spelomgång
+950  tap d0
+980  tap d0
+1010 tap d0
+1040 tap d0
+1070 tap d0
+1100 tap d0   # Starta spelet
+1160 tap 1c
+1700 down c8  # throttle
+1900 down cb  # steer left
+1940 up   cb
+2200 down cd  # steer right
+2250 up   cd
+2500 up   c8
+2500 down d0  # brake
+2650 up   d0

@@ -1,0 +1,68 @@
+# pxrec input script for PUE2 (10.5.3), express-upndown: Delivery Express in Up'n DownTown (PUE2's fifth town).
+# Expresstävling -> En spelomgång -> Bana: Right 4 time(s) from Suburb -> Speltid:
+# Right 3 times, 03:00 to 10:00 (a slow town cannot end the race before the way out)
+# -> Starta spelet; the town drive (reverse with the wheel turned, throttle with
+# turns, twice); the way out.
+# Frames are keyboard polls. PUE2 runs unthrottled, as PUE1: about 500 polls a second in the
+# main menus, 230 on a setup screen and 115-145 in a race on the XP VM with gtDirect3D (PT-BR
+# about 36), so the drives are PT-BR's stretched 4 times, as PUE1's. The race starts about 60 polls after Starta spelet. Record with REL=en
+# (c:\tools\refrec.bat, from C:\PickupRecEn\ref.cfg: everything unlocked). Generated
+# 2026-12-09 from PUE1's (tools/xp/scripts/sv): PUE2's menus are PUE1's but the fifth town and
+# the Tele2 screen at the way out (mapped on VM1, docs/dev/replay.md).
+500   tap  1c   # En spelare
+620   tap  1c   # Expresstävling
+740   tap  d0
+800   tap  1c   # En spelomgång
+950   tap  d0
+980   tap  d0
+1010  tap  d0   # Bana
+1040  tap  cd
+1070  tap  cd
+1100  tap  cd
+1130  tap  cd
+1160  tap  d0   # the fifth item (time, bomb time, laps)
+1190  tap  cd
+1220  tap  cd
+1250  tap  cd
+1280  tap  d0
+1310  tap  d0   # Starta spelet
+1370  tap  1c   # start
+2570  down d0   # reverse (brake, then backwards)
+2575  down cb   # with the wheel left
+3570  up   cb
+3570  up   d0
+3610  down c8   # throttle
+3770  down cb   # left
+4370  up   cb
+4570  down cd   # right
+5170  up   cd
+5370  up   c8
+5410  down d0   # reverse again
+5430  down cd   # with the wheel right
+6170  up   cd
+6170  up   d0
+6210  down c8   # throttle
+6370  down cb   # left
+6890  up   cb
+7090  down cd   # right
+7610  up   cd
+7770  up   c8
+8120  tap  01   # Esc: pause
+8180  tap  d0
+8210  tap  d0
+8240  tap  d0
+8270  tap  d0
+8320  tap  1c   # Avbryt spelomgång
+8380  tap  1c   # Ja
+8720  tap  01   # back
+8780  tap  01   # back
+8840  tap  01   # back to the main menu
+8960  tap  d0
+8990  tap  d0
+9020  tap  d0
+9050  tap  d0
+9080  tap  d0
+9140  tap  1c   # Avsluta spelet
+9200  tap  1c   # Ja
+9400  tap  d0   # Nej tack, avsluta spelet (the Tele2 screen: Ja tack would start TELE2.EXE)
+9460  tap  1c

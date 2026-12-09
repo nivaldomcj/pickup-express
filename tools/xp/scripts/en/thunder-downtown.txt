@@ -1,0 +1,62 @@
+# pxrec input script for PUE2 (10.5.3), thunder-downtown: Bombrace (Thunder Race) in Downtown.
+# En spelare -> Bombrace -> Bana: Right 1 time(s) from Suburb -> Bombtid: Right 3
+# times, 01:00 to 03:00 (the longest: no car lost during the drive) -> Starta
+# spelet; the town drive; the way out (two Escs: Bombrace has no submenu).
+# Frames are keyboard polls. PUE2 runs unthrottled, as PUE1: about 500 polls a second in the
+# main menus, 230 on a setup screen and 115-145 in a race on the XP VM with gtDirect3D (PT-BR
+# about 36), so the drives are PT-BR's stretched 4 times, as PUE1's. The race starts about 60 polls after Starta spelet. Record with REL=en
+# (c:\tools\refrec.bat, from C:\PickupRecEn\ref.cfg: everything unlocked). Generated
+# 2026-12-09 from PUE1's (tools/xp/scripts/sv): PUE2's menus are PUE1's but the fifth town and
+# the Tele2 screen at the way out (mapped on VM1, docs/dev/replay.md).
+500   tap  1c   # En spelare
+620   tap  d0
+680   tap  1c   # Bombrace
+830   tap  d0
+860   tap  d0
+890   tap  d0   # Bana
+920   tap  cd
+950   tap  d0   # the fifth item (time, bomb time, laps)
+980   tap  cd
+1010  tap  cd
+1040  tap  cd
+1070  tap  d0
+1100  tap  d0   # Starta spelet
+1160  tap  1c   # start
+2360  down d0   # reverse (brake, then backwards)
+2365  down cb   # with the wheel left
+3360  up   cb
+3360  up   d0
+3400  down c8   # throttle
+3560  down cb   # left
+4160  up   cb
+4360  down cd   # right
+4960  up   cd
+5160  up   c8
+5200  down d0   # reverse again
+5220  down cd   # with the wheel right
+5960  up   cd
+5960  up   d0
+6000  down c8   # throttle
+6160  down cb   # left
+6680  up   cb
+6880  down cd   # right
+7400  up   cd
+7560  up   c8
+7910  tap  01   # Esc: pause
+7970  tap  d0
+8000  tap  d0
+8030  tap  d0
+8060  tap  d0
+8110  tap  1c   # Avbryt spelomgång
+8170  tap  1c   # Ja
+8510  tap  01   # back
+8570  tap  01   # back to the main menu
+8690  tap  d0
+8720  tap  d0
+8750  tap  d0
+8780  tap  d0
+8810  tap  d0
+8870  tap  1c   # Avsluta spelet
+8930  tap  1c   # Ja
+9130  tap  d0   # Nej tack, avsluta spelet (the Tele2 screen: Ja tack would start TELE2.EXE)
+9190  tap  1c

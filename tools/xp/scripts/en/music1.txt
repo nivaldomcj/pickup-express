@@ -1,0 +1,60 @@
+# pxrec input script for PUE2 (10.5.3), music1: Inställningar -> Musikvolym: Left, Left, Right (1.0 -> 0.8 -> 0.9); back
+# (Esc; the cursor stays on Inställningar: Up 3 times) -> race2.
+# Frames are keyboard polls. PUE2 runs unthrottled, as PUE1: about 500 polls a second in the
+# main menus, 230 on a setup screen and 115-145 in a race on the XP VM with gtDirect3D (PT-BR
+# about 36), so the drives are PT-BR's stretched 4 times, as PUE1's. The race starts about 60 polls after Starta spelet. Record with REL=en
+# (c:\tools\refrec.bat, from C:\PickupRecEn\ref.cfg: everything unlocked). Generated
+# 2026-12-09 from PUE1's (tools/xp/scripts/sv): PUE2's menus are PUE1's but the fifth town and
+# the Tele2 screen at the way out (mapped on VM1, docs/dev/replay.md).
+500   tap  d0
+530   tap  d0
+560   tap  d0   # Inställningar
+620   tap  1c
+680   tap  d0
+710   tap  d0
+740   tap  d0
+800   tap  cb   # Left: -0.1
+860   tap  cb
+920   tap  cd   # Right: +0.1
+1000  tap  01   # back to the main menu
+1070  tap  c8
+1082  tap  c8
+1094  tap  c8
+1230  tap  1c   # En spelare
+1350  tap  1c   # Expresstävling
+1470  tap  d0
+1530  tap  1c   # En spelomgång
+1680  tap  d0
+1710  tap  d0
+1740  tap  d0   # Bana
+1770  tap  d0   # the fifth item (time, bomb time, laps)
+1800  tap  d0
+1830  tap  d0   # Starta spelet
+1890  tap  1c   # start
+2430  down c8   # throttle
+3230  down cb   # left
+3390  up   cb
+4430  down cd   # right
+4630  up   cd
+5630  up   c8
+5630  down d0   # brake
+6230  up   d0
+6580  tap  01   # Esc: pause
+6640  tap  d0
+6670  tap  d0
+6700  tap  d0
+6730  tap  d0
+6780  tap  1c   # Avbryt spelomgång
+6840  tap  1c   # Ja
+7180  tap  01   # back
+7240  tap  01   # back
+7300  tap  01   # back to the main menu
+7420  tap  d0
+7450  tap  d0
+7480  tap  d0
+7510  tap  d0
+7540  tap  d0
+7600  tap  1c   # Avsluta spelet
+7660  tap  1c   # Ja
+7860  tap  d0   # Nej tack, avsluta spelet (the Tele2 screen: Ja tack would start TELE2.EXE)
+7920  tap  1c
