@@ -1,0 +1,46 @@
+# pux-game input script (PUX_SCRIPT) for PUE2, the English/Swedish release (ROADMAP
+# 10.5.7), run with `-language english` (PUE2 plays Swedish by default): an Express
+# Contest race run to its end. Single Player -> Express Contest -> Single Race, Game
+# Duration one to the left (01:30), Start Game; a few seconds of driving, then the clock
+# runs out (the Bonus screen by frame 8000). Enter walks Bonus -> Results -> the setup;
+# then Back -> Yes (the main menu) -> Quit to system -> Yes -> the Tele2 screen's second
+# item (english.lang has no STRING_DECLINE_INTERNET: "<Error>", as in the original; the
+# first item would start TELE2.EXE). Frames are presented frames; mapped 2026-12-09 with
+# PUX_SHOT on macOS from a fresh settings folder (PUE1's sv/express-end.txt, the same menus).
+150  tap 1c   # Single Player
+300  tap 1c   # Express Contest
+450  tap d0
+550  tap 1c   # Single Race
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0   # Game Duration
+800  tap cb   # 01:30
+900  tap d0
+930  tap d0   # Start Game
+1000 tap 1c
+1300 down c8
+1400 down cb
+1600 up   cb
+1700 up   c8
+8900 tap 1c   # Bonus (counting up; Enter skips the count, then goes on)
+9300 tap 1c
+9700 tap 1c   # Results, then the setup
+10600 tap d0
+10630 tap d0
+10660 tap d0
+10690 tap d0
+10720 tap d0
+10750 tap d0
+10780 tap d0  # Back
+10840 tap 1c
+10900 tap 1c  # Yes (preselected): the main menu
+11100 tap d0
+11130 tap d0
+11160 tap d0
+11190 tap d0
+11220 tap d0  # Quit to system
+11300 tap 1c
+11400 tap 1c  # Yes
+11600 tap d0   # the Tele2 screen: the second item ("<Error>": No thanks, quit)
+11660 tap 1c

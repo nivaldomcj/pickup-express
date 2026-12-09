@@ -13,8 +13,9 @@
 // tables, src/game/exe.h). From an image with audio tracks, the CD music as
 // Music/TrackNN.wav (16-bit stereo 44,100 Hz, the disc's samples unchanged),
 // the spans of tools/cdtracks.py (docs/game/cd-music.md, "Track spans"). The PT-BR
-// disc and the Swedish one of 2000 (PUE1, ROADMAP 10.4) are supported: the exe is
-// checked by its SHA-256, and pux-game runs the matching port.
+// disc, the Swedish one of 2000 (PUE1, ROADMAP 10.4) and the English/Swedish one of
+// 2001 (PUE2, 10.5: Pickup2.exe, a cue sheet with one .bin per track) are supported:
+// the exe is checked by its SHA-256, and pux-game runs the matching port.
 //
 // The image readers are the C++ counterparts of tools/cdtracks.py and
 // tools/bin2iso.py, so the install needs no Python.
@@ -84,7 +85,7 @@ struct Version {
 const Version kVersions[] = {
     {"d62ca4f0d9f9c671fa4cd14e65cc665ba6a86658d6614f119d3400652ae6ae61", "PickUp Express, Brazilian release (Gugu Games, 2002)", true},
     {"7a92d971ef7cdddaf1c7653afee75b397a46b54ce7e42cdd27585f066957403e", "PickUp Express, Swedish (2000)", true},
-    {"5d79f3a4cdf7360d5b2df9555fcf43439ae2ded20a9af6ddf5822db1274dfa3f", "PickUp Express 2, English/Swedish (2001)", false},
+    {"5d79f3a4cdf7360d5b2df9555fcf43439ae2ded20a9af6ddf5822db1274dfa3f", "PickUp Express 2, English/Swedish (2001)", true},
 };
 
 // ---- a disc image: sectors from files (tools/cdtracks.py's model) ----
@@ -411,11 +412,15 @@ struct Iso {
 // ---- what goes into the game folder ----
 
 // Only Windows used these: DirectX's installer, the setup, the DLLs (renderer
-// plugins, the engine, the C runtime), and the CD's autorun.
+// plugins, the engine, the C runtime), and the CD's autorun; on PUE2's disc also
+// Internet Explorer's and NT4's installers, the setup's language lists and the
+// Tele2 dial-up program its quit screen offers.
 bool skipped(const std::string& rel_lower) {
     if (rel_lower.rfind("directx", 0) == 0) return true;  // directx/, directx7/
+    if (rel_lower.rfind("internet explorer", 0) == 0 || rel_lower.rfind("nt4 service pack", 0) == 0) return true;
     if (rel_lower.find('/') != std::string::npos) return false;
-    return rel_lower == "setup.exe" || rel_lower == "setup.lst" || rel_lower == "autorun.inf" ||
+    return rel_lower == "setup.exe" || rel_lower == "setup.lst" || rel_lower == "autorun.inf" || rel_lower == "english.lst" ||
+           rel_lower == "swedish.lst" || rel_lower == "tele2.exe" ||
            (rel_lower.size() > 4 && rel_lower.compare(rel_lower.size() - 4, 4, ".dll") == 0);
 }
 
@@ -423,14 +428,14 @@ struct Out {
     fs::path root;
     u64 files = 0, bytes = 0;
     std::optional<std::string> exe_sha;
-    std::string exe_rel;  // the exe's name as the disc writes it (PT-BR Pickup.exe, PUE1 PickUp.exe)
+    std::string exe_rel;  // the exe's name as the disc writes it (PT-BR Pickup.exe, PUE1 PickUp.exe, PUE2 Pickup2.exe)
     void put(const std::string& rel, const std::function<void(std::ofstream&, Sha256*)>& write) {
         const fs::path p = root / path_of(rel);
         fs::create_directories(p.parent_path());
         std::ofstream o(p, std::ios::binary | std::ios::trunc);
         if (!o) fail(text(p) + ": cannot be written");
         Sha256 sha;
-        const bool exe = lower(rel) == "pickup.exe";
+        const bool exe = lower(rel) == "pickup.exe" || lower(rel) == "pickup2.exe";
         write(o, exe ? &sha : nullptr);
         o.close();
         if (!o) fail(text(p) + ": write failed (disk full?)");
@@ -513,7 +518,7 @@ std::optional<fs::path> image_in(const fs::path& dir) {  // one .cue / .ccd / .i
 }
 bool has_exe(const fs::path& dir) {
     for (const auto& e : fs::directory_iterator(dir))
-        if (lower(text(e.path().filename())) == "pickup.exe") return true;
+        if (lower(text(e.path().filename())) == "pickup.exe" || lower(text(e.path().filename())) == "pickup2.exe") return true;
     return false;
 }
 
@@ -578,7 +583,7 @@ int main(int argc, char** argv) {
     for (const Version& k : kVersions)
         if (*out.exe_sha == k.sha256) v = &k;
     if (!v) fail("this Pickup.exe is not one the port knows (SHA-256 " + *out.exe_sha + ")");
-    if (!v->supported) fail(std::string(v->name) + ": not supported yet; the port plays the Brazilian and Swedish (2000) releases");
+    if (!v->supported) fail(std::string(v->name) + ": not supported yet");
     // The game's icon for a desktop entry (install.sh's on Linux): from the
     // copy's Pickup.exe, beside the game's files; not needed to play.
     // Also as an .ico (the original images, byte for byte) for a Windows build's

@@ -1,0 +1,41 @@
+# pux-game input script (PUX_SCRIPT) for PUE2, the English/Swedish release (ROADMAP
+# 10.5.7), run with `-language english`: Speed Race to its finish. globalfun typed on
+# the main menu, Single Player -> Speed Race -> Start Game; once the race runs, `win`
+# (a runner aid: the player's laps set to the race's, the game's own code ends the race)
+# -> Results -> the records -> the setup; then Back -> Yes (the main menu) -> Quit to
+# system -> Yes -> the Tele2 screen's second item. Frames are presented frames; mapped
+# 2026-12-09 with PUX_SHOT (PUE1's sv/formula-end.txt, the same menus).
+150  type globalfun
+300  tap 1c   # Single Player
+450  tap d0
+480  tap d0
+550  tap 1c   # Speed Race
+700  tap d0
+730  tap d0
+760  tap d0
+790  tap d0
+820  tap d0
+850  tap d0   # Start Game
+950  tap 1c
+1600 win
+1900 win
+3000 tap 1c   # Results
+3300 tap 1c   # the records, then the setup
+3700 tap d0
+3730 tap d0
+3760 tap d0
+3790 tap d0
+3820 tap d0
+3850 tap d0
+3880 tap d0   # Back
+3940 tap 1c
+4000 tap 1c   # Yes: the main menu
+4200 tap d0
+4230 tap d0
+4260 tap d0
+4290 tap d0
+4320 tap d0   # Quit to system
+4400 tap 1c
+4500 tap 1c   # Yes
+4700 tap d0   # the Tele2 screen: the second item ("<Error>": No thanks, quit)
+4760 tap 1c

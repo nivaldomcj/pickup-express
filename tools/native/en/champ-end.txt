@@ -1,0 +1,51 @@
+# pux-game input script (PUX_SCRIPT) for PUE2, the English/Swedish release (ROADMAP
+# 10.5.7), run with `-language english`: a championship to its trophy. Single Player ->
+# Express Contest -> Championship -> New Championship -> Easy level -> Start Game; Space at
+# each race's loading screen; in each race `win` (a runner aid); Space on Bonus, Final
+# Results and the records; Continue; after the last race the champion screen, the
+# championship's records, then PUE2 asks whether to send the result to GlobalFun (No;
+# english.lang has no STRING_ASK_SEND, "<Error>" as in the original); Abort game (not
+# the next level); the GlobalFun question again (No: the main menu); Quit to system,
+# Yes, the Tele2 screen's second item, as the original's champ1 (tools/xp/scripts/en). Frames
+# are presented frames; mapped 2026-12-09 with PUX_SHOT (PUE1's sv/champ-end.txt). Run with
+# PUX_SETTINGS_DIR set to a scratch folder (it saves records).
+150  tap 1c   # Single Player
+300  tap 1c   # Express Contest
+450  tap 1c   # Championship
+600  tap 1c   # New Championship
+750  tap 1c   # Easy level
+850  tap d0
+880  tap d0
+910  tap d0   # Start Game
+1000 tap 1c
+1300 tap 39   # Space: loading screen, race 1
+2200 win
+2500 win
+3400 tap 39   # Bonus
+3700 tap 39   # Results
+4000 tap 39   # the records (or nothing)
+4400 tap d0
+4460 tap 1c   # Continue
+4800 tap 39   # Space: loading screen, race 2
+5800 win
+6100 win
+7000 tap 39   # Bonus
+7300 tap 39   # Results
+7600 tap 39   # the records (or nothing)
+7900 tap 39   # the champion screen
+8200 tap 39   # the records (the championship's)
+8600 tap d0
+8660 tap 1c   # No (send the result to GlobalFun? Yes preselected, which opens the site)
+8900 tap d0
+8960 tap 1c   # Abort game (not the next level)
+9200 tap d0
+9260 tap 1c   # No (the GlobalFun question again): the main menu
+9500 tap d0
+9530 tap d0
+9560 tap d0
+9590 tap d0
+9620 tap d0   # Quit to system
+9700 tap 1c
+9800 tap 1c   # Yes
+10000 tap d0  # the Tele2 screen: the second item ("<Error>": No thanks, quit)
+10060 tap 1c

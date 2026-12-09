@@ -1,0 +1,41 @@
+# pux-game input script (PUX_SCRIPT) for PUE2, the English/Swedish release (ROADMAP
+# 10.5.7), run with `-language english`: a Bomb Race run to its end. globalfun typed on
+# the main menu (unlocks every game mode), Single Player -> Bomb Race -> Start Game with
+# the setup as saved; a few seconds of driving, then the car is left standing: whoever
+# holds the bomb when its time runs out is out, and the race ends with one left. Then
+# Back -> Yes (the main menu) -> Quit to system -> Yes -> the Tele2 screen's second item.
+# Frames are presented frames; mapped 2026-12-09 with PUX_SHOT on macOS (PUE1's
+# sv/thunder-end.txt, the same menus).
+150  type globalfun
+300  tap 1c   # Single Player
+450  tap d0
+500  tap 1c   # Bomb Race
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0
+770  tap d0
+800  tap d0   # Start Game
+900  tap 1c
+1200 down c8
+1300 down cb
+1500 up   cb
+1600 up   c8
+14000 tap d0
+14030 tap d0
+14060 tap d0
+14090 tap d0
+14120 tap d0
+14150 tap d0
+14180 tap d0  # Back
+14240 tap 1c
+14300 tap 1c  # Yes: the main menu
+14500 tap d0
+14530 tap d0
+14560 tap d0
+14590 tap d0
+14620 tap d0  # Quit to system
+14700 tap 1c
+14800 tap 1c  # Yes
+15000 tap d0   # the Tele2 screen: the second item ("<Error>": No thanks, quit)
+15060 tap 1c
