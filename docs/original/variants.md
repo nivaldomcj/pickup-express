@@ -77,3 +77,36 @@ exported functions are compiled differently.
 The faithful port of PUE1 is done (10.4, 2026-12-08, v0.2.0): its own game tree
 (`src/pue1/`), every function checked inside the original, an engine exact to its own
 `Cc.dll`, the install, the packages and the LAN ([pue1.md](../port/pue1.md)).
+
+## PUE2: what built it (2026-12-08, for 10.5)
+
+The PE Rich headers (`@comp.id` entries) name the compiler that built each program's C++
+objects:
+
+| File | Built (PE time stamp, UTC) | Visual C++ 6.0 compiler (product id, build) | C++ objects |
+|---|---|---|---|
+| PT-BR `Pickup.exe` / `Cc.dll` | 2002-10-15 / 2002-05-15 | 49, **9044** | 34 / 21 |
+| PUE2 `Pickup2.exe` / `Cc.dll` | 2001-10-24 / 2001-09-18 | 49, **8943** | 33 / 21 |
+| PUE1 `PickUp.exe` / `Cc.dll` | 2000-04-06 / 2000-04-06 | 11, **8447** | 33 / 21 |
+
+PUE2's `gtDirect3D.dll` (2001-09-18) is from build 8943 too. Which service pack each build
+is was not checked. PUE2's compiler is neither PT-BR's nor PUE1's, so its `Cc.dll` was
+expected to round differently from both, as PUE1's did. It does not (10.5.1,
+[pue2-exe.md](pue2-exe.md)): PUE2's `Cc.dll` has every section byte for byte the same as
+PT-BR's, so builds 8943 and 9044 emit the same code here; only PUE1's 8447 differs. ccdiff
+in 10.5.3 is the check.
+
+The image (`PUE2.cue`) has one BIN file per track: track 1 data, tracks 2-6 audio, each
+with its 2 s pregap stored in the file (`INDEX 00`). `tools/cue2ccd.py` takes only one file
+today. The disc has both `english.lang` and `swedish.lang`; the program keeps its settings in
+`%LOCALAPPDATA%\Pickup.cfg` and starts in Swedish unless it is run with `-language english`
+(10.5.1, [pue2-exe.md](pue2-exe.md)).
+
+## PUE2, function by function (2026-12-09)
+
+For 10.5, PUE2's program was decompiled and paired with PT-BR's and PUE1's:
+[pue2-exe.md](pue2-exe.md). All 615 of its functions pair with PT-BR ones; 423 have the same
+instructions, 145 the same over moved fields (mostly the game object's, which is 0x20 bytes
+shorter), 47 changed; against PUE1, 307 the same and 241 changed. So the PUE2 port starts
+from PT-BR's tree (`src/game`), and its engine is PT-BR's: the two `Cc.dll`s have the same
+code.

@@ -116,8 +116,9 @@ clang-cl + lld-link with no SDK or CRT: see [gtmodern.md](../port/gtmodern.md#bu
 
 - **Persisted names.** With `REA_GHIDRA_CHECKPOINT_DIR` set (all four agent configs; backups `*.bak-rea-checkpoint-*`), renames and comments
   made through REA are kept between sessions. Restart the agent after changing it.
-- **Our function names** live in `tools/re/ghidra-names.json` (per binary, keyed by sha256; 91 so far:
-  Pickup.exe 60, gtDirect3D.dll 28, Cc.dll 3). They are applied in the checkpoints; to restore them
+- **Our function names** live in `tools/re/ghidra-names.json` (per binary, keyed by sha256; 214 so far:
+  Pickup.exe 60, gtDirect3D.dll 28, Cc.dll 3; PUE1's PickUp.exe 60; PUE2's Pickup2.exe 60 and Cc.dll 3,
+  carried from PT-BR's through the variant maps). They are applied in the checkpoints; to restore them
   elsewhere, open the binary in REA and pass a binary's `names` map to `set_addresses_names`.
   Add new names to the file whenever a function is identified. Functions whose role is only half
   known keep their `FUN_` name.

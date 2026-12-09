@@ -30,6 +30,7 @@ The releases and their discs, what the installer and the game do on Windows, the
 | [cheats.md](original/cheats.md) | The 9 secret passwords, confirmed in `Pickup.exe` |
 | [variants.md](original/variants.md) | The other releases (PUE1 Swedish, PUE2 English/Swedish): their programs against the PT-BR one, and the port on their data (10.4, 10.5) |
 | [pue1-exe.md](original/pue1-exe.md) | PUE1's `PickUp.exe` against PT-BR's, for its port (10.4.1): inventory, function pairs and grades, moved offsets, pxrec's addresses, its `Cc.dll`, the tools that made them |
+| [pue2-exe.md](original/pue2-exe.md) | PUE2's `Pickup2.exe` and `Cc.dll` against PT-BR's and PUE1's, for its port (10.5.1): function pairs and grades, the game object's moved fields, pxrec's addresses, settings and language, a `Cc.dll` identical to PT-BR's |
 | [game-install-and-first-run.md](original/game-install-and-first-run.md) | What the PT-BR installer and the first launch do (files, registry, settings file, renderer choice, menus) |
 | [api-trace-menus.md](original/api-trace-menus.md) | API Monitor trace of launch → menus → exit: DirectDraw/DirectInput/DirectSound/MCI usage, per-frame loop, files loaded |
 | [api-trace-race.md](original/api-trace-race.md) | API Monitor trace of a Delivery Express race: 3D sound, music track changes, files loaded, blind spots (D3D7, timers) |
