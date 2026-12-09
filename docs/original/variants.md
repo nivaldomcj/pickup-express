@@ -76,7 +76,10 @@ exported functions are compiled differently.
 
 The faithful port of PUE1 is done (10.4, 2026-12-08, v0.2.0): its own game tree
 (`src/pue1/`), every function checked inside the original, an engine exact to its own
-`Cc.dll`, the install, the packages and the LAN ([pue1.md](../port/pue1.md)).
+`Cc.dll`, the install, the packages and the LAN ([pue1.md](../port/pue1.md)). PUE2's
+followed (10.5, 2026-12-09): `src/pue2/`, 550 functions checked inside the original, PT-BR's
+engine, the install from its one-BIN-per-track image, the LAN against the original
+([pue2.md](../port/pue2.md)).
 
 ## PUE2: what built it (2026-12-08, for 10.5)
 

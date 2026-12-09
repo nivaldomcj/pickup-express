@@ -10,10 +10,12 @@ prebuilt programs are shipped). See [re-feasibility.md](../project/re-feasibilit
 install.cmd <your copy> <output folder>           # Windows 10 or 11, 64-bit
 ```
 
-The port plays the **Brazilian release** (Gugu Games, 2002) and, since 10.4 (2026-12-08),
-the **Swedish PickUp Express** (2000): `pux-install` recognises each disc by its exe's
-SHA-256 and `pux-game` runs that release's own code ([pue1.md](pue1.md)). PickUp Express 2
-is recognised and refused with a message (improvement 10.5).
+The port plays the **Brazilian release** (Gugu Games, 2002), since 10.4 (2026-12-08) the
+**Swedish PickUp Express** (2000) and since 10.5 (2026-12-09) **PickUp Express 2**, the
+English/Swedish release (2001): `pux-install` recognises each disc by its exe's SHA-256
+(`Pickup.exe`, `PickUp.exe`, `Pickup2.exe`) and `pux-game` runs that release's own code
+([pue1.md](pue1.md), [pue2.md](pue2.md)). PickUp Express 2 starts in Swedish, as the
+original; `-language english` gives English (after the game folder, or alone).
 
 ## Your copy
 
@@ -322,6 +324,7 @@ through their `data` chunk). Checked against them (2026-12-04):
 | the PT-BR `track1.iso`, the extracted folder | the same 994 files | none (said so) |
 | the Swedish disc's folder | refused: "not supported yet", nothing left behind | |
 | the Swedish `.cue`/`.bin` (10.4, 2026-12-08: `install.sh` on macOS, 8 s with the build up to date) | 827 files, 227.1 MB, in the `.app` | tracks 2-7 (4:27 to 5:23 each) |
+| the EN/SV `PUE2.cue` with one `.bin` per track (10.5, 2026-12-09: `install.sh` on macOS, 20 s; `install.cmd` on the Windows 11 laptop, 111 s) | 951 files, 251.3 MB (the disc's Internet Explorer and NT4 installers, setup lists and `TELE2.EXE` left out) | tracks 2-6 (4:29 to 5:12), identical to `cdtracks.py`'s |
 
 The names come out in NFC (the Joliet names' composed letters); the extraction made with
 7-Zip had 13 names in NFD (`grassGång01.gti` and the like). The game finds both

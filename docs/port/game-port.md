@@ -132,7 +132,8 @@ same `src/cc/ptr32.h` fix let it build again: from 2026-12-04, its `#include <ty
 now carries two small traits of its own.
 
 The DLL is built in a container (`tools/docker/winbuild.sh <disc> pxgame pxrec`; `XPDIR=`
-sends it to another folder on the VM, `C:\PickupRecSv` for PUE1): the
+sends it to another folder on the VM, `C:\PickupRecSv` for PUE1, `C:\PickupRecEn` for PUE2;
+without it the DLL goes to PT-BR's `C:\PickupRec`, whatever disc it was built for): the
 antivirus on the Mac blocks reading the built Windows programs, and the
 container cannot reach the VM, so the files leave it as hex text and
 `c:\tools\b64dec.vbs` decodes them on the VM

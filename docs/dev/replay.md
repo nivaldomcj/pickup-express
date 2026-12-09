@@ -363,6 +363,8 @@ replays and what does not", item 5) is gone in this recording too, the same kind
 leftover. PT-BR's `race7` stays exact with it, alone and with all 555 substituted (0 of
 16,848 controls, 95 buffers each). PXDBG also logs each car's first
 update with the fields the original never writes (`car <address> first update`).
+`REPFILE=<file>` (10.5.6) takes the list from a file instead, copied as `pxgame.txt`: a
+batch's list of addresses is longer than the Run box takes.
 
 `[folder]` (default `C:\PickupRec`) runs another copy: `C:\PickupStandalone` or
 `C:\PickupAll` hold our own `Pickup.exe` ([pickup-standalone.md](../port/pickup-standalone.md#the-whole-path-on-windows-xp-2026-12-01)),

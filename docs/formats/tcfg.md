@@ -40,3 +40,11 @@ Pihlajamäki, an artist on the game).
 
 Town IDs assigned in the constructor by name: Country 1, Downtown 2, Chinatown 3,
 Docks 4, UpnDown 5 (the last by `_stricmp` order; confirm).
+
+## Tracks on the EN/SV disc (PUE2, 10.5.7)
+
+The same layout. The Delivery Express towns play tracks 3 (`Suburb/suburb-express`), 4
+(`Downtown/downtown-express`, `UpnDown/UpnDown-express`), 5 (`Chinatown`) and 6 (`Docks`);
+every `-bomb` file and `Downtown/downtown-stunt` ask for track 7, which PUE2's disc does not
+have (its audio tracks are 2-6). Read with a few lines of Python over the 11 files (track at
+offset 23, the mode flags at 4..6).
