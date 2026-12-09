@@ -1,0 +1,12 @@
+// Callees of the vehicle (src/game/vehicle.h) not ported yet: the game's
+// sound layer (milestone 4 is silent: natively these become stubs with it).
+PENDING(fn_0x409320, 0x409320, u32, (void* sound, u32 a), (sound, a))
+PENDING(fn_0x409710, 0x409710, void*, (void* sound, u32 id), (sound, id))
+PENDING(fn_0x409d90, 0x409d90, void, (void* buf, u32 v), (buf, v))
+PENDING(fn_0x409dc0, 0x409dc0, void, (void* buf, u32 v), (buf, v))
+PENDING(fn_0x409e50, 0x409e50, void, (void* buf, float v), (buf, v))
+PENDING(fn_0x409e80, 0x409e80, void, (void* buf, float a, float b), (buf, a, b))
+PENDING(fn_0x409ec0, 0x409ec0, void, (void* buf, void* v), (buf, v))
+PENDING(fn_0x409f20, 0x409f20, void, (void* buf, void* v), (buf, v))
+PENDING(fn_0x409350, 0x409350, void, (void* sample, u32 a, u32 b), (sample, a, b))
+PENDING(fn_0x409440, 0x409440, void, (void* sample, void* pos, u32 loop), (sample, pos, loop))

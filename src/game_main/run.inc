@@ -1,7 +1,8 @@
 // pux-game's runner for one release's game code (ROADMAP 10.4.4): included by
-// run_ptbr.cpp (src/game, namespace pux::game) and by run_pue1.cpp (PUX_PUE1:
+// run_ptbr.cpp (src/game, namespace pux::game), by run_pue1.cpp (PUX_PUE1:
 // src/pue1/game, pux::pue1::game, built with src/pue1 first on the include
-// path). PUX_RUN names the entry; main.cpp picks one by the folder's exe.
+// path) and by run_pue2.cpp (PUX_PUE2: src/pue2/game, pux::pue2::game; 10.5.4).
+// PUX_RUN names the entry; main.cpp picks one by the folder's exe.
 //
 // pux-game [<game folder>] [-driver gtgl] [other Pickup.exe options]
 //
@@ -72,13 +73,16 @@
 #include "render/gtgl.h"
 #include "version/version.h"
 
-// main.cpp: the folder's Pickup.exe, its name matched in any case (PUE1's is PickUp.exe).
+// main.cpp: the folder's Pickup.exe, its name matched in any case (PUE1's is PickUp.exe),
+// or PUE2's Pickup2.exe.
 std::string pux_game_exe(const std::string& dir);
 
 namespace {
 
 #ifdef PUX_PUE1
 using namespace pux::pue1::game;
+#elif defined(PUX_PUE2)
+using namespace pux::pue2::game;
 #else
 using namespace pux::game;
 #endif
@@ -439,6 +443,11 @@ void events() {
 #ifdef PUX_PUE1
 constexpr unsigned kMe = 0x12d0;
 u8* next_player(Game* g, u8* p) { return game_next_player_0x41c110(g, p); }
+#elif defined(PUX_PUE2)
+// PUE2's +0x12c4 (pxrec's release table); the walk is still PT-BR's code under
+// PT-BR's name in the copy (PUE2's 0x41be00): 10.5.6 renames it.
+constexpr unsigned kMe = 0x12c4;
+u8* next_player(Game* g, u8* p) { return game_next_player_0x41c830(g, p); }
 #else
 constexpr unsigned kMe = 0x12dc;
 u8* next_player(Game* g, u8* p) { return game_next_player_0x41c830(g, p); }
@@ -553,6 +562,8 @@ int PUX_RUN(int argc, char** argv) {
     }
 #ifdef PUX_PUE1
     const char* kRelease = "PUE1's PickUp.exe (the Swedish release)";
+#elif defined(PUX_PUE2)
+    const char* kRelease = "PUE2's Pickup2.exe (the English/Swedish release)";
 #else
     const char* kRelease = "the PT-BR Pickup.exe";
 #endif
@@ -568,6 +579,16 @@ int PUX_RUN(int argc, char** argv) {
         if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
         return 1;
     }
+#ifdef PUX_PUE2
+    // The copy of PT-BR's game code is ported to PUE2 function by function and
+    // checked inside the original (10.5.6); until all of it is, it does not run.
+    {
+        const std::string text = exe_path + ": PUE2, the English/Swedish release. Its game code is not ported yet (ROADMAP 10.5.6).";
+        std::fprintf(stderr, "%s\n", text.c_str());
+        if (!std::getenv("PUX_HIDDEN")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text.c_str(), nullptr);
+        return 1;
+    }
+#endif
     crt::game_dir = dir.c_str();
     // src/cc opens the game's files by the original's relative paths, as the
     // game's C runtime does (crt::fopen: under the game folder, '\\' as the

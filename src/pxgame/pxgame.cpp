@@ -5,7 +5,11 @@
 // functions have the originals' calling conventions; methods are thiscall.
 // PUX_PUE1 (build.sh, the Swedish disc; ROADMAP 10.4.4): PUE1's copy of the game
 // code (src/pue1/game) and its own substitutes (src/pxgame/subst-pue1), none
-// of PT-BR's below: their addresses are PT-BR's.
+// of PT-BR's below: their addresses are PT-BR's. PUX_PUE2 (the English/Swedish
+// disc; 10.5.4): the same with PUE2's copy (src/pue2/game) and src/pxgame/subst-pue2.
+#if defined(PUX_PUE1) || defined(PUX_PUE2)
+#define PUX_VARIANT 1  // a release other than PT-BR: only its own tables
+#endif
 #include "game/frame.h"
 #include "game/game.h"
 
@@ -21,6 +25,8 @@ namespace {
 
 #ifdef PUX_PUE1
 using namespace pux::pue1::game;
+#elif defined(PUX_PUE2)
+using namespace pux::pue2::game;
 #else
 using namespace pux::game;
 
@@ -39,7 +45,7 @@ void PUX_THISCALL s_0x42c470(void* d, float s) { driver_restart<long double>(d, 
 // The tick's entry: keep the main loop's EDI for the mode frame functions
 // (pending.cpp, PENDING_LOOP_EDI), then the port.
 extern "C" u32 pux_loop_edi = 0;
-#ifndef PUX_PUE1
+#ifndef PUX_VARIANT
 extern "C" __declspec(naked) void frame_tick_0x419980() {
     __asm {
         mov dword ptr [pux_loop_edi], edi
@@ -59,8 +65,8 @@ struct Entry {
     void* fn;
     const char* name;
 };
-#ifdef PUX_PUE1
-const Entry kTable[] = {{0, nullptr, nullptr}};  // none yet: the areas' tables (subst-pue1) only
+#ifdef PUX_VARIANT
+const Entry kTable[] = {{0, nullptr, nullptr}};  // none: the areas' tables (subst-pue1, subst-pue2) only
 #else
 const Entry kTable[] = {
     {0x41cdd0, reinterpret_cast<void*>(&clock_reset_0x41cdd0), "clock reset"},
@@ -81,6 +87,8 @@ const Entry kTable[] = {
 namespace {
 #ifdef PUX_PUE1
 #include "subst-pue1/all.inc"
+#elif defined(PUX_PUE2)
+#include "subst-pue2/all.inc"
 #else
 #include "subst/all.inc"
 #endif
@@ -151,6 +159,8 @@ __declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(
     const Table tables[] = {{kTable, sizeof kTable / sizeof kTable[0]},
 #ifdef PUX_PUE1
 #include "subst-pue1/tables.inc"
+#elif defined(PUX_PUE2)
+#include "subst-pue2/tables.inc"
 #else
 #include "subst/tables.inc"
 #endif
@@ -159,7 +169,7 @@ __declspec(dllexport) int __cdecl pxgame_install(const char* which, void (*log)(
     for (const Table& t : tables)
     for (const Entry* ep = t.first; ep != t.first + t.n; ++ep) {
         const Entry& e = *ep;
-        if (!e.addr || !chosen(which, e.addr)) continue;  // (PUE1's empty kTable: a null entry)
+        if (!e.addr || !chosen(which, e.addr)) continue;  // (a variant's empty kTable: a null entry)
         jump(e.addr, e.fn);
         char line[100];
         wsprintfA(line, "PXGAME: 0x%x %s -> ours\r\n", e.addr, e.name);

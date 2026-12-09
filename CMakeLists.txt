@@ -177,12 +177,36 @@ target_include_directories(pux-game-headers-check-pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux-game-headers-check-pue1 PRIVATE pux_game_pue1)
 execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue1/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake)
 
+# PUE2, the English/Swedish release (ROADMAP 10.5): the same again, its own copy
+# of PT-BR's game and vehicle code (src/pue2/game, src/pue2/vehicle, namespace
+# pux::pue2; 10.5.4), src/pue2 first on the include path, privately.
+add_library(pux_vehicle_pue2 STATIC src/pue2/vehicle/snapshots.cpp src/pue2/vehicle/build.cpp)
+target_include_directories(pux_vehicle_pue2 BEFORE PRIVATE src/pue2)
+target_link_libraries(pux_vehicle_pue2 PUBLIC pux_cc pux_formats)
+target_compile_options(pux_vehicle_pue2 PUBLIC -ffp-contract=off -fno-math-errno)
+file(GLOB PUX_GAME_PUE2_SOURCES CONFIGURE_DEPENDS src/pue2/game/*.cpp)
+add_library(pux_game_pue2 STATIC ${PUX_GAME_PUE2_SOURCES})
+target_include_directories(pux_game_pue2 BEFORE PRIVATE src/pue2)
+target_link_libraries(pux_game_pue2 PUBLIC pux_vehicle_pue2)
+add_custom_target(pux_game_pue2_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue2/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
+                  COMMENT "game port (PUE2): include lists" VERBATIM)
+add_dependencies(pux_game_pue2 pux_game_pue2_lists)
+# Its headers check: tests/game_headers_*.cpp copied to tests/pue2 for pux::pue2::game.
+file(GLOB PUX_GAME_PUE2_CHECKS CONFIGURE_DEPENDS tests/pue2/game_headers_*.cpp)
+add_executable(pux-game-headers-check-pue2 tests/pue2/game_headers_check.cpp ${PUX_GAME_PUE2_CHECKS})
+target_include_directories(pux-game-headers-check-pue2 BEFORE PRIVATE src/pue2)
+target_link_libraries(pux-game-headers-check-pue2 PRIVATE pux_game_pue2)
+execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue2/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake)
+
 # The game itself, natively (src/game_main): pux-game <game folder>. One
 # program for every release: main.cpp hashes the folder's Pickup.exe and runs
 # that release's game code, the runner (run.inc) compiled once per tree.
 add_library(pux_game_run_pue1 OBJECT src/game_main/run_pue1.cpp)
 target_include_directories(pux_game_run_pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux_game_run_pue1 PRIVATE pux_game_pue1 pux_render_gl pux_version)
+add_library(pux_game_run_pue2 OBJECT src/game_main/run_pue2.cpp)
+target_include_directories(pux_game_run_pue2 BEFORE PRIVATE src/pue2)
+target_link_libraries(pux_game_run_pue2 PRIVATE pux_game_pue2 pux_render_gl pux_version)
 add_executable(pux-game src/game_main/main.cpp src/game_main/run_ptbr.cpp ${PUX_WIN_RC})
 # Windows: the game's own icon for pux-game.exe (Explorer, the taskbar, its
 # shortcut), from the player's copy: PUX_GAME_ICON=<an .ico>, pux-install's
@@ -195,7 +219,7 @@ if(WIN32 AND PUX_GAME_ICON)
   target_sources(pux-game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/pux-game-icon.rc)
 endif()
 set_target_properties(pux-game PROPERTIES WIN32_EXECUTABLE ON)  # Windows: no console window (SDL_main)
-target_link_libraries(pux-game PRIVATE pux_game pux_game_run_pue1 pux_game_pue1 pux_render_gl pux_version)
+target_link_libraries(pux-game PRIVATE pux_game pux_game_run_pue1 pux_game_pue1 pux_game_run_pue2 pux_game_pue2 pux_render_gl pux_version)
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 # The native CD music emulation on synthetic tracks (src/game/sys_cd.cpp)
 add_executable(pux-game-cd-check tests/game_cd_check.cpp)

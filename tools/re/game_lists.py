@@ -4,7 +4,8 @@
     python3 -I tools/re/game_lists.py [<tree> <subst folder>]
 
 <tree> and <subst folder>: src/game and src/pxgame/subst (PT-BR, the default) or
-src/pue1/game and src/pxgame/subst-pue1 (PUE1, ROADMAP 10.4.4).
+src/pue1/game and src/pxgame/subst-pue1 (PUE1, ROADMAP 10.4.4) or src/pue2/game and
+src/pxgame/subst-pue2 (PUE2, 10.5.4).
 
 - <tree>/pending/all.def: every <tree>/pending/<area>.def, exact duplicate
   lines dropped (areas name another area's pending function fn_0x<address>);

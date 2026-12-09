@@ -1,0 +1,9 @@
+// The in-game presentation's pending callees (src/game/camera.h, render.h,
+// render.cpp, hud.h): functions of other areas not ported yet.
+// frontend / menus: the state 1 and state 2 screens, the pause menu's drawing
+// vehicle: the next wheel node (car +0x100, next at +0x00); the number of
+// packages carried (list +0xfc, next +0xf0) and the next after prev (0: the
+// first); the race position holder test (as package.def)
+// sound: the engine sound (+0x70: sound, a, b, frame seconds); the sound
+// device (+0x12f0): next sound; a sound: playing, its sample, a sample's
+// name and two numbers (the debug list); play a sample (volume, pitch?, loop)

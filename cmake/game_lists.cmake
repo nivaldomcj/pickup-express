@@ -2,7 +2,8 @@
 # tools/re/game_lists.py writes it (the native build's part of that script),
 # so a build needs no Python (8.2: the install script on a player's machine).
 # Exact duplicate names are commented: one declaration per name, the first
-# area's. <tree>: src/game (PT-BR, the default) or src/pue1/game (10.4.4).
+# area's. <tree>: src/game (PT-BR, the default), src/pue1/game (10.4.4) or
+# src/pue2/game (10.5.4).
 #
 #   cmake -DROOT=<repository> [-DTREE=src/pue1/game] -P cmake/game_lists.cmake
 #

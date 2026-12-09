@@ -1,0 +1,5 @@
+// The game modes' and the state machine's pending callees (src/game/gamemodes.h,
+// states.h, states.cpp): functions of other areas not ported yet.
+// Menus (0x4297f0-0x42a3a0):
+// Camera, props, AI, sound, CD audio, vehicle:
+// AI (DemoAI constructor and start), chase camera, network info:
