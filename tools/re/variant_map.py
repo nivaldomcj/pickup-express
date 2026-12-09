@@ -183,7 +183,10 @@ def main():
                             if pair[o] in pv:
                                 votes[j] += 1
                 if votes:
-                    vt_pair[i] = votes.most_common(1)[0][0]
+                    # a tie (two vtables alike but for one slot, e.g. two classes'
+                    # scalar deleting destructors) goes to the vtable at the nearer
+                    # place in the order (PUE2's NetHost/NetClient, 10.5.1)
+                    vt_pair[i] = min(votes, key=lambda j: (-votes[j], abs(j - i)))
             for i, j in vt_pair.items():
                 ov, pv = ot.vtables[i], pt.vtables[j]
                 if len(ov) == len(pv):
