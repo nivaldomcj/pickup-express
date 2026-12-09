@@ -6,7 +6,7 @@ the time, the renderer's GL line and the frame rates (GTGL_LOG).
 
     powershell -NoProfile -ExecutionPolicy Bypass -File run-race.ps1 `
         -Game C:\x\out\pux-game.exe -Out C:\x\run1 -Script C:\x\repo\tools\native\express-end.txt `
-        [-Shots 400:menu,4000:race,9500:end] [-Visible] [-Folder <game folder>]
+        [-Shots 400:menu,4000:race,9500:end] [-Visible] [-Folder <game folder>] [-Options '-language english']
 
 Hidden by default (PUX_HIDDEN=1: no sound, the desktop untouched); -Visible shows it,
 with sound. Started over SSH the window has no desktop to show on: a visible run needs
@@ -18,6 +18,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Script,
     [string]$Shots = '400:menu,4000:race,9500:end',
     [string]$Folder = '',
+    [string]$Options = '',  # the game's options after the folder (PUE2: -language english)
     [switch]$Visible,
     [int]$TimeoutSec = 900
 )
@@ -31,7 +32,10 @@ if ($Visible) { Remove-Item Env:PUX_HIDDEN -ErrorAction SilentlyContinue } else 
 $log = Join-Path $Out 'err.txt'
 $start = @{ FilePath = $Game; PassThru = $true; NoNewWindow = $true
             RedirectStandardOutput = (Join-Path $Out 'out.txt'); RedirectStandardError = $log }
-if ($Folder) { $start.ArgumentList = @($Folder) }
+$argv = @()
+if ($Folder) { $argv += $Folder }
+if ($Options) { $argv += ($Options -split ' ') }
+if ($argv.Count) { $start.ArgumentList = $argv }
 $t = Get-Date
 $p = Start-Process @start
 $null = $p.Handle  # keeps the exit code readable after the process ends

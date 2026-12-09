@@ -11,6 +11,8 @@
 #       settings in <out folder>/settings and the given variables, e.g.
 #       PUX_SCRIPT=/repo/tools/native/express-end.txt PUX_SHOT=200:/out/menu.ppm
 #       (the repo is /repo, <out folder> is /out); its output in <out>/out.txt
+#       PUX_GAME_OPTIONS: the game's options after the folder (e.g. "-language english",
+#       PUE2, 10.5.8).
 #   tools/docker/linux.sh [-a arm64|amd64] shell [docker run options]
 #
 # amd64 on an arm64 Mac runs emulated (Docker Desktop: Rosetta or QEMU), slowly.
@@ -40,7 +42,7 @@ ninja -C /work/build | tail -1'
     GAME=$(cd "$1" && pwd); mkdir -p "$2/settings"; OUT=$(cd "$2" && pwd); shift 2
     docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$GAME":/disc:ro -v "$OUT":/out -v "$VOL" "$IMAGE" \
       env PUX_HIDDEN=1 PUX_SETTINGS_DIR=/out/settings "$@" bash -c '
-cd /out && xvfb-run -a -s "-screen 0 1024x768x24" /work/build/pux-game /disc > /out/out.txt 2>&1; r=$?
+cd /out && xvfb-run -a -s "-screen 0 1024x768x24" /work/build/pux-game /disc ${PUX_GAME_OPTIONS:-} > /out/out.txt 2>&1; r=$?
 echo "pux-game: exit $r"; exit $r'
     ;;
   shell)

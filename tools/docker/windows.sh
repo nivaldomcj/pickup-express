@@ -11,6 +11,8 @@
 #       Z:\disc, the repo as Z:\repo, <out folder> as Z:\out (its settings in
 #       Z:\out\settings), e.g. PUX_SCRIPT='Z:\repo\tools\native\express-end.txt'
 #       PUX_SHOT='4000:Z:\out\race.ppm'; its output in <out>/out.txt.
+#       PUX_GAME_OPTIONS: the game's options after the folder (e.g. "-language english",
+#       PUE2, 10.5.8).
 #       Wine's plain wine64: the wine launcher fails under Rosetta.
 #   tools/docker/windows.sh shell
 set -eu
@@ -39,7 +41,7 @@ ninja -C /work/build | tail -1'
     docker build -q --platform linux/amd64 -t pux-wine "$ROOT/tools/docker/wine" >/dev/null
     docker run --rm --platform linux/amd64 -v "$ROOT":/repo:ro -v "$GAME":/disc:ro -v "$OUT":/out -v pux-windows-x64:/work:ro pux-wine \
       env PUX_HIDDEN=1 'PUX_SETTINGS_DIR=Z:\out\settings' "$@" bash -c '
-cd /out && xvfb-run -a -s "-screen 0 1024x768x24" /usr/lib/wine/wine64 /work/build/pux-game.exe "Z:\\disc" > /out/out.txt 2>&1; r=$?
+cd /out && xvfb-run -a -s "-screen 0 1024x768x24" /usr/lib/wine/wine64 /work/build/pux-game.exe "Z:\\disc" ${PUX_GAME_OPTIONS:-} > /out/out.txt 2>&1; r=$?
 echo "pux-game.exe: exit $r"; exit $r'
     ;;
   shell)
