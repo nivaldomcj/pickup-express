@@ -15,7 +15,8 @@ checked inside the original game. The inventory of the executable is
 | **standalone** (`PUX_STANDALONE`, `src/pickup/build.sh` → `build-pickup/Pickup.exe`) | our own `Pickup.exe` on Windows XP with the original `Cc.dll`, plugins and data, x87 with 80-bit `long double`; the original's data from `PickupOriginal.exe` beside it ([pickup-standalone.md](pickup-standalone.md)) | ours, as natively | none |
 
 The code is in `src/game/` (PT-BR's; PUE1, the Swedish release, has its own copy in
-`src/pue1/`, [pue1.md](pue1.md)). Arithmetic is templated on the value type `X` where the
+`src/pue1/`, [pue1.md](pue1.md), and PUE2, the English/Swedish release, in `src/pue2/`,
+[pue2.md](pue2.md)). Arithmetic is templated on the value type `X` where the
 original computes in floating point, as in `src/cc` and the vehicle (`long double` for the
 substitution build, `float` natively; `src/game/fpu.h`).
 
@@ -124,7 +125,7 @@ its very first update (ours `0xfaddf800`, the original's `0xfffffe00`; written b
 Since 10.4.2 (2026-12-07) `src/pxgame/build.sh <disc>` reads the disc's exe (any case,
 `PickUp.exe` too; PUE2's `Pickup2.exe` since 10.5.2) and builds the game code of its release
 (PT-BR `src/game`, PUE1 `src/pue1`, ROADMAP 10.4.4; PUE2 `src/pue2` with `/DPUX_PUE2` and
-`src/pxgame/subst-pue2`, once 10.5.4 makes that tree). The exe's PE time stamp goes into the DLL as `PUX_EXE_STAMP`,
+`src/pxgame/subst-pue2`, 10.5.4). The exe's PE time stamp goes into the DLL as `PUX_EXE_STAMP`,
 and `pxgame_install` substitutes nothing in a program with another stamp, logging why. The
 same `src/cc/ptr32.h` fix let it build again: from 2026-12-04, its `#include <type_traits>`
 (for GCC) had stopped every freestanding 32-bit build (`pxgame.dll`, our `Pickup.exe`). It
