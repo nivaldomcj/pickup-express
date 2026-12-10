@@ -2,14 +2,15 @@
 // run_ptbr.cpp (src/game, namespace pux::game), by run_pue1.cpp (PUX_PUE1:
 // src/pue1/game, pux::pue1::game, built with src/pue1 first on the include
 // path) and by run_pue2.cpp (PUX_PUE2: src/pue2/game, pux::pue2::game; 10.5.4).
-// PUX_RUN names the entry; main.cpp picks one by the folder's exe.
+// PUX_RUN names the entry; main.cpp picks one by the folder's pux-exe.dat or exe.
 //
 // pux-game [<game folder>] [-driver gtgl] [other Pickup.exe options]
 //
 // The game itself, natively: the ported Pickup.exe (src/game) on SDL3 and the
 // OpenGL renderer device (src/render/gtgl). <game folder> is the player's copy
-// of the game (the disc tree or an installed copy): its assets, and its
-// Pickup.exe as a data file for the strings and tables (src/game/exe.h).
+// of the game (an installed copy or the disc tree): its assets, and the
+// strings and tables of its exe (src/game/exe.h): pux-exe.dat, which
+// pux-install writes from the player's exe (10.6), or the exe itself.
 // Without one, the folder "game" beside the program (in a macOS app bundle,
 // Contents/Resources/game), where the install script puts it (8.2).
 // Milestone 4: silent and single-player (docs/project/stack-research.md).
@@ -59,6 +60,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -68,14 +70,11 @@
 #include "game/game.h"
 #include "game/sys.h"
 #include "cc/native/platform.h"
+#include "formats/exe_data.h"
 #include "formats/exe_icon.h"
 #include "formats/files.h"
 #include "render/gtgl.h"
 #include "version/version.h"
-
-// main.cpp: the folder's Pickup.exe, its name matched in any case (PUE1's is PickUp.exe),
-// or PUE2's Pickup2.exe.
-std::string pux_game_exe(const std::string& dir);
 
 namespace {
 
@@ -248,14 +247,17 @@ void post_chars(const char* utf8) {
     }
 }
 
-// The window's icon: Pickup.exe's own (src/formats/exe_icon.h), the largest
-// image with the others as alternates. The Windows taskbar, the macOS Dock and
-// X11 show it; GNOME on Wayland takes a desktop entry's (install.sh's, from
-// pux-install's pux-icon.png).
+// The window's icon: Pickup.exe's own (src/formats/exe_icon.h), from the
+// pux-icon.ico pux-install wrote from it (the images byte for byte), or from the
+// folder's exe (a disc tree), the largest image with the others as alternates.
+// The Windows taskbar, the macOS Dock and X11 show it; GNOME on Wayland takes a
+// desktop entry's (install.sh's, from pux-install's pux-icon.png).
 void set_icon() {
     std::vector<pux::IconImage> icons;
     try {
-        icons = pux::exe_icons(pux::read_file(pux_game_exe(crt::game_dir)));
+        const std::filesystem::path dir = crt::game_dir;
+        if (std::filesystem::is_regular_file(dir / "pux-icon.ico")) icons = pux::ico_icons(pux::read_file(dir / "pux-icon.ico"));
+        if (icons.empty()) icons = pux::exe_icons(pux::read_file(pux::exe_data::exe_in(dir)));
     } catch (const std::exception&) {
         return;
     }
@@ -562,17 +564,17 @@ int PUX_RUN(int argc, char** argv) {
         dir = std::string(base ? base : "./") + "game";
     }
 #ifdef PUX_PUE1
-    const char* kRelease = "PUE1's PickUp.exe (the Swedish release)";
+    const char* kRelease = "PUE1, the Swedish release (PickUp.exe)";
 #elif defined(PUX_PUE2)
-    const char* kRelease = "PUE2's Pickup2.exe (the English/Swedish release)";
+    const char* kRelease = "PUE2, the English/Swedish release (Pickup2.exe)";
 #else
-    const char* kRelease = "the PT-BR Pickup.exe";
+    const char* kRelease = "the PT-BR release (Pickup.exe)";
 #endif
-    const std::string exe_path = pux_game_exe(dir);
-    if (!exe::load(exe_path.c_str())) {
+    if (!exe::load(dir.c_str())) {
         // PUX_HINT: what a launcher tells the player instead (the AppImage: how to make the folder).
         const char* hint = std::getenv("PUX_HINT");
-        const std::string text = exe_path + ": missing, or not " + kRelease + " (its data sections are read from it).\n\n" +
+        const std::string text = pux::exe_data::read(dir).path.string() + ": " + exe::why() + ".\n\nThe game reads the strings and tables of " +
+                                 kRelease + " from the game folder's pux-exe.dat, which pux-install writes, or from the exe itself.\n\n" +
                                  (hint && *hint ? std::string(hint)
                                                 : "usage: pux-game [<game folder>] [Pickup.exe options]; without a folder, \"game\" beside the program");
         std::fprintf(stderr, "%s\n", text.c_str());
