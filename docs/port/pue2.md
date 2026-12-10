@@ -262,7 +262,7 @@ From `PUE2.cue` (`extracted/...EN-SV_CD`), the code at 10.5.7's commits.
 | Windows in Docker (`tools/docker/windows.sh`, Wine) | the same | exit 0 |
 | the packages (`build.sh --target=dmg\|appimage\|deb\|rpm`) | from `PUE2.cue` | all four built (138, 121, 105 and 104 MB) |
 | the Windows 11 laptop, over SSH | `install.cmd` from `PUE2.cue` (111 s, 951 files, tracks 2-6); then `en/express-end.txt` and `en/thunder-end.txt` hidden (`tools/native/run-race.ps1 -Options "-language english"`) | both to their end (Thunder Race exit 0 in 251 s), 59-60 fps on the laptop's NVIDIA OpenGL 4.6; settings in `settings\pue2\Pickup.cfg` |
-| the Windows 11 laptop, visible, the user playing a race with sound and music | | **left to the user** |
+| the Windows 11 laptop, visible, the user playing (2026-12-10) | a race in English (`-language english`) from `install.cmd`'s folder | sound and music right |
 
 **Native against native** (macOS, `tools/native/net-session.sh <installed folder> <out>
 sv/net-host sv/net-client`: PUE2 starts in Swedish, and its lobby is PUE1's, so PUE1's
