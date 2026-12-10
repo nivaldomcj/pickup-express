@@ -10,7 +10,7 @@ go to the subject docs (`docs/port/`, `docs/game/`, …), which these link to.
 | [10-faithful-releases.md](10-faithful-releases.md) | 10, the faithful 0.x releases: when to tag; 10.1-10.3 |
 | [10.4-pue1.md](10.4-pue1.md) | 10.4, the Swedish PickUp Express (PUE1), v0.2.0 |
 | [10.5-pue2.md](10.5-pue2.md) | 10.5, PickUp Express 2 (PUE2), v0.3.0 |
-| [10.6-no-pickup-exe.md](10.6-no-pickup-exe.md) | 10.6, no `Pickup.exe` in the installed game: the exe's data as `game/pux-exe.dat`, v0.4.0 (planned 2026-12-10, 10.6.1-10.6.5; the file and the fallback for old folders decided) |
+| [10.6-no-pickup-exe.md](10.6-no-pickup-exe.md) | 10.6, no `Pickup.exe` in the installed game: the exe's data as `game/pux-exe.dat`, v0.4.0 (2026-12-10: 10.6.1-10.6.3 done, 10.6.4 but the laptop, the docs; the XP VM regression and the tag left) |
 | [10.7-web.md](10.7-web.md) | 10.7, the web build |
 | [10.8-code-format.md](10.8-code-format.md) | 10.8, a readable code format |
 | [10.9-idiomatic-cpp.md](10.9-idiomatic-cpp.md) | 10.9, idiomatic C++ for the game code |

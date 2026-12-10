@@ -144,7 +144,7 @@ container cannot reach the VM, so the files leave it as hex text and
 | Original | What | Ours | Checked |
 |---|---|---|---|
 | `0x41cdd0` | the game clock's reset | `clock_reset` (`src/game/clock.h`) | race6 replay: 19,032 / 19,032 steps, 235,811 / 235,811 forces |
-| `0x41ceb0` | the clock's tick and the task scheduler | `clock_tick<X>` | race6 replay (same run); natively against the engine's earlier port (`pux-game-clock-check <game folder>`: it reads that folder's `Pickup.exe` for the strings the clock logs, without which it crashed until 2026-12-06) |
+| `0x41ceb0` | the clock's tick and the task scheduler | `clock_tick<X>` | race6 replay (same run); natively against the engine's earlier port (`pux-game-clock-check <game folder>`: it reads that folder's `pux-exe.dat` or `Pickup.exe` for the strings the clock logs, without which it crashed until 2026-12-06) |
 | `0x419980` | the per-frame tick and the state machine | `frame_tick<X>` (`src/game/frame.h`) | race6 replay with the three substituted: 19,032 / 19,032 steps, 235,811 forces, every `rand` and AI stack value |
 | `0x429c00`, `0x4088a0`, `0x4296c0` | frontend object helpers (`src/game/modes.h`) | race6 replay, 9 functions substituted: identical |
 | `0x406910`, `0x4052f0` | leaving Thunder Race and the attract demo | builds; not reached by race6 |
@@ -160,7 +160,9 @@ at game `+0x78` decays at 5 per second and, during the first 5 s of frame time
 The goal is our own `Pickup.exe` built from source (32-bit drop-in, and the native
 program); the player brings only the CD's asset files. So every function the game needs ends up in
 `src/game`; the original's initialized data (strings, tables) is read from the player's
-`Pickup.exe` as a data file, never copied into our sources (decision of 2026-11-29).
+`Pickup.exe`, never copied into our sources (decision of 2026-11-29): natively from the
+`pux-exe.dat` `pux-install` writes from it (10.6, [pux-exe-dat.md](../formats/pux-exe-dat.md)),
+or from the exe itself in a disc tree.
 
 1. **Read the assembly**, not only Ghidra's pseudo-code: `python3 -I tools/dis.py
    <disc>/Pickup.exe 0x41cdd0 [...]` (import slots are named; pass `start:end` for

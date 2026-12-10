@@ -554,7 +554,8 @@ PT-BR's checks did not cover either (net10's host was our 32-bit exe on a VM).
   `CcLoadedScene::GetNextRoom`) come straight from their DLLs (`src/pxgame/msvcrt.def`,
   `cc.def`; an import library's member is linked only for a name no thunk defines, so
   PT-BR's build is unchanged).
-- **Native** (`pux-game`): `src/game_main/main.cpp` finds the folder's `Pickup.exe` in any
+- **Native** (`pux-game`; since 10.6 the release comes from the folder's `pux-exe.dat`
+  first, [pux-exe-dat.md](../formats/pux-exe-dat.md)): `src/game_main/main.cpp` finds the folder's `Pickup.exe` in any
   case (PUE1's is `PickUp.exe`), hashes it (`src/formats/sha256.h`, shared with
   `pux-install`) and runs `pux_run_pue1` for PUE1's SHA-256, else `pux_run_ptbr`: one
   runner, `src/game_main/run.inc`, compiled twice (`run_ptbr.cpp`; `run_pue1.cpp` with

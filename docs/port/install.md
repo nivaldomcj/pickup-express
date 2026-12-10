@@ -50,10 +50,13 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
    by `cmake/game_lists.cmake`).
 3. **Makes the game folder** with `pux-install <copy> <game folder>` (`src/install`): every
    file of the copy except what only Windows used (DirectX's installer, the setup, the DLLs:
-   the renderer and the engine are ours), `Pickup.exe` included as a data file; from an
-   image with audio tracks, the CD music as `Music/TrackNN.wav`. It reads the copy's ISO
-   9660 file system itself (Joliet names when the disc has them; raw Mode 1 and Mode 2 XA
-   sectors) and checks `Pickup.exe` by its SHA-256. A failure removes the half-made folder.
+   the renderer and the engine are ours) and the exe itself: in its place `pux-exe.dat`,
+   the exe's strings and tables the game reads ([pux-exe-dat.md](../formats/pux-exe-dat.md),
+   since 10.6, v0.4.0), and its icon as `pux-icon.png` and `pux-icon.ico`; from an image with
+   audio tracks, the CD music as `Music/TrackNN.wav`. It reads the copy's ISO 9660 file
+   system itself (Joliet names when the disc has them; raw Mode 1 and Mode 2 XA sectors)
+   and checks the exe by its SHA-256. A folder it made is a copy too (its `pux-exe.dat`
+   checked and copied). A failure removes the half-made folder.
 4. **Lays out** the output folder:
 
 | System | Output |
@@ -325,6 +328,7 @@ through their `data` chunk). Checked against them (2026-12-04):
 | the Swedish disc's folder | refused: "not supported yet", nothing left behind | |
 | the Swedish `.cue`/`.bin` (10.4, 2026-12-08: `install.sh` on macOS, 8 s with the build up to date) | 827 files, 227.1 MB, in the `.app` | tracks 2-7 (4:27 to 5:23 each) |
 | the EN/SV `PUE2.cue` with one `.bin` per track (10.5, 2026-12-09: `install.sh` on macOS, 20 s; `install.cmd` on the Windows 11 laptop, 111 s) | 951 files, 251.3 MB (the disc's Internet Explorer and NT4 installers, setup lists and `TELE2.EXE` left out) | tracks 2-6 (4:29 to 5:12), identical to `cdtracks.py`'s |
+| each disc's image and folder with 10.6's `pux-install` (2026-12-10, macOS, `--no-music` from the images), against v0.3.0's from the same image | v0.3.0's folder without the exe, with `pux-exe.dat` (PT-BR 77,976 bytes, PUE1 37,016, PUE2 41,112), every other file byte for byte; no `.exe` left; installing again from the new folder or from a v0.3.0 folder gives the same folder; a damaged `pux-exe.dat` in a copy refused, nothing left behind ([pux-exe-dat.md](../formats/pux-exe-dat.md)) | |
 
 The names come out in NFC (the Joliet names' composed letters); the extraction made with
 7-Zip had 13 names in NFD (`grassGång01.gti` and the like). The game finds both

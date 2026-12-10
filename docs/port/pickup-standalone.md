@@ -30,7 +30,7 @@ no MSVC runtime.
 | `Cc.dll` | the exe's slots | import library | `src/cc` linked in |
 | Network (7.3, 7.4: 2026-12-04) | the exe's WSOCK32 (by ordinal) and kernel32 slots | wsock32.dll by name, kernel32's threads and critical sections, rpcrt4's `UuidCreate` (`sys_winsock.cpp`); the relay client with `PUX_RELAY` (`sys_relay.cpp`, 7.8) | BSD sockets, pthreads, recursive mutexes, a random UUID (`sys_net.cpp`, 7.5); the simulated Internet (7.7) and the relay client |
 | AVI | the original's | native stubs (`platform_stubs.cpp`) | native stubs |
-| `exe::` data | the live image | `PickupOriginal.exe` | the folder's `Pickup.exe` |
+| `exe::` data | the live image | `PickupOriginal.exe` | the folder's `pux-exe.dat`, or its `Pickup.exe` (a disc tree, an install before 10.6) |
 
 In the sources, `PUX_STANDALONE` takes the native branches (`#ifndef PUX_SUBST`)
 everywhere except the platform layer:

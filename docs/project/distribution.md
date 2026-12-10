@@ -14,7 +14,7 @@ copy of the game, nothing of the game hosted.
 | A web version on GitHub Pages (`nivaldomcj.github.io/pickup-express`), with touch controls for phones | yes | 10.7, 11.11; no ads, nothing sold |
 | The game's assets: images, scenes, sounds, music, fonts | **no** | read from the player's disc |
 | The game's text: `.lang` files, string tables, help, credits | **no** | read from the player's disc; a few quoted in docs are fine (citation, Lei 9.610/98 art. 46, III) |
-| `Pickup.exe`, `Cc.dll`, `gt*.dll` | **no** | the installed game keeps no `Pickup.exe` (10.6); its data is never written into our sources |
+| `Pickup.exe`, `Cc.dll`, `gt*.dll` | **no** | the installed game keeps no `Pickup.exe` (10.6, done 2026-12-10: `pux-install` writes the exe's data as `game/pux-exe.dat` from the player's copy, [pux-exe-dat.md](../formats/pux-exe-dat.md)); its data is never written into our sources |
 | Decompiler output (`analysis/`), the original's recordings (`captures/pxrec/`) | **no** | local only, git-ignored; never in the repository |
 
 **The player's copy:** an ISO, CUE/BIN, a CloneCD image or the physical disc in a CD
