@@ -9,6 +9,23 @@
 // src/cc's malloc family (platform.cpp) and the global operator new. What is
 // left outside is the stack and other libraries' memory: a Ptr32 of such a
 // pointer is a fatal error (outside), so tests find each case.
+#if __SIZEOF_POINTER__ == 4
+// A 32-bit target (the web build, wasm32; ROADMAP 10.7.2): Ptr32<T> is T*, every
+// pointer fits the original's 32-bit fields as it is, so there is no arena: its
+// functions are the C library's heap, 16-byte aligned as the 64-bit arena's blocks.
+#include <cstdlib>
+
+using size_t_ = decltype(sizeof 0);
+
+namespace pux::cc::arena {
+void* alloc(size_t_ n) { return std::aligned_alloc(16, n ? (n + 15) & ~size_t_(15) : 16); }
+void free(void* p) { std::free(p); }
+}  // namespace pux::cc::arena
+
+extern "C" void* cc_realloc(void* p, size_t_ n) { return std::realloc(p, n); }
+
+#else
+
 #if defined(_WIN32)
 #include <windows.h>
 #else
@@ -195,3 +212,5 @@ void operator delete(void* p, size_t_) noexcept { arena::free(p); }
 void operator delete[](void* p, size_t_) noexcept { arena::free(p); }
 void operator delete(void* p, const std::nothrow_t&) noexcept { arena::free(p); }
 void operator delete[](void* p, const std::nothrow_t&) noexcept { arena::free(p); }
+
+#endif  // __SIZEOF_POINTER__ == 4

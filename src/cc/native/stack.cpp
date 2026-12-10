@@ -14,7 +14,7 @@
 #endif
 #include "platform.h"
 
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
 #include <ucontext.h>
 #endif
 
@@ -29,6 +29,15 @@
 #endif
 
 namespace pux::cc::native {
+
+#if __SIZEOF_POINTER__ == 4
+
+// A 32-bit target (wasm32, 10.7.2): every address fits a 32-bit field, the
+// stack's too; there is no arena to switch to.
+bool in_arena(const void*) { return true; }
+void run_on_stack(void (*fn)(void*), void* arg, unsigned long) { fn(arg); }
+
+#else
 
 bool in_arena(const void* p) {
     const auto a = reinterpret_cast<uintptr_t>(p), b = reinterpret_cast<uintptr_t>(arena::g_base);
@@ -92,5 +101,7 @@ void run_on_stack(void (*fn)(void*), void* arg, unsigned long size) {
 }
 
 #endif
+
+#endif  // __SIZEOF_POINTER__ == 4
 
 }  // namespace pux::cc::native
