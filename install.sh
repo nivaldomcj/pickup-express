@@ -149,7 +149,7 @@ PLIST
     awk -v env="$ENVXML" -v version="$VERSION" -v build="${NAME#v}" '$0 == "PLIST_ENV" { if (env != "") print env; next }
       { sub(/PLIST_VERSION/, version); sub(/PLIST_BUILD/, build); print }' "$APP/Contents/Info.plist" > "$APP/Contents/Info.plist.tmp" \
       && mv "$APP/Contents/Info.plist.tmp" "$APP/Contents/Info.plist"
-    # The game's own icon (pux-install's, from the copy's Pickup.exe) for Finder and the Dock.
+    # The game's own icon (pux-install's, from the copy's exe) for Finder and the Dock.
     [ -f "$GAME/pux-icon.png" ] && sips -s format icns "$GAME/pux-icon.png" --out "$APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
     codesign --force --sign - "$APP" >/dev/null 2>&1 || true  # an ad-hoc signature, for Apple silicon
     cp "$BUILD/pux-relay" "$OUT/pux-relay"

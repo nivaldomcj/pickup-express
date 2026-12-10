@@ -38,7 +38,7 @@ Categories=Game;
 Terminal=false
 DESKTOP
 }
-# The game's icon (pux-install wrote it from the copy's Pickup.exe, 48 x 48)
+# The game's icon (pux-install wrote it from the copy's exe, 48 x 48)
 # from the game folder $1, else ours (drawn, 256 x 256); into $2.
 icon() { cp "$1/pux-icon.png" "$2" 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py "$2"; }
 DESCRIPTION="The port of PickUp Express (UDS, 2000; Brazilian release Gugu Games, 2002) to

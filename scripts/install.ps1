@@ -16,7 +16,8 @@ the compiler (llvm-mingw), CMake and Ninja into build-tools\ (about 250 MB to
 download, 860 MB unpacked, each checked against its SHA-256), and SDL3's source during the build. Then it makes
 the game folder from your copy (pux-install) and lays out <output folder>:
 PickUpExpress.exe (the game: our pux-game.exe, named apart from the original's
-Pickup.exe in game\), game\, pux-relay.exe and a shortcut "PickUp Express".
+Pickup.exe), game\ (without the original's exe: its data as pux-exe.dat),
+pux-relay.exe and a shortcut "PickUp Express".
 Nothing of the game is in this repository; your copy is only read.
 
 PUX_BUILD_DIR: where to build (default: build-release in the repository).
@@ -127,7 +128,7 @@ $opts = @(if ($NoMusic) { '--no-music' })
 & (Join-Path $Build 'pux-install.exe') @opts $Copy (Join-Path $Out 'game')
 if ($LASTEXITCODE) { Die 'your copy could not be read (above)' }
 # The game's own icon for pux-game.exe (Explorer, the taskbar, the shortcut):
-# pux-install's copy of Pickup.exe's, linked in here; kept in the build folder.
+# pux-install's copy of the original exe's, linked in here; kept in the build folder.
 $ico = Join-Path $Out 'game\pux-icon.ico'
 if (Test-Path -LiteralPath $ico) {
     Copy-Item -LiteralPath $ico -Destination (Join-Path $Build 'pux-icon.ico') -Force
@@ -136,7 +137,8 @@ if (Test-Path -LiteralPath $ico) {
     if ($code) { Die "the game's icon could not be linked into pux-game.exe (all of it in $Log)" }
 }
 # The game as PickUpExpress.exe: a name of its own, apart from the original's
-# Pickup.exe in game\ (Task Manager, the firewall's prompt and the taskbar show it).
+# Pickup.exe (Task Manager, the firewall's prompt and the taskbar show it; game\
+# keeps only its data since 10.6, pux-exe.dat).
 foreach ($p in @(@('pux-game.exe', 'PickUpExpress.exe'), @('pux-relay.exe', 'pux-relay.exe'))) {
     Copy-Item -LiteralPath (Join-Path $Build $p[0]) -Destination (Join-Path $Out $p[1])
     & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p[1])
