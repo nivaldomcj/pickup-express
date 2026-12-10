@@ -14,6 +14,9 @@ curated history renamed them, ROADMAP 12.1).
 
 Progress board: `ROADMAP.md`. Keep it updated as tasks
 start and finish: `[~]` in progress, `[x]` done with the commit hash.
+The board keeps one short line per step (number, title linked to its details, commits);
+the details (plan, decisions, what was found and checked) go in the item's doc in
+`docs/project/roadmap/` (one per item, a heading per step; a new item gets its own doc).
 **Every finding also goes into `docs/`** (the board only tracks steps): VM setup →
 `docs/dev/vm-ground-truth.md`, game behaviour → `docs/original/game-install-and-first-run.md`
 or a new topic doc, Mac tooling → `docs/dev/dev-environment.md`; add new docs to

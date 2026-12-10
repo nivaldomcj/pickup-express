@@ -14,6 +14,7 @@ The plan, the choices behind it, and what comes after the port: improvements, ve
 |---|---|
 | [re-feasibility.md](project/re-feasibility.md) | Binary analysis and plan for a cross-platform port + online multiplayer |
 | [stack-research.md](project/stack-research.md) | Language/library options for the port and the recommended stack |
+| [roadmap/](project/roadmap/README.md) | The details of every ROADMAP item (plan, decisions, results per step), one doc per item; the board keeps a line per step |
 | [improvements.md](project/improvements.md) | After the port, two lists: the faithful 0.x releases (ROADMAP 10: versioning, the PUE1 and PUE2 ports, no `Pickup.exe` installed, the web build, the code format and idiomatic C++, the music in the packages, a GCC build) and the behaviour changes from 1.0.0 (ROADMAP 11) |
 | [versioning.md](project/versioning.md) | How versions are numbered (2026-12-06): SemVer release tags, MAJOR 0 faithful to the original (`v0.1.0` the faithful port), 1 the behaviour changes, 2+ each a break; builds named by `git describe`; the network protocol and settings file versions |
 | [distribution.md](project/distribution.md) | What goes public and what never does (code, docs, a web version; never the game's files), and how a player gets the game (2026-12-06) |
