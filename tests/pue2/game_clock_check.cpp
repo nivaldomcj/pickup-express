@@ -9,8 +9,8 @@
 //
 //   pux-game-clock-check <game folder>
 //
-// The folder (the disc tree or an installed copy) gives its Pickup.exe, read
-// for the strings the clock logs (exe::load), as pux-game reads it.
+// The folder (an installed copy or the disc tree) gives the strings the clock
+// logs: its pux-exe.dat or its exe (exe::load), as pux-game reads them.
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -53,9 +53,7 @@ struct EngineTask : pux::engine::Task {
 
 int main(int argc, char** argv) {
     if (argc != 2) return std::fprintf(stderr, "usage: %s <game folder>\n", argv[0]), 2;
-    const std::string exe_path = std::string(argv[1]) + "/Pickup2.exe";  // PUE2's name
-    if (!exe::load(exe_path.c_str()))
-        return std::fprintf(stderr, "%s: missing, or not PUE2's Pickup2.exe\n", exe_path.c_str()), 2;
+    if (!exe::load(argv[1])) return std::fprintf(stderr, "%s: %s\n", argv[1], exe::why()), 2;
     sys::qpc_hook = fake_qpc;
     sys::qpf_hook = fake_qpf;
     u8* g = new u8[0x1700]();

@@ -8,9 +8,11 @@
 // formats, tables and the initial values of globals in .rdata (0x43d000-
 // 0x441000) and .data (0x441000-0x44e000), including .data's zero-filled tail.
 // Not kept in our sources (decision of 2026-11-29): in the substitution build
-// it is the live image; natively, a copy of those sections read from the
-// player's Pickup.exe (the PT-BR disc) at start-up (exe::load), placed in the
-// arena so objects can hold pointers into it; in the standalone Pickup.exe
+// it is the live image; natively, a copy of those sections read at start-up
+// (exe::load) from the game folder's pux-exe.dat, which pux-install writes from
+// the player's Pickup.exe (ROADMAP 10.6, docs/formats/pux-exe-dat.md), or from
+// the exe itself in a disc tree or an older install, placed in the arena so
+// objects can hold pointers into it; in the standalone Pickup.exe
 // (PUX_STANDALONE) the same copy, from PickupOriginal.exe beside it
 // (src/pickup/exe.cpp). Constants that are part of the
 // instructions (immediates, offsets, sizes) stay in the code.
@@ -38,9 +40,12 @@ inline bool load(const char*) { return true; }
 extern u8* g_copy;  // the copy of kFirst..kEnd
 template <class T = u8>
 inline T* ptr(u32 addr) { return addr ? reinterpret_cast<T*>(g_copy + (addr - kFirst)) : nullptr; }
-// Reads PUE2's Pickup2.exe (checks its PE time stamp and the sections'
-// places: PUE1's are the same); false if it is missing or another version.
+// Reads PUE2's window from `path`: a game folder (its pux-exe.dat, else its
+// Pickup2.exe), a pux-exe.dat or an exe (formats/exe_data.h checks the release,
+// the PE time stamp and the sections' places: PUE1's are the same, and the
+// file); false if it is missing or another release.
 bool load(const char* path);
+const char* why();  // why the last load failed
 #endif
 
 template <class T>

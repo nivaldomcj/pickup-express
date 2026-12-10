@@ -194,6 +194,22 @@ std::vector<uint8_t> exe_icon_file(const std::vector<uint8_t>& pe_bytes) {
     return ico;
 }
 
+std::vector<IconImage> ico_icons(const std::vector<uint8_t>& ico) {
+    std::vector<IconImage> out;
+    View v{ico};
+    if (v.u16(0) != 0 || v.u16(2) != 1) return out;  // ICONDIR: reserved, type 1 (icon)
+    const uint32_t count = v.u16(4);
+    for (uint32_t k = 0; k < count && !v.bad; ++k) {
+        const size_t e = 6 + 16 * size_t(k);  // ICONDIRENTRY: the bytes at +8, the offset at +12
+        const uint32_t n = v.u32(e + 8), at = v.u32(e + 12);
+        IconImage im;
+        if (v.bad || n < 4 || size_t(at) + n > ico.size()) continue;
+        if (std::memcmp(&ico[at], "\x89PNG", 4) != 0 && dib(&ico[at], n, im)) out.push_back(std::move(im));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const IconImage& a, const IconImage& b) { return a.w * a.h > b.w * b.h; });
+    return out;
+}
+
 std::vector<uint8_t> png_of(const IconImage& im) {
     std::vector<uint8_t> raw;  // filter byte 0 (None) per row
     for (int y = 0; y < im.h; ++y) {

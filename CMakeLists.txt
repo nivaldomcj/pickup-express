@@ -59,13 +59,14 @@ add_library(pux_version STATIC src/version/version.cpp)
 target_include_directories(pux_version PUBLIC src PRIVATE ${PUX_VERSION_DIR})
 add_dependencies(pux_version pux_version_name)
 
-# Asset formats (.gti images, .ccf scenes, .fnt fonts): docs/formats/
+# Asset formats (.gti images, .ccf scenes, .fnt fonts, the exe's icon and data): docs/formats/
 add_library(pux_formats STATIC
   src/formats/gti.cpp
   src/formats/ccf.cpp
   src/formats/fnt.cpp
   src/formats/files.cpp
-  src/formats/exe_icon.cpp)
+  src/formats/exe_icon.cpp
+  src/formats/exe_data.cpp)
 target_include_directories(pux_formats PUBLIC src)
 
 # Engine logic reimplemented from Cc.dll / Pickup.exe: docs/engine/engine-scene.md
@@ -260,6 +261,10 @@ target_link_libraries(pux-engine-check PRIVATE pux_engine)
 # Parses every .gti/.ccf of a disc (the C++ counterpart of tools/*.py verify)
 add_executable(pux-formats-check tests/formats_check.cpp)
 target_link_libraries(pux-formats-check PRIVATE pux_formats)
+
+# pux-exe.dat (10.6.1): the exe's data window written and read back, on each disc
+add_executable(pux-exe-data-check tests/exe_data_check.cpp)
+target_link_libraries(pux-exe-data-check PRIVATE pux_formats)
 
 # Town viewer (milestone 1): SDL3 + OpenGL 3.3 core. On Windows (8.6) a console
 # program like the other tools: the C++ runtime linked in (-static, no libc++ or

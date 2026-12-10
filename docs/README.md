@@ -74,6 +74,7 @@ The disc's file formats, with the tools that read them.
 | [tcfg.md](formats/tcfg.md) | `.tcfg` town variant config: allowed game modes, music track, level-designer credits |
 | [markers.md](formats/markers.md) | Gameplay markers in `.ccf` nulls: pickup/drop/spawn/fuel/AI points, package allow/deny lists, the empty `town.pnt` override, the AI graph built at load |
 | [pickupexpress-cfg.md](formats/pickupexpress-cfg.md) | `PickupExpress.cfg`: XOR encoding, player profile, records tables, locked-content list (maps to the passwords) |
+| [pux-exe-dat.md](formats/pux-exe-dat.md) | `pux-exe.dat`, our file: the exe's data window (strings, tables, globals' starting values) that `pux-install` writes in place of the exe (10.6); each release's window, the header, the checks |
 
 ## The port: `port/`
 
