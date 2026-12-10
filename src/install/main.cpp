@@ -4,18 +4,22 @@
 //
 // The copy may be:
 //   - a folder: the disc's tree (a mounted CD, an extracted image) or an
-//     installed copy, with Pickup.exe in it;
+//     installed copy, with Pickup.exe in it (or the pux-exe.dat this program
+//     wrote);
 //   - a disc image: .cue (with its .bin or other files), CloneCD .ccd (its .img
 //     beside it), or .iso (the data track alone); or a folder holding one image.
 // What goes into the game folder: every file of the copy except what only
 // Windows used (DirectX's installer, the setup, the DLLs: the renderer and the
-// engine are ours), Pickup.exe included as a data file (its strings and
-// tables, src/game/exe.h). From an image with audio tracks, the CD music as
+// engine are ours) and the exe itself (ROADMAP 10.6): in its place pux-exe.dat,
+// its strings and tables (formats/exe_data.h, src/game/exe.h), and its icon as
+// pux-icon.png and pux-icon.ico. From an image with audio tracks, the CD music as
 // Music/TrackNN.wav (16-bit stereo 44,100 Hz, the disc's samples unchanged),
 // the spans of tools/cdtracks.py (docs/game/cd-music.md, "Track spans"). The PT-BR
 // disc, the Swedish one of 2000 (PUE1, ROADMAP 10.4) and the English/Swedish one of
 // 2001 (PUE2, 10.5: Pickup2.exe, a cue sheet with one .bin per track) are supported:
 // the exe is checked by its SHA-256, and pux-game runs the matching port.
+// A folder made by this program (pux-exe.dat, no exe) is a copy too: its
+// pux-exe.dat is checked and copied as it is.
 //
 // The image readers are the C++ counterparts of tools/cdtracks.py and
 // tools/bin2iso.py, so the install needs no Python.
@@ -31,12 +35,13 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
+#include "formats/exe_data.h"
 #include "formats/exe_icon.h"
 #include "formats/files.h"
-#include "formats/sha256.h"
 #include "version/version.h"
 
 namespace fs = std::filesystem;
@@ -72,21 +77,8 @@ std::string text(const fs::path& p) {
 }
 fs::path path_of(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 
-// ---- SHA-256: formats/sha256.h, to know the disc ----
-
-using pux::Sha256;
-
-// The Pickup.exe builds the port reads (docs/original/archives.md).
-struct Version {
-    const char* sha256;
-    const char* name;
-    bool supported;
-};
-const Version kVersions[] = {
-    {"d62ca4f0d9f9c671fa4cd14e65cc665ba6a86658d6614f119d3400652ae6ae61", "PickUp Express, Brazilian release (Gugu Games, 2002)", true},
-    {"7a92d971ef7cdddaf1c7653afee75b397a46b54ce7e42cdd27585f066957403e", "PickUp Express, Swedish (2000)", true},
-    {"5d79f3a4cdf7360d5b2df9555fcf43439ae2ded20a9af6ddf5822db1274dfa3f", "PickUp Express 2, English/Swedish (2001)", true},
-};
+// The exe builds the port reads: formats/exe_data.h (docs/original/archives.md).
+namespace xd = pux::exe_data;
 
 // ---- a disc image: sectors from files (tools/cdtracks.py's model) ----
 
@@ -427,19 +419,33 @@ bool skipped(const std::string& rel_lower) {
 struct Out {
     fs::path root;
     u64 files = 0, bytes = 0;
-    std::optional<std::string> exe_sha;
+    std::optional<Bytes> exe, dat;  // the copy's exe and pux-exe.dat: kept, not written as they are
     std::string exe_rel;  // the exe's name as the disc writes it (PT-BR Pickup.exe, PUE1 PickUp.exe, PUE2 Pickup2.exe)
-    void put(const std::string& rel, const std::function<void(std::ofstream&, Sha256*)>& write) {
+    void put(const std::string& rel, const std::function<void(std::ostream&)>& write) {
+        const std::string low = lower(rel);
+        if (low == "pickup.exe" || low == "pickup2.exe" || low == xd::kFileName) {
+            std::ostringstream o;
+            write(o);
+            const std::string b = std::move(o).str();
+            (low == xd::kFileName ? dat : exe) = Bytes(b.begin(), b.end());
+            if (low != xd::kFileName) exe_rel = rel;
+            return;
+        }
+        store(rel, write);
+    }
+    void write(const std::string& rel, const Bytes& b) {
+        store(rel, [&](std::ostream& o) { o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size())); });
+    }
+    void store(const std::string& rel, const std::function<void(std::ostream&)>& write) {
         const fs::path p = root / path_of(rel);
         fs::create_directories(p.parent_path());
+        std::error_code ec;
+        if (fs::is_regular_file(p, ec)) --files, bytes -= fs::file_size(p);  // written again (an older folder's icons)
         std::ofstream o(p, std::ios::binary | std::ios::trunc);
         if (!o) fail(text(p) + ": cannot be written");
-        Sha256 sha;
-        const bool exe = lower(rel) == "pickup.exe" || lower(rel) == "pickup2.exe";
-        write(o, exe ? &sha : nullptr);
+        write(o);
         o.close();
         if (!o) fail(text(p) + ": write failed (disk full?)");
-        if (exe) exe_sha = sha.hex(), exe_rel = rel;
         ++files;
         bytes += fs::file_size(p);
     }
@@ -453,13 +459,12 @@ void copy_iso(Iso& iso, u32 lba, u32 size, const std::string& prefix, Out& out) 
             copy_iso(iso, e.lba, e.size, rel + "/", out);
             continue;
         }
-        out.put(rel, [&](std::ofstream& o, Sha256* sha) {
+        out.put(rel, [&](std::ostream& o) {
             u8 s[2048];
             for (u32 done = 0; done < e.size; done += 2048) {
                 if (!iso.img.user_data(e.lba + done / 2048, s)) fail(rel + ": past the image's end");
                 const u32 n = std::min<u32>(2048, e.size - done);
                 o.write(reinterpret_cast<const char*>(s), n);
-                if (sha) sha->add(s, n);
             }
         });
     }
@@ -478,14 +483,13 @@ void copy_folder(const fs::path& from, Out& out, bool no_music) {
             continue;
         }
         if (!it->is_regular_file()) continue;
-        out.put(rel_slash, [&](std::ofstream& o, Sha256* sha) {
+        out.put(rel_slash, [&](std::ostream& o) {
             std::ifstream in(it->path(), std::ios::binary);
             std::vector<char> buf(1 << 20);
             while (in) {
                 in.read(buf.data(), std::streamsize(buf.size()));
                 const auto n = in.gcount();
                 o.write(buf.data(), n);
-                if (sha) sha->add(reinterpret_cast<const u8*>(buf.data()), size_t(n));
             }
         });
     }
@@ -516,9 +520,11 @@ std::optional<fs::path> image_in(const fs::path& dir) {  // one .cue / .ccd / .i
     }
     return found;
 }
-bool has_exe(const fs::path& dir) {
-    for (const auto& e : fs::directory_iterator(dir))
-        if (lower(text(e.path().filename())) == "pickup.exe" || lower(text(e.path().filename())) == "pickup2.exe") return true;
+bool has_exe(const fs::path& dir) {  // the exe, or the pux-exe.dat of a folder this program made
+    for (const auto& e : fs::directory_iterator(dir)) {
+        const std::string name = lower(text(e.path().filename()));
+        if (name == "pickup.exe" || name == "pickup2.exe" || name == xd::kFileName) return true;
+    }
     return false;
 }
 
@@ -547,7 +553,7 @@ int main(int argc, char** argv) {
     if (!fs::exists(from)) fail(text(from) + ": not found");
     if (fs::is_directory(from) && !has_exe(from)) {
         if (auto i = image_in(from)) from = *i;
-        else fail(text(from) + ": no Pickup.exe and no disc image (.cue, .ccd, .iso) in it");
+        else fail(text(from) + ": no Pickup.exe, no pux-exe.dat and no disc image (.cue, .ccd, .iso) in it");
     }
     if (fs::exists(out.root) && !fs::is_empty(out.root)) fail(text(out.root) + ": exists and is not empty");
     fs::create_directories(out.root);
@@ -578,26 +584,31 @@ int main(int argc, char** argv) {
             music = true;
         }
     }
-    if (!out.exe_sha) fail("no Pickup.exe in the copy");
-    const Version* v = nullptr;
-    for (const Version& k : kVersions)
-        if (*out.exe_sha == k.sha256) v = &k;
-    if (!v) fail("this Pickup.exe is not one the port knows (SHA-256 " + *out.exe_sha + ")");
-    if (!v->supported) fail(std::string(v->name) + ": not supported yet");
-    // The game's icon for a desktop entry (install.sh's on Linux): from the
-    // copy's Pickup.exe, beside the game's files; not needed to play.
-    // Also as an .ico (the original images, byte for byte) for a Windows build's
-    // own icon resource (install.ps1 links it into pux-game.exe).
-    try {
-        const std::vector<uint8_t> exe = pux::read_file(out.root / path_of(out.exe_rel));
-        const std::vector<pux::IconImage> icons = pux::exe_icons(exe);
-        if (!icons.empty()) {
-            const std::vector<uint8_t> png = pux::png_of(icons.front());
-            std::ofstream(out.root / "pux-icon.png", std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
-        }
-        const std::vector<uint8_t> ico = pux::exe_icon_file(exe);
-        if (!ico.empty()) std::ofstream(out.root / "pux-icon.ico", std::ios::binary).write(reinterpret_cast<const char*>(ico.data()), std::streamsize(ico.size()));
-    } catch (const std::exception&) {
+    // The exe's data as pux-exe.dat (10.6), the exe itself left out; from a
+    // folder this program made, its pux-exe.dat checked and copied.
+    const xd::Release* v = nullptr;
+    if (out.exe) {
+        const std::string sha = xd::sha256_hex(out.exe->data(), out.exe->size());
+        v = xd::release_by_sha256(sha);
+        if (!v) fail(out.exe_rel + " is not an exe the port knows (SHA-256 " + sha + ")");
+        Bytes window;
+        if (!xd::window_of_exe(*out.exe, *v, window)) fail(out.exe_rel + ": its data sections cannot be read");
+        out.write(xd::kFileName, xd::dat_file(*v, sha, window));
+        // The game's icon for a desktop entry (install.sh's on Linux) and the game's
+        // window: from the copy's exe, beside the game's files. Also as an .ico (the
+        // original images, byte for byte) for a Windows build's own icon resource
+        // (install.ps1 links it into pux-game.exe); pux-game reads it for its window.
+        const std::vector<pux::IconImage> icons = pux::exe_icons(*out.exe);
+        if (!icons.empty()) out.write("pux-icon.png", pux::png_of(icons.front()));
+        const Bytes ico = pux::exe_icon_file(*out.exe);
+        if (!ico.empty()) out.write("pux-icon.ico", ico);
+    } else if (out.dat) {
+        Bytes window;
+        std::string why;
+        if (!xd::window_of_dat(*out.dat, v, window, why)) fail(std::string(xd::kFileName) + " in the copy: " + why);
+        out.write(xd::kFileName, *out.dat);
+    } else {
+        fail("no Pickup.exe (or Pickup2.exe, or the pux-exe.dat of a game folder) in the copy");
     }
     g_made.clear();
     std::printf("%s: %llu files of the game, %.1f MB, in %s\n", v->name, static_cast<unsigned long long>(out.files), double(out.bytes) / 1e6,
