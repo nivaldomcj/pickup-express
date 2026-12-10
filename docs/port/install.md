@@ -334,6 +334,22 @@ The names come out in NFC (the Joliet names' composed letters); the extraction m
 7-Zip had 13 names in NFD (`grassGång01.gti` and the like). The game finds both
 ([formats/files.cpp](../../src/formats/files.cpp) compares names by their base letters).
 
+### `--music-spans` (10.7.5)
+
+`pux-install --music-spans <copy>` writes no folder: it lists where each audio track's
+samples are in the copy's files, one `music-track <n> <sectors>` line per track and then
+its `music-span <n> file <offset> <bytes> <big-endian> <path>` and `music-span <n> silence
+0 <bytes> 0 -` lines (the same spans as above, pregaps as silence). The web page reads the
+tracks from the dropped image with them ([web.md](web.md#the-cd-music)). A folder or an
+`.iso` gives no lines.
+
+## The web version
+
+`./build.sh --target=web [--output=<folder>]` (default `dist/web`) makes the web version's
+site: no `--source`, since it holds none of the game. The player gives the copy to the page
+itself, which runs this same `pux-install` (compiled to WebAssembly) in the browser:
+[web.md](web.md).
+
 ## Windows details
 
 - **UTF-8 everywhere:** the programs carry a manifest (`src/win/pux.manifest`) that sets the

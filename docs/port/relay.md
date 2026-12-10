@@ -73,11 +73,26 @@ your game" check for a mismatch comes with the relay's public rooms (11.16).
 
 ### The relay
 
-`src/relay/main.cpp`, one UDP socket and one thread. Hosts are kept by code and client flows
+`src/relay/main.cpp`, one UDP socket and one thread (since 10.7, also a TCP listener on the
+same port number for WebSocket clients, below). Hosts are kept by code and client flows
 by address and port. A client flow that joins another code leaves its old game. A flow not
 heard from for 60 s is forgotten, and a host with all its clients. The relay logs
 registrations, new clients and what it forgets. Its rules (`Relay::frame`) are apart from the
 UDP loop, so a WebSocket front for the web build (10.7) can feed them too.
+
+### WebSocket clients (10.7.6, 2026-12-10)
+
+A browser has no UDP, so the relay also accepts WebSocket connections (RFC 6455) on TCP, on
+the same port number as its UDP socket: `ws://<relay>:19950/`. Each binary message is one
+datagram, the same frames as over UDP; the relay answers pings, closes on a close frame,
+and refuses a message over 64 KB or more than 1 MB queued for a slow peer. A WebSocket
+peer is a flow like a UDP one (`ws#1` in the log; a 240.0.0.0/4 address inside the relay),
+so a web game hosts native clients and joins native hosts. The web build's sockets are
+these connections ([web.md](web.md#network-games)); its page takes `?relay=<relay>:<port>`
+and `&code=<code>`, or `?relay=wss://...` for a relay behind a TLS proxy (a page served
+over HTTPS may open only `wss://`). Checked: a native and a web game through a local
+relay, each as host and as client, a race to its end
+([10.7-web.md](../project/roadmap/10.7-web.md#1076-the-network-through-the-relay)).
 
 ## Checked (net16, 2026-12-04)
 

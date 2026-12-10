@@ -45,6 +45,19 @@ build.cmd --target=windows --source=<your copy>     # a folder and a zip, made o
 
 Details: [docs/port/install.md](docs/port/install.md).
 
+### In a browser
+
+The web version is the same game compiled to WebAssembly: the page asks for your copy
+once (a `.cue`/`.bin` or CloneCD image, an `.iso`, or the CD's folder), keeps the game's
+files in your browser and never uploads them; later visits start at once. Chrome, Firefox
+and Safari on a computer. To make the site (it holds none of the game):
+
+```sh
+./build.sh --target=web        # into dist/web; serve that folder (HTTPS or localhost)
+```
+
+Not published yet. Details: [docs/port/web.md](docs/port/web.md).
+
 ## Multiplayer
 
 On a LAN, Multiplayer works as in the original, and the port and the original game play
@@ -53,7 +66,7 @@ together. The menus are the original's; the rest is environment variables:
 | Variable | What |
 |---|---|
 | `PUX_CONNECT=<host>[:port]` | find a server by address, beyond the broadcast's reach |
-| `PUX_RELAY=<relay>[:port]`, `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay`, run on a machine both players can reach (UDP 19950): the host gets a code, the others join with it, no port forward needed ([docs/port/relay.md](docs/port/relay.md)) |
+| `PUX_RELAY=<relay>[:port]`, `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay`, run on a machine both players can reach (UDP 19950): the host gets a code, the others join with it, no port forward needed ([docs/port/relay.md](docs/port/relay.md)). The web version plays through the relay too (its TCP 19950, WebSocket): `?relay=<relay>:19950&code=<code>` in the page's address |
 
 All options: [docs/port/game-port.md](docs/port/game-port.md).
 

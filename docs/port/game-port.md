@@ -267,7 +267,7 @@ screen.
 
 | Variable | Effect | More |
 |---|---|---|
-| `PUX_SETTINGS_DIR=<folder>` | the settings file's folder, and the screenshots' (default: the user's, SDL's preference path `pux/PickupExpress`) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
+| `PUX_SETTINGS_DIR=<folder>` | the settings file's folder, and the screenshots' (default: the user's, SDL's preference path `pux/PickupExpress`); give it absolute: a relative one is read from the game's folder, after the game changes into it (found 2026-12-10) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
 | `PUX_SOUND=0\|1` | the game's sound (on by default, off with `PUX_HIDDEN`) | [sound.md](../game/sound.md#5-the-native-backend-54-2026-12-02) |
 | `PUX_SOUND_WAV=<path>` | the sound mix also written as a WAV | [sound.md](../game/sound.md#5-the-native-backend-54-2026-12-02) |
 | `PUX_MUSIC=<folder>` | the CD music's track files (default `<game folder>/Music`) | [cd-music.md](../game/cd-music.md#the-native-game-66-2026-12-03) |

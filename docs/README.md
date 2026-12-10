@@ -92,6 +92,7 @@ What we build: the game port, our `Cc.dll`, `gtModern.dll` and `Pickup.exe` for 
 | [drive.md](port/drive.md) | `pux-drive`: driving a car around a town in our engine (milestone 3): controls, what is ported and what is ours |
 | [relay.md](port/relay.md) | `pux-relay`, network play over the Internet (7.8): the relay client in the port's socket layer (`PUX_RELAY`, `PUX_RELAY_CODE`), virtual addresses, the frames, the relay program, the checks (the Mac and a VM with no port forward, replays exact) |
 | [install.md](port/install.md) | The one-command install (8.2): `install.sh` / `install.cmd` build from source and make the game from the player's copy (`pux-install`: a folder, `.iso`, `.cue`/`.bin`, CloneCD; the CD music as WAVs), what each system gets, Windows' UTF-8 manifest; `build.sh` / `build.cmd`, packages that carry the game (8.4: the Linux AppImage, deb and rpm, the Windows folder and zip, the macOS dmg); what was checked |
+| [web.md](port/web.md) | The web version (10.7): the game compiled to WebAssembly with Emscripten, the page that asks for the player's copy once and keeps it in IndexedDB, the CD music played from the image and saved as Ogg Vorbis, network games through the relay's WebSocket, `build.sh --target=web`, the address options and `tools/web/run.mjs` (Chrome, Firefox, Safari), what changed from the native game and what was checked |
 | [native-builds.md](port/native-builds.md) | The native programs on macOS (arm64, x86_64, universal), Linux (arm64, x86_64) and Windows x64 (8.1): building (Docker for Linux and Windows, `PUX_BUNDLED_SDL`), running hidden under Xvfb and Wine, the stacks moved into the arena, the Windows socket layer, a null `this` kept null, what each build played |
 
 ## Development: `dev/`
@@ -121,6 +122,10 @@ src/game/                 Pickup.exe's game logic, ported (docs/port/game-port.m
 src/pue1/                 PUE1's (Swedish) copy of src/game and src/vehicle, being ported (docs/port/pue1.md)
 src/pue2/                 PUE2's (English/Swedish) copy of src/game and src/vehicle, ported (docs/port/pue2.md)
 src/pickup/               our own Pickup.exe from src/game (docs/port/pickup-standalone.md)
+src/web/, web/            the web version: its C++ glue (yields, music, sockets, fibers) and the page (docs/port/web.md)
+src/oggenc/, src/relay/   pux-oggenc (Ogg Vorbis encoder) and pux-relay (docs/port/relay.md)
+tools/web/                the web version's local server and browser runner (docs/port/web.md)
+build-web/                the web build's output, the site in build-web/site/ (git-ignored)
 build-gtmodern/, build-cc/ their build output (git-ignored)
 .wine/                    Wine prefix with a game copy for testing (git-ignored)
 tests/                    pux-formats-check (parses every .gti/.ccf of a disc), pux-engine-check

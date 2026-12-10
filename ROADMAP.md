@@ -46,7 +46,15 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.6.3 [pux-game and the checks read it](docs/project/roadmap/10.6-no-pickup-exe.md#1063-pux-game-and-the-checks-read-it) — 694196b
     - [x] 10.6.4 [The scripts and packages, every platform](docs/project/roadmap/10.6-no-pickup-exe.md#1064-the-scripts-and-packages-every-platform) — 4aa9fe7, 902f477
     - [x] 10.6.5 [Docs and the tag v0.4.0](docs/project/roadmap/10.6-no-pickup-exe.md#1065-docs-and-the-tag-v040) — 9a50e7a, 902f477, tag v0.4.0
-  - [ ] 10.7 [Web build (Emscripten)](docs/project/roadmap/10.7-web.md)
+  - [x] 10.7 [Web build (Emscripten)](docs/project/roadmap/10.7-web.md)
+    - [x] 10.7.1 [The toolchain and the wasm32 compile](docs/project/roadmap/10.7-web.md#1071-the-toolchain-and-the-wasm32-compile) — f631c33
+    - [x] 10.7.2 [The game in a browser](docs/project/roadmap/10.7-web.md#1072-the-game-in-a-browser) — 91b5339
+    - [x] 10.7.3 [The player's copy, kept in the browser](docs/project/roadmap/10.7-web.md#1073-the-players-copy-kept-in-the-browser) — 91b5339
+    - [x] 10.7.4 [Sound](docs/project/roadmap/10.7-web.md#1074-sound) — 91b5339 (the user to listen)
+    - [x] 10.7.5 [The CD music](docs/project/roadmap/10.7-web.md#1075-the-cd-music) — ae8f05f
+    - [x] 10.7.6 [The network through the relay](docs/project/roadmap/10.7-web.md#1076-the-network-through-the-relay) — a7fd1d5
+    - [x] 10.7.7 [Browsers, the page and the site's folder](docs/project/roadmap/10.7-web.md#1077-browsers-the-page-and-the-sites-folder) — 037a382
+    - [x] 10.7.8 [Docs and the tag v0.5.0](docs/project/roadmap/10.7-web.md#1078-docs-and-the-tag-v050) — the docs commit, tag v0.5.0
   - [ ] 10.8 [Readable code format](docs/project/roadmap/10.8-code-format.md)
   - [ ] 10.9 [Idiomatic C++ for the game code](docs/project/roadmap/10.9-idiomatic-cpp.md)
   - [ ] 10.10 [The CD music in the packages](docs/project/roadmap/10.10-music-in-packages.md)

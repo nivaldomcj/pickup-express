@@ -312,3 +312,15 @@ The track has little energy at the top (−44 dB of the total above 16 kHz, −5
 19 kHz). Signal-to-error does not measure audibility for perceptual codecs (they place
 their error under louder sound); none of these was listened to. The six tracks as WAV
 take about 300 MB (`audio/`).
+
+### Ogg Vorbis too (10.7.5, 2026-12-10)
+
+The web version keeps the music in the browser as Ogg Vorbis (quality 0.6, about
+190 kbps: 44 MB for PT-BR's six tracks, against about 300 MB as WAV), so the game also
+plays `Music/TrackNN.ogg` where there is no `TrackNN.wav`, natively too
+(`src/game/cd_emulation.cpp`, stb_vorbis; 44.1 kHz stereo only). A track decodes to the
+WAV's exact length (checked for PT-BR's six and PUE2's five, signal-to-error 21.1-27.5 dB;
+not listened to). The encoder is libvorbis (`src/oggenc`, `pux-oggenc` with
+`-DPUX_OGGENC=ON`); `pux-install --music-spans <copy>` lists where each track's samples are
+in the image, for the page to read. The native install still writes WAVs. See
+[web.md](../port/web.md#the-cd-music).

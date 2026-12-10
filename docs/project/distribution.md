@@ -22,6 +22,8 @@ drive. Natively `pux-install` reads it ([install.md](../port/install.md)); the w
 it in the browser and never uploads it, as SkiFree's page does with `ski32.exe`. The
 page asks for it once and keeps the game's files in the player's own browser storage,
 so later visits need nothing (10.7): the player's copy, stored on the player's device.
+The site itself holds none of the game: `build.sh --target=web` makes it from our code
+alone ([web.md](../port/web.md)).
 
 **Where to find a copy.** There is no official download (unlike SkiFree's
 `ski32.exe` from its author). The README and the page say (the user's wording):
