@@ -4,7 +4,12 @@
 // opened from the game's side, so nothing has to be forwarded to the games:
 // only the relay's port has to be reachable.
 //
-//   pux-relay [port]     (default 19950; UDP)
+//   pux-relay [port]     (default 19950; UDP, and TCP for WebSocket clients)
+//
+// The web build's games (10.7.6) cannot send UDP: they come over WebSocket, to
+// the same port number on TCP (ws://relay:port/; wss:// through a TLS proxy in
+// front). Each connection is one flow, each binary message one datagram of the
+// same frames; a connection's flow is written ws#n.
 //
 // The frames are the relay client's (src/game/sys_relay.cpp, which has the
 // table): "PXR1" and a type letter. A host (R, re-sent every 5 s) gets C and
@@ -23,6 +28,7 @@
 #define poll WSAPoll
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -36,7 +42,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cctype>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -60,9 +68,18 @@ struct Flow {
     bool operator<(const Flow& o) const { return addr != o.addr ? addr < o.addr : port < o.port; }
     bool operator==(const Flow& o) const { return addr == o.addr && port == o.port; }
 };
+// A WebSocket connection's flow: an address in 240.0.0.0/4 (reserved, never a UDP
+// sender) and the connection's number.
+Flow ws_flow(uint32_t id) { return Flow{htonl(0xf0000000u | (id >> 16 & 0x0fffffffu)), uint16_t(id)}; }
+bool is_ws(const Flow& f) { return (ntohl(f.addr) >> 28) == 0xf; }
+uint32_t ws_id(const Flow& f) { return (ntohl(f.addr) & 0x0fffffffu) << 16 | f.port; }
 std::string text(const Flow& f) {
-    const auto* b = reinterpret_cast<const uint8_t*>(&f.addr);
     char t[32];
+    if (is_ws(f)) {
+        std::snprintf(t, sizeof t, "ws#%u", ws_id(f));
+        return t;
+    }
+    const auto* b = reinterpret_cast<const uint8_t*>(&f.addr);
     std::snprintf(t, sizeof t, "%u.%u.%u.%u:%u", b[0], b[1], b[2], b[3], f.port);
     return t;
 }
@@ -236,7 +253,108 @@ private:
     std::map<Flow, Client> clients_;
 };
 
-void udp_send(const Flow& to, const Bytes& frame, void* ctx) {
+// ---- the WebSocket front (RFC 6455), for the web build ----
+
+// SHA-1 (FIPS 180-4), for the handshake's Sec-WebSocket-Accept only.
+std::string sha1(const std::string& in) {
+    uint32_t h[5] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0};
+    std::string m = in;
+    const uint64_t bits = uint64_t(in.size()) * 8;
+    m += char(0x80);
+    while (m.size() % 64 != 56) m += char(0);
+    for (int i = 7; i >= 0; --i) m += char(bits >> (8 * i));
+    auto rol = [](uint32_t v, int n) { return v << n | v >> (32 - n); };
+    for (size_t at = 0; at < m.size(); at += 64) {
+        uint32_t w[80];
+        for (int i = 0; i < 16; ++i)
+            w[i] = uint32_t(uint8_t(m[at + 4 * i])) << 24 | uint32_t(uint8_t(m[at + 4 * i + 1])) << 16 |
+                   uint32_t(uint8_t(m[at + 4 * i + 2])) << 8 | uint8_t(m[at + 4 * i + 3]);
+        for (int i = 16; i < 80; ++i) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+        for (int i = 0; i < 80; ++i) {
+            const uint32_t f = i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+            const uint32_t k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+            const uint32_t t = rol(a, 5) + f + e + k + w[i];
+            e = d, d = c, c = rol(b, 30), b = a, a = t;
+        }
+        h[0] += a, h[1] += b, h[2] += c, h[3] += d, h[4] += e;
+    }
+    std::string out;
+    for (uint32_t v : h)
+        for (int i = 3; i >= 0; --i) out += char(v >> (8 * i));
+    return out;
+}
+std::string base64(const std::string& in) {
+    static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < in.size(); i += 3) {
+        const uint32_t v = uint32_t(uint8_t(in[i])) << 16 | (i + 1 < in.size() ? uint32_t(uint8_t(in[i + 1])) << 8 : 0) |
+                           (i + 2 < in.size() ? uint8_t(in[i + 2]) : 0);
+        out += k[v >> 18 & 63];
+        out += k[v >> 12 & 63];
+        out += i + 1 < in.size() ? k[v >> 6 & 63] : '=';
+        out += i + 2 < in.size() ? k[v & 63] : '=';
+    }
+    return out;
+}
+
+#if defined(_WIN32)
+using PollCount = ULONG;
+using Sock = SOCKET;
+void close_sock(Sock s) { ::closesocket(s); }
+void non_blocking(Sock s) {
+    u_long on = 1;
+    ::ioctlsocket(s, FIONBIO, &on);
+}
+#else
+using PollCount = nfds_t;
+using Sock = int;
+void close_sock(Sock s) { ::close(s); }
+void non_blocking(Sock s) { ::fcntl(s, F_SETFL, ::fcntl(s, F_GETFL) | O_NONBLOCK); }
+#endif
+
+constexpr size_t kHeaderMax = 8192;     // the HTTP request
+constexpr size_t kMessageMax = 0x10000;  // a frame's payload: a datagram
+constexpr size_t kOutMax = 1 << 20;      // queued for a slow client: past it, frames are dropped (as UDP would)
+
+struct Conn {
+    Sock s;
+    uint32_t id;
+    std::string peer;
+    Bytes in, out;
+    bool open = false;   // the handshake done
+    bool closing = false;  // to close once out is sent
+};
+
+struct Front {
+    Sock udp;
+    std::map<uint32_t, std::unique_ptr<Conn>> conns;
+    uint32_t next = 1;
+};
+
+void ws_put(Conn& c, uint8_t opcode, const uint8_t* p, size_t n) {
+    if (c.out.size() + n + 10 > kOutMax) return;
+    c.out.push_back(uint8_t(0x80 | opcode));
+    if (n < 126) {
+        c.out.push_back(uint8_t(n));
+    } else if (n < 0x10000) {
+        c.out.push_back(126);
+        c.out.push_back(uint8_t(n >> 8));
+        c.out.push_back(uint8_t(n));
+    } else {
+        c.out.push_back(127);
+        for (int i = 7; i >= 0; --i) c.out.push_back(uint8_t(uint64_t(n) >> (8 * i)));
+    }
+    c.out.insert(c.out.end(), p, p + n);
+}
+
+void send_to(const Flow& to, const Bytes& frame, void* ctx) {
+    Front& f = *static_cast<Front*>(ctx);
+    if (is_ws(to)) {
+        auto c = f.conns.find(ws_id(to));
+        if (c != f.conns.end() && c->second->open && !c->second->closing) ws_put(*c->second, 2, frame.data(), frame.size());
+        return;
+    }
     sockaddr_in sa = {};
 #if defined(__APPLE__)
     sa.sin_len = sizeof sa;
@@ -244,8 +362,77 @@ void udp_send(const Flow& to, const Bytes& frame, void* ctx) {
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = to.addr;
     sa.sin_port = htons(to.port);
-    ::sendto(*static_cast<int*>(ctx), reinterpret_cast<const char*>(frame.data()), int(frame.size()), 0, reinterpret_cast<sockaddr*>(&sa),
-             sizeof sa);
+    ::sendto(f.udp, reinterpret_cast<const char*>(frame.data()), int(frame.size()), 0, reinterpret_cast<sockaddr*>(&sa), sizeof sa);
+}
+
+// The HTTP upgrade: the response, or false for a request that is not one.
+bool handshake(Conn& c) {
+    const std::string req(c.in.begin(), c.in.end());
+    const size_t end = req.find("\r\n\r\n");
+    if (end == std::string::npos) return req.size() <= kHeaderMax;  // more to come
+    std::string key;
+    for (size_t at = req.find("\r\n"); at != std::string::npos && at < end;) {
+        const size_t eol = req.find("\r\n", at + 2);
+        const std::string line = req.substr(at + 2, eol - at - 2);
+        const size_t colon = line.find(':');
+        if (colon != std::string::npos) {
+            std::string name = line.substr(0, colon);
+            for (char& ch : name) ch = char(std::tolower(uint8_t(ch)));
+            size_t v = colon + 1;
+            while (v < line.size() && line[v] == ' ') ++v;
+            if (name == "sec-websocket-key") key = line.substr(v);
+        }
+        at = eol;
+    }
+    if (req.compare(0, 4, "GET ") != 0 || key.empty()) {
+        const char bad[] = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        c.out.assign(bad, bad + sizeof bad - 1);
+        c.closing = true;
+        return true;
+    }
+    const std::string resp = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+                             base64(sha1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")) + "\r\n\r\n";
+    c.out.assign(resp.begin(), resp.end());
+    c.in.erase(c.in.begin(), c.in.begin() + long(end + 4));
+    c.open = true;
+    log("websocket %s from %s", text(ws_flow(c.id)).c_str(), c.peer.c_str());
+    return true;
+}
+
+// The client's frames in c.in: binary messages to the relay's rules; false: close.
+bool ws_frames(Conn& c, Relay& relay) {
+    for (;;) {
+        if (c.in.size() < 2) return true;
+        const uint8_t b0 = c.in[0], b1 = c.in[1];
+        size_t at = 2;
+        uint64_t n = b1 & 0x7f;
+        if (n == 126) {
+            if (c.in.size() < 4) return true;
+            n = uint64_t(c.in[2]) << 8 | c.in[3];
+            at = 4;
+        } else if (n == 127) {
+            if (c.in.size() < 10) return true;
+            n = 0;
+            for (int i = 0; i < 8; ++i) n = n << 8 | c.in[2 + size_t(i)];
+            at = 10;
+        }
+        if (!(b1 & 0x80) || n > kMessageMax) return false;  // a client's frames are masked; a datagram is small
+        if (c.in.size() < at + 4 + n) return true;
+        const uint8_t* mask = c.in.data() + at;
+        uint8_t* p = c.in.data() + at + 4;
+        for (size_t i = 0; i < n; ++i) p[i] ^= mask[i & 3];
+        const uint8_t op = b0 & 0x0f;
+        if (op == 2 && (b0 & 0x80)) {
+            relay.frame(ws_flow(c.id), p, size_t(n));
+        } else if (op == 8) {
+            ws_put(c, 8, p, size_t(n < 2 ? n : 2));
+            c.closing = true;
+        } else if (op == 9) {
+            ws_put(c, 10, p, size_t(n));
+        }  // text, pong, fragments: not the relay's, ignored
+        c.in.erase(c.in.begin(), c.in.begin() + long(at + 4 + n));
+        if (c.closing) return true;
+    }
 }
 
 }  // namespace
@@ -257,37 +444,98 @@ int main(int argc, char** argv) {
     }
     unsigned long port = kDefaultPort;
     if (argc > 2 || (argc == 2 && (port = std::strtoul(argv[1], nullptr, 10), port == 0 || port > 0xffff))) {
-        std::fprintf(stderr, "usage: pux-relay [port]   (UDP, default %u)\n       pux-relay --version\n", kDefaultPort);
+        std::fprintf(stderr, "usage: pux-relay [port]   (UDP, and TCP for WebSocket clients; default %u)\n       pux-relay --version\n",
+                     kDefaultPort);
         return 2;
     }
 #if defined(_WIN32)
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
 #endif
-    int s = int(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
+    Front front;
+    front.udp = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    const Sock listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     sockaddr_in sa = {};
 #if defined(__APPLE__)
     sa.sin_len = sizeof sa;
 #endif
     sa.sin_family = AF_INET;
     sa.sin_port = htons(uint16_t(port));
-    if (s < 0 || ::bind(s, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0) {
-        std::perror("pux-relay: bind");
+    if (::bind(front.udp, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0) {
+        std::perror("pux-relay: bind (UDP)");
         return 1;
     }
-    log("pux-relay %s on UDP port %lu", pux::version(), port);
-    Relay relay(&udp_send, &s);
+    const int on = 1;
+    ::setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&on), sizeof on);
+    if (::bind(listener, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0 || ::listen(listener, 64) != 0) {
+        std::perror("pux-relay: bind (TCP)");
+        return 1;
+    }
+    non_blocking(listener);
+    log("pux-relay %s on UDP port %lu, WebSocket on TCP port %lu", pux::version(), port, port);
+    Relay relay(&send_to, &front);
     auto swept = Clock::now();
     std::vector<uint8_t> buf(0x10000);
+    std::vector<pollfd> fds;
+    std::vector<uint32_t> ids;
     for (;;) {
-        pollfd p = {};
-        p.fd = decltype(p.fd)(s);
-        p.events = POLLIN;
-        if (::poll(&p, 1, 1000) > 0) {
-            sockaddr_in from = {};
-            socklen_t fl = sizeof from;
-            const auto n = ::recvfrom(s, reinterpret_cast<char*>(buf.data()), int(buf.size()), 0, reinterpret_cast<sockaddr*>(&from), &fl);
-            if (n > 0) relay.frame(Flow{from.sin_addr.s_addr, ntohs(from.sin_port)}, buf.data(), size_t(n));
+        fds.clear();
+        ids.clear();
+        fds.push_back(pollfd{front.udp, POLLIN, 0});
+        fds.push_back(pollfd{listener, POLLIN, 0});
+        for (auto& [id, c] : front.conns) {
+            fds.push_back(pollfd{c->s, short(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+            ids.push_back(id);
+        }
+        if (::poll(fds.data(), PollCount(fds.size()), 1000) > 0) {
+            if (fds[0].revents & POLLIN) {
+                sockaddr_in from = {};
+                socklen_t fl = sizeof from;
+                const auto n = ::recvfrom(front.udp, reinterpret_cast<char*>(buf.data()), int(buf.size()), 0,
+                                          reinterpret_cast<sockaddr*>(&from), &fl);
+                if (n > 0) relay.frame(Flow{from.sin_addr.s_addr, ntohs(from.sin_port)}, buf.data(), size_t(n));
+            }
+            if (fds[1].revents & POLLIN) {
+                sockaddr_in from = {};
+                socklen_t fl = sizeof from;
+                const Sock s = ::accept(listener, reinterpret_cast<sockaddr*>(&from), &fl);
+                if (s != Sock(-1)) {
+                    non_blocking(s);
+                    ::setsockopt(s, IPPROTO_TCP, 1 /* TCP_NODELAY */, reinterpret_cast<const char*>(&on), sizeof on);
+                    auto c = std::make_unique<Conn>();
+                    c->s = s;
+                    c->id = front.next++;
+                    const Flow f{from.sin_addr.s_addr, ntohs(from.sin_port)};
+                    c->peer = text(f);
+                    front.conns[c->id] = std::move(c);
+                }
+            }
+            for (size_t i = 0; i < ids.size(); ++i) {
+                auto it = front.conns.find(ids[i]);
+                if (it == front.conns.end()) continue;
+                Conn& c = *it->second;
+                const short ev = fds[2 + i].revents;
+                bool drop = (ev & (POLLERR | POLLNVAL)) != 0;
+                if (!drop && (ev & (POLLIN | POLLHUP))) {
+                    const auto n = ::recv(c.s, reinterpret_cast<char*>(buf.data()), int(buf.size()), 0);
+                    if (n <= 0) {
+                        drop = true;
+                    } else {
+                        c.in.insert(c.in.end(), buf.data(), buf.data() + n);
+                        if (!c.open) drop = !handshake(c);
+                        if (!drop && c.open && !c.closing) drop = !ws_frames(c, relay);  // (frames may follow the request at once)
+                    }
+                }
+                if (!drop && !c.out.empty()) {
+                    const auto n = ::send(c.s, reinterpret_cast<const char*>(c.out.data()), int(c.out.size()), 0);
+                    if (n > 0) c.out.erase(c.out.begin(), c.out.begin() + n);
+                }
+                if (drop || (c.closing && c.out.empty())) {
+                    if (c.open) log("websocket %s closed", text(ws_flow(c.id)).c_str());
+                    close_sock(c.s);
+                    front.conns.erase(it);
+                }
+            }
         }
         if (Clock::now() - swept > std::chrono::seconds(1)) {
             relay.sweep();

@@ -30,6 +30,10 @@
 //
 // PUX_NET_DELAY / PUX_NET_LOSS: a simulated Internet on this game's datagrams,
 // both ways (milestone 7.7; below, "the simulated Internet").
+//
+// The web build (10.7.6): a socket is a WebSocket to the relay and a link thread
+// a fiber the game's thread runs when it yields (src/web/net.h); no simulated
+// Internet there.
 #include "game/sys.h"
 
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
@@ -67,6 +71,9 @@
 
 #include "cc/ptr32.h"
 #include "game/core.h"
+#if defined(__EMSCRIPTEN__)
+#include "web/net.h"
+#endif
 
 namespace pux::pue1::game::sys {
 
@@ -123,6 +130,22 @@ ssize recv(int fd, void* buf, size_t len, sockaddr_in& from, bool* trunc, bool) 
 }
 int set_broadcast(int fd, int on) { return ::setsockopt(SOCKET(fd), SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof on); }
 int bind(int fd, const sockaddr_in& sa) { return ::bind(SOCKET(fd), reinterpret_cast<const sockaddr*>(&sa), sizeof sa); }
+#elif defined(__EMSCRIPTEN__)
+// WebSockets to the relay (src/web/net.h): never blocking, as on Windows.
+using ssize = long long;
+constexpr bool kNonBlocking = true;
+int socket_udp() { return pux::web::ws_socket(); }
+int close(int fd) { return pux::web::ws_close(fd); }
+int dup(int) { return -1; }
+int poll(int fd, int ms) { return pux::web::ws_poll(fd, ms); }
+bool interrupted() { return false; }
+bool again() { return true; }  // after a recv that found nothing
+ssize sendto(int fd, const void* buf, size_t len, int, const sockaddr_in& to) { return pux::web::ws_sendto(fd, buf, len, &to, sizeof to); }
+ssize recv(int fd, void* buf, size_t len, sockaddr_in& from, bool* trunc, bool) {
+    return pux::web::ws_recv(fd, buf, len, &from, sizeof from, trunc);
+}
+int set_broadcast(int, int) { return 0; }
+int bind(int, const sockaddr_in&) { return 0; }  // the relay gives the flows their addresses
 #else
 using ssize = ssize_t;
 constexpr bool kNonBlocking = false;
@@ -167,7 +190,11 @@ std::mutex g_log_lock;
 std::FILE* g_log;
 bool g_log_checked;
 std::chrono::steady_clock::time_point g_log_t0;
+#if defined(__EMSCRIPTEN__)
+#define t_self (pux::web::fiber_self())  // the running fiber (10.7.6)
+#else
 thread_local unsigned t_self;  // the link thread's handle (0: not a link thread, e.g. the game's)
+#endif
 
 bool log_on() {
     std::lock_guard<std::mutex> l(g_log_lock);
@@ -291,6 +318,9 @@ const Sim& sim() {
         if (const char* n = std::getenv("PUX_NET_SEED"); n && *n) g_sim_state = u32(std::strtoul(n, nullptr, 10));
         if (const char* r = std::getenv("PUX_NET_REORDER"); r && r[0] == '1') g_sim.reorder = true;
         g_sim.on = g_sim.hi > 0 || g_sim.loss > 0;
+#if defined(__EMSCRIPTEN__)
+        g_sim.on = false;  // its sender is a thread of its own
+#endif
         if (g_sim.on)
             log_line("netsim", " delay %u-%u ms%s, loss %u.%02u%%, seed %u", g_sim.lo, g_sim.hi, g_sim.reorder ? " (reordering)" : "",
                      g_sim.loss / 100, g_sim.loss % 100, g_sim_state);
@@ -467,8 +497,12 @@ void leave(unsigned self) {
 }
 [[noreturn]] void exit_killed() {
     leave(t_self);
+#if defined(__EMSCRIPTEN__)
+    pux::web::fiber_exit();
+#else
     pthread_exit(nullptr);
     __builtin_unreachable();  // winpthreads does not declare pthread_exit noreturn
+#endif
 }
 bool killed() { return t_self && g_threads[t_self - 1].killed.load(); }
 
@@ -479,6 +513,17 @@ void* trampoline(void* arg) {
     th.proc(th.param);
     leave(self);
     return nullptr;
+}
+#if defined(__EMSCRIPTEN__)
+void fiber_entry(unsigned self) { trampoline(reinterpret_cast<void*>(uintptr_t(self))); }
+#endif
+// Waits for link thread self to end (it was told to, or has).
+void join_thread(unsigned self) {
+#if defined(__EMSCRIPTEN__)
+    pux::web::fiber_join(self);
+#else
+    pthread_join(g_threads[self - 1].t, nullptr);
+#endif
 }
 
 std::recursive_mutex* cs_mutex(void* cs) {
@@ -675,7 +720,7 @@ int32_t receive(u32 s, void* buf, int32_t len, u8* wa, bool* got) {
             const int k = os::poll(int(s), 20);
             if (killed()) exit_killed();
             if (k == 0 || (k < 0 && os::interrupted())) continue;
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
         } else {
             os::poll(int(s), -1);  // the socket never blocks here (os)
 #endif
@@ -807,7 +852,7 @@ static void end_lost_threads(ThreadProc proc, void* param) {
         Thread& o = g_threads[i];
         if (i + 1 == t_self || !o.used || o.closed || o.joined || o.proc != proc || o.param != param) continue;
         o.killed = true;
-        pthread_join(o.t, nullptr);
+        join_thread(i + 1);
         {
             std::lock_guard<std::mutex> l(g_threads_lock);
             o.joined = o.closed = true;
@@ -827,7 +872,7 @@ u32 create_thread(ThreadProc proc, void* param, u32* tid) {
             if (th.used && th.closed && th.done && !th.joined) {
                 // ended and its handle closed: joined (at once: it is past its
                 // last use of the slot), so its stack is free for the next one
-                pthread_join(th.t, nullptr);
+                join_thread(i + 1);
                 th.joined = true;
                 th.used = false;
             }
@@ -842,16 +887,20 @@ u32 create_thread(ThreadProc proc, void* param, u32* tid) {
         }
     }
     if (!self) return 0;
+#if defined(__EMSCRIPTEN__)
+    const int created = pux::web::fiber_start(self, &fiber_entry) ? 0 : 1;
+#else
     Thread& th = g_threads[self - 1];
     pthread_attr_t attr;
     pthread_attr_init(&attr);
-#if !defined(_WIN32)  // Windows: the image sits low, its threads' stacks above it (src/cc/native/arena.cpp)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)  // Windows: the image sits low, its threads' stacks above it (src/cc/native/arena.cpp)
     if (!th.stack) th.stack = static_cast<char*>(pux::cc::arena::alloc(kThreadStack + kPage));
     pthread_attr_setstack(&attr, reinterpret_cast<char*>((reinterpret_cast<uintptr_t>(th.stack) + kPage - 1) & ~uintptr_t(kPage - 1)),
                           kThreadStack);
 #endif
     const int created = pthread_create(&th.t, &attr, &trampoline, reinterpret_cast<void*>(uintptr_t(self)));
     pthread_attr_destroy(&attr);
+#endif
     if (created != 0) {
         std::lock_guard<std::mutex> l(g_threads_lock);
         g_threads[self - 1].used = false;
@@ -868,7 +917,7 @@ int32_t terminate_thread(u32 h, u32) {
     if (h == t_self) exit_killed();
     th.killed = true;
     if (!th.joined) {
-        pthread_join(th.t, nullptr);
+        join_thread(h);
         th.joined = true;
     }
     return 1;
@@ -908,7 +957,11 @@ bool net_thread_sleep(u32 ms) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
     for (auto now = std::chrono::steady_clock::now(); now < end; now = std::chrono::steady_clock::now()) {
         if (killed()) exit_killed();
+#if defined(__EMSCRIPTEN__)
+        pux::web::fiber_wait(unsigned(std::chrono::ceil<std::chrono::milliseconds>(end - now).count()));
+#else
         std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(end - now, std::chrono::milliseconds(20)));
+#endif
     }
     if (killed()) exit_killed();
     return true;
