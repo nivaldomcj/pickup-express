@@ -11,6 +11,7 @@
 namespace pux::pue2::game::sys {
 
 void cd_folder(const char* path) { cdemu::set_folder(path); }
+void cd_reader(bool (*reader)(u32 n, u8** data, u32* size)) { cdemu::set_reader(reader); }
 void cd_output(int rate) { cdemu::set_output(rate); }
 void cd_mix(float* out, int frames) { cdemu::mix(out, frames); }
 void cd_poll_notify() {

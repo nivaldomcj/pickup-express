@@ -1,7 +1,9 @@
 // The CD music's emulation (src/game/cd_emulation.h; docs/game/cd-music.md "The
 // emulation"): MCI's "cdaudio" device and the mixer's CD line over the music
 // folder's track files (TrackNN.wav, written from the player's image by
-// tools/cdtracks.py: the disc's samples, 16-bit stereo 44,100 Hz). Built for
+// pux-install or tools/cdtracks.py: the disc's samples, 16-bit stereo 44,100 Hz;
+// or TrackNN.ogg, Ogg Vorbis, decoded whole with stb_vorbis where the build has it,
+// PUX_OGG: ROADMAP 10.7.5), or a reader's (the web page's: set_reader). Built for
 // the native game and our Windows exe (freestanding: no C++ library beyond
 // src/pickup/std, so raw arrays and a lock of each platform's own).
 //
@@ -27,6 +29,7 @@
 #include "game/cd_emulation.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "cc/ptr32.h"
@@ -39,6 +42,9 @@ __declspec(dllimport) void __stdcall LeaveCriticalSection(void*);
 }
 #else
 #include <mutex>
+#endif
+#ifdef PUX_OGG
+extern "C" int stb_vorbis_decode_memory(const unsigned char* mem, int len, int* channels, int* sample_rate, short** output);
 #endif
 
 namespace pux::pue2::game::cdemu {
@@ -81,11 +87,13 @@ constexpr u32 kSectorFrames = 588;  // 1/75 s of 44,100 Hz
 struct Track {
     int16_t* samples = nullptr;  // interleaved stereo
     u32 count = 0;               // the samples (twice the frames)
+    bool c_heap = false;         // samples from malloc (stb_vorbis), not operator new
     u32 frames() const { return count / 2; }
 };
 void free_track(Track* t) {
     if (!t) return;
-    ::operator delete(t->samples);
+    if (t->c_heap) std::free(t->samples);
+    else ::operator delete(t->samples);
     delete t;
 }
 
@@ -105,30 +113,122 @@ u32 g_notify_wnd = 0;         // the play's MCI_NOTIFY window word, 0: none
 u32 g_notify_due = 0;         // a notification to post (its wParam), 0: none
 u32 g_notify_due_wnd = 0;     // and its window
 u32 g_volume = 0xffff;        // the mixer's CD volume control
+TrackReader g_reader = nullptr;  // tracks not in the folder (set_reader)
 
-// The track file's path (the folder at most 240 characters: set_folder).
-void track_path(u32 n, char* out) {
+// The track file's path (the folder at most 240 characters: set_folder), ext
+// "wav" or "ogg".
+void track_path(u32 n, char* out, const char* ext = "wav") {
     unsigned i = 0;
     for (; g_folder[i]; ++i) out[i] = g_folder[i];
     const char name[] = "/TrackNN.wav";
     for (unsigned k = 0; k < sizeof name; ++k) out[i + k] = name[k];
     out[i + 6] = char('0' + n / 10 % 10), out[i + 7] = char('0' + n % 10);
+    out[i + 9] = ext[0], out[i + 10] = ext[1], out[i + 11] = ext[2];
 }
-bool exists(u32 n) {
-    char path[260];
-    track_path(n, path);
+bool file_exists(const char* path) {
     if (std::FILE* f = std::fopen(path, "rb")) {
         std::fclose(f);
         return true;
     }
     return false;
 }
+bool exists(u32 n) {
+    char path[260];
+    track_path(n, path);
+    if (file_exists(path)) return true;
+#ifdef PUX_OGG
+    track_path(n, path, "ogg");
+    if (file_exists(path)) return true;
+#endif
+    return g_reader && g_reader(n, nullptr, nullptr);
+}
+// A track from a whole file in memory: a WAV (as load reads it) or, with PUX_OGG, an
+// Ogg Vorbis file (stereo, 44,100 Hz); null when neither.
+Track* from_memory(const u8* d, u32 size, const char* name) {
+    Track* t = new Track;
+    bool ok = false;
+    if (size >= 12 && !std::memcmp(d, "RIFF", 4) && !std::memcmp(d + 8, "WAVE", 4)) {
+        bool fmt_ok = false;
+        for (u32 at = 12; at + 8 <= size;) {
+            const u8* ch = d + at;
+            const u32 len = u32(ch[4]) | u32(ch[5]) << 8 | u32(ch[6]) << 16 | u32(ch[7]) << 24;
+            if (!std::memcmp(ch, "fmt ", 4)) {
+                if (len < 16 || at + 24 > size) break;
+                const u8* fmt = ch + 8;
+                fmt_ok = fmt[0] == 1 && fmt[1] == 0 && fmt[2] == 2 && fmt[3] == 0 &&
+                         (u32(fmt[4]) | u32(fmt[5]) << 8 | u32(fmt[6]) << 16) == 44100 && fmt[14] == 16;
+            } else if (!std::memcmp(ch, "data", 4)) {
+                if (!fmt_ok || len > size - at - 8) break;
+                t->count = len / 2;
+                t->samples = static_cast<int16_t*>(::operator new(t->count * 2u + 4u));
+                std::memcpy(t->samples, ch + 8, t->count * 2u);
+                ok = true;
+                break;
+            }
+            at += 8 + len + (len & 1);
+        }
+    }
+#ifdef PUX_OGG
+    else if (size >= 4 && !std::memcmp(d, "OggS", 4)) {
+        int channels = 0, rate = 0;
+        short* out = nullptr;
+        const int frames = stb_vorbis_decode_memory(d, int(size), &channels, &rate, &out);
+        if (frames > 0 && channels == 2 && rate == 44100) {
+            t->samples = reinterpret_cast<int16_t*>(out);
+            t->c_heap = true;
+            t->count = u32(frames) * 2;
+            ok = true;
+        } else {
+            std::free(out);
+        }
+    }
+#endif
+    if (!ok) {
+        std::fprintf(stderr, "music: %s: not a 16-bit stereo 44,100 Hz WAV or a stereo 44,100 Hz Ogg Vorbis file\n", name);
+        free_track(t);
+        return nullptr;
+    }
+    return t;
+}
+// A whole file in memory (malloc), or null (for the .ogg tracks only).
+[[maybe_unused]] u8* read_file(const char* path, u32* size) {
+    std::FILE* f = std::fopen(path, "rb");
+    if (!f) return nullptr;
+    u8* d = nullptr;
+    if (std::fseek(f, 0, SEEK_END) == 0) {
+        const long n = std::ftell(f);
+        if (n > 0 && std::fseek(f, 0, SEEK_SET) == 0 && (d = static_cast<u8*>(std::malloc(size_t(n))))) {
+            if (std::fread(d, 1, size_t(n), f) == size_t(n)) *size = u32(n);
+            else std::free(d), d = nullptr;
+        }
+    }
+    std::fclose(f);
+    return d;
+}
+// The track from TrackNN.ogg or from the reader, when there is no TrackNN.wav.
+Track* load_other(u32 n) {
+    char path[260];
+    u8* d = nullptr;
+    u32 size = 0;
+#ifdef PUX_OGG
+    track_path(n, path, "ogg");
+    d = read_file(path, &size);
+#endif
+    if (!d && g_reader) {
+        track_path(n, path);
+        if (!g_reader(n, &d, &size)) d = nullptr;
+    }
+    if (!d) return nullptr;
+    Track* t = from_memory(d, size, path);
+    std::free(d);
+    return t;
+}
 // A track file read whole (RIFF/WAVE, PCM 16-bit stereo 44,100 Hz); null when missing or another format.
 Track* load(u32 n) {
     char path[260];
     track_path(n, path);
     std::FILE* f = std::fopen(path, "rb");
-    if (!f) return nullptr;
+    if (!f) return load_other(n);
     Track* t = new Track;
     bool fmt_ok = false, ok = false;
     u8 head[12];
@@ -296,9 +396,13 @@ void set_output(int rate) {
     Guard lock(g_mutex);
     g_rate = rate;
 }
+void set_reader(TrackReader r) {
+    Guard lock(g_mutex);
+    g_reader = r;
+}
 bool has_tracks() {
     Guard lock(g_mutex);
-    if (!g_folder[0]) return false;
+    if (!g_folder[0] && !g_reader) return false;
     for (u32 n = 1; n <= 99; ++n)
         if (exists(n)) return true;
     return false;

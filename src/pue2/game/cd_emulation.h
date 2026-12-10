@@ -10,7 +10,12 @@
 
 namespace pux::pue2::game::cdemu {
 
-void set_folder(const char* path);  // the folder of TrackNN.wav ("": none)
+void set_folder(const char* path);  // the folder of TrackNN.wav or .ogg ("": none)
+// Tracks that are not in the folder: n's whole file (a WAV or an Ogg Vorbis file),
+// malloc'd, into *data and *size; with data null only whether it has track n. The
+// web page's, which plays the dropped image's tracks (src/web/music.cpp).
+using TrackReader = bool (*)(u32 n, u8** data, u32* size);
+void set_reader(TrackReader r);
 void set_output(int rate);          // the output's rate (0: none, no CD device)
 bool has_tracks();                  // the folder holds at least one track file
 u32 mci(u32 id, u32 msg, u32 flags, void* params);  // mciSendCommandA

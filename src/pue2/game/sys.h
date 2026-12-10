@@ -229,7 +229,10 @@ u32 mixer_get_details(u32 mixer, MixerDetails* d, u32 flags);
 u32 mixer_get_line_info(u32 mixer, void* line, u32 flags);
 u32 mixer_get_line_controls(u32 mixer, void* controls, u32 flags);
 u32 mci_send_command(u32 id, u32 msg, u32 flags, void* params);
-void cd_folder(const char* path);  // the program's side: the folder of TrackNN.wav
+void cd_folder(const char* path);  // the program's side: the folder of TrackNN.wav or .ogg
+// The program's side: tracks not in the folder, n's whole WAV or Ogg Vorbis file
+// (malloc'd; data null: only whether there is one). The web page's (cdemu::set_reader).
+void cd_reader(bool (*reader)(u32 n, u8** data, u32* size));
 void cd_output(int rate);          // (sound_open's) the output's rate
 void cd_mix(float* out, int frames);  // (sound_mix's) the music added, on the audio thread
 void cd_poll_notify();             // (peek_message's) MM_MCINOTIFY posted

@@ -173,6 +173,24 @@ struct Image {
         return true;
     }
     // Disc sectors start .. start + count as PCM.
+    // --music-spans: where the samples of sectors start..start+count are, as
+    // "music-span <track> file <byte> <bytes> <big-endian 0|1> <file>" lines (a
+    // WAVE source's offset is into the file, past its header) and "music-span
+    // <track> silence 0 <bytes> 0 -" for a gap; what audio() writes, in order.
+    void spans(u32 track, u32 start, u32 count) const {
+        for (const Segment& g : segments) {
+            const u32 lo = std::max(start, g.start), hi = std::min(start + count, g.start + g.count);
+            if (lo >= hi) continue;
+            if (g.source && g.size != kSector) fail("an audio track over sectors of another size (a data track?)");
+            const unsigned long long bytes = u64(hi - lo) * kSector;
+            if (g.source)
+                std::printf("music-span %u file %llu %llu %d %s\n", track,
+                            static_cast<unsigned long long>(g.source->data + g.byte + u64(lo - g.start) * kSector), bytes,
+                            g.source->big_endian ? 1 : 0, g.source->path.c_str());
+            else
+                std::printf("music-span %u silence 0 %llu 0 -\n", track, bytes);
+        }
+    }
     void audio(u32 start, u32 count, std::ofstream& out) {
         Bytes buf;
         for (const Segment& g : segments) {
@@ -535,6 +553,29 @@ int main(int argc, char** argv) {
         std::printf("pux-install %s\n", pux::version());
         return 0;
     }
+    // --music-spans <copy>: writes nothing; prints where each CD-audio track's
+    // samples are in the image's files (Image::spans), for the web page, which plays
+    // and encodes the tracks from the dropped files themselves (ROADMAP 10.7.5).
+    if (argc == 3 && std::strcmp(argv[1], "--music-spans") == 0) {
+        fs::path from = path_of(argv[2]);
+        if (!fs::exists(from)) fail(text(from) + ": not found");
+        if (fs::is_directory(from)) {
+            const auto i = image_in(from);
+            if (!i) return 0;  // a disc's folder: no audio tracks
+            from = *i;
+        }
+        const std::string ext = lower(text(from.extension()));
+        if (ext == ".iso") return 0;
+        Image img = ext == ".cue" ? from_cue(from) : ext == ".ccd" ? from_ccd(from) : from_iso(from);
+        for (size_t i = 0; i < img.tracks.size(); ++i) {
+            const Track& t = img.tracks[i];
+            if (!t.audio) continue;
+            const u32 stop = i + 1 < img.tracks.size() ? img.tracks[i + 1].start : img.end;
+            std::printf("music-track %u %u\n", t.n, stop - t.start);
+            img.spans(t.n, t.start, stop - t.start);
+        }
+        return 0;
+    }
     // --no-music: no CD music in the game folder (the packages that carry the
     // game, build.sh: no music for now, docs/project/improvements.md 10.10).
     const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
@@ -542,6 +583,7 @@ int main(int argc, char** argv) {
     if (argc != 3) {
         std::fprintf(stderr,
                      "usage: pux-install [--no-music] <your copy of the game> <game folder>\n"
+                     "       pux-install --music-spans <your copy of the game>\n"
                      "       pux-install --version\n"
                      "  your copy: the disc's folder (a mounted CD) or an installed copy, or a disc image\n"
                      "  (.cue with its .bin, CloneCD .ccd with its .img, or .iso), or a folder holding one image\n");
