@@ -40,12 +40,12 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.5.7 [Native](docs/project/roadmap/10.5-pue2.md#1057-native) — 9897188
     - [x] 10.5.8 [Every platform and the LAN](docs/project/roadmap/10.5-pue2.md#1058-every-platform-and-the-lan) — daadac1
     - [x] 10.5.9 [Docs and the tag v0.3.0](docs/project/roadmap/10.5-pue2.md#1059-docs-and-the-tag-v030) — ae2c550
-  - [~] 10.6 [No `Pickup.exe` in the installed game](docs/project/roadmap/10.6-no-pickup-exe.md)
+  - [x] 10.6 [No `Pickup.exe` in the installed game](docs/project/roadmap/10.6-no-pickup-exe.md)
     - [x] 10.6.1 [The data file and its reader](docs/project/roadmap/10.6-no-pickup-exe.md#1061-the-data-file-and-its-reader) — d3affd5
     - [x] 10.6.2 [pux-install writes it, and no exe](docs/project/roadmap/10.6-no-pickup-exe.md#1062-pux-install-writes-it-and-no-exe) — 797c0a8
     - [x] 10.6.3 [pux-game and the checks read it](docs/project/roadmap/10.6-no-pickup-exe.md#1063-pux-game-and-the-checks-read-it) — 694196b
-    - [~] 10.6.4 [The scripts and packages, every platform](docs/project/roadmap/10.6-no-pickup-exe.md#1064-the-scripts-and-packages-every-platform) — 4aa9fe7 (`build.cmd` on the laptop left)
-    - [~] 10.6.5 [Docs and the tag v0.4.0](docs/project/roadmap/10.6-no-pickup-exe.md#1065-docs-and-the-tag-v040) (docs and the XP VM regression done; the tag left)
+    - [x] 10.6.4 [The scripts and packages, every platform](docs/project/roadmap/10.6-no-pickup-exe.md#1064-the-scripts-and-packages-every-platform) — 4aa9fe7, 902f477
+    - [x] 10.6.5 [Docs and the tag v0.4.0](docs/project/roadmap/10.6-no-pickup-exe.md#1065-docs-and-the-tag-v040) — 9a50e7a, 902f477, tag v0.4.0
   - [ ] 10.7 [Web build (Emscripten)](docs/project/roadmap/10.7-web.md)
   - [ ] 10.8 [Readable code format](docs/project/roadmap/10.8-code-format.md)
   - [ ] 10.9 [Idiomatic C++ for the game code](docs/project/roadmap/10.9-idiomatic-cpp.md)

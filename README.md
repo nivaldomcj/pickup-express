@@ -5,11 +5,13 @@ Development Studios (Sweden), known in Brazil as "o jogo do Gugu" (Gugu Games / 
 Rebuilt from the original's code in C++20 and SDL3, it runs natively on macOS, Linux and
 Windows and plays as the original does.
 
-**Status (v0.3.0):** the whole game is ported: the menus, the three modes and the
+**Status (v0.4.0):** the whole game is ported: the menus, the three modes and the
 championship, the AI, sound, the CD music and multiplayer. It plays three releases, each as
 its own program does: the Brazilian release (2002), since v0.2.0 the Swedish
 PickUp Express (2000) ([docs/port/pue1.md](docs/port/pue1.md)) and since v0.3.0
 PickUp Express 2, the English/Swedish release (2001; [docs/port/pue2.md](docs/port/pue2.md)).
+Since v0.4.0 the installed game keeps no `Pickup.exe`, only the data it needs from it
+([docs/formats/pux-exe-dat.md](docs/formats/pux-exe-dat.md)).
 PickUp Express 2 starts in Swedish, as the original does; the option `-language english`
 gives English (`./PickUpExpress -language english`; on macOS
 `open "PickUp Express.app" --args -language english`).

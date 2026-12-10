@@ -42,6 +42,7 @@ build, the idiomatic C++ and code format, then the behaviour changes from `1.0.0
 | `v0.1.0` | the faithful port, before any improvement: plays as the original, reads and writes the original's files, plays the original on a LAN (2026-12-06; moved the same day from `8622854` to `4d1e24d`, so it had the versioning docs and the roadmap; on 2026-12-07, the user, moved to the commit that writes this line, so it also has the builds' names (10.3), the docs in folders, the GPL-3.0 license and the shorter README; signed) |
 | `v0.2.0` | the Swedish PickUp Express (PUE1, 2000) played as its own program does, beside the Brazilian release: its game tree, an engine exact to its own `Cc.dll`, its install and packages, its LAN against the original (ROADMAP 10.4, 2026-12-08; [pue1.md](../port/pue1.md)) |
 | `v0.3.0` | PickUp Express 2, the English/Swedish release (PUE2, 2001), played as its own program does: its game tree, every function checked inside the original, PT-BR's engine (its `Cc.dll` is the same code), its install and packages, its LAN against the original (ROADMAP 10.5, 2026-12-10; [pue2.md](../port/pue2.md)) |
+| `v0.4.0` | no `Pickup.exe` in the installed game: `pux-install` writes the exe's data as `game/pux-exe.dat` and the game reads it, for the three releases; a disc tree or an older install still plays from its exe (ROADMAP 10.6, 2026-12-10; [pux-exe-dat.md](../formats/pux-exe-dat.md)) |
 
 ## Builds: `git describe`
 
