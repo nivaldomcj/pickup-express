@@ -75,6 +75,10 @@
 #include "formats/files.h"
 #include "render/gtgl.h"
 #include "version/version.h"
+#if defined(__EMSCRIPTEN__)
+#include "web/music.h"
+#include "web/yield.h"
+#endif
 
 namespace {
 
@@ -253,6 +257,9 @@ void post_chars(const char* utf8) {
 // The Windows taskbar, the macOS Dock and X11 show it; GNOME on Wayland takes a
 // desktop entry's (install.sh's, from pux-install's pux-icon.png).
 void set_icon() {
+#if defined(__EMSCRIPTEN__)
+    return;  // a browser's canvas has no icon (and the web build catches no exceptions, 10.7.2)
+#endif
     std::vector<pux::IconImage> icons;
     try {
         const std::filesystem::path dir = crt::game_dir;
@@ -353,6 +360,9 @@ void recentre_pointer(float x, float y) {
 }
 
 void events() {
+#if defined(__EMSCRIPTEN__)
+    pux::web::yield_if_due();  // a loop that polls without presenting (10.7.2)
+#endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (g_hidden && e.type >= SDL_EVENT_KEY_DOWN && e.type < SDL_EVENT_FINGER_DOWN) continue;  // keys, text, mouse, joysticks, gamepads
@@ -627,6 +637,9 @@ int PUX_RUN(int argc, char** argv) {
     if (sound) open_audio();
     if (const char* m = std::getenv("PUX_MUSIC")) sys::cd_folder(m);
     else sys::cd_folder((dir + "/Music").c_str());
+#if defined(__EMSCRIPTEN__)
+    sys::cd_reader(pux::web::music_track);  // the dropped image's tracks (10.7.5)
+#endif
     sys::qpc_hook = qpc;
     sys::qpf_hook = qpf;
     sys::tick_count_hook = ticks;

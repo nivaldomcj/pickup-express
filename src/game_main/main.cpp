@@ -8,8 +8,17 @@
 // (src/game), run_pue1.cpp (src/pue1/game) or run_pue2.cpp (src/pue2/game), all
 // run.inc, which documents the options and the debugging aids. Anything else,
 // a missing file included, goes to PT-BR's, whose message names what it needs.
+#if defined(__EMSCRIPTEN__)
+// The web build: a plain main. SDL's own for Emscripten calls the program through
+// JavaScript, which Asyncify cannot unwind (the game's loop yields at each frame,
+// src/web/yield.h; ROADMAP 10.7.2).
+#define SDL_MAIN_HANDLED
+#endif
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>  // Windows: WinMain, so the game opens no console window
+#include <SDL3/SDL_main.h>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif  // Windows: WinMain, so the game opens no console window
 
 #include <cstring>
 #include <string>
@@ -20,7 +29,22 @@ int pux_run_ptbr(int argc, char** argv);
 int pux_run_pue1(int argc, char** argv);
 int pux_run_pue2(int argc, char** argv);
 
+static int run(int argc, char** argv);
+
 int main(int argc, char** argv) {
+#if defined(__EMSCRIPTEN__)
+    SDL_SetMainReady();
+    // The exit said, not left to main's return: once a network game has run its
+    // link threads as fibers (src/web/net.cpp), main returns into a resumed
+    // context Emscripten does not see as main's, and the page never heard of the
+    // end (ROADMAP 10.7.6).
+    emscripten_force_exit(run(argc, argv));
+#else
+    return run(argc, argv);
+#endif
+}
+
+static int run(int argc, char** argv) {
     // The game folder as the runner finds it: the first argument, else "game" beside the program.
     std::string dir;
     if (argc >= 2 && argv[1][0] != '-') {

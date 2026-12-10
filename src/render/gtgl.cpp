@@ -33,6 +33,10 @@
 #include <cstring>
 
 #include "cc/native/platform.h"
+#if defined(__EMSCRIPTEN__)
+#include "render/gtgl_webgl.h"
+#include "web/yield.h"
+#endif
 
 // GL entry points are loaded at runtime (as src/viewer/gl.h does): SDL's
 // typedefs, no static prototypes.
@@ -86,11 +90,16 @@ namespace {
 PUX_GTGL_FUNCTIONS(PUX_GTGL_DEFINE)
 #undef PUX_GTGL_DEFINE
 
-// Every function, or the name of the first one missing.
+// Every function, or the name of the first one missing. The web build's are
+// written on WebGL2 (gtgl_webgl.h, ROADMAP 10.7.2).
 const char* LoadGl() {
+#if defined(__EMSCRIPTEN__)
+#define PUX_GTGL_LOAD(type, name) name = reinterpret_cast<type>(&webgl::name);
+#else
 #define PUX_GTGL_LOAD(type, name)                                  \
     name = reinterpret_cast<type>(SDL_GL_GetProcAddress(#name));   \
     if (!name) return #name;
+#endif
     PUX_GTGL_FUNCTIONS(PUX_GTGL_LOAD)
 #undef PUX_GTGL_LOAD
     return nullptr;
@@ -170,14 +179,23 @@ GtDevice* CreateDevice(void* lib, HWND__* wnd) {  // the plugins' dllCreate
 }  // namespace
 
 void gl_window_attributes() {
+#if defined(__EMSCRIPTEN__)
+    // WebGL2 (OpenGL ES 3.0), the fixed function written on it (gtgl_webgl.h);
+    // an opaque canvas: the game never blends with the destination's alpha.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);  // legacy (macOS) / compatibility: fixed function
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+#endif
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 }
@@ -382,6 +400,19 @@ bool GlDevice::CreateContext() {
 // fullscreen (no display mode change); the picture is scaled and letterboxed
 // in SetupViewport.
 void GlDevice::PlaceWindow(bool fullscreen) {
+#if defined(__EMSCRIPTEN__)
+    // The web build: the canvas is the window, always the mode's size x
+    // GTGL_SCALE (default 2); the page scales it to fit and has its own
+    // fullscreen button (a browser goes fullscreen only on a click).
+    (void)fullscreen;
+    {
+        const char* e = Env("GTGL_SCALE");
+        const int scale = g_hidden ? 1 : e && std::atoi(e) > 0 ? std::atoi(e) : 2;
+        SDL_SetWindowSize(window_, mode_w * scale, mode_h * scale);
+        Log("window: %dx%d (x%d, web)\n", mode_w * scale, mode_h * scale, scale);
+        return;
+    }
+#endif
     if (g_hidden) {
         // A hidden window (set_hidden): never fullscreen (macOS would open a
         // Space for it), never moved; only sized to the mode, 1:1. Synced: X11
@@ -456,7 +487,17 @@ void GlDevice::SetupViewport() {
     // Screen pixels -> clip space. D3D7 puts pixel centres on integers, GL on
     // half-integers: shifting by half a pixel reproduces D3D's sampling. z in
     // [0, 1] (the plugin's 1 - rhw) maps to NDC [-1, 1].
-    glOrtho(-0.5, mode_w - 0.5, mode_h - 0.5, -0.5, 0.0, -1.0);
+#if defined(__EMSCRIPTEN__)
+    // WebGL (ANGLE) breaks the tie of a pixel centre exactly on an edge the other
+    // way from D3D's top-left rule: a rectangle the menus draw just above the
+    // screen, ending on the top row's centres, covered that row (10.7.2). The
+    // geometry 1/256 pixel up and left: a centre on a top or left edge is inside,
+    // on a bottom or right edge outside, as in D3D.
+    constexpr double e = 1.0 / 256;
+#else
+    constexpr double e = 0.0;
+#endif
+    glOrtho(-0.5 + e, mode_w - 0.5 + e, mode_h - 0.5 + e, -0.5 + e, 0.0, -1.0);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 }
@@ -624,6 +665,12 @@ void GlDevice::Upscale() {
 // 165 Hz screen running at 165 fps is vsync working, not a reason to cap.
 // GTGL_FPS=n sets the cap (0 = none).
 void GlDevice::Pace() {
+#if defined(__EMSCRIPTEN__)
+    // The web build: the frame is shown when the page's thread is given back
+    // (the swap does nothing there), so the game waits for the browser's next
+    // frame here, before RestoreFrame draws into the cleared buffer again.
+    pux::web::frame_yield();
+#endif
     if (tick_ <= 0.0) return;
     const double now = double(SDL_GetPerformanceCounter()) * tick_;
     if (frame_ - mark_frame_ >= 120) {

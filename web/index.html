@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PickUp Express</title>
+<link rel="stylesheet" href="pux.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<main>
+  <canvas id="canvas" width="1280" height="960" tabindex="0" oncontextmenu="event.preventDefault()" hidden></canvas>
+  <section id="panel">
+    <h1>PickUp Express</h1>
+    <p id="status">Loading…</p>
+    <div id="actions"></div>
+  </section>
+  <p id="bar" hidden>
+    <span id="note"></span>
+    <button id="fullscreen" type="button">Fullscreen</button>
+  </p>
+</main>
+<script type="module" src="pux.js"></script>
+</body>
+</html>

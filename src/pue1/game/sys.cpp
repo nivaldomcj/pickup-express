@@ -21,6 +21,9 @@ void log(void* game, const char* fmt, ...) {
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
+#if defined(__EMSCRIPTEN__)
+#include "web/yield.h"
+#endif
 
 namespace pux::pue1::game::sys {
 namespace {
@@ -37,7 +40,11 @@ int quit_code = 0;
 void post_quit(int code) { quit_posted = true, quit_code = code; }
 void sleep(u32 ms) {
     if (net_thread_sleep(ms)) return;  // a link thread: it may be killed meanwhile (sys_net.cpp)
+#if defined(__EMSCRIPTEN__)
+    pux::web::sleep(ms);  // the page gets its turn meanwhile (src/web/yield.h, 10.7.2)
+#else
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+#endif
 }
 
 // 0x414500: the line formatted into 0x100 bytes as the original's vsprintf

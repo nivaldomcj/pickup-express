@@ -1,0 +1,20 @@
+/* The web page of the port (ROADMAP 10.7, docs/port/web.md). */
+html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 16px/1.4 system-ui, sans-serif; }
+main { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; }
+canvas { display: block; width: min(100vw, calc((100vh - 2.5em) * 4 / 3)) !important; height: auto !important; aspect-ratio: 4 / 3;
+         image-rendering: pixelated; outline: none; background: #000; }
+canvas:fullscreen { width: auto !important; height: 100vh !important; }
+canvas[hidden] { display: none; }
+#panel { max-width: 40em; padding: 1em 1.5em; }
+#panel h1 { font-size: 1.6em; margin: 0 0 .5em; }
+#status { white-space: pre-line; }
+#actions button, #bar button, #actions label.button { font: inherit; margin: .3em .5em .3em 0; padding: .4em 1em; cursor: pointer;
+  background: #333; color: #eee; border: 1px solid #666; border-radius: 4px; display: inline-block; }
+#actions button:hover, #bar button:hover, #actions label.button:hover { background: #444; }
+#drop { border: 2px dashed #666; border-radius: 8px; padding: 1.5em; margin: 1em 0; text-align: center; }
+#drop.over { border-color: #ccc; background: #111; }
+#bar { margin: .3em 0; font-size: .9em; color: #999; display: flex; gap: 1em; align-items: center; }
+#bar[hidden] { display: none; }
+progress { width: 100%; }
+small { color: #999; }
+a { color: #8bf; }

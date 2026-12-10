@@ -18,6 +18,14 @@ endif()
 # statically (milestone 8.1.4): one SDL version on every platform, a universal
 # macOS build, Windows, and packages that need no SDL installed. Before our
 # warning options, which are not SDL's.
+# The web build (ROADMAP 10.7, docs/port/web.md): configured with emcmake
+# (tools/docker/web.sh), always with the bundled SDL; only what a browser or Node runs.
+if(EMSCRIPTEN)
+  set(PUX_WEB ON)
+  set(PUX_BUNDLED_SDL ON CACHE BOOL "" FORCE)
+else()
+  set(PUX_WEB OFF)
+endif()
 option(PUX_BUNDLED_SDL "build SDL3 from its pinned source release, statically" OFF)
 if(PUX_BUNDLED_SDL)
   include(FetchContent)
@@ -33,6 +41,8 @@ if(PUX_BUNDLED_SDL)
 else()
   find_package(SDL3 CONFIG REQUIRED)
 endif()
+
+include(cmake/vorbis.cmake)
 
 # GCC knows the Windows calling conventions only on Windows (clang everywhere,
 # where they mean nothing on 64-bit).
@@ -107,6 +117,7 @@ endif()
 set_source_files_properties(${PUX_CC_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-ffreestanding;-include;${CMAKE_CURRENT_SOURCE_DIR}/src/cc/native/crt_names.h")
 
+if(NOT PUX_WEB)
 # Runs src/cc natively on a disc: loads the towns as the Windows test does,
 # draws through a built-in renderer, compares PhLine with src/engine's LineTest
 add_executable(pux-cc-native-check tests/cc_native_check.cpp)
@@ -115,6 +126,7 @@ target_link_libraries(pux-cc-native-check PRIVATE pux_cc pux_engine)
 # The game clock and scheduler on synthetic clocks (no disc)
 add_executable(pux-scheduler-check tests/scheduler_check.cpp)
 target_link_libraries(pux-scheduler-check PRIVATE pux_engine)
+endif()
 
 # The port of Pickup.exe's vehicle code (src/vehicle: header templates on
 # src/cc, docs/game/vehicle.md); users compile the arithmetic without fused
@@ -124,12 +136,16 @@ target_link_libraries(pux_vehicle PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle PUBLIC -ffp-contract=off -fno-math-errno)
 
 # The vehicle port against snapshots of the original (pxrec PXSNAP recordings)
+if(NOT PUX_WEB)
 add_executable(pux-vehicle-snapshot-check tests/vehicle_snapshot_check.cpp)
 target_link_libraries(pux-vehicle-snapshot-check PRIVATE pux_vehicle)
+endif()
 
 # The game logic of Pickup.exe (src/game; docs/game/pickup-exe.md)
 file(GLOB PUX_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 add_library(pux_game STATIC ${PUX_GAME_SOURCES})
+target_compile_definitions(pux_game PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
+target_link_libraries(pux_game PRIVATE pux_stb_vorbis)
 target_include_directories(pux_game PUBLIC src)
 target_link_libraries(pux_game PUBLIC pux_vehicle)
 file(GLOB PUX_GAME_AREA_CHECKS CONFIGURE_DEPENDS tests/game_headers_*.cpp)
@@ -142,11 +158,23 @@ add_custom_target(pux_game_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_
 add_dependencies(pux_game pux_game_lists)
 execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake)
 # The relay for network play over the Internet (src/relay, 7.8): pux-relay [port]
+if(NOT PUX_WEB)
 add_executable(pux-relay src/relay/main.cpp ${PUX_WIN_RC})
 target_link_libraries(pux-relay PRIVATE pux_version)
 if(WIN32)
   target_link_libraries(pux-relay PRIVATE ws2_32)
   target_link_options(pux-relay PRIVATE -static)
+endif()
+endif()
+
+# The CD music as Ogg Vorbis (10.7.5): pux-oggenc encodes a track of the player's
+# image (the web page's workers; natively with PUX_OGGENC); pux-ogg-check decodes
+# one as the game does and compares it with the track's WAV.
+add_executable(pux-ogg-check tests/ogg_check.cpp)
+target_link_libraries(pux-ogg-check PRIVATE pux_stb_vorbis)
+if(TARGET pux_vorbis)
+  add_executable(pux-oggenc src/oggenc/main.cpp)
+  target_link_libraries(pux-oggenc PRIVATE pux_vorbis)
 endif()
 
 # The game folder from the player's copy (src/install, 8.2.2): pux-install <copy> <game folder>
@@ -166,6 +194,8 @@ target_link_libraries(pux_vehicle_pue1 PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle_pue1 PUBLIC -ffp-contract=off -fno-math-errno)
 file(GLOB PUX_GAME_PUE1_SOURCES CONFIGURE_DEPENDS src/pue1/game/*.cpp)
 add_library(pux_game_pue1 STATIC ${PUX_GAME_PUE1_SOURCES})
+target_compile_definitions(pux_game_pue1 PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
+target_link_libraries(pux_game_pue1 PRIVATE pux_stb_vorbis)
 target_include_directories(pux_game_pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux_game_pue1 PUBLIC pux_vehicle_pue1)
 add_custom_target(pux_game_pue1_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue1/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
@@ -187,6 +217,8 @@ target_link_libraries(pux_vehicle_pue2 PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle_pue2 PUBLIC -ffp-contract=off -fno-math-errno)
 file(GLOB PUX_GAME_PUE2_SOURCES CONFIGURE_DEPENDS src/pue2/game/*.cpp)
 add_library(pux_game_pue2 STATIC ${PUX_GAME_PUE2_SOURCES})
+target_compile_definitions(pux_game_pue2 PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
+target_link_libraries(pux_game_pue2 PRIVATE pux_stb_vorbis)
 target_include_directories(pux_game_pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux_game_pue2 PUBLIC pux_vehicle_pue2)
 add_custom_target(pux_game_pue2_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue2/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
@@ -227,25 +259,30 @@ add_executable(pux-game-cd-check tests/game_cd_check.cpp)
 target_link_libraries(pux-game-cd-check PRIVATE pux_game)
 add_executable(pux-game-clock-check tests/game_clock_check.cpp)
 target_link_libraries(pux-game-clock-check PRIVATE pux_game pux_engine)
+if(NOT PUX_WEB)
 add_executable(pux-vehicle-replay-check-pue1 tests/pue1/vehicle_replay_check.cpp)
 target_include_directories(pux-vehicle-replay-check-pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux-vehicle-replay-check-pue1 PRIVATE pux_vehicle_pue1)
 add_executable(pux-vehicle-snapshot-check-pue1 tests/pue1/vehicle_snapshot_check.cpp)
 target_include_directories(pux-vehicle-snapshot-check-pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux-vehicle-snapshot-check-pue1 PRIVATE pux_vehicle_pue1)
+endif()
 add_executable(pux-game-clock-check-pue1 tests/pue1/game_clock_check.cpp)
 target_include_directories(pux-game-clock-check-pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux-game-clock-check-pue1 PRIVATE pux_game_pue1 pux_engine)
+if(NOT PUX_WEB)
 add_executable(pux-vehicle-replay-check-pue2 tests/pue2/vehicle_replay_check.cpp)
 target_include_directories(pux-vehicle-replay-check-pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux-vehicle-replay-check-pue2 PRIVATE pux_vehicle_pue2)
 add_executable(pux-vehicle-snapshot-check-pue2 tests/pue2/vehicle_snapshot_check.cpp)
 target_include_directories(pux-vehicle-snapshot-check-pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux-vehicle-snapshot-check-pue2 PRIVATE pux_vehicle_pue2)
+endif()
 add_executable(pux-game-clock-check-pue2 tests/pue2/game_clock_check.cpp)
 target_include_directories(pux-game-clock-check-pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux-game-clock-check-pue2 PRIVATE pux_game_pue2 pux_engine)
 
+if(NOT PUX_WEB)
 # A recording of the original replayed in our engine for the player's car
 add_executable(pux-vehicle-replay-check tests/vehicle_replay_check.cpp)
 target_link_libraries(pux-vehicle-replay-check PRIVATE pux_vehicle)
@@ -257,6 +294,7 @@ target_link_libraries(pux-vehicle-drive-check PRIVATE pux_vehicle pux_engine)
 # Checks src/engine against brute-force references on a disc
 add_executable(pux-engine-check tests/engine_check.cpp)
 target_link_libraries(pux-engine-check PRIVATE pux_engine)
+endif()
 
 # Parses every .gti/.ccf of a disc (the C++ counterpart of tools/*.py verify)
 add_executable(pux-formats-check tests/formats_check.cpp)
@@ -266,6 +304,7 @@ target_link_libraries(pux-formats-check PRIVATE pux_formats)
 add_executable(pux-exe-data-check tests/exe_data_check.cpp)
 target_link_libraries(pux-exe-data-check PRIVATE pux_formats)
 
+if(NOT PUX_WEB)
 # Town viewer (milestone 1): SDL3 + OpenGL 3.3 core. On Windows (8.6) a console
 # program like the other tools: the C++ runtime linked in (-static, no libc++ or
 # libunwind DLL) and the UTF-8 manifest (the disc's Swedish file names).
@@ -292,6 +331,7 @@ target_link_libraries(pux-drive PRIVATE pux_vehicle pux_engine pux_formats SDL3:
 if(WIN32)
   target_link_options(pux-drive PRIVATE -static)
 endif()
+endif()
 
 # The game's renderer device (src/render, docs/project/stack-research.md "Decisions for
 # milestone 4"): gtModern's OpenGL drawing as a native GtDevice on SDL3,
@@ -300,5 +340,11 @@ add_library(pux_render_gl STATIC src/render/gtgl.cpp)
 target_link_libraries(pux_render_gl PUBLIC pux_cc SDL3::SDL3)
 
 # The device through GtOpenDevice in a hidden window, read back (no disc)
+if(NOT PUX_WEB)
 add_executable(pux-gtgl-check tests/gtgl_check.cpp)
 target_link_libraries(pux-gtgl-check PRIVATE pux_render_gl)
+endif()
+
+if(PUX_WEB)
+  include(cmake/web.cmake)
+endif()
