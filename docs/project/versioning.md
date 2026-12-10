@@ -27,8 +27,8 @@ comes first (widescreen, the arrow by road, controllers, …). Within a MAJOR:
 
 **What fits in 0.x** (faithful, nothing the player sees changes; ROADMAP section 10, with when to tag a new MINOR): the faithful ports of PUE1
 and PUE2 (10.4, 10.5), the web build (10.7; it can't reach the original on a LAN, a browser has
-no UDP, but plays as the original), the idiomatic C++ and the code format (10.9, 10.8, as
-long as the behaviour stays the same), the music in the packages (10.10), the GCC build
+no UDP, but plays as the original), the idiomatic C++ and the code format (10.13, 10.12, as
+long as the behaviour stays the same), the music in the packages (10.8), the GCC build
 (10.11), no `Pickup.exe` in the installed game (10.6). The mobile touch controls (11.11)
 add something on screen, but only where the original had no way to play: either way,
 decided when it ships. Everything else in section 11 is 1.x or later. The user's

@@ -10,7 +10,7 @@
 // as the original without its CD.
 import * as store from "./store.js";
 
-const QUALITY = 0.6;  // libvorbis's VBR quality: about 190 kbps on this music (10.10)
+const QUALITY = 0.6;  // libvorbis's VBR quality: about 190 kbps on this music (10.8)
 
 const name = (n) => `Music/Track${String(n).padStart(2, "0")}.ogg`;
 

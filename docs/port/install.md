@@ -81,7 +81,7 @@ Decided by the user 2026-12-05: for a tester, a package made from one's own copy
 **carries the game** and plays on another computer as it is (double-click and play; no copy
 of the game is needed there). This changes the 2026-12-04 decision of a package with our
 programs only. No CD music in it for now: the WAVs are 300 MB, and the music may come later
-in another format ([improvements.md](../project/improvements.md) 10.10).
+in another format ([improvements.md](../project/improvements.md) 10.8).
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker

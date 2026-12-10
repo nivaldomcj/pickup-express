@@ -16,7 +16,7 @@
 #              the site's files themselves)
 #
 # The package holds our programs and the game's files from your copy, without
-# the CD music for now (docs/project/improvements.md 10.10), and plays on another
+# the CD music for now (docs/project/improvements.md 10.8), and plays on another
 # computer as it is. PUX_WINDOWED=1 ./build.sh ...: it opens in a window
 # (GTGL_SCALE=<n>: n times 640 x 480). To play on this computer: install.sh.
 set -eu

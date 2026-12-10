@@ -2,11 +2,11 @@
 
 Details of ROADMAP 10; the board with every step's status: [ROADMAP.md](../../../ROADMAP.md).
 
-Faithful releases, v0.x (the user, 2026-12-06): what keeps the game faithful to and compatible with the original (docs/project/versioning.md): first the checks left from earlier milestones (10.1, 10.2: noted 2026-12-03, done 2026-12-06, last b272581), then optional work. 10.3-10.13 were 13.1-13.11 earlier on 2026-12-06 and, before that, the 11.N each one names; older ROADMAP versions use the numbers of their time, commit messages today's (renamed in the curated history, 12.1).
+Faithful releases, v0.x (the user, 2026-12-06): what keeps the game faithful to and compatible with the original (docs/project/versioning.md): first the checks left from earlier milestones (10.1, 10.2: noted 2026-12-03, done 2026-12-06, last b272581), then optional work. 10.3-10.13 were 13.1-13.11 earlier on 2026-12-06 and, before that, the 11.N each one names; older ROADMAP versions use the numbers of their time, commit messages today's (renamed in the curated history, 12.1). Renumbered 2026-12-10 into the order of work (the user): 10.8 was 10.10, 10.9 10.13, 10.10 10.12, 10.12 10.8, 10.13 10.9; 10.11 kept its number.
 
 ## When to tag a new MINOR
 
-When to tag a new MINOR (now v0.3.0; docs/project/versioning.md): `v0.N.0` when an item a player can get is done and checked: a disc supported (10.4 PUE1, 10.5 PUE2), the web build (10.7), the game installed without `Pickup.exe` (10.6), the music in the packages (10.10). Work players don't see (10.3 versioning, 10.8 format, 10.9 idiomatic C++, 10.11 GCC, 10.12 crash log) ships inside the next MINOR, or alone as a PATCH (`v0.N.1`), as do fixes. Before any tag: the native builds and their checks pass on every platform, the replays stay exact, and the game still plays the original on a LAN (the web build excepted). The last 0.x is tagged before the first item of section 11 goes in (that one is 1.0.0).
+When to tag a new MINOR (now v0.5.0; docs/project/versioning.md): `v0.N.0` when an item a player can get is done and checked: a disc supported (10.4 PUE1, 10.5 PUE2), the web build (10.7), the game installed without `Pickup.exe` (10.6), the music in the packages (10.8). Work players don't see (10.3 versioning, 10.10 crash log, 10.11 GCC, 10.12 format, 10.13 idiomatic C++) ships inside the next MINOR, or alone as a PATCH (`v0.N.1`), as do fixes. Before any tag: the native builds and their checks pass on every platform, the replays stay exact, and the game still plays the original on a LAN (the web build excepted). The last 0.x is tagged before the first item of section 11 goes in (that one is 1.0.0).
 
 ## 10.1 Listen to the native sound and CD music
 

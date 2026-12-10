@@ -577,7 +577,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     // --no-music: no CD music in the game folder (the packages that carry the
-    // game, build.sh: no music for now, docs/project/improvements.md 10.10).
+    // game, build.sh: no music for now, docs/project/improvements.md 10.8).
     const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
     if (no_music) ++argv, --argc;
     if (argc != 3) {
