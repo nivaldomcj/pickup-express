@@ -55,15 +55,15 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.7.6 [The network through the relay](docs/project/roadmap/10.7-web.md#1076-the-network-through-the-relay) — a7fd1d5
     - [x] 10.7.7 [Browsers, the page and the site's folder](docs/project/roadmap/10.7-web.md#1077-browsers-the-page-and-the-sites-folder) — 037a382
     - [x] 10.7.8 [Docs and the tag v0.5.0](docs/project/roadmap/10.7-web.md#1078-docs-and-the-tag-v050) — the docs commit, tag v0.5.0
-  - [ ] 10.8 [The CD music in the packages](docs/project/roadmap/10.8-music-in-packages.md)
-    - [ ] 10.8.1 [FLAC from pux-install](docs/project/roadmap/10.8-music-in-packages.md#1081-flac-from-pux-install)
-    - [ ] 10.8.2 [The game on the FLAC tracks](docs/project/roadmap/10.8-music-in-packages.md#1082-the-game-on-the-flac-tracks)
-    - [ ] 10.8.3 [The third-party licenses, in the repository and every package](docs/project/roadmap/10.8-music-in-packages.md#1083-the-third-party-licenses-in-the-repository-and-every-package)
-    - [ ] 10.8.4 [The Linux packages](docs/project/roadmap/10.8-music-in-packages.md#1084-the-linux-packages)
-    - [ ] 10.8.5 [The Windows zip](docs/project/roadmap/10.8-music-in-packages.md#1085-the-windows-zip)
-    - [ ] 10.8.6 [The macOS disk image](docs/project/roadmap/10.8-music-in-packages.md#1086-the-macos-disk-image)
-    - [ ] 10.8.7 [The install scripts' choice](docs/project/roadmap/10.8-music-in-packages.md#1087-the-install-scripts-choice)
-    - [ ] 10.8.8 [Docs and the tag v0.6.0](docs/project/roadmap/10.8-music-in-packages.md#1088-docs-and-the-tag-v060)
+  - [x] 10.8 [The CD music in the packages](docs/project/roadmap/10.8-music-in-packages.md)
+    - [x] 10.8.1 [FLAC from pux-install](docs/project/roadmap/10.8-music-in-packages.md#1081-flac-from-pux-install) — 6071a1a
+    - [x] 10.8.2 [The game on the FLAC tracks](docs/project/roadmap/10.8-music-in-packages.md#1082-the-game-on-the-flac-tracks) — 6071a1a (the user to listen)
+    - [x] 10.8.3 [The third-party licenses, in the repository and every package](docs/project/roadmap/10.8-music-in-packages.md#1083-the-third-party-licenses-in-the-repository-and-every-package) — d1088ab
+    - [x] 10.8.4 [The Linux packages](docs/project/roadmap/10.8-music-in-packages.md#1084-the-linux-packages) — d1088ab (the Debian VM's visible race waits)
+    - [x] 10.8.5 [The Windows zip](docs/project/roadmap/10.8-music-in-packages.md#1085-the-windows-zip) — d1088ab
+    - [x] 10.8.6 [The macOS disk image](docs/project/roadmap/10.8-music-in-packages.md#1086-the-macos-disk-image) — d1088ab
+    - [x] 10.8.7 [The install scripts' choice](docs/project/roadmap/10.8-music-in-packages.md#1087-the-install-scripts-choice) — d1088ab
+    - [x] 10.8.8 [Docs and the tag v0.6.0](docs/project/roadmap/10.8-music-in-packages.md#1088-docs-and-the-tag-v060) — the docs commit, tag v0.6.0
   - [ ] 10.9 [Sound when the window loses focus](docs/project/roadmap/10.9-sound-out-of-focus.md)
   - [ ] 10.10 [A crash log with the build's version](docs/project/roadmap/10.10-crash-log.md)
   - [ ] 10.11 [A GCC build](docs/project/roadmap/10.11-gcc.md)

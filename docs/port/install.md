@@ -23,13 +23,13 @@ original; `-language english` gives English (after the game folder, or alone).
 |---|---|---|
 | a disc image with its audio tracks | `PICKUP_EXPRESS.CUE` with its `.BIN`; a CloneCD `.ccd` with its `.img` | yes, from the image's audio tracks |
 | a data-only image | an `.iso` | no |
-| the CD itself, or a folder | the mounted disc (`/Volumes/PICKUP_EXPRESS`, `D:\`), an installed copy, an extracted disc | no (unless the folder already has `Music/Track02.wav` ...) |
+| the CD itself, or a folder | the mounted disc (`/Volumes/PICKUP_EXPRESS`, `D:\`), an installed copy, an extracted disc | no (unless the folder already has `Music/Track02.flac` or `.wav` ...) |
 | a folder holding one image | the folder a downloaded image was unpacked into | as for that image |
 
 Without the music the game plays as on a PC without a CD in the drive. For it, make an
 image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tracks in
-`<game folder>/Music` as `Track02.wav` ... `Track07.wav` (16-bit stereo 44,100 Hz;
-[cd-music.md](../game/cd-music.md)).
+`<game folder>/Music` as `Track02.flac` ... `Track07.flac`, or `.wav` (16-bit stereo
+44,100 Hz; [cd-music.md](../game/cd-music.md)).
 
 ## What the script does
 
@@ -53,7 +53,7 @@ image of the CD with its audio tracks (`.cue`/`.bin` or CloneCD), or put the tra
    the renderer and the engine are ours) and the exe itself: in its place `pux-exe.dat`,
    the exe's strings and tables the game reads ([pux-exe-dat.md](../formats/pux-exe-dat.md),
    since 10.6, v0.4.0), and its icon as `pux-icon.png` and `pux-icon.ico`; from an image with
-   audio tracks, the CD music as `Music/TrackNN.wav`. It reads the copy's ISO 9660 file
+   audio tracks, the CD music as `Music/TrackNN.flac` (below: the CD music). It reads the copy's ISO 9660 file
    system itself (Joliet names when the disc has them; raw Mode 1 and Mode 2 XA sectors)
    and checks the exe by its SHA-256. A folder it made is a copy too (its `pux-exe.dat`
    checked and copied). A failure removes the half-made folder.
@@ -75,13 +75,39 @@ fullscreen, as the original. `GTGL_SCALE=<n>` with it sets the window's size, n 
 records go to the user's folder, as before ([game-port.md](game-port.md)). On Windows the
 game has no console window; started from a console it writes its log there.
 
+## The CD music: FLAC (10.8, v0.6.0)
+
+`pux-install` writes the image's audio tracks as **FLAC** (lossless: the game plays the
+disc's samples exactly) since 10.8, in about 62% of the WAVs' size (PT-BR: 196.9 MB
+against 317.8 MB), one track a thread, about 1 s on the Mac. The choice:
+
+| `pux-install` | `install.sh` | `install.cmd` | What |
+|---|---|---|---|
+| `--music=flac` (default) | `PUX_MUSIC=flac` (default) | `-Music flac` (default) | `Music/TrackNN.flac`, libFLAC 1.5.0 at level 5 (`--flac-level=0..8`) |
+| `--music=wav` | `PUX_MUSIC=wav` | `-Music wav` | `Music/TrackNN.wav`, as before v0.6.0 |
+| `--music=none`, `--no-music` | `PUX_MUSIC=none`, `PUX_NO_MUSIC=1` | `-Music none`, `-NoMusic` | no music |
+
+A copy that is a game folder with WAVs (an earlier install) gives the same `.flac` files.
+A FLAC file is the same, byte for byte, whichever system made it (macOS, Linux, Windows:
+[cd-music.md](../game/cd-music.md#flac-and-the-tracks-decoded-as-they-play-108-2026-12-10)).
+The game plays `.wav`, `.flac` and `.ogg` tracks. (`PUX_MUSIC` is also, for the game itself,
+a folder of tracks to play instead of the game folder's `Music/`: [game-port.md](game-port.md);
+`install.sh` reads it before the game ever runs, so the two do not meet, but a shell that
+exports `PUX_MUSIC=flac` makes the game look for a folder named `flac`.)
+
+Beside the programs, every install and package carries `LICENSE` (our GPL-3.0-or-later) and
+`THIRD-PARTY-LICENSES.md` (SDL3, libFLAC, dr_flac, stb_vorbis, and for the web version libogg
+and libvorbis, with the compilers' runtimes: their licenses' whole texts, 10.8.3): beside the
+exe on Windows and Linux, in the app's `Contents/Resources` on macOS, in
+`/usr/share/doc/pickup-express/` in the deb and rpm (`%license` in the rpm) and the AppImage.
+
 ## Packages that carry the game: `build.sh` (8.4)
 
 Decided by the user 2026-12-05: for a tester, a package made from one's own copy that
 **carries the game** and plays on another computer as it is (double-click and play; no copy
 of the game is needed there). This changes the 2026-12-04 decision of a package with our
-programs only. No CD music in it for now: the WAVs are 300 MB, and the music may come later
-in another format ([improvements.md](../project/improvements.md) 10.8).
+programs only. Since v0.6.0 (10.8) they carry the CD music too, as FLAC (above), when the
+copy is an image with audio tracks; until then they had none (the WAVs are 300 MB).
 
 ```sh
 ./build.sh --target=appimage --source=<your copy> [--output=<folder>]      # macOS or Linux, with Docker
@@ -106,7 +132,7 @@ otherwise, as `install.sh`'s macOS app.
 
 Inside a package the game folder is read-only: the game writes only its settings and its
 screenshots, both in the user's folder (screenshots since 8.4.1,
-[game-port.md](game-port.md)). `pux-install --no-music` makes the game folder without the
+[game-port.md](game-port.md)). `pux-install --music=none` makes the game folder without the
 CD music.
 
 **The first tester (2026-12-05, 8.3.2, the user's report):** a friend played the
@@ -124,7 +150,7 @@ runs) makes `PickUp_Express-x86_64.AppImage` in Docker:
   on distributions from 2022 on. SDL loads X11 or Wayland, OpenGL and the sound system at
   run time.
 - **the game in it:** `usr/bin/PickUpExpress` (`pux-game`) and `pux-relay`, the launcher
-  (`scripts/linux/AppRun`), and `game/`, made in the container by `pux-install --no-music`
+  (`scripts/linux/AppRun`), and `game/`, made in the container by `pux-install --music=flac`
   from the copy (mounted read-only). The icon is the game's own (`game/pux-icon.png`).
   From the PT-BR `.cue`: 994 files, 149.4 MB, packed into an AppImage of **38.5 MB**
   (2026-12-05, 24 s with the build tree in the Docker volume, now `pux-linux-packages`).
@@ -160,7 +186,7 @@ for both:
 | Path | What |
 |---|---|
 | `/opt/pickup-express/PickUpExpress`, `pux-relay` | our programs |
-| `/opt/pickup-express/game/` | the game folder (`pux-install --no-music`); the program finds it beside itself, through the link too (SDL resolves `/proc/self/exe`) |
+| `/opt/pickup-express/game/` | the game folder (`pux-install --music=flac`); the program finds it beside itself, through the link too (SDL resolves `/proc/self/exe`) |
 | `/usr/bin/PickUpExpress`, `/usr/bin/pux-relay` | relative links to them (`rpmbuild` warns about absolute ones) |
 | `/usr/share/applications/pickup-express.desktop` | the menu entry (`StartupWMClass=pux.pickupexpress`); with `PUX_WINDOWED=1` at build time its `Exec` sets it with `env` |
 | `/usr/share/icons/hicolor/48x48/apps/pickup-express.png` | the game's icon |
@@ -209,10 +235,11 @@ game's 48 x 48 icon (the rpm's has the same SHA-256 as `game/pux-icon.png`).
 ### Windows: a folder and a zip (8.4.3)
 
 `build.cmd` runs `scripts/build.ps1` (whatever the PowerShell script policy, as `install.cmd`).
-It lays out `<output>\PickUp Express` with `scripts/install.ps1 -NoMusic -NoShortcut`: the same
+It lays out `<output>\PickUp Express` with `scripts/install.ps1 -Music flac -NoShortcut`: the same
 build and tools as the install (llvm-mingw, CMake and Ninja downloaded once into
 `build-tools\`), `PickUpExpress.exe` with the game's icon linked in, `pux-relay.exe` and
-`game\`, but no CD music and no shortcut (a shortcut holds an absolute path). Then it zips
+`game\` (with the CD music as FLAC since v0.6.0, none before), `LICENSE` and
+`THIRD-PARTY-LICENSES.md`, but no shortcut (a shortcut holds an absolute path). Then it zips
 the folder into `<output>\PickUp_Express-windows-x64.zip`, the folder inside. The player
 on the other computer unzips it and runs `PickUpExpress.exe`, which finds `game\` beside
 itself. `build.ps1` stops when the folder exists already; the zip is replaced.
@@ -240,8 +267,9 @@ settings folder, the game folder left as it was. The exe's resources: the game's
 `scripts/dmg/build.sh <your copy> <output folder>` (what `build.sh --target=dmg` runs, on
 macOS) makes `PickUp_Express-macOS.dmg`:
 
-- `install.sh` with `PUX_NO_MUSIC=1 PUX_UNIVERSAL=1`, built in `build-universal`: the app
-  with the game inside (`Contents/Resources/game`, no CD music), its program **universal**
+- `install.sh` with `PUX_MUSIC=flac PUX_UNIVERSAL=1` (`PUX_NO_MUSIC=1` before v0.6.0), built in
+  `build-universal`: the app with the game inside (`Contents/Resources/game`, the CD music as
+  FLAC), the licenses in `Contents/Resources`, its program **universal**
   (arm64 and x86_64, macOS 11 on), so it plays on Apple-silicon and Intel Macs. `pux-relay`
   (universal too) goes inside the app, `Contents/MacOS/pux-relay`; beside the app, a link to
   `/Applications` to drag it onto.
@@ -383,3 +411,45 @@ itself, which runs this same `pux-install` (compiled to WebAssembly) in the brow
 | the laptop's Windows 11 Pro (build 26300, x64, en-GB), over SSH (2026-12-05, 8.3.3) | `install.cmd` from the PT-BR `.cue`, Windows PowerShell 5.1 | the first run downloaded and checked the three tools, then CMake failed: `install.ps1` gave it the compiler paths with backslashes, and CMake writes the resource compiler's path as it is into a generated file, where `\P` is an escape (fixed: forward slashes). After the fix the whole install in 1 min 29 s with the tools in place, SDL built from source (`build-tools\` 861 MB unpacked, the build 204 MB, the output 450 MB); its game folder identical to the Mac's, all 1000 files, names and contents. The installed `pux-game.exe`, hidden, played `express-end.txt` whole in 195 s, drawing right, on the NVIDIA RTX 3060's OpenGL 4.6, even from the SSH session |
 | Windows 11 Pro **arm64** (build 26100) in VMware Fusion on the Mac, over SSH (2026-12-05, 8.3.4) | `install.cmd` from the PT-BR `.cue`: the x64 tools and the x64 game under Windows' x64 emulation | the whole install first time, **5 min 21 s** with the downloads; the game folder identical to the others (1000 files and `pux-icon.png`). Started from the SSH session the game crashed: VMware's OpenGL (`vm3dgl`) cannot reach the SVGA device without a desktop and falls back to Mesa's llvmpipe, x64 under emulation, whose 256-bit (AVX) code stopped on an illegal instruction (0xC000001D), and at 128 bits (`LP_NATIVE_VECTOR_WIDTH=128`) on a fail-fast (0xC0000409) with no message of ours. Started in the user's desktop session (a scheduled task, `tools/native/run-race.ps1 -Visible`) it played the whole session with sound on VMware's SVGA3D OpenGL 4.3, 56-62 fps, drawn right |
 | the same, played by the user (2026-12-05) | the shortcut `PickUp Express`, fullscreen, with sound | the user's first play of the port: the sound effects and the CD music right, no distortion; smooth, no tearing; Alt+Tab works (better than the original's). The car's shadow shows artefacts, as in the original (not looked into) |
+
+## The packages with the CD music (10.8, 2026-12-10)
+
+From the PT-BR `.cue`, after 10.8 (the six tracks as FLAC, 196.9 MB of them):
+
+| Package | Without music (8.4) | With FLAC (10.8) | Made in |
+|---|---|---|---|
+| AppImage | 38.5 MB | 237.6 MB | 50 s (Docker, the Mac) |
+| deb | 29.5 MB | 228.5 MB | 19 s |
+| rpm | 28.8 MB | 227.3 MB | 98 s |
+| Windows zip | 50.4 MB | 238.6 MB (1,006 files) | 17 s (the Windows 11 laptop) |
+| dmg | 62 MB | 253 MB | 29 s |
+
+The FLAC tracks barely compress further, so each package grows by about their 197 MB.
+Checked (2026-12-10):
+
+- **Linux:** the deb in clean amd64 containers of **Ubuntu 22.04** and **Debian 13**, the
+  rpm in **Fedora 45** (Xvfb and Mesa added): installed with their dependencies, the six
+  tracks with the Mac's SHA-256, `LICENSE` and `THIRD-PARTY-LICENSES.md` in
+  `/usr/share/doc/pickup-express/` (`rpm -qL` lists both as licenses); a hidden race from
+  `/usr/bin/PickUpExpress` with the music played (`SDL_AUDIO_DRIVER=dummy`) and logged
+  (`PUX_CDLOG=1`) whole in 193-196 s, the same 17 MCI calls and results as the Mac's.
+  (Docker's Ubuntu and Debian images exclude `/usr/share/doc` in
+  `/etc/dpkg/dpkg.cfg.d/excludes`: a first run there found the licenses listed by `dpkg -L`
+  but not on disk; a real system installs them.)
+- **The AppImages** from the PT-BR, Swedish and PUE2 images (237.6, 315.9 and 278.0 MB),
+  each unpacked in a clean Fedora 45 container: the licenses in
+  `usr/share/doc/pickup-express/`, the tracks with the Mac's SHA-256, a hidden race from
+  `AppRun` whole in 195-197 s with the music logged, the same MCI calls as the Mac's.
+- **Windows:** the zip on the laptop, unzipped with `tar.exe`: `LICENSE` and
+  `THIRD-PARTY-LICENSES.md` beside `PickUpExpress.exe`, the tracks with the Mac's SHA-256;
+  a hidden race (`tools/native/run-race.ps1`, the music on and logged) whole in 200 s,
+  59-60 fps, the same MCI calls and results as the Mac's.
+- **macOS:** the dmg mounted read-only: the signature valid, the program `x86_64 arm64`, the
+  licenses in `Contents/Resources`, the tracks with the same SHA-256; a hidden race from the
+  mounted image with the music logged natively (197 s) and under Rosetta (201 s), the same
+  17 MCI calls and results.
+- **`install.sh`** on the Mac with `PUX_MUSIC=flac`, `wav`, `none` and `PUX_NO_MUSIC=1`: the
+  app 338 MB, 453 MB, 150 MB, 150 MB; `PUX_MUSIC=bogus` refused before anything is built.
+  **`install.cmd`** on the laptop with `-Music flac`, `wav`, `none` and `-NoMusic`: the same
+  tracks (the FLAC ones with the Mac's SHA-256), the licenses beside the exe;
+  `-Music bogus` refused by PowerShell's parameter check.

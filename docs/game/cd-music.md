@@ -216,7 +216,7 @@ with the effects right ([sound.md](sound.md#5-the-native-backend-54-2026-12-02))
 | `MCI_PLAY` from / to | within one track (the game's), from a sector to a sector; `MCI_STOP` keeps the position |
 | `MCI_NOTIFY` | `MM_MCINOTIFY` to the window when the play ends (successful), is stopped (aborted) or replaced (superseded), posted from the game's thread |
 | the mixer | the CD line 0x70000 and its volume control 0x12 (XP's ids); the control's value (0–65535) is the music's **linear** gain (XP's curve not measured: 6.8). The value is kept for any control id, so a game whose CD did not open keeps its music volume setting |
-| the samples | the whole track read when a play starts (the last two kept), mixed at 44,100 Hz (linear resampling for another output rate) |
+| the samples | a WAV read whole when first used, a FLAC or Ogg track decoded as it plays (10.8.2, below); the last two tracks kept; mixed at 44,100 Hz (linear resampling for another output rate) |
 
 **Checked** (2026-12-03, macOS):
 - `pux-game-cd-check` (`tests/game_cd_check.cpp`): 32 checks on synthetic track files
@@ -238,7 +238,8 @@ with the effects right ([sound.md](sound.md#5-the-native-backend-54-2026-12-02))
 - The restart at a track's end (5-second track files): track 2 starts at 0.44, 5.44 and
   10.47 s in the menus and at 26.50, 31.53, 36.53 and 41.56 s after the race, every 5.03 s:
   the game's per-frame `MCI_STATUS` sees it stopped and plays it again.
-- Not measured: the time to read a whole track (about 50 MB) when a play starts.
+- Not measured then: the time to read a whole track (about 50 MB) when a play starts.
+  Measured at 10.8.2 (below): 6-12 ms for a WAV from the disk cache.
 
 ## The CD volume curve (6.8, 2026-12-03): not measurable in the VM
 
@@ -324,3 +325,86 @@ not listened to). The encoder is libvorbis (`src/oggenc`, `pux-oggenc` with
 `-DPUX_OGGENC=ON`); `pux-install --music-spans <copy>` lists where each track's samples are
 in the image, for the page to read. The native install still writes WAVs. See
 [web.md](../port/web.md#the-cd-music).
+
+### FLAC, and the tracks decoded as they play (10.8, 2026-12-10)
+
+`pux-install` writes the CD music as **`Music/TrackNN.flac`** by default (ROADMAP 10.8;
+`--music=wav` gives the WAVs, `--music=none` none): lossless, so the game plays the disc's
+samples exactly, at 59-62% of the WAVs' size. The game reads `TrackNN.wav`, else `.flac`
+(dr_flac), else `.ogg` (stb_vorbis), natively and in the web build (where the page still
+stores Ogg Vorbis, [web.md](../port/web.md#the-cd-music)); our Windows exe (6.7) plays WAVs
+only.
+
+**The encoder.** libFLAC 1.5.0 (`cmake/flac.cmake`), level 5, one track per thread, with
+libFLAC's verify mode (each frame decoded again as it is made and compared with the
+samples). Sizes, all exact (`pux-flac-check`: STREAMINFO's frame count and every sample
+equal to the WAV's, and the frames after a seek to the middle):
+
+| Image | Tracks | WAV | FLAC level 5 | level 8 | Encoding (the Mac, 6 threads) |
+|---|---|---|---|---|---|
+| PT-BR `.cue` | 2-7 | 317.8 MB | 196.9 MB (62%) | 195.0 MB | 0.8-0.9 s (level 8: 1.4 s) |
+| PT-BR, the Internet Archive's CloneCD | 2-7 | 317.8 MB | 196.9 MB | 195.0 MB | 0.9 s |
+| Swedish `.cue` (PUE1) | 2-7 | 316.1 MB | 196.9 MB | 195.0 MB | 0.9 s |
+| PUE2 `.cue` (one `.bin` per track) | 2-6 | 260.9 MB | 156.6 MB (60%) | 155.2 MB | 0.7 s |
+
+Level 8 saves 1% for 50% more time: level 5 kept (`--flac-level=0..8` to change it). The
+whole install from the PT-BR `.cue` takes 1.3 s with FLAC, 0.6-0.9 s with WAV (the
+Mac's SSD). A game folder with WAVs (an earlier install) as the copy gives the same
+`.flac` files byte for byte; `--music=wav` and `--music=none` give the same folders as
+v0.5.0's `pux-install` and `pux-install --no-music`. A track that cannot be read (a WAV cut
+short, tried) fails the install and removes the half-made folder.
+
+**The same bytes everywhere.** libFLAC is built in plain C (no SIMD, no assembly, no
+threads of its own) and without fused multiply-adds, and still the Windows build encoded
+2 of PT-BR's 6 tracks (04 and 05) into other bytes than macOS and Linux did (the samples
+decoding equal). libFLAC chooses each frame's predictor with floating point, through
+`log`, `exp` and `cosf` (its apodization windows, its estimates of a residual's bits), and
+the C libraries' functions differ in their last bits (Windows': the UCRT's, a system DLL
+that may change with Windows itself). So `cmake/flac.cmake` compiles `window.c`, `fixed.c`
+and `lpc.c` from copies with those calls renamed to `src/flac/math.c`'s, made of `+`, `-`,
+`*`, `/` and `frexp`/`ldexp` only: within 2 ulp of the C library's
+(`pux-flac-math-check`). Since then the six tracks have the same SHA-256 on macOS (arm64),
+Linux (arm64 and amd64, in Docker) and Windows x64 (the Windows 11 laptop), and
+`pux-flac-math-check` prints the same hash of its results on all four.
+
+**The game: lengths from the header, the samples as they play** (10.8.2). Before, MCI's
+length query loaded the whole track it asked about (the game asks a track's length before
+each play), and an Ogg track was decoded whole there, on the game's thread. Now a WAV is
+still read whole, but a FLAC track's length comes from its STREAMINFO and an Ogg track's
+from its last page (`stb_vorbis_stream_length_in_samples`), and their samples are decoded
+by the mix (the audio thread) into a window of at least 16,384 frames, which moves on as
+the play goes and seeks where a play starts (a resume from the pause's position). The
+FLAC file stays open and is read as it plays; an Ogg file is held in memory (a few MB:
+stb_vorbis reads from memory here). Measured with `PUX_CDLOG=1` (each MCI call on stderr
+with its result and its time), hidden `express-end.txt` races of the three releases, three
+at a time, on the Mac:
+
+| The track's first length query (the menus' track, then the town's) | Before | After |
+|---|---|---|
+| WAV (read whole, from the disk cache) | 5.8-9.0 ms | 6.9-12.2 ms (the same code) |
+| Ogg Vorbis q0.6 | **223-228 ms** (decoded whole: a pause of about 13 frames when a town's music starts) | 2.1-2.3 ms |
+| FLAC | - | 0.35-0.73 ms |
+
+Decoding is far quicker than playing: a whole 5-minute track takes 0.12 s as FLAC and
+0.23 s as Ogg Vorbis (`pux-flac-check`, `pux-ogg-check` on the Mac), so a window costs the
+mix a fraction of a millisecond.
+
+**Checked** (2026-12-10, the Mac):
+- `pux-game-cd-check` runs its 32 checks on WAV tracks, then on FLAC tracks (encoded by
+  libFLAC in the check), all passing: the mix equal to the samples (in calls of 1,000 and
+  70,000 frames: the window grows), the resume from a saved position (a seek), the short
+  last track, the end of a play and its notification.
+- `pux-ogg-check` on PT-BR's, the Swedish disc's and PUE2's 17 Ogg tracks: the length
+  from the last page equal to the decoded length (and to the WAV's), and 4,096 frames
+  after a seek to the middle equal to the whole decode's.
+- Hidden races of each release (`express-end.txt`, 15 races: before with WAV and Ogg
+  folders, after with WAV, FLAC and Ogg): the same MCI calls and results in every one
+  (track count, each length, the plays, the stops, the close). The same on the Windows 11
+  laptop (FLAC, WAV, Ogg), in Linux containers, from the macOS disk image natively and
+  under Rosetta, and in headless Chrome (the stored `.ogg` and a FLAC folder). The Carro pause
+  (`Corrida Express`, Enter on Carro: position, stop, length, a play with `MCI_NOTIFY`
+  from the position) on full tracks and on 5-second tracks, each format: the same calls
+  and results, the positions a few sectors apart from run to run (real time, as on XP),
+  and on the 5-second tracks the restarts and the resumed play's
+  `MCI_NOTIFY_SUCCESSFUL` in all three.
+- Not listened to by the user yet with the FLAC tracks (10.8.2 asks for it).

@@ -35,7 +35,8 @@ install.cmd <your copy> <output folder>      # Windows 10/11 (fetches its own co
 You get `PickUp Express.app` on macOS, or `PickUpExpress` (`PickUpExpress.exe`) with its
 `game` folder on Linux and Windows. An image with the audio tracks also gives the CD music.
 
-To play on another computer, a package that carries the game (no CD music in it yet):
+To play on another computer, a package that carries the game, with the CD music as FLAC
+when your copy is an image with audio tracks:
 
 ```sh
 ./build.sh --target=appimage --source=<your copy>   # Linux x86_64 (Docker); deb, rpm too
@@ -111,3 +112,7 @@ project are released under the [GNU General Public License v3.0 or later](LICENS
 > General Public License for more details.
 
 `src/cc/ptrig.h` follows Sun's fdlibm and keeps its notice (free use, the notice kept).
+The libraries built into the programs (SDL3, libFLAC, dr_flac, stb_vorbis, and libogg and
+libvorbis in the web version) and the compilers' runtimes keep their own licenses, whose
+texts are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md); every install and package
+carries that file and `LICENSE`.

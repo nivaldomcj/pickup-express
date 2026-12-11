@@ -270,7 +270,8 @@ screen.
 | `PUX_SETTINGS_DIR=<folder>` | the settings file's folder, and the screenshots' (default: the user's, SDL's preference path `pux/PickupExpress`); give it absolute: a relative one is read from the game's folder, after the game changes into it (found 2026-12-10) | [Single-player features](#single-player-features-run-natively-2026-11-30) |
 | `PUX_SOUND=0\|1` | the game's sound (on by default, off with `PUX_HIDDEN`) | [sound.md](../game/sound.md#5-the-native-backend-54-2026-12-02) |
 | `PUX_SOUND_WAV=<path>` | the sound mix also written as a WAV | [sound.md](../game/sound.md#5-the-native-backend-54-2026-12-02) |
-| `PUX_MUSIC=<folder>` | the CD music's track files (default `<game folder>/Music`) | [cd-music.md](../game/cd-music.md#the-native-game-66-2026-12-03) |
+| `PUX_MUSIC=<folder>` | the CD music's track files, `TrackNN.wav`, `.flac` or `.ogg` (default `<game folder>/Music`). Not `install.sh`'s `PUX_MUSIC=flac\|wav\|none`, which only the install reads ([install.md](install.md#the-cd-music-flac-108-v060)) | [cd-music.md](../game/cd-music.md#the-native-game-66-2026-12-03) |
+| `PUX_CDLOG=1` | each MCI call of the CD music on stderr, with its result and its time in ms; the end notifications too (10.8.2) | [cd-music.md](../game/cd-music.md#flac-and-the-tracks-decoded-as-they-play-108-2026-12-10) |
 | `PUX_LOG=1` | the game's debug log and debug strings on stderr | |
 | `PUX_CONNECT=<host>[:port]` | the server list also asks that address, for a game the broadcast cannot reach (our exe too) | [network-protocol.md](../game/network-protocol.md#join-by-address-76-2026-12-04) |
 | `PUX_RELAY=<relay>[:port]`, `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay`: a host registers (the code it asks for), a client joins by the code (our exe too) | [relay.md](relay.md) |
