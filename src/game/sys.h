@@ -322,6 +322,10 @@ int32_t ds_create(u32* out);  // the emulated IDirectSound (sys_sound.cpp); DSER
 // sound_mix fills the next frames (interleaved stereo float), on its audio thread.
 void sound_open(int rate);
 void sound_mix(float* out, int frames);
+// sound_focus(focused): the window lost or got the focus. Without it the
+// buffers are muted, as DirectSound mutes buffers without DSBCAPS_GLOBALFOCUS or
+// DSBCAPS_STICKYFOCUS; they keep playing silently. The CD music is not muted.
+void sound_focus(bool focused);
 inline u32 tick_count() { return tick_count_hook(); }
 inline void set_active_window(void*) {}
 inline void* module_handle() { return nullptr; }

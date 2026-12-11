@@ -4,7 +4,7 @@
 // device): MCI's open, TMSF, status (tracks, lengths with the last track one
 // frame short, position, mode), play from / to, stop and resume from the
 // saved position, the end of a play, MM_MCINOTIFY, close; the mixer's CD line,
-// its volume control and the gain. The mix (sys::sound_mix) is compared with
+// its volume control and the gain, heard without the window's focus too. The mix (sys::sound_mix) is compared with
 // the tracks' samples. Run twice: on WAV track files, then on FLAC ones (libFLAC,
 // cmake/flac.cmake), which the emulation decodes as they play (ROADMAP 10.8.2).
 #include <FLAC/stream_encoder.h>
@@ -156,6 +156,10 @@ void run(const char* ext) {
     u32 resume[3] = {0, saved, 2 | (3u << 8) << 8};
     expect(mci(1, kPlay, 0xc, resume) == 0, "MCI_PLAY from the saved position");
     expect(matches(pull(800), 2, 3 * 588, float(0x8000) / 65535.0f), "resumed at sector 3 (frame 1,764)");
+    // The window's focus lost (10.9): DirectSound's buffers are muted, MCI's music is not.
+    sys::sound_focus(false);
+    expect(matches(pull(800), 2, 3 * 588 + 800, float(0x8000) / 65535.0f), "without the window's focus: the music still heard");
+    sys::sound_focus(true);
 
     // The last track to its end: one frame (sector) short, then stopped.
     value = 0xffff;

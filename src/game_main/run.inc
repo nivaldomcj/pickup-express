@@ -30,7 +30,10 @@
 //                      passwords, the name entry); Backspace, Tab, Enter and
 //                      Esc downs also give their WM_CHAR, as a keyboard does.
 //                      While a script runs the window counts as focused
-//                      whatever the desktop does.
+//                      whatever the desktop does; "<frame> blur <ms>" loses
+//                      the focus as the window's own event does and gives it
+//                      back <ms> milliseconds later (wall clock: the game
+//                      presents no frames without the focus; 10.9).
 //   PUX_WINDOWED=1     the original's -windowed (for a launch without options)
 //   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
 //                      made fullscreen or moved (the game's own fullscreen
@@ -142,7 +145,7 @@ void open_audio() {
 // ---- PUX_SCRIPT / PUX_SHOT ----
 struct ScriptEvent {
     unsigned frame;
-    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character), 4 win
+    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character), 4 win, 5 blur (dik: its milliseconds)
     u32 dik;
 };
 
@@ -181,6 +184,10 @@ bool load_script(const char* path) {
         const int n = std::sscanf(line, "%u %15s %x", &frame, cmd, &dik);
         if (n >= 2 && !std::strcmp(cmd, "quit")) g_script.push_back({frame, 2, 0});
         if (n >= 2 && !std::strcmp(cmd, "win")) g_script.push_back({frame, 4, 0});
+        if (unsigned ms = 0; std::sscanf(line, "%u %15s %u", &frame, cmd, &ms) == 3 && !std::strcmp(cmd, "blur")) {
+            g_script.push_back({frame, 5, ms});
+            continue;
+        }
         if (n < 3) continue;
         if (!std::strcmp(cmd, "down") || !std::strcmp(cmd, "tap")) {
             g_script.push_back({frame, 0, dik});
@@ -361,10 +368,23 @@ void recentre_pointer(float x, float y) {
         SDL_WarpMouseInWindow(g_window, float(w) / 2, float(h) / 2);
 }
 
+// The window lost or got the focus (its events, or a script's blur).
+Uint64 g_refocus_at = 0;  // a script's blur: when the focus comes back (SDL ticks), 0 none
+void set_focus(bool in) {
+    sys::input_focus(in);
+    sys::sound_focus(in);  // the effects muted without the focus, the music on (10.9)
+    sys::post_message(g_wnd, kWmActivateApp, in, 0);
+    sys::post_message(g_wnd, kWmActivate, in, 0);
+}
+
 void events() {
 #if defined(__EMSCRIPTEN__)
     pux::web::yield_if_due();  // a loop that polls without presenting (10.7.2)
 #endif
+    if (g_refocus_at && SDL_GetTicks() >= g_refocus_at) {
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: the focus back\n");
+        g_refocus_at = 0, set_focus(true);
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (g_hidden && e.type >= SDL_EVENT_KEY_DOWN && e.type < SDL_EVENT_FINGER_DOWN) continue;  // keys, text, mouse, joysticks, gamepads
@@ -374,14 +394,10 @@ void events() {
             sys::post_message(g_wnd, kWmClose, 0, 0);
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
-        case SDL_EVENT_WINDOW_FOCUS_LOST: {
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
             if (!g_script.empty() || g_hidden) break;  // a scripted or hidden run: always focused
-            const bool in = e.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
-            sys::input_focus(in);
-            sys::post_message(g_wnd, kWmActivateApp, in, 0);
-            sys::post_message(g_wnd, kWmActivate, in, 0);
+            set_focus(e.type == SDL_EVENT_WINDOW_FOCUS_GAINED);
             break;
-        }
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (!e.key.repeat)
@@ -516,13 +532,15 @@ void on_present(GtDevice* d, unsigned frame) {
         if (s.first == frame) save_shot(d, s.second);
     for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
         const ScriptEvent& e = g_script[g_script_next];
-        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : e.kind == 4 ? "win" : "quit", e.dik);
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : e.kind == 4 ? "win" : e.kind == 5 ? "blur" : "quit", e.dik);
         if (e.kind == 2)
             sys::post_message(g_wnd, kWmClose, 0, 0);
         else if (e.kind == 3)
             sys::post_message(g_wnd, kWmChar, e.dik, 0);
         else if (e.kind == 4)
             script_win();
+        else if (e.kind == 5)
+            set_focus(false), g_refocus_at = SDL_GetTicks() + e.dik;
         else
             sys::input_key(e.dik, e.kind == 0);
     }

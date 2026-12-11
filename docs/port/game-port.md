@@ -277,7 +277,7 @@ screen.
 | `PUX_RELAY=<relay>[:port]`, `PUX_RELAY_CODE=<code>` | play over the Internet through `pux-relay`: a host registers (the code it asks for), a client joins by the code (our exe too) | [relay.md](relay.md) |
 | `PUX_NETLOG=1` | every network call into `pux-net.log` (pxrec's `pxnet.log` format) | [network-protocol.md](../game/network-protocol.md#the-native-game-75-2026-12-04) |
 | `PUX_NET_DELAY=<ms>\|<min>-<max>`, `PUX_NET_LOSS=<percent>`, `PUX_NET_SEED=<n>`, `PUX_NET_REORDER=1` | a simulated Internet on the game's datagrams, both ways | [network-protocol.md](../game/network-protocol.md#the-simulated-internet-77-2026-12-04) |
-| `PUX_SCRIPT=<file>` | timed key events: `<frame> tap\|down\|up <DIK hex>`, `<frame> type <text>`, `<frame> quit` (frames are presented frames; a tap is down, then up two frames later) | `tools/native/*.txt` |
+| `PUX_SCRIPT=<file>` | timed key events: `<frame> tap\|down\|up <DIK hex>`, `<frame> type <text>`, `<frame> quit`, `<frame> blur <ms>` (the focus lost as the window's own event loses it, back after `<ms>` milliseconds of wall clock: the game presents no frames without it; 10.9) (frames are presented frames; a tap is down, then up two frames later). The window's real focus events are ignored while a script runs | `tools/native/*.txt` |
 | `PUX_SCRIPT_LOG=1` | each scripted key logged | |
 | `PUX_SHOT=<frame>:<path.ppm>[,...]` | the presented frame read back (`GtDevice::ReadScreen`) as a PPM | |
 | `PUX_WINDOWED=1` | the original's `-windowed` (a window, 2x the game's mode where it fits; `GTGL_SCALE`), for a launch that passes no options: `install.sh` writes it into the macOS app's `LSEnvironment` when run with `PUX_WINDOWED=1` (2026-12-05) | |

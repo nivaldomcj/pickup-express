@@ -20,6 +20,11 @@
 //     listener's velocities along the direction (speed of sound 343 units/s:
 //     distance factor 1 = metres), clamped to 1/4..4
 //   - DS3D_DEFERRED settings wait for CommitDeferredSettings
+//   - the focus (ROADMAP 10.9): the game's buffers have neither
+//     DSBCAPS_GLOBALFOCUS nor DSBCAPS_STICKYFOCUS (src/game/sound.h), so while
+//     another window has the focus they are muted: they keep playing (their
+//     positions move, GetStatus says playing) and are not heard. The CD music
+//     (MCI, sys_cd.cpp) is not DirectSound's and keeps playing aloud
 // The game's own volumes, pans and frequencies come from its sound engine
 // (src/game/sound.h) exactly as the original's.
 #if !defined(PUX_SUBST) && !defined(PUX_STANDALONE)
@@ -49,6 +54,7 @@ constexpr float kSpeedOfSound = 343.0f;
 
 std::mutex g_mutex;  // the game's thread (the methods) against the audio thread (sound_mix)
 int g_rate = 0;      // the output's rate; 0: no output (DirectSoundCreate fails)
+bool g_focused = true;  // the window has the focus; without it the buffers are muted (sound_focus)
 
 struct Data {  // a static buffer's bytes, shared by its duplicates
     u8* bytes;
@@ -443,6 +449,7 @@ void mix(float* out, int frames) {
         if (b->pan < 0) right *= db(b->pan);
         double rate = double(b->freq ? b->freq : b->rate);
         spatialize(b, left, right, rate);
+        if (!g_focused) left = right = 0;  // muted, its position still moving
         const double step = rate / double(g_rate);
         for (int i = 0; i < frames; ++i) {
             const u32 f0 = u32(b->pos);
@@ -485,6 +492,10 @@ void sound_mix(float* out, int frames) {
     }
     cd_mix(out, frames);
     for (int i = 0; i < 2 * frames; ++i) out[i] = std::fmax(-1.0f, std::fmin(1.0f, out[i]));
+}
+void sound_focus(bool focused) {
+    std::lock_guard lock(dsound::g_mutex);
+    dsound::g_focused = focused;
 }
 int32_t ds_create(u32* out) {
     std::lock_guard lock(dsound::g_mutex);
