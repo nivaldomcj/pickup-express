@@ -20,9 +20,11 @@ ninja -C /work/build pux-game pux-install pux-relay | tail -1
 echo "needed shared libraries: $(for f in /work/build/pux-game /work/build/pux-relay; do objdump -p $f 2>/dev/null | sed -n 's/ *NEEDED *//p'; done | sort -u | tr '\n' ' ')"
 echo "newest glibc symbol: $(objdump -T /work/build/pux-game /work/build/pux-relay 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)"
 
-# ---- the game folder ----
+# ---- the game folder, with the CD music as FLAC (10.8.4) ----
 rm -rf /work/game
-/work/build/pux-install --no-music "/source/$NAME" /work/game
+/work/build/pux-install --music=flac "/source/$NAME" /work/game
+# The licenses (10.8.3): ours and the libraries linked in, into $1.
+licenses() { mkdir -p "$1" && cp /work/src/LICENSE /work/src/THIRD-PARTY-LICENSES.md "$1/"; }
 
 # The menu entry; $1 the command it runs.
 desktop() {
@@ -42,7 +44,7 @@ DESKTOP
 # from the game folder $1, else ours (drawn, 256 x 256); into $2.
 icon() { cp "$1/pux-icon.png" "$2" 2>/dev/null || python3 -I /work/src/scripts/linux/icon.py "$2"; }
 DESCRIPTION="The port of PickUp Express (UDS, 2000; Brazilian release Gugu Games, 2002) to
-today's systems, with the game's files from its builder's own copy (no CD music)."
+today's systems, with the game's files and its CD music from its builder's own copy."
 
 if [ "$TARGET" = appimage ]; then
   A=/work/AppDir
@@ -51,6 +53,7 @@ if [ "$TARGET" = appimage ]; then
   cp /work/build/pux-relay $A/usr/bin/
   strip $A/usr/bin/*
   mv /work/game $A/game
+  licenses $A/usr/share/doc/pickup-express
   DEFAULTS=
   [ -n "$WINDOWED" ] && DEFAULTS=': "${PUX_WINDOWED:=1}"; export PUX_WINDOWED'
   [ -n "$SCALE" ] && DEFAULTS="$DEFAULTS
@@ -74,6 +77,7 @@ R=/work/root
 rm -rf $R
 P=$R/opt/pickup-express
 mkdir -p $P $R/usr/bin $R/usr/share/applications $R/usr/share/icons/hicolor/48x48/apps
+licenses $R/usr/share/doc/pickup-express
 cp /work/build/pux-game $P/PickUpExpress
 cp /work/build/pux-relay $P/pux-relay
 strip $P/PickUpExpress $P/pux-relay
@@ -133,6 +137,9 @@ cp -a $R/. %{buildroot}/
 /usr/bin/pux-relay
 /usr/share/applications/pickup-express.desktop
 /usr/share/icons/hicolor/48x48/apps/pickup-express.png
+%dir /usr/share/doc/pickup-express
+%license /usr/share/doc/pickup-express/LICENSE
+%license /usr/share/doc/pickup-express/THIRD-PARTY-LICENSES.md
 SPEC
   rpmbuild -bb --quiet --define "_topdir $T" $T/SPECS/pickup-express.spec
   F=/out/$(basename $T/RPMS/x86_64/*.rpm)

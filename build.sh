@@ -15,9 +15,9 @@
 #   --output   where the package goes (default: the current folder; web: dist/web,
 #              the site's files themselves)
 #
-# The package holds our programs and the game's files from your copy, without
-# the CD music for now (docs/project/improvements.md 10.8), and plays on another
-# computer as it is. PUX_WINDOWED=1 ./build.sh ...: it opens in a window
+# The package holds our programs, the game's files from your copy and its CD
+# music as FLAC (from an image with the audio tracks), and the licenses, and plays
+# on another computer as it is. PUX_WINDOWED=1 ./build.sh ...: it opens in a window
 # (GTGL_SCALE=<n>: n times 640 x 480). To play on this computer: install.sh.
 set -eu
 usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -42,7 +42,8 @@ if [ "$TARGET" = web ]; then
   "$ROOT/tools/docker/web.sh" build pux-site
   mkdir -p "$OUTPUT"
   for f in index.html pux.css pux.js store.js music.js install-worker.js music-worker.js \
-           pux-game.mjs pux-game.wasm pux-install-web.mjs pux-install-web.wasm pux-oggenc-web.mjs pux-oggenc-web.wasm; do
+           pux-game.mjs pux-game.wasm pux-install-web.mjs pux-install-web.wasm pux-oggenc-web.mjs pux-oggenc-web.wasm \
+           LICENSE.txt THIRD-PARTY-LICENSES.md; do  # (the licenses, linked from the page: 10.8.3)
     cp "$ROOT/build-web/site/$f" "$OUTPUT/$f"
   done
   echo "build.sh: the web version in $OUTPUT ($(du -sh "$OUTPUT" | cut -f1)); serve the folder as it is (any static server, HTTPS or localhost)"

@@ -6,7 +6,8 @@ PickUp Express, from your own copy of the game (Windows 10 or 11, 64-bit).
 
 Your copy: the CD's drive or folder, or an installed copy, or a disc image:
 .cue with its .bin (or other files), CloneCD .ccd with its .img, or .iso. Only an
-image with the audio tracks (.cue/.bin, CloneCD) gives the CD music. Today the
+image with the audio tracks (.cue/.bin, CloneCD) gives the CD music, written into
+the game folder as FLAC (lossless, about 200 MB). Today the
 port plays the Brazilian release (Gugu Games, 2002), the Swedish PickUp
 Express (2000) and PickUp Express 2 (English/Swedish, 2001; Swedish unless started
 with -language english, as the original).
@@ -17,17 +18,21 @@ download, 860 MB unpacked, each checked against its SHA-256), and SDL3's source 
 the game folder from your copy (pux-install) and lays out <output folder>:
 PickUpExpress.exe (the game: our pux-game.exe, named apart from the original's
 Pickup.exe), game\ (without the original's exe: its data as pux-exe.dat),
-pux-relay.exe and a shortcut "PickUp Express".
+pux-relay.exe, the licenses (LICENSE, THIRD-PARTY-LICENSES.md) and a shortcut
+"PickUp Express".
 Nothing of the game is in this repository; your copy is only read.
 
 PUX_BUILD_DIR: where to build (default: build-release in the repository).
--NoMusic: no CD music (pux-install --no-music); -NoShortcut: no shortcut (its
-target is an absolute path). build.ps1 uses both for a package (8.4).
+-Music flac|wav|none: the CD music as FLAC (the default), as WAV (the disc's
+samples, about 300 MB) or none (pux-install --music=...; -NoMusic is none);
+-NoShortcut: no shortcut (its target is an absolute path). build.ps1 uses
+-NoShortcut for a package (8.4).
 docs/port/install.md has the details.
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)][string]$Copy,
     [Parameter(Mandatory = $true, Position = 1)][string]$Out,
+    [ValidateSet('flac', 'wav', 'none')][string]$Music = 'flac',
     [switch]$NoMusic,
     [switch]$NoShortcut
 )
@@ -124,8 +129,8 @@ if ($code) { Select-String -LiteralPath $Log -Pattern 'error' | Select-Object -F
 # ---- the game folder, then the layout ----
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
-$opts = @(if ($NoMusic) { '--no-music' })
-& (Join-Path $Build 'pux-install.exe') @opts $Copy (Join-Path $Out 'game')
+if ($NoMusic) { $Music = 'none' }
+& (Join-Path $Build 'pux-install.exe') "--music=$Music" $Copy (Join-Path $Out 'game')
 if ($LASTEXITCODE) { Die 'your copy could not be read (above)' }
 # The game's own icon for pux-game.exe (Explorer, the taskbar, the shortcut):
 # pux-install's copy of the original exe's, linked in here; kept in the build folder.
@@ -143,6 +148,8 @@ foreach ($p in @(@('pux-game.exe', 'PickUpExpress.exe'), @('pux-relay.exe', 'pux
     Copy-Item -LiteralPath (Join-Path $Build $p[0]) -Destination (Join-Path $Out $p[1])
     & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p[1])
 }
+# The licenses beside the game (10.8.3): ours and the libraries linked in.
+foreach ($f in @('LICENSE', 'THIRD-PARTY-LICENSES.md')) { Copy-Item -LiteralPath (Join-Path $Root $f) -Destination (Join-Path $Out $f) }
 if ($NoShortcut) { Write-Host "Done: $Out\PickUpExpress.exe"; exit 0 }
 $shell = New-Object -ComObject WScript.Shell
 $lnk = $shell.CreateShortcut((Join-Path $Out 'PickUp Express.lnk'))

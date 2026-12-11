@@ -5,15 +5,15 @@ from your own copy (Windows 10 or 11, 64-bit):
     build.cmd --target=windows --source=<your copy> [--output=<folder>]
 
 --target   windows: the folder "PickUp Express" (PickUpExpress.exe, game\,
-           pux-relay.exe) and the same as PickUp_Express-windows-x64.zip.
+           pux-relay.exe, the licenses) and the same as PickUp_Express-windows-x64.zip.
            (appimage, deb, rpm and dmg are made by build.sh on macOS or
            Linux.)
 --source   your copy, as for install.cmd: the CD's drive or folder, an
            installed copy, a .cue with its .bin, a CloneCD .ccd, or an .iso
 --output   where the folder and the zip go (default: the current folder)
 
-The package holds our programs and the game's files from your copy, without
-the CD music for now (docs/project/improvements.md 10.8), and plays on another
+The package holds our programs, the game's files from your copy and its CD
+music as FLAC (from an image with the audio tracks), and plays on another
 computer as it is: unzip it and run PickUpExpress.exe. The build is
 install.ps1's (its tools, downloaded once into build-tools\). docs/port/install.md
 has the details.
@@ -47,8 +47,8 @@ $Folder = Join-Path $Output 'PickUp Express'
 $Zip = Join-Path $Output 'PickUp_Express-windows-x64.zip'
 if (Test-Path -LiteralPath $Folder) { Die "$Folder exists already: remove it first" }
 
-# The folder: install.ps1's layout, without the CD music and the shortcut.
-& (Join-Path $PSScriptRoot 'install.ps1') $Source $Folder -NoMusic -NoShortcut
+# The folder: install.ps1's layout, with the CD music as FLAC (10.8.5), without the shortcut.
+& (Join-Path $PSScriptRoot 'install.ps1') $Source $Folder -Music flac -NoShortcut
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 # The zip, with the folder in it, made entry by entry: ZipFile's

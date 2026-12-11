@@ -57,7 +57,10 @@ add_custom_target(pux-site ALL
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PUX_WEB_PAGE} ${CMAKE_BINARY_DIR}/site/
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/pux-game.mjs ${CMAKE_BINARY_DIR}/pux-game.wasm
           ${CMAKE_BINARY_DIR}/site/
-  DEPENDS pux-game ${PUX_WEB_PAGE}
+  # The licenses, linked from the page (10.8.3); LICENSE as .txt for a browser to show.
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_BINARY_DIR}/site/LICENSE.txt
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/THIRD-PARTY-LICENSES.md ${CMAKE_BINARY_DIR}/site/
+  DEPENDS pux-game ${PUX_WEB_PAGE} ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_SOURCE_DIR}/THIRD-PARTY-LICENSES.md
   COMMENT "the site's folder" VERBATIM)
 
 # The page's installer (10.7.3): pux-install as a module for a Web Worker

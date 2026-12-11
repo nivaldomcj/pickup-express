@@ -3,8 +3,8 @@
 # Docker on Ubuntu 22.04 (scripts/linux/Dockerfile; pack.sh inside): our
 # programs with SDL3 and the C++ runtime linked in, so they run on
 # distributions from 2022 on (glibc 2.35), and the game folder pux-install
-# makes from the player's copy, without the CD music for now
-# (docs/project/improvements.md 10.8). x86_64. Called by build.sh --target=<target>.
+# makes from the player's copy, with the CD music as FLAC from an image with audio
+# tracks (ROADMAP 10.8.4). x86_64. Called by build.sh --target=<target>.
 #
 #   scripts/linux/build.sh appimage|deb|rpm <your copy> <output folder>
 #
@@ -13,7 +13,8 @@
 #   deb       pickup-express_<version>_amd64.deb (Debian, Ubuntu and the like)
 #   rpm       pickup-express-<version>.x86_64.rpm (Fedora, openSUSE and the like)
 # deb and rpm install /opt/pickup-express (PickUpExpress, pux-relay, game/),
-# PickUpExpress and pux-relay in /usr/bin, a menu entry and the game's icon.
+# PickUpExpress and pux-relay in /usr/bin, a menu entry and the game's icon; the
+# licenses (LICENSE, THIRD-PARTY-LICENSES.md) in usr/share/doc/pickup-express.
 # With PUX_WINDOWED=1 (and GTGL_SCALE=<n>) the game opens in a window unless
 # told otherwise, as install.sh's macOS app.
 set -eu

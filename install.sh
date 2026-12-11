@@ -6,7 +6,7 @@
 # Your copy: the CD's folder (the mounted disc) or an installed copy, or a disc
 # image: .cue with its .bin (or other files), CloneCD .ccd with its .img, or
 # .iso. Only an image with the audio tracks (.cue/.bin, CloneCD) gives the CD
-# music. The port plays the Brazilian release (Gugu Games, 2002), the Swedish
+# music, written into the game folder as FLAC (lossless, about 200 MB). The port plays the Brazilian release (Gugu Games, 2002), the Swedish
 # PickUp Express (2000) and PickUp Express 2 (English/Swedish, 2001; Swedish unless
 # started with -language english, as the original).
 #
@@ -16,13 +16,16 @@
 # and lays it out in <output folder>:
 #   macOS: PickUp Express.app (open it like any app) and pux-relay
 #   Linux: PickUpExpress (the game, run it), game/, pux-relay, pickup-express.desktop
+# with the licenses (LICENSE, THIRD-PARTY-LICENSES.md: in the app's Resources on macOS).
 # The game is our pux-game, installed as PickUpExpress: a name apart from the
 # original's Pickup.exe in game/ (Windows: PickUpExpress.exe; decided 2026-12-05).
 # Nothing of the game is in this repository; your copy is only read.
 #
 # PUX_BUILD_DIR: where to build (default: build-release in the repository).
-# PUX_NO_MUSIC=1: no CD music (pux-install --no-music). PUX_UNIVERSAL=1 (macOS):
-# the programs for arm64 and x86_64 in one. build.sh uses both for the dmg (8.4).
+# PUX_MUSIC=flac|wav|none: the CD music as FLAC (the default), as WAV (the disc's
+# samples, about 300 MB) or none (pux-install --music=...; PUX_NO_MUSIC=1 is none).
+# PUX_UNIVERSAL=1 (macOS): the programs for arm64 and x86_64 in one. build.sh uses
+# both for the dmg (8.4).
 # docs/port/install.md has the details.
 set -eu
 
@@ -39,6 +42,9 @@ die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 [ -e "$COPY" ] || die "$COPY: not found"
+MUSIC=${PUX_MUSIC:-flac}
+[ "${PUX_NO_MUSIC:-}" = 1 ] && MUSIC=none
+case "$MUSIC" in flac|wav|none) ;; *) die "PUX_MUSIC=$MUSIC: flac, wav or none" ;; esac
 if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then die "$OUT: exists and is not empty"; fi
 
 # ---- the tools ----
@@ -105,10 +111,7 @@ case "$OS" in
     GAME="$OUT/game"
     ;;
 esac
-NO_MUSIC=""
-[ "${PUX_NO_MUSIC:-}" = 1 ] && NO_MUSIC=--no-music
-# shellcheck disable=SC2086 # no word when empty
-"$BUILD/pux-install" $NO_MUSIC "$COPY" "$GAME" || { rm -rf "${APP:-$GAME}"; die "your copy could not be read (above)"; }
+"$BUILD/pux-install" "--music=$MUSIC" "$COPY" "$GAME" || { rm -rf "${APP:-$GAME}"; die "your copy could not be read (above)"; }
 
 case "$OS" in
   Darwin)
@@ -151,6 +154,7 @@ PLIST
       && mv "$APP/Contents/Info.plist.tmp" "$APP/Contents/Info.plist"
     # The game's own icon (pux-install's, from the copy's exe) for Finder and the Dock.
     [ -f "$GAME/pux-icon.png" ] && sips -s format icns "$GAME/pux-icon.png" --out "$APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
+    cp "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-LICENSES.md" "$APP/Contents/Resources/"
     codesign --force --sign - "$APP" >/dev/null 2>&1 || true  # an ad-hoc signature, for Apple silicon
     cp "$BUILD/pux-relay" "$OUT/pux-relay"
     say "Done: open \"$APP\""
@@ -159,6 +163,7 @@ PLIST
     cp "$BUILD/pux-game" "$OUT/PickUpExpress"
     cp "$BUILD/pux-relay" "$OUT/pux-relay"
     strip "$OUT/PickUpExpress" "$OUT/pux-relay" 2>/dev/null || true
+    cp "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-LICENSES.md" "$OUT/"
     cat > "$OUT/pickup-express.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
