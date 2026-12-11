@@ -382,7 +382,9 @@ still read whole, but a FLAC track's length comes from its STREAMINFO and an Ogg
 from its last page (`stb_vorbis_stream_length_in_samples`), and their samples are decoded
 by the mix (the audio thread) into a window of at least 16,384 frames, which moves on as
 the play goes and seeks where a play starts (a resume from the pause's position). The
-FLAC file stays open and is read as it plays; an Ogg file is held in memory (a few MB:
+FLAC file stays open and is read as it plays (until MCI_CLOSE, the game's last call at
+its exit, lets every track go: before 2026-12-11 the files stayed open to the end, and on
+Windows `pux-game-cd-check` could not delete its folder); an Ogg file is held in memory (a few MB:
 stb_vorbis reads from memory here). Measured with `PUX_CDLOG=1` (each MCI call on stderr
 with its result and its time), hidden `express-end.txt` races of the three releases, three
 at a time, on the Mac:

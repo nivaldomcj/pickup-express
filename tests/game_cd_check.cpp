@@ -189,7 +189,9 @@ void run(const char* ext) {
 
     expect(mci(0xffffffffu, kClose, 2, nullptr) == 0, "MCI_CLOSE of all devices");
     expect(status(4, 0, &v) == 0x101, "closed: the device id is invalid");
-    fs::remove_all(dir);
+    std::error_code e;
+    fs::remove_all(dir, e);  // on Windows a file still open is not deleted
+    expect(!e && !fs::exists(dir), "closed: the track files let go (their folder deleted)");
 }
 
 }  // namespace

@@ -520,9 +520,14 @@ u32 stop() {
     g_notify_wnd = 0;
     return 0;
 }
+// The device closed (the game's last call, at its exit): the tracks are let go, and
+// with them the streamed tracks' open files (Windows cannot delete an open file).
 u32 close() {
     stop();
     g_open = false;
+    free_track(g_track), free_track(g_spare), free_track(g_asked);
+    g_track = g_spare = g_asked = nullptr;
+    g_track_number = g_spare_number = g_asked_number = 0;
     return 0;
 }
 
