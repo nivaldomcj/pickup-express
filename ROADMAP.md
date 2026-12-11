@@ -64,7 +64,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.8.6 [The macOS disk image](docs/project/roadmap/10.8-music-in-packages.md#1086-the-macos-disk-image) — d1088ab
     - [x] 10.8.7 [The install scripts' choice](docs/project/roadmap/10.8-music-in-packages.md#1087-the-install-scripts-choice) — d1088ab
     - [x] 10.8.8 [Docs and the tag v0.6.0](docs/project/roadmap/10.8-music-in-packages.md#1088-docs-and-the-tag-v060) — the docs commit, tag v0.6.0
-  - [x] 10.9 [Sound when the window loses focus](docs/project/roadmap/10.9-sound-out-of-focus.md)
+  - [x] 10.9 [Sound when the window loses focus](docs/project/roadmap/10.9-sound-out-of-focus.md) — tag v0.6.1
     - [x] 10.9.1 [The effects muted without the focus](docs/project/roadmap/10.9-sound-out-of-focus.md#1091-the-effects-muted-without-the-focus) — 37bb0d7
     - [x] 10.9.2 [The checks](docs/project/roadmap/10.9-sound-out-of-focus.md#1092-the-checks) — 37bb0d7
     - [x] 10.9.3 [The original on the XP VM](docs/project/roadmap/10.9-sound-out-of-focus.md#1093-the-original-on-the-xp-vm) — the docs commit (listened to by the user)
