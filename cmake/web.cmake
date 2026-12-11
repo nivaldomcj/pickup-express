@@ -63,7 +63,7 @@ add_custom_target(pux-site ALL
 # The page's installer (10.7.3): pux-install as a module for a Web Worker
 # (web/install-worker.js), reading the dropped files through WORKERFS.
 add_executable(pux-install-web src/install/main.cpp)
-target_link_libraries(pux-install-web PRIVATE pux_formats pux_version)
+target_link_libraries(pux-install-web PRIVATE pux_formats pux_version pux_flac)
 target_compile_options(pux-install-web PRIVATE -fexceptions)
 target_link_options(pux-install-web PRIVATE ${PUX_WEB_BASE} -fexceptions
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createPuxInstall -sENVIRONMENT=worker

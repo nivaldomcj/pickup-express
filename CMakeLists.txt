@@ -43,6 +43,7 @@ else()
 endif()
 
 include(cmake/vorbis.cmake)
+include(cmake/flac.cmake)
 
 # GCC knows the Windows calling conventions only on Windows (clang everywhere,
 # where they mean nothing on 64-bit).
@@ -144,8 +145,9 @@ endif()
 # The game logic of Pickup.exe (src/game; docs/game/pickup-exe.md)
 file(GLOB PUX_GAME_SOURCES CONFIGURE_DEPENDS src/game/*.cpp)
 add_library(pux_game STATIC ${PUX_GAME_SOURCES})
-target_compile_definitions(pux_game PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
-target_link_libraries(pux_game PRIVATE pux_stb_vorbis)
+# TrackNN.flac and .ogg, streamed (cmake/flac.cmake, cmake/vorbis.cmake; 10.8.2)
+target_compile_definitions(pux_game PRIVATE PUX_OGG PUX_FLAC)
+target_link_libraries(pux_game PRIVATE pux_stb_vorbis pux_dr_flac)
 target_include_directories(pux_game PUBLIC src)
 target_link_libraries(pux_game PUBLIC pux_vehicle)
 file(GLOB PUX_GAME_AREA_CHECKS CONFIGURE_DEPENDS tests/game_headers_*.cpp)
@@ -177,9 +179,23 @@ if(TARGET pux_vorbis)
   target_link_libraries(pux-oggenc PRIVATE pux_vorbis)
 endif()
 
+# The CD music as FLAC (10.8): pux-install encodes it (libFLAC, cmake/flac.cmake);
+# pux-flac-check decodes a track as the game does (dr_flac) and compares it with
+# the track's WAV, sample for sample.
+add_executable(pux-flac-check tests/flac_check.cpp)
+target_link_libraries(pux-flac-check PRIVATE pux_dr_flac)
+# libFLAC's own log, exp and cosf (src/flac/math.c) against the C library's.
+add_executable(pux-flac-math-check tests/flac_math_check.c)
+target_include_directories(pux-flac-math-check PRIVATE src)
+target_link_libraries(pux-flac-math-check PRIVATE pux_flac)
+
 # The game folder from the player's copy (src/install, 8.2.2): pux-install <copy> <game folder>
 add_executable(pux-install src/install/main.cpp ${PUX_WIN_RC})
-target_link_libraries(pux-install PRIVATE pux_formats pux_version)
+target_link_libraries(pux-install PRIVATE pux_formats pux_version pux_flac)
+if(NOT WIN32 AND NOT PUX_WEB)
+  find_package(Threads REQUIRED)  # the tracks encoded a thread each
+  target_link_libraries(pux-install PRIVATE Threads::Threads)
+endif()
 if(WIN32)
   target_link_options(pux-install PRIVATE -static)
 endif()
@@ -194,8 +210,9 @@ target_link_libraries(pux_vehicle_pue1 PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle_pue1 PUBLIC -ffp-contract=off -fno-math-errno)
 file(GLOB PUX_GAME_PUE1_SOURCES CONFIGURE_DEPENDS src/pue1/game/*.cpp)
 add_library(pux_game_pue1 STATIC ${PUX_GAME_PUE1_SOURCES})
-target_compile_definitions(pux_game_pue1 PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
-target_link_libraries(pux_game_pue1 PRIVATE pux_stb_vorbis)
+# TrackNN.flac and .ogg, streamed (cmake/flac.cmake, cmake/vorbis.cmake; 10.8.2)
+target_compile_definitions(pux_game_pue1 PRIVATE PUX_OGG PUX_FLAC)
+target_link_libraries(pux_game_pue1 PRIVATE pux_stb_vorbis pux_dr_flac)
 target_include_directories(pux_game_pue1 BEFORE PRIVATE src/pue1)
 target_link_libraries(pux_game_pue1 PUBLIC pux_vehicle_pue1)
 add_custom_target(pux_game_pue1_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue1/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
@@ -217,8 +234,9 @@ target_link_libraries(pux_vehicle_pue2 PUBLIC pux_cc pux_formats)
 target_compile_options(pux_vehicle_pue2 PUBLIC -ffp-contract=off -fno-math-errno)
 file(GLOB PUX_GAME_PUE2_SOURCES CONFIGURE_DEPENDS src/pue2/game/*.cpp)
 add_library(pux_game_pue2 STATIC ${PUX_GAME_PUE2_SOURCES})
-target_compile_definitions(pux_game_pue2 PRIVATE PUX_OGG)  # TrackNN.ogg (cmake/vorbis.cmake)
-target_link_libraries(pux_game_pue2 PRIVATE pux_stb_vorbis)
+# TrackNN.flac and .ogg, streamed (cmake/flac.cmake, cmake/vorbis.cmake; 10.8.2)
+target_compile_definitions(pux_game_pue2 PRIVATE PUX_OGG PUX_FLAC)
+target_link_libraries(pux_game_pue2 PRIVATE pux_stb_vorbis pux_dr_flac)
 target_include_directories(pux_game_pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux_game_pue2 PUBLIC pux_vehicle_pue2)
 add_custom_target(pux_game_pue2_lists COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DTREE=src/pue2/game -P ${CMAKE_SOURCE_DIR}/cmake/game_lists.cmake
@@ -256,7 +274,7 @@ target_link_libraries(pux-game PRIVATE pux_game pux_game_run_pue1 pux_game_pue1 
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 # The native CD music emulation on synthetic tracks (src/game/sys_cd.cpp)
 add_executable(pux-game-cd-check tests/game_cd_check.cpp)
-target_link_libraries(pux-game-cd-check PRIVATE pux_game)
+target_link_libraries(pux-game-cd-check PRIVATE pux_game pux_flac)
 add_executable(pux-game-clock-check tests/game_clock_check.cpp)
 target_link_libraries(pux-game-clock-check PRIVATE pux_game pux_engine)
 if(NOT PUX_WEB)

@@ -5,7 +5,10 @@
 // frame short, position, mode), play from / to, stop and resume from the
 // saved position, the end of a play, MM_MCINOTIFY, close; the mixer's CD line,
 // its volume control and the gain. The mix (sys::sound_mix) is compared with
-// the tracks' samples.
+// the tracks' samples. Run twice: on WAV track files, then on FLAC ones (libFLAC,
+// cmake/flac.cmake), which the emulation decodes as they play (ROADMAP 10.8.2).
+#include <FLAC/stream_encoder.h>
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -32,6 +35,21 @@ int16_t pattern(u32 n, u32 f, unsigned ch) {
     return int16_t(ch ? -v : v);
 }
 void write_track(const std::string& path, u32 n, u32 frames) {
+    if (path.size() > 5 && path.compare(path.size() - 5, 5, ".flac") == 0) {  // lossless: the same samples
+        FLAC__StreamEncoder* e = FLAC__stream_encoder_new();
+        FLAC__stream_encoder_set_channels(e, 2);
+        FLAC__stream_encoder_set_bits_per_sample(e, 16);
+        FLAC__stream_encoder_set_sample_rate(e, 44100);
+        FLAC__stream_encoder_set_total_samples_estimate(e, frames);
+        FLAC__stream_encoder_init_file(e, path.c_str(), nullptr, nullptr);
+        std::vector<FLAC__int32> s(size_t(frames) * 2);
+        for (u32 i = 0; i < frames; ++i)
+            for (unsigned ch = 0; ch < 2; ++ch) s[2 * i + ch] = pattern(n, i, ch);
+        FLAC__stream_encoder_process_interleaved(e, s.data(), frames);
+        FLAC__stream_encoder_finish(e);
+        FLAC__stream_encoder_delete(e);
+        return;
+    }
     std::FILE* f = std::fopen(path.c_str(), "wb");
     auto u32le = [f](u32 v) { for (int i = 0; i < 4; ++i) std::fputc(int(v >> (8 * i) & 0xff), f); };
     auto u16le = [f](u32 v) { std::fputc(int(v & 0xff), f), std::fputc(int(v >> 8 & 0xff), f); };
@@ -81,15 +99,14 @@ const char kType[] = "cdaudio";  // in the image: the arena (MCI_OPEN_PARMS keep
 u32 g_control[0x25];             // MIXERCONTROLA, likewise
 u8 g_window[16];                 // a window handle's stand-in for MCI_NOTIFY
 
-}  // namespace
-
-int main() {
+void run(const char* ext) {
     namespace fs = std::filesystem;
+    std::printf("---- %s track files\n", ext);
     const fs::path dir = fs::temp_directory_path() / "pux-cd-check";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    write_track((dir / "Track02.wav").string(), 2, 225 * 588);    // 3 s: 225 sectors exactly
-    write_track((dir / "Track03.wav").string(), 3, 66150);        // 1.5 s: 112 whole sectors and a half
+    write_track((dir / (std::string("Track02.") + ext)).string(), 2, 225 * 588);  // 3 s: 225 sectors exactly
+    write_track((dir / (std::string("Track03.") + ext)).string(), 3, 66150);      // 1.5 s: 112 whole sectors and a half
 
     // No folder: no CD device.
     sys::sound_open(44100);
@@ -169,6 +186,13 @@ int main() {
     expect(mci(0xffffffffu, kClose, 2, nullptr) == 0, "MCI_CLOSE of all devices");
     expect(status(4, 0, &v) == 0x101, "closed: the device id is invalid");
     fs::remove_all(dir);
+}
+
+}  // namespace
+
+int main() {
+    run("wav");
+    run("flac");
     std::printf(g_failures ? "%d FAILED\n" : "all passed\n", g_failures);
     return g_failures ? 1 : 0;
 }

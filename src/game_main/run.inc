@@ -42,10 +42,12 @@
 //                      through SDL audio): on by default, off with PUX_HIDDEN
 //                      (scripted runs stay silent and keep the silent game's
 //                      timing: docs/game/sound.md). Off: "Sound - Off".
-//   PUX_MUSIC=<folder>  the CD music's track files (TrackNN.wav, written by
-//                      tools/cdtracks.py from the player's image); default
+//   PUX_MUSIC=<folder>  the CD music's track files (TrackNN.wav, .flac or .ogg,
+//                      written by pux-install from the player's image); default
 //                      <game folder>/Music. Played with the sound (PUX_SOUND);
 //                      without them the game has no CD music, as without a CD drive.
+//   PUX_CDLOG=1        each MCI call of the CD music on stderr, with its result
+//                      and the time it took (src/game/cd_emulation.cpp).
 //   PUX_SOUND_WAV=<path>  the mix also written there (16-bit stereo WAV at
 //                      44,100 Hz); with SDL_AUDIO_DRIVER=dummy a silent check.
 //                      Keep such recordings out of the repository.

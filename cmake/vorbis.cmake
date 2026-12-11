@@ -1,5 +1,5 @@
 # Ogg Vorbis for the CD music (ROADMAP 10.7.5, docs/game/cd-music.md): the game
-# decodes Music/TrackNN.ogg with stb_vorbis (public domain), every build; the web
+# decodes Music/TrackNN.ogg with stb_vorbis (public domain or MIT), every build; the web
 # page encodes the player's tracks with libvorbis (BSD), in pux-oggenc, built for
 # the web and, with PUX_OGGENC, natively. Pinned like SDL: a release or commit and
 # its SHA-256 (the xiph tarballs' as xiph.org's SHA256SUMS lists them).
@@ -10,8 +10,10 @@ FetchContent_Declare(stb_vorbis
   URL_HASH SHA256=97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764
   DOWNLOAD_NO_EXTRACT ON)
 FetchContent_MakeAvailable(stb_vorbis)
-# v1.25; only the decoder of a whole file in memory (stb_vorbis_decode_memory).
+# v1.25; the decoder of a file in memory (the game streams it: stb_vorbis_open_memory,
+# 10.8.2), its declarations taken from the file itself (STB_VORBIS_HEADER_ONLY).
 add_library(pux_stb_vorbis STATIC ${stb_vorbis_SOURCE_DIR}/stb_vorbis.c)
+target_include_directories(pux_stb_vorbis INTERFACE ${stb_vorbis_SOURCE_DIR})
 target_compile_definitions(pux_stb_vorbis PRIVATE STB_VORBIS_NO_PUSHDATA_API STB_VORBIS_NO_STDIO)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(pux_stb_vorbis PRIVATE -w)

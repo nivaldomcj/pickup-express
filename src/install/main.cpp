@@ -32,12 +32,19 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <atomic>
+#include <chrono>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <FLAC/stream_encoder.h>
 
 #include "formats/exe_data.h"
 #include "formats/exe_icon.h"
@@ -54,8 +61,10 @@ using u64 = uint64_t;
 using Bytes = std::vector<u8>;
 
 fs::path g_made;  // the game folder, once made: removed again on a failure
+thread_local bool t_worker = false;  // a music encoder's thread: fail() throws, the main thread fails
 
 [[noreturn]] void fail(const std::string& what) {
+    if (t_worker) throw std::runtime_error(what);
     std::fflush(stdout);
     std::fprintf(stderr, "pux-install: %s\n", what.c_str());
     if (!g_made.empty()) {
@@ -89,7 +98,9 @@ struct Source {
     std::unique_ptr<std::ifstream> file;
     u64 size = 0, data = 0;  // a WAVE file's PCM: its bytes and where they start
     bool big_endian = false;
+    std::mutex lock;  // the music's encoders read one image from several threads
     void read(u64 offset, u8* out, u32 n) {
+        const std::lock_guard<std::mutex> hold(lock);
         file->seekg(std::streamoff(data + offset));
         file->read(reinterpret_cast<char*>(out), n);
         if (u32(file->gcount()) != n) fail(path + ": ends early");
@@ -172,7 +183,6 @@ struct Image {
         std::memcpy(out, b.data() + off, 2048);
         return true;
     }
-    // Disc sectors start .. start + count as PCM.
     // --music-spans: where the samples of sectors start..start+count are, as
     // "music-span <track> file <byte> <bytes> <big-endian 0|1> <file>" lines (a
     // WAVE source's offset is into the file, past its header) and "music-span
@@ -191,7 +201,9 @@ struct Image {
                 std::printf("music-span %u silence 0 %llu 0 -\n", track, bytes);
         }
     }
-    void audio(u32 start, u32 count, std::ofstream& out) {
+    // Disc sectors start .. start + count as PCM, handed to `out` in pieces of up
+    // to 256 sectors (silence for a gap).
+    void audio(u32 start, u32 count, const std::function<void(const u8*, size_t)>& out) {
         Bytes buf;
         for (const Segment& g : segments) {
             const u32 lo = std::max(start, g.start), hi = std::min(start + count, g.start + g.count);
@@ -201,7 +213,7 @@ struct Image {
                 const u32 n = std::min<u32>(hi - s, 256);
                 buf.assign(size_t(n) * kSector, 0);
                 if (g.source) g.source->read(g.byte + u64(s - g.start) * kSector, buf.data(), n * kSector);
-                out.write(reinterpret_cast<const char*>(buf.data()), std::streamsize(buf.size()));
+                out(buf.data(), buf.size());
                 s += n;
             }
         }
@@ -488,19 +500,31 @@ void copy_iso(Iso& iso, u32 lba, u32 size, const std::string& prefix, Out& out) 
     }
 }
 
-// no_music: without its CD music (a folder made by pux-install has Music/).
-void copy_folder(const fs::path& from, Out& out, bool no_music) {
+// What becomes of the CD music: --music=flac|wav|none.
+enum class Music { flac, wav, none };
+
+// A folder made by pux-install may hold its CD music (Music/). none: left out;
+// flac: its TrackNN.wav files listed in `wavs` (rel paths), to encode, not copied
+// (the rest of Music/ copied as it is); wav: all copied as they are.
+void copy_folder(const fs::path& from, Out& out, Music music, std::vector<std::pair<fs::path, std::string>>& wavs) {
     for (auto it = fs::recursive_directory_iterator(from); it != fs::recursive_directory_iterator(); ++it) {
         const std::string rel = text(fs::relative(it->path(), from));
         std::string rel_slash = rel;
         for (char& c : rel_slash)
             if (c == '\\') c = '/';
         const std::string low = lower(rel_slash);
-        if (skipped(low) || (no_music && (low == "music" || low.rfind("music/", 0) == 0))) {
+        const bool in_music = low.rfind("music/", 0) == 0;
+        if (skipped(low) || (music == Music::none && (low == "music" || in_music))) {
             if (it->is_directory()) it.disable_recursion_pending();
             continue;
         }
         if (!it->is_regular_file()) continue;
+        if (music == Music::flac && in_music && low.size() == 17 && low.compare(6, 5, "track") == 0 &&
+            low.compare(13, 4, ".wav") == 0 && std::isdigit(static_cast<unsigned char>(low[11])) &&
+            std::isdigit(static_cast<unsigned char>(low[12]))) {
+            wavs.push_back({it->path(), rel_slash});
+            continue;
+        }
         out.put(rel_slash, [&](std::ostream& o) {
             std::ifstream in(it->path(), std::ios::binary);
             std::vector<char> buf(1 << 20);
@@ -522,8 +546,117 @@ void write_wav(Image& img, u32 start, u32 count, const fs::path& p) {
     const u32 riff = 36 + data;
     for (int i = 0; i < 4; ++i) h[4 + i] = u8(riff >> (8 * i)), h[40 + i] = u8(data >> (8 * i));
     o.write(reinterpret_cast<const char*>(h), 44);
-    img.audio(start, count, o);
+    img.audio(start, count, [&](const u8* d, size_t n) { o.write(reinterpret_cast<const char*>(d), std::streamsize(n)); });
     if (!o) fail(text(p) + ": write failed (disk full?)");
+}
+
+// ---- the CD music as FLAC (ROADMAP 10.8, docs/game/cd-music.md) ----
+
+int g_flac_level = 5;  // libFLAC's compression level (--flac-level)
+
+// A track to write as Music/TrackNN.flac: its samples (16-bit stereo 44,100 Hz,
+// little-endian, whole frames) handed to a sink in pieces by `pcm`.
+using Sink = std::function<void(const u8*, size_t)>;
+struct FlacJob {
+    std::string name;  // TrackNN.flac
+    u64 frames = 0;
+    std::function<void(const Sink&)> pcm;
+    u64 bytes = 0;       // the file's size, once written
+    std::string error;   // what failed, from its thread
+};
+
+// libFLAC's output through an ofstream (its seek and tell let it write STREAMINFO's
+// MD5 and frame sizes at the end).
+FLAC__StreamEncoderWriteStatus flac_write(const FLAC__StreamEncoder*, const FLAC__byte buffer[], size_t bytes, uint32_t, uint32_t,
+                                          void* o) {
+    auto& f = *static_cast<std::ofstream*>(o);
+    f.write(reinterpret_cast<const char*>(buffer), std::streamsize(bytes));
+    return f ? FLAC__STREAM_ENCODER_WRITE_STATUS_OK : FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+}
+FLAC__StreamEncoderSeekStatus flac_seek(const FLAC__StreamEncoder*, FLAC__uint64 at, void* o) {
+    auto& f = *static_cast<std::ofstream*>(o);
+    f.seekp(std::streamoff(at));
+    return f ? FLAC__STREAM_ENCODER_SEEK_STATUS_OK : FLAC__STREAM_ENCODER_SEEK_STATUS_ERROR;
+}
+FLAC__StreamEncoderTellStatus flac_tell(const FLAC__StreamEncoder*, FLAC__uint64* at, void* o) {
+    auto& f = *static_cast<std::ofstream*>(o);
+    const auto p = f.tellp();
+    if (p < 0) return FLAC__STREAM_ENCODER_TELL_STATUS_ERROR;
+    *at = FLAC__uint64(p);
+    return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
+}
+
+// One track encoded: 16-bit stereo 44,100 Hz, the exact number of frames in
+// STREAMINFO, its MD5 too; libFLAC's verify mode decodes each frame again as it
+// is made and compares it with the samples given (a mismatch fails the install).
+void encode_flac(FlacJob& job, const fs::path& p) {
+    std::ofstream o(p, std::ios::binary | std::ios::trunc);
+    if (!o) fail(text(p) + ": cannot be written");
+    const std::unique_ptr<FLAC__StreamEncoder, void (*)(FLAC__StreamEncoder*)> e(FLAC__stream_encoder_new(), FLAC__stream_encoder_delete);
+    if (!e) fail("libFLAC: out of memory");
+    bool ok = FLAC__stream_encoder_set_verify(e.get(), true) && FLAC__stream_encoder_set_compression_level(e.get(), unsigned(g_flac_level)) &&
+              FLAC__stream_encoder_set_channels(e.get(), 2) && FLAC__stream_encoder_set_bits_per_sample(e.get(), 16) &&
+              FLAC__stream_encoder_set_sample_rate(e.get(), 44100) && FLAC__stream_encoder_set_total_samples_estimate(e.get(), job.frames);
+    if (!ok || FLAC__stream_encoder_init_stream(e.get(), flac_write, flac_seek, flac_tell, nullptr, &o) != FLAC__STREAM_ENCODER_INIT_STATUS_OK)
+        fail(text(p) + ": libFLAC could not start");
+    std::vector<FLAC__int32> buf;
+    u64 frames = 0;
+    job.pcm([&](const u8* d, size_t n) {
+        if (n % 4) fail(text(p) + ": samples that are not whole stereo frames");
+        buf.resize(n / 2);
+        for (size_t i = 0; i < buf.size(); ++i) buf[i] = int16_t(u32(d[2 * i]) | u32(d[2 * i + 1]) << 8);
+        if (!FLAC__stream_encoder_process_interleaved(e.get(), buf.data(), uint32_t(n / 4)))
+            fail(text(p) + ": " + FLAC__stream_encoder_get_resolved_state_string(e.get()));
+        frames += n / 4;
+    });
+    if (!FLAC__stream_encoder_finish(e.get())) fail(text(p) + ": " + FLAC__stream_encoder_get_resolved_state_string(e.get()));
+    o.close();
+    if (!o) fail(text(p) + ": write failed (disk full?)");
+    if (frames != job.frames) fail(text(p) + ": " + std::to_string(frames) + " frames written, " + std::to_string(job.frames) + " expected");
+    job.bytes = fs::file_size(p);
+}
+
+// The tracks encoded into `dir`, a thread each (as many at once as the computer has
+// cores); a failure in any fails the install (and so removes the game folder).
+void write_flac(std::vector<FlacJob>& jobs, const fs::path& dir) {
+    if (jobs.empty()) return;
+    fs::create_directories(dir);
+    const auto t0 = std::chrono::steady_clock::now();
+    unsigned threads = std::max(1u, std::min(unsigned(jobs.size()), std::thread::hardware_concurrency()));
+#ifdef __EMSCRIPTEN__
+    threads = 1;  // (the web page encodes Ogg Vorbis itself: pux-oggenc)
+#endif
+    std::printf("  CD music: encoding %zu tracks as FLAC (level %d, %u at a time)\n", jobs.size(), g_flac_level, threads);
+    std::fflush(stdout);
+    std::atomic<size_t> next{0};
+    auto work = [&] {
+        t_worker = true;
+        for (size_t i; (i = next++) < jobs.size();) {
+            try {
+                encode_flac(jobs[i], dir / jobs[i].name);
+            } catch (const std::exception& x) {
+                jobs[i].error = x.what();
+            }
+        }
+        t_worker = false;
+    };
+#ifdef __EMSCRIPTEN__
+    work();
+#else
+    std::vector<std::thread> pool;
+    for (unsigned i = 0; i < threads; ++i) pool.emplace_back(work);
+    for (std::thread& t : pool) t.join();
+#endif
+    u64 pcm = 0, flac = 0;
+    for (const FlacJob& j : jobs) {
+        if (!j.error.empty()) fail(j.error);
+        const u32 sectors = u32(j.frames / 588);
+        std::printf("  CD music: Music/%s (%u:%02u, %.1f MB)\n", j.name.c_str(), sectors / 4500, sectors / 75 % 60, double(j.bytes) / 1e6);
+        pcm += j.frames * 4, flac += j.bytes;
+    }
+    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("  CD music: %.1f MB of samples in %.1f MB of FLAC (%.0f%%), %.1f s\n", double(pcm) / 1e6, double(flac) / 1e6,
+                pcm ? 100.0 * double(flac) / double(pcm) : 0.0, secs);
 }
 
 std::optional<fs::path> image_in(const fs::path& dir) {  // one .cue / .ccd / .iso in a folder
@@ -576,22 +709,35 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    // --no-music: no CD music in the game folder (the packages that carry the
-    // game, build.sh: no music for now, docs/project/improvements.md 10.8).
-    const bool no_music = argc == 4 && std::strcmp(argv[1], "--no-music") == 0;
-    if (no_music) ++argv, --argc;
-    if (argc != 3) {
+    // --music=flac|wav|none (ROADMAP 10.8): the CD music as FLAC (the default:
+    // lossless, about half the WAVs' size), as WAV (the disc's samples, as before
+    // 10.8) or left out (--no-music, as before: the web page's installer).
+    Music music = Music::flac;
+    std::vector<const char*> args;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--no-music" || a == "--music=none") music = Music::none;
+        else if (a == "--music=flac") music = Music::flac;
+        else if (a == "--music=wav") music = Music::wav;
+        else if (a.rfind("--flac-level=", 0) == 0 && a.size() == 14 && a[13] >= '0' && a[13] <= '8') g_flac_level = a[13] - '0';
+        else if (a.rfind("--", 0) == 0) args.clear(), args.resize(3), i = argc;  // unknown: the usage
+        else args.push_back(argv[i]);
+    }
+    if (args.size() != 2) {
         std::fprintf(stderr,
-                     "usage: pux-install [--no-music] <your copy of the game> <game folder>\n"
+                     "usage: pux-install [--music=flac|wav|none] <your copy of the game> <game folder>\n"
                      "       pux-install --music-spans <your copy of the game>\n"
                      "       pux-install --version\n"
                      "  your copy: the disc's folder (a mounted CD) or an installed copy, or a disc image\n"
-                     "  (.cue with its .bin, CloneCD .ccd with its .img, or .iso), or a folder holding one image\n");
+                     "  (.cue with its .bin, CloneCD .ccd with its .img, or .iso), or a folder holding one image\n"
+                     "  --music: the CD music from an image with audio tracks, as Music/TrackNN.flac (the\n"
+                     "  default), .wav (the disc's samples, about twice the size) or none (--no-music);\n"
+                     "  --flac-level=0..8: libFLAC's compression level (default 5)\n");
         return 2;
     }
-    fs::path from = path_of(argv[1]);
+    fs::path from = path_of(args[0]);
     Out out;
-    out.root = path_of(argv[2]);
+    out.root = path_of(args[1]);
     if (!fs::exists(from)) fail(text(from) + ": not found");
     if (fs::is_directory(from) && !has_exe(from)) {
         if (auto i = image_in(from)) from = *i;
@@ -601,29 +747,58 @@ int main(int argc, char** argv) {
     fs::create_directories(out.root);
     g_made = out.root;
 
-    bool music = false;
+    bool has_music = false;
+    std::vector<FlacJob> flac;            // the tracks to encode, once the copy's exe is known
+    std::unique_ptr<Image> img;           // the image they come from
+    std::vector<std::unique_ptr<Image>> wav_files;  // or a folder's WAVs, each one
     if (fs::is_directory(from)) {
         std::printf("copying the game's files from the folder %s\n", text(from).c_str());
-        copy_folder(from, out, no_music);
-        music = fs::exists(out.root / "Music");
+        std::vector<std::pair<fs::path, std::string>> wavs;
+        copy_folder(from, out, music, wavs);
+        std::sort(wavs.begin(), wavs.end(), [](const auto& a, const auto& b) { return lower(a.second) < lower(b.second); });
+        for (const auto& [path, rel] : wavs) {
+            std::string name = "Track" + rel.substr(11, 2) + ".flac";
+            if (fs::exists(out.root / "Music" / name)) continue;  // the copy has it as FLAC already
+            wav_files.push_back(std::make_unique<Image>());
+            Source* s = wav_files.back()->open(path, "WAVE");
+            if (s->size % 4) fail(s->path + ": samples that are not whole stereo frames");
+            flac.push_back({name, s->size / 4, [s](const Sink& sink) {
+                                Bytes buf;
+                                for (u64 at = 0; at < s->size;) {
+                                    const u32 n = u32(std::min<u64>(s->size - at, 256 * kSector));
+                                    buf.resize(n);
+                                    s->read(at, buf.data(), n);
+                                    sink(buf.data(), n);
+                                    at += n;
+                                }
+                            },
+                            0, {}});
+        }
+        has_music = fs::exists(out.root / "Music") || !flac.empty();
     } else {
         const std::string ext = lower(text(from.extension()));
-        Image img = ext == ".cue" ? from_cue(from) : ext == ".ccd" ? from_ccd(from) : ext == ".iso" ? from_iso(from) : from_iso(from);
+        img = std::make_unique<Image>(ext == ".cue" ? from_cue(from) : ext == ".ccd" ? from_ccd(from) : from_iso(from));
         if (ext != ".cue" && ext != ".ccd" && ext != ".iso") std::printf("%s: read as an ISO image\n", text(from).c_str());
-        if (img.tracks.empty() || img.tracks[0].audio) fail(text(from) + ": its first track is not the data track");
+        if (img->tracks.empty() || img->tracks[0].audio) fail(text(from) + ": its first track is not the data track");
         std::printf("copying the game's files from the image %s\n", text(from).c_str());
-        Iso iso(img);
+        Iso iso(*img);
         copy_iso(iso, iso.root_lba, iso.root_size, "", out);
-        for (size_t i = 0; i < img.tracks.size(); ++i) {
-            const Track& t = img.tracks[i];
-            if (!t.audio || no_music) continue;
-            const u32 stop = i + 1 < img.tracks.size() ? img.tracks[i + 1].start : img.end;
+        for (size_t i = 0; i < img->tracks.size(); ++i) {
+            const Track& t = img->tracks[i];
+            if (!t.audio || music == Music::none) continue;
+            const u32 stop = i + 1 < img->tracks.size() ? img->tracks[i + 1].start : img->end;
             char name[32];
-            std::snprintf(name, sizeof name, "Track%02u.wav", t.n);
+            std::snprintf(name, sizeof name, music == Music::flac ? "Track%02u.flac" : "Track%02u.wav", t.n);
+            has_music = true;
+            if (music == Music::flac) {
+                Image* m = img.get();
+                const u32 start = t.start, count = stop - t.start;
+                flac.push_back({name, u64(count) * 588, [m, start, count](const Sink& sink) { m->audio(start, count, sink); }, 0, {}});
+                continue;
+            }
             fs::create_directories(out.root / "Music");
-            write_wav(img, t.start, stop - t.start, out.root / "Music" / name);
+            write_wav(*img, t.start, stop - t.start, out.root / "Music" / name);
             std::printf("  CD music: Music/%s (%u:%02u)\n", name, (stop - t.start) / 4500, (stop - t.start) / 75 % 60);
-            music = true;
         }
     }
     // The exe's data as pux-exe.dat (10.6), the exe itself left out; from a
@@ -652,12 +827,13 @@ int main(int argc, char** argv) {
     } else {
         fail("no Pickup.exe (or Pickup2.exe, or the pux-exe.dat of a game folder) in the copy");
     }
+    write_flac(flac, out.root / "Music");
     g_made.clear();
     std::printf("%s: %llu files of the game, %.1f MB, in %s\n", v->name, static_cast<unsigned long long>(out.files), double(out.bytes) / 1e6,
                 text(out.root).c_str());
-    if (no_music)
-        std::printf("no CD music (--no-music)\n");
-    else if (!music)
+    if (music == Music::none)
+        std::printf("no CD music (--music=none)\n");
+    else if (!has_music)
         std::printf("no CD music: a folder or an .iso has no audio tracks. For the music, give a .cue/.bin or CloneCD image\n"
                     "of your CD, or put its tracks in %s as Track02.wav ... (docs/game/cd-music.md)\n",
                     text(out.root / "Music").c_str());

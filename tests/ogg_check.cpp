@@ -1,7 +1,9 @@
 // pux-ogg-check <track.ogg> <track.wav>: decodes the Ogg Vorbis file as the game
 // does (stb_vorbis_decode_memory, cmake/vorbis.cmake) and compares it with the WAV
 // pux-install writes from the same image: the length in frames (equal: ok) and the
-// signal-to-noise ratio of the decoded samples (ROADMAP 10.7.5).
+// signal-to-noise ratio of the decoded samples (ROADMAP 10.7.5). And as the game
+// streams it (10.8.2): the length from the last page equal to the decoded length,
+// and the frames after a seek to the middle equal to the whole decode's.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -10,7 +12,10 @@
 #include <cstring>
 #include <vector>
 
-extern "C" int stb_vorbis_decode_memory(const unsigned char* mem, int len, int* channels, int* sample_rate, short** output);
+#define STB_VORBIS_HEADER_ONLY
+#define STB_VORBIS_NO_PUSHDATA_API
+#define STB_VORBIS_NO_STDIO
+#include "stb_vorbis.c"  // its declarations only (cmake/vorbis.cmake)
 
 static std::vector<unsigned char> read(const char* path) {
     std::vector<unsigned char> d;
@@ -45,10 +50,22 @@ int main(int argc, char** argv) {
         signal += a * a;
         noise += d * d;
     }
+    // Streamed: the length without decoding, then a seek.
+    bool stream_ok = false;
+    unsigned stream_length = 0;
+    int error = 0;
+    if (stb_vorbis* v = stb_vorbis_open_memory(ogg.data(), int(ogg.size()), &error, nullptr)) {
+        stream_length = stb_vorbis_stream_length_in_samples(v);
+        const unsigned mid = unsigned(frames / 2 + 1234);
+        short buf[4096 * 2];
+        const int got = stb_vorbis_seek(v, mid) ? stb_vorbis_get_samples_short_interleaved(v, 2, buf, 4096 * 2) : 0;
+        stream_ok = frames > 0 && stream_length == unsigned(frames) && got == 4096 && !std::memcmp(buf, out + 2 * size_t(mid), sizeof buf);
+        stb_vorbis_close(v);
+    }
     std::free(out);
     const double snr = noise > 0 ? 10 * std::log10(signal / noise) : 999;
-    const bool ok = frames > 0 && channels == 2 && rate == 44100 && size_t(frames) == wav_frames;
-    std::printf("%s: %d frames, %d channels, %d Hz; WAV %zu frames; SNR %.1f dB: %s\n", argv[1], frames, channels, rate,
-                wav_frames, snr, ok ? "ok" : "DIFFERENT");
+    const bool ok = frames > 0 && channels == 2 && rate == 44100 && size_t(frames) == wav_frames && stream_ok;
+    std::printf("%s: %d frames, %d channels, %d Hz; WAV %zu frames; SNR %.1f dB; streamed: length %u, seek %s: %s\n", argv[1], frames,
+                channels, rate, wav_frames, snr, stream_length, stream_ok ? "equal" : "DIFFERENT", ok ? "ok" : "DIFFERENT");
     return ok ? 0 : 1;
 }
