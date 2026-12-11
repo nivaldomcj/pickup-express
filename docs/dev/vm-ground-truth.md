@@ -202,6 +202,23 @@ Symptom: choppy audio at ~0.25× speed (Volume Control beeps, WAV and MP3 all af
 | Ensoniq driver swap, VMAudioFixTray, SetTimerService | Not tried; reported not to help on Workstation 17+ ([VMware community thread](https://communities.vmware.com/t5/VMware-Workstation-Pro/Windows-XP-guest-sound-distortion-workstation-17-X/td-p/2949679), via Wayback) |
 | **Disable Hyper-V on the host, reinstall VMware** | **Fixed** — normal speed, no crackle |
 
+### The Debian VM's sound
+
+The Debian 13 amd64 test VM on the Windows 11 laptop (GNOME, PipeWire 1.4, WirePlumber
+0.5.8) was silent, then clicked, then scratched (2026-12-11, 10.8.4). Three causes, none of
+them the game's, found one after the other:
+
+| Symptom | Cause, and how it was found | Fix |
+|---|---|---|
+| no sound at all in the VM (Firefox, GNOME's settings, the game) | Windows' volume mixer had one "VMware Workstation VMX" entry per running VM, the Debian VM's at **1 %**, its slider gray (Windows only lets an app's slider move while that app plays). The guest was fine: PipeWire's sink unmuted at 99 %, the AC97 mixer at 100 %, the card taking samples at 48,000 a second | raise that entry to 100 % in Settings → System → Sound → Volume mixer while the VM plays |
+| sound stops again, the game sluggish | with no `sound.virtualDev` in its `.vmx`, VMware gives the VM an emulated **Ensoniq ES1371**. Any sound through it slowed the whole VM: a hidden race (`express-end.txt`, the game's sound off) ran at 59-60 fps alone and at 49-56 fps while a plain tone played through PipeWire; the card fell into underruns (`/proc/asound/card0/pcm0p/sub0/status`: `XRUN`) | power the VM off, add `sound.virtualDev = "hdaudio"` to its `.vmx` (the old one kept as `.vmx.pre-hdaudio`), power on: Debian sees "VMware HD Audio Controller" (`snd_hda_intel`). The new sink starts at 40 % |
+| clicks and scratches on the HD Audio card | PipeWire's output underran about 4 times a second (`pw-top`'s ERR column, 412 → 427 in 4 s of a plain tone): its timer-based scheduling too tight for an emulated card | more ALSA headroom, in the VM's user config: `~/.config/wireplumber/wireplumber.conf.d/50-vm-audio.conf` with `monitor.alsa.rules` matching `~alsa_output.*` and `api.alsa.headroom = 8192, api.alsa.period-size = 1024`, then `systemctl --user restart wireplumber pipewire pipewire-pulse`. A tone: 0 errors. A hidden race with sound: 59-60 fps throughout, 10 underruns in 80 s |
+
+`speaker-test` clicks on any card: it stops and starts the stream at every channel switch.
+Test with `pw-play` of a steady WAV instead. Starting a VM from SSH (`vmrun start ... gui`)
+fails ("There was an error in communication"): Workstation opens the VM's window only from
+the desktop session, so the user powers it on; `vmrun stop ... soft` over SSH works.
+
 ## CD audio (game music)
 
 The game plays its music from the CD's audio tracks through MCI (`mciSendCommand`,

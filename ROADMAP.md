@@ -57,9 +57,9 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.7.8 [Docs and the tag v0.5.0](docs/project/roadmap/10.7-web.md#1078-docs-and-the-tag-v050) — the docs commit, tag v0.5.0
   - [x] 10.8 [The CD music in the packages](docs/project/roadmap/10.8-music-in-packages.md)
     - [x] 10.8.1 [FLAC from pux-install](docs/project/roadmap/10.8-music-in-packages.md#1081-flac-from-pux-install) — 6071a1a
-    - [x] 10.8.2 [The game on the FLAC tracks](docs/project/roadmap/10.8-music-in-packages.md#1082-the-game-on-the-flac-tracks) — 6071a1a (the user to listen)
+    - [x] 10.8.2 [The game on the FLAC tracks](docs/project/roadmap/10.8-music-in-packages.md#1082-the-game-on-the-flac-tracks) — 6071a1a
     - [x] 10.8.3 [The third-party licenses, in the repository and every package](docs/project/roadmap/10.8-music-in-packages.md#1083-the-third-party-licenses-in-the-repository-and-every-package) — d1088ab
-    - [x] 10.8.4 [The Linux packages](docs/project/roadmap/10.8-music-in-packages.md#1084-the-linux-packages) — d1088ab (the Debian VM's visible race waits)
+    - [x] 10.8.4 [The Linux packages](docs/project/roadmap/10.8-music-in-packages.md#1084-the-linux-packages) — d1088ab
     - [x] 10.8.5 [The Windows zip](docs/project/roadmap/10.8-music-in-packages.md#1085-the-windows-zip) — d1088ab
     - [x] 10.8.6 [The macOS disk image](docs/project/roadmap/10.8-music-in-packages.md#1086-the-macos-disk-image) — d1088ab
     - [x] 10.8.7 [The install scripts' choice](docs/project/roadmap/10.8-music-in-packages.md#1087-the-install-scripts-choice) — d1088ab

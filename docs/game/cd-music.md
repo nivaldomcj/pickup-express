@@ -190,6 +190,14 @@ in `C:\PickupStandalone\Music` (the PT-BR files of 6.5):
 | 63.58 s | track 3 | the race's `PLAY` 3 |
 | 126.32 s | track 2 | `PLAY` 2 after the abort |
 
+Checked again with 10.8's exe (v0.6.0, the emulation rewritten to stream FLAC and Ogg and
+to keep WAV whole, 2026-12-11): the same `music1.pxr` replay exact, and its tap (146.8 s)
+traced the same way: all 3,150 non-silent blocks the tracks' samples within one unit, with
+the same events in the same order and the same gains. The events come about 11% sooner
+in the tap: the replayed game clock against `waveOut`'s real time, so the pause fell
+elsewhere in the track and its rewind was 100 frames, again to a sector boundary
+([10.8's checks](../project/roadmap/10.8-music-in-packages.md#1088-docs-and-the-tag-v060)).
+
 And with `PUX_CD=real` (`refrep.bat`), the dispatch in `cd.cpp` keeps our exe on real MCI:
 `music1.pxr` replayed by the original and by our exe again gives the same 38,592
 `pxds.log` lines (`diff`: none) and exact replays, as in 6.4.
