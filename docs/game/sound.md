@@ -814,6 +814,7 @@ mixer:
 | 3D pan | the direction's component on the listener's right axis (top × front, left-handed), equal-power |
 | Doppler | the source's and listener's velocities along the direction, speed of sound 343 units/s (distance factor 1), clamped to ×¼..×4. The game moves only the sources (cars' body velocities); the listener's velocity stays 0 |
 | deferred settings | the game's 3D calls are all `DS3D_DEFERRED`: applied at `CommitDeferredSettings` (every frame) |
+| the window's focus (10.9) | without it every buffer is muted: it keeps playing (its position moves, GetStatus says PLAYING) and is not heard; with the focus back it is heard from where it got to. The game's buffers have neither `DSBCAPS_GLOBALFOCUS` (0x8000) nor `DSBCAPS_STICKYFOCUS` (0x4000), which DirectSound's documentation says makes them inaudible while another window has the focus; the original on XP does so (10.9.3). The CD music (MCI, not DirectSound) keeps playing. `sys::sound_focus`, from the window's focus events (`src/game_main/run.inc`) |
 
 The game's volumes, pans and frequencies are the original's exactly (sections 4 and the
 port's identical DirectSound calls); only what DirectSound does with them is ours.
@@ -838,6 +839,24 @@ after a while anyway (decision B, `tests/vehicle_replay_check.cpp`). Where repla
   pan. 211 of 3,952,640 samples clip, all in one second (a crash, likely).
 - Not yet listened to, and the 2D device ("Sound - Using 2D", `SetPan` from the game's
   own panning) not exercised.
+
+**The window's focus checked** (2026-12-11, 10.9, macOS): `pux-game-sound-check` (a
+looping buffer: heard, muted without the focus with its position moving, heard again) and
+`pux-game-cd-check` (the music heard without the focus). Then a race on the PT-BR disc
+(`tools/native/express-end.txt` to frame 1700, then `2500 blur 10000`, `3500 quit`; hidden,
+`PUX_SOUND=1`, `PUX_SOUND_WAV`), the mix's RMS per 2.5 s:
+
+| Run | before the blur | the 10 s without the focus | after it |
+|---|---|---|---|
+| effects only (no music folder) | 8,614-9,624 | 0.0 (every sample 0) | 3,461 (the first window, partly before), then 8,230-10,541 |
+| effects and the CD music (`PUX_MUSIC`) | 8,534-8,897 | 3,701-4,256 (the music alone) | 8,685-9,118 |
+
+The original, listened to on the XP VM by the user the same day (10.9.3): without the focus
+the music only, the effects back with it; the port does the same.
+
+The game itself presents no frames without the focus (its active flag `+0x25`, cleared by
+`WM_ACTIVATE`, skips the frame's rendering: `src/game/render.cpp`), so a script's `blur`
+takes its length in milliseconds.
 
 ## 6. The volume setting (5.6, 2026-12-02)
 
