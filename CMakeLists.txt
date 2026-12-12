@@ -258,6 +258,12 @@ target_link_libraries(pux_game_run_pue1 PRIVATE pux_game_pue1 pux_render_gl pux_
 add_library(pux_game_run_pue2 OBJECT src/game_main/run_pue2.cpp)
 target_include_directories(pux_game_run_pue2 BEFORE PRIVATE src/pue2)
 target_link_libraries(pux_game_run_pue2 PRIVATE pux_game_pue2 pux_render_gl pux_version)
+# The crash log (ROADMAP 10.10, src/crash): pux-game's report when it crashes.
+add_library(pux_crash STATIC src/crash/crash.cpp src/crash/crash_posix.cpp src/crash/crash_windows.cpp)
+target_include_directories(pux_crash PUBLIC src)
+target_link_libraries(pux_crash PUBLIC ${CMAKE_DL_LIBS})
+target_link_libraries(pux_game_run_pue1 PRIVATE pux_crash)
+target_link_libraries(pux_game_run_pue2 PRIVATE pux_crash)
 add_executable(pux-game src/game_main/main.cpp src/game_main/run_ptbr.cpp ${PUX_WIN_RC})
 # Windows: the game's own icon for pux-game.exe (Explorer, the taskbar, its
 # shortcut), from the player's copy: PUX_GAME_ICON=<an .ico>, pux-install's
@@ -270,7 +276,12 @@ if(WIN32 AND PUX_GAME_ICON)
   target_sources(pux-game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/pux-game-icon.rc)
 endif()
 set_target_properties(pux-game PROPERTIES WIN32_EXECUTABLE ON)  # Windows: no console window (SDL_main)
-target_link_libraries(pux-game PRIVATE pux_game pux_game_run_pue1 pux_game_pue1 pux_game_run_pue2 pux_game_pue2 pux_render_gl pux_version)
+target_link_libraries(pux-game PRIVATE pux_game pux_game_run_pue1 pux_game_pue1 pux_game_run_pue2 pux_game_pue2 pux_render_gl pux_version pux_crash)
+if(NOT PUX_WEB)
+# The crash log's check (no disc): crashes of its own, each report read back
+add_executable(pux-crash-check tests/crash_check.cpp ${PUX_WIN_RC})
+target_link_libraries(pux-crash-check PRIVATE pux_crash pux_cc pux_version)
+endif()
 target_link_libraries(pux-game-headers-check PRIVATE pux_game)
 # The native CD music emulation on synthetic tracks (src/game/sys_cd.cpp)
 add_executable(pux-game-cd-check tests/game_cd_check.cpp)

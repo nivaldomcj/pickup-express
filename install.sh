@@ -162,7 +162,7 @@ PLIST
   Linux)
     cp "$BUILD/pux-game" "$OUT/PickUpExpress"
     cp "$BUILD/pux-relay" "$OUT/pux-relay"
-    strip "$OUT/PickUpExpress" "$OUT/pux-relay" 2>/dev/null || true
+    strip --strip-debug "$OUT/PickUpExpress" "$OUT/pux-relay" 2>/dev/null || true # debug info only: the symbol table stays, for the crash log (10.10)
     cp "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-LICENSES.md" "$OUT/"
     cat > "$OUT/pickup-express.desktop" <<DESKTOP
 [Desktop Entry]

@@ -34,6 +34,9 @@
 //                      the focus as the window's own event does and gives it
 //                      back <ms> milliseconds later (wall clock: the game
 //                      presents no frames without the focus; 10.9).
+//                      "<frame> crash" writes through a null pointer
+//                      there (the crash log's checks, 10.10); "<frame> crash
+//                      fail" stops on a fatal error of the native layer.
 //   PUX_WINDOWED=1     the original's -windowed (for a launch without options)
 //   PUX_HIDDEN=1       the window is created hidden and never shown, raised,
 //                      made fullscreen or moved (the game's own fullscreen
@@ -78,6 +81,7 @@
 #include "formats/exe_data.h"
 #include "formats/exe_icon.h"
 #include "formats/files.h"
+#include "crash/crash.h"
 #include "render/gtgl.h"
 #include "version/version.h"
 #if defined(__EMSCRIPTEN__)
@@ -145,7 +149,8 @@ void open_audio() {
 // ---- PUX_SCRIPT / PUX_SHOT ----
 struct ScriptEvent {
     unsigned frame;
-    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character), 4 win, 5 blur (dik: its milliseconds)
+    int kind;  // 0 down, 1 up, 2 quit, 3 WM_CHAR (dik holds the character), 4 win, 5 blur (dik: its milliseconds),
+               // 6 crash (dik: 0 a bad write, 1 a fatal error)
     u32 dik;
 };
 
@@ -184,6 +189,12 @@ bool load_script(const char* path) {
         const int n = std::sscanf(line, "%u %15s %x", &frame, cmd, &dik);
         if (n >= 2 && !std::strcmp(cmd, "quit")) g_script.push_back({frame, 2, 0});
         if (n >= 2 && !std::strcmp(cmd, "win")) g_script.push_back({frame, 4, 0});
+        if (n >= 2 && !std::strcmp(cmd, "crash")) {
+            char how[16] = "";
+            std::sscanf(line, "%*u %*s %15s", how);
+            g_script.push_back({frame, 6, u32(!std::strcmp(how, "fail"))});
+            continue;
+        }
         if (unsigned ms = 0; std::sscanf(line, "%u %15s %u", &frame, cmd, &ms) == 3 && !std::strcmp(cmd, "blur")) {
             g_script.push_back({frame, 5, ms});
             continue;
@@ -368,6 +379,41 @@ void recentre_pointer(float x, float y) {
         SDL_WarpMouseInWindow(g_window, float(w) / 2, float(h) / 2);
 }
 
+// The crash log (10.10, src/crash): its header, and the message after the report.
+#if defined(__x86_64__) || defined(_M_X64)
+constexpr const char* kArch = "x86-64";
+#elif defined(__aarch64__) || defined(_M_ARM64)
+constexpr const char* kArch = "arm64";
+#elif defined(__wasm__)
+constexpr const char* kArch = "WebAssembly";
+#else
+constexpr const char* kArch = "another processor";
+#endif
+void crash_box(const char* path) {
+    if (g_hidden) return;
+    // The window out of the way first: a fullscreen game would cover the box.
+    if (g_window) SDL_HideWindow(g_window);
+    char text[1400];
+    std::snprintf(text, sizeof text, "PickUp Express stopped: it crashed.\n\nA report was written to\n%s\n\n(build %s)", path,
+                  pux::version());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PickUp Express", text, nullptr);
+}
+void install_crash_log(const char* release) {
+    char header[600];
+    const void* base = nullptr;
+#if __SIZEOF_POINTER__ == 8
+    base = pux::cc::arena::g_base;
+#endif
+    const int v = SDL_GetVersion();
+    std::snprintf(header, sizeof header,
+                  "PickUp Express %s crash report\nrelease: %s\nsystem: %s, %s, SDL %d.%d.%d\nthe arena (the game's 32-bit pointers) at %#llx\n",
+                  pux::version(), release, SDL_GetPlatform(), kArch, SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v),
+                  SDL_VERSIONNUM_MICRO(v), static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(base)));
+    pux::crash::install((g_settings_dir + "/crashes").c_str(), header, crash_box);
+    sys::log_hook = pux::crash::line;
+    pux::cc::native::set_fail_hook(pux::crash::note);
+}
+
 // The window lost or got the focus (its events, or a script's blur).
 Uint64 g_refocus_at = 0;  // a script's blur: when the focus comes back (SDL ticks), 0 none
 void set_focus(bool in) {
@@ -526,13 +572,29 @@ void script_win() {
 
 // After each presented frame: the screenshots of that frame, then the
 // script's events due (seen by the game's next input poll).
+// The script's `<frame> crash [fail]`: a crash on the game's stack, as a bug in
+// the game code would make one, for the crash log's checks (10.10): a write
+// through a null pointer, or with `fail` a fatal error of the native layer.
+#if defined(__clang__)
+__attribute__((noinline))
+#endif
+void script_crash(u32 how) {
+    if (how == 1) pux::cc::native::fail("the script's crash: a fatal error (PUX_SCRIPT)");
+#if defined(__EMSCRIPTEN__)
+    __builtin_trap();  // address 0 is memory like any other in WebAssembly: a trap instead
+#else
+    volatile int* volatile p = nullptr;
+    *p = 1;
+#endif
+}
+
 void on_present(GtDevice* d, unsigned frame) {
     hold_win();
     for (const auto& s : g_shots)
         if (s.first == frame) save_shot(d, s.second);
     for (; g_script_next < g_script.size() && g_script[g_script_next].frame <= frame; ++g_script_next) {
         const ScriptEvent& e = g_script[g_script_next];
-        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : e.kind == 4 ? "win" : e.kind == 5 ? "blur" : "quit", e.dik);
+        if (std::getenv("PUX_SCRIPT_LOG")) std::fprintf(stderr, "pux-game: frame %u: %s %02x\n", frame, e.kind == 0 ? "down" : e.kind == 1 ? "up" : e.kind == 3 ? "char" : e.kind == 4 ? "win" : e.kind == 5 ? "blur" : e.kind == 6 ? "crash" : "quit", e.dik);
         if (e.kind == 2)
             sys::post_message(g_wnd, kWmClose, 0, 0);
         else if (e.kind == 3)
@@ -541,6 +603,8 @@ void on_present(GtDevice* d, unsigned frame) {
             script_win();
         else if (e.kind == 5)
             set_focus(false), g_refocus_at = SDL_GetTicks() + e.dik;
+        else if (e.kind == 6)
+            script_crash(e.dik);
         else
             sys::input_key(e.dik, e.kind == 0);
     }
@@ -636,6 +700,9 @@ int PUX_RUN(int argc, char** argv) {
     }
 #endif
     crt::user_dir = g_settings_dir.c_str();  // screenshots too (8.4.1)
+#if !defined(__EMSCRIPTEN__)
+    install_crash_log(kRelease);  // <settings folder>/crashes/crash-<time>.log
+#endif
 
     if (const char* s = std::getenv("PUX_HIDDEN")) g_hidden = s[0] == '1';
     pux::render::set_hidden(g_hidden);

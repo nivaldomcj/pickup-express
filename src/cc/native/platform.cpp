@@ -28,6 +28,21 @@ namespace {
 pux::cc::native::OpenFile g_open_file = nullptr;
 }
 void pux::cc::native::set_open_file(OpenFile open) { g_open_file = open; }
+
+namespace {
+pux::cc::native::FailHook g_fail_hook = nullptr;
+}
+void pux::cc::native::set_fail_hook(FailHook hook) { g_fail_hook = hook; }
+void pux::cc::native::fail(const char* fmt, ...) {
+    char text[512];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    std::fprintf(stderr, "%s\n", text);
+    if (g_fail_hook) g_fail_hook(text);
+    std::abort();
+}
 bool pux::cc::g_pue1 = false;  // src/cc/release.h: set by PUE1's runner
 
 extern "C" {
@@ -88,8 +103,7 @@ char* cc_strlwr(char* s) {
     return s;
 }
 int cc_purecall() {
-    std::fputs("src/cc: pure virtual function call\n", stderr);
-    std::abort();
+    pux::cc::native::fail("src/cc: pure virtual function call");
 }
 
 }  // extern "C"

@@ -23,11 +23,12 @@
 //   &args=<options>      the game's options (e.g. "-language english")
 //   &env=<K=V;K=V>       more variables (GTGL_LOG=1 ...)
 // What a test harness reads (tools/web/run.mjs): window.pux.log (every line of
-// output), window.pux.exit (the exit code, once the game has ended), pux.read(path)
+// output), window.pux.exit (the exit code, once the game has ended; 1 after a crash), pux.read(path)
 // (a file of the game's file system, base64), pux.state ("asking", "installing",
 // "ready", "playing"), pux.failed (why the last install failed), pux.hashes() (the
 // stored files' SHA-256 list, as `shasum -a 256` prints it for the folder),
-// pux.music() (the CD music being saved: { saved, of, busy, failed }, or null).
+// pux.music() (the CD music being saved: { saved, of, busy, failed }, or null),
+// pux.crash (the crash report's text, once the game has crashed; 10.10.2).
 import createPuxGame from "./pux-game.mjs";
 import { Music } from "./music.js";
 import * as store from "./store.js";
@@ -104,6 +105,9 @@ async function start(files, options = []) {
   const hidden = q.has("hidden");
   const env = {};
   if (hidden) env.PUX_HIDDEN = "1";
+  // The game's log lines on its output too, for a crash report's last lines
+  // (natively the crash log keeps them itself, src/crash).
+  env.PUX_LOG = "1";
   for (const kv of (q.get("env") || "").split(";").filter(Boolean)) {
     const i = kv.indexOf("=");
     if (i > 0) env[kv.slice(0, i)] = kv.slice(i + 1);
@@ -168,13 +172,19 @@ async function start(files, options = []) {
       if (script) m.FS.writeFile("/script.txt", script);
       Object.assign(m.ENV, env);
     }],
+    onAbort: (what) => crashed(what),
     onExit: (code) => {
-      pux.exit = code;
       out(`pux-game: exit ${code}`);
-      canvas.hidden = true;
-      $("bar").hidden = true;
-      $("panel").hidden = false;
-      say(code === 0 ? "The game has ended. Reload the page to play again." : `The game stopped (exit ${code}). Its messages are in the browser's console.`);
+      // A trap ends the module with an exit (0) and then its abort: the exit
+      // settles after the abort had its turn, and a crash's is 1.
+      setTimeout(() => {
+        if (pux.crash) return;  // the crash's message stays
+        pux.exit = code;
+        canvas.hidden = true;
+        $("bar").hidden = true;
+        $("panel").hidden = false;
+        say(code === 0 ? "The game has ended. Reload the page to play again." : `The game stopped (exit ${code}). Its messages are in the browser's console.`);
+      }, 0);
     },
   });
   pux.module = module;
@@ -186,6 +196,53 @@ async function start(files, options = []) {
   const args = ["/game", ...options, ...(q.get("args") || "").split(" ").filter(Boolean)];
   module.callMain(args);
 }
+
+// ---- a crash (10.10.2)
+
+// The page's crash report: WebAssembly has no signals, so a fault in the game
+// is a trap (a RuntimeError) that ends the module. Like the native crash log
+// (docs/port/crash-log.md): the build, the system, the fault and its stack,
+// and the game's last lines; the player saves it as a file.
+function crashed(what) {
+  if (pux.crash || pux.state !== "playing") return;
+  const first = pux.log.find((l) => /^PickUp Express \S+$/.test(l));
+  const build = first ? first.slice("PickUp Express ".length) : "(unknown)";
+  // A trap gives its error; abort() (a fatal error, its reason the last line
+  // printed) only maybe a text, and no stack of the game's.
+  const err = what instanceof Error ? what : null;
+  const fault = err ? `${err.name}: ${err.message}` : `aborted${what ? `: ${what}` : ""} (the reason: the last lines below)`;
+  const last = pux.log.slice(-200);
+  pux.crash = [
+    `PickUp Express ${build} crash report`,
+    `system: the web version, ${navigator.userAgent}`,
+    "",
+    `fault: ${fault}`,
+    "",
+    "stack (the newest first):",
+    ...String((err && err.stack) || "(none)").split("\n").map((l) => `  ${l.trim()}`),
+    "",
+    `the game's last lines (${last.length} of ${pux.log.length}):`,
+    ...last.map((l) => `  ${l}`),
+    "",
+  ].join("\n");
+  out(`pux-game: crashed: ${fault}`);
+  pux.exit = 1;
+  $("canvas").hidden = true;
+  $("bar").hidden = true;
+  $("panel").hidden = false;
+  say(`The game crashed (build ${build}). A report of it, for whoever looks into it, can be saved as a file.`);
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  $("actions").replaceChildren(button("Save the report…", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([pux.crash], { type: "text/plain" }));
+    a.download = `crash-${stamp}.log`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }));
+}
+// A trap after the game has yielded (Asyncify) arrives as the page's error.
+window.addEventListener("error", (e) => { if (e.error instanceof WebAssembly.RuntimeError) crashed(e.error); });
+window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof WebAssembly.RuntimeError) crashed(e.reason); });
 
 // ---- the player's copy
 

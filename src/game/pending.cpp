@@ -4,6 +4,9 @@
 #ifndef PUX_SUBST
 #include <cstdio>
 #include <cstdlib>
+#ifndef PUX_STANDALONE
+#include "cc/native/platform.h"
+#endif
 #endif
 
 namespace pux::game {
@@ -32,8 +35,12 @@ extern "C" __declspec(naked) void __cdecl pux_call_loop_edi(void*, void*) {
     }
 #else
 [[noreturn]] void not_ported(unsigned addr, const char* name) {
+#ifdef PUX_STANDALONE  // our Pickup.exe (src/pickup): no native layer
     std::fprintf(stderr, "not ported yet: Pickup.exe 0x%x (%s)\n", addr, name);
     std::abort();
+#else
+    pux::cc::native::fail("not ported yet: Pickup.exe 0x%x (%s)", addr, name);  // the crash log's reason too
+#endif
 }
 #pragma clang diagnostic ignored "-Wunused-parameter"
 #define PENDING(name, addr, R, params, args) \

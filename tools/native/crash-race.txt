@@ -1,0 +1,23 @@
+# pux-game input script (PUX_SCRIPT; docs/port/game-port.md): the crash log's check
+# (ROADMAP 10.10, docs/port/crash-log.md). express-end.txt's start, into a Delivery
+# Express race, then a crash on the game's stack a few seconds into it: the report
+# (<settings folder>/crashes/crash-<time>.log, natively; the web page's saved report)
+# names the game's functions and holds its last log lines. "crash fail" instead stops
+# on a fatal error of the native layer, with its reason.
+150  tap 1c   # Um Jogador
+300  tap 1c   # Delivery Express
+450  tap d0
+550  tap 1c   # Corrida Express
+650  tap d0
+680  tap d0
+710  tap d0
+740  tap d0   # Duração do Game
+800  tap cb   # 01:30
+1100 tap d0
+1130 tap d0   # Iniciar
+1200 tap 1c
+1300 down c8
+1400 down cb
+1600 up   cb
+1700 up   c8
+1800 crash

@@ -146,7 +146,7 @@ if (Test-Path -LiteralPath $ico) {
 # keeps only its data since 10.6, pux-exe.dat).
 foreach ($p in @(@('pux-game.exe', 'PickUpExpress.exe'), @('pux-relay.exe', 'pux-relay.exe'))) {
     Copy-Item -LiteralPath (Join-Path $Build $p[0]) -Destination (Join-Path $Out $p[1])
-    & "$bin\x86_64-w64-mingw32-strip.exe" (Join-Path $Out $p[1])
+    & "$bin\x86_64-w64-mingw32-strip.exe" --strip-debug (Join-Path $Out $p[1])  # the symbol table stays, for the crash log (10.10)
 }
 # The licenses beside the game (10.8.3): ours and the libraries linked in.
 foreach ($f in @('LICENSE', 'THIRD-PARTY-LICENSES.md')) { Copy-Item -LiteralPath (Join-Path $Root $f) -Destination (Join-Path $Out $f) }

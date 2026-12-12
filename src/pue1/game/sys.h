@@ -326,6 +326,9 @@ void sound_mix(float* out, int frames);
 // buffers are muted, as DirectSound mutes buffers without DSBCAPS_GLOBALFOCUS or
 // DSBCAPS_STICKYFOCUS; they keep playing silently. The CD music is not muted.
 void sound_focus(bool focused);
+// Each line of the game's log (log above), for the crash log's last lines
+// (pux-game sets it, src/crash); null: none.
+extern void (*log_hook)(const char* line);
 inline u32 tick_count() { return tick_count_hook(); }
 inline void set_active_window(void*) {}
 inline void* module_handle() { return nullptr; }

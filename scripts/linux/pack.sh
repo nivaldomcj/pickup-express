@@ -51,7 +51,7 @@ if [ "$TARGET" = appimage ]; then
   rm -rf $A && mkdir -p $A/usr/bin
   cp /work/build/pux-game $A/usr/bin/PickUpExpress
   cp /work/build/pux-relay $A/usr/bin/
-  strip $A/usr/bin/*
+  strip --strip-debug $A/usr/bin/* # debug info only: the symbol table stays, for the crash log (10.10)
   mv /work/game $A/game
   licenses $A/usr/share/doc/pickup-express
   DEFAULTS=
@@ -80,7 +80,7 @@ mkdir -p $P $R/usr/bin $R/usr/share/applications $R/usr/share/icons/hicolor/48x4
 licenses $R/usr/share/doc/pickup-express
 cp /work/build/pux-game $P/PickUpExpress
 cp /work/build/pux-relay $P/pux-relay
-strip $P/PickUpExpress $P/pux-relay
+strip --strip-debug $P/PickUpExpress $P/pux-relay # debug info only: the symbol table stays, for the crash log (10.10)
 mv /work/game $P/game
 ln -s ../../opt/pickup-express/PickUpExpress $R/usr/bin/PickUpExpress  # relative, as rpmbuild asks
 ln -s ../../opt/pickup-express/pux-relay $R/usr/bin/pux-relay

@@ -13,8 +13,9 @@
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 state="$repo/.vm"
+env_host="${WIN_HOST:-}" env_user="${WIN_USER:-}"   # given on the command line: they win
 [ -f "$state/config" ] && . "$state/config"   # the machines' addresses and accounts (git-ignored)
-host="${WIN_HOST:?set WIN_HOST in .vm/config}" user="${WIN_USER:?set WIN_USER in .vm/config}"
+host="${env_host:-${WIN_HOST:?set WIN_HOST in .vm/config}}" user="${env_user:-${WIN_USER:?set WIN_USER in .vm/config}}"
 
 [ -r "$state/test_ed25519" ] || { echo "missing $state/test_ed25519" >&2; exit 2; }
 mkdir -p /tmp/pux-ssh && chmod 700 /tmp/pux-ssh   # ControlPath must stay < 104 bytes

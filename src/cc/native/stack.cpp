@@ -50,9 +50,8 @@ bool in_arena(const void* p) {
 void run_on_stack(void (*fn)(void*), void* arg, unsigned long) {
     char here;
     if (!in_arena(&here)) {
-        std::fprintf(stderr, "run_on_stack: the stack (%p) is outside the arena (base %p)\n", static_cast<void*>(&here),
-                     static_cast<void*>(arena::g_base));
-        std::abort();
+        fail("run_on_stack: the stack (%p) is outside the arena (base %p)", static_cast<void*>(&here),
+             static_cast<void*>(arena::g_base));
     }
     fn(arg);
 }
@@ -86,16 +85,14 @@ void run_on_stack(void (*fn)(void*), void* arg, unsigned long size) {
     call.fn = fn, call.arg = arg;
     g_call = &call;
     if (getcontext(&call.game) != 0) {
-        std::perror("run_on_stack: getcontext");
-        std::abort();
+        fail("run_on_stack: getcontext failed");
     }
     call.game.uc_stack.ss_sp = stack;
     call.game.uc_stack.ss_size = size;
     call.game.uc_link = &call.back;
     makecontext(&call.game, entry, 0);
     if (swapcontext(&call.back, &call.game) != 0) {
-        std::perror("run_on_stack: swapcontext");
-        std::abort();
+        fail("run_on_stack: swapcontext failed");
     }
     arena::free(mem);
 }

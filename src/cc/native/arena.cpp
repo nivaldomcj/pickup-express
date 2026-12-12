@@ -38,6 +38,8 @@ extern "C" void* cc_realloc(void* p, size_t_ n) { return std::realloc(p, n); }
 #include <mutex>
 #include <new>
 
+#include "platform.h"
+
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -91,8 +93,7 @@ Free* g_small[kSmall / kAlign + 1];
 Free* g_large;  // freed blocks above kSmall, any order
 
 [[noreturn]] void fatal(const char* what) {
-    std::fprintf(stderr, "arena: %s\n", what);
-    std::abort();
+    native::fail("arena: %s", what);
 }
 
 // Memory at exactly a, or false when anything is mapped there already.
@@ -129,8 +130,7 @@ void reserve() {
             return;
         }
     }
-    std::fprintf(stderr, "arena: no room for a heap within 4 GB of the image at %p\n", static_cast<void*>(g_base));
-    std::abort();
+    native::fail("arena: no room for a heap within 4 GB of the image at %p", static_cast<void*>(g_base));
 }
 
 size_t_ round_up(size_t_ n) { return n ? (n + kAlign - 1) & ~(kAlign - 1) : kAlign; }
@@ -138,9 +138,8 @@ size_t_ round_up(size_t_ n) { return n ? (n + kAlign - 1) & ~(kAlign - 1) : kAli
 }  // namespace
 
 [[noreturn]] void outside(const void* p) {
-    std::fprintf(stderr, "Ptr32: %p is outside the arena (base %p, 4 GB): a stack object or another library's memory\n", p,
+    native::fail("Ptr32: %p is outside the arena (base %p, 4 GB): a stack object or another library's memory", p,
                  static_cast<void*>(g_base));
-    std::abort();
 }
 
 void* alloc(size_t_ n) {

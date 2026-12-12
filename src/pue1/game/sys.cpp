@@ -49,7 +49,8 @@ void sleep(u32 ms) {
 
 // 0x414500: the line formatted into 0x100 bytes as the original's vsprintf
 // buffer, then the console's (game_log_line_0x414500, startup.h); with
-// PUX_LOG set also to stderr.
+// PUX_LOG set also to stderr; and to log_hook (pux-game's crash log, 10.10).
+void (*log_hook)(const char* line) = nullptr;
 void log(void* game, const char* fmt, ...) {
     char text[0x100];
     va_list ap;
@@ -59,6 +60,7 @@ void log(void* game, const char* fmt, ...) {
     if (game) game_log_line_0x414500(game, text);
     static const bool on = std::getenv("PUX_LOG") != nullptr;
     if (on) std::fprintf(stderr, "%s\n", text);
+    if (log_hook) log_hook(text);
 }
 }  // namespace pux::pue1::game::sys
 #endif

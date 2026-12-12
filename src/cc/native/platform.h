@@ -18,6 +18,12 @@ void add_device(const char* file, const char* name, unsigned version, DeviceCrea
 using OpenFile = void* (*)(const char* path, const char* mode);
 void set_open_file(OpenFile open);
 
+// A fatal error: the message (printf's format) written to stderr and handed to
+// the fail hook (pux-game's: the crash log's reason, src/crash), then abort().
+[[noreturn]] void fail(const char* fmt, ...);
+using FailHook = void (*)(const char* text);
+void set_fail_hook(FailHook hook);
+
 }  // namespace pux::cc::native
 
 namespace pux::cc::native {
