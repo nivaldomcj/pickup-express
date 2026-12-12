@@ -68,8 +68,16 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.9.1 [The effects muted without the focus](docs/project/roadmap/10.9-sound-out-of-focus.md#1091-the-effects-muted-without-the-focus) — 37bb0d7
     - [x] 10.9.2 [The checks](docs/project/roadmap/10.9-sound-out-of-focus.md#1092-the-checks) — 37bb0d7
     - [x] 10.9.3 [The original on the XP VM](docs/project/roadmap/10.9-sound-out-of-focus.md#1093-the-original-on-the-xp-vm) — the docs commit (listened to by the user)
-  - [ ] 10.10 [A crash log with the build's version](docs/project/roadmap/10.10-crash-log.md)
-  - [ ] 10.11 [A GCC build](docs/project/roadmap/10.11-gcc.md)
+  - [x] 10.10 [A crash log with the build's version](docs/project/roadmap/10.10-crash-log.md) — tag v0.7.0
+    - [x] 10.10.1 [The crash handler](docs/project/roadmap/10.10-crash-log.md#10101-the-crash-handler) — f26ada0
+    - [x] 10.10.2 [The web build](docs/project/roadmap/10.10-crash-log.md#10102-the-web-build) — f26ada0
+    - [x] 10.10.3 [The checks](docs/project/roadmap/10.10-crash-log.md#10103-the-checks) — f26ada0, the docs commit
+    - [x] 10.10.4 [Docs and the tag](docs/project/roadmap/10.10-crash-log.md#10104-docs-and-the-tag) — the docs commit, tag v0.7.0
+  - [x] 10.11 [A GCC build](docs/project/roadmap/10.11-gcc.md) — tag v0.7.0
+    - [x] 10.11.1 [The crash found](docs/project/roadmap/10.11-gcc.md#10111-the-crash-found) — 6668d27
+    - [x] 10.11.2 [The fix](docs/project/roadmap/10.11-gcc.md#10112-the-fix) — 6668d27
+    - [x] 10.11.3 [The checks](docs/project/roadmap/10.11-gcc.md#10113-the-checks) — 6668d27
+    - [x] 10.11.4 [The install and the docs](docs/project/roadmap/10.11-gcc.md#10114-the-install-and-the-docs) — 6668d27, the docs commit, tag v0.7.0
 
 ## Later: behaviour changes, from 1.0.0
 

@@ -30,9 +30,12 @@ statically (no libc++ or SDL DLL); `pux-game.exe` imports only system DLLs (the 
 
 The player's install (`install.sh`, `install.cmd`) builds the same tree:
 [install.md](install.md). No Python is needed to build: the list of pending callees comes
-from `cmake/game_lists.cmake` (the same file `tools/re/game_lists.py` writes). GCC compiles
-the tree but its `pux-game` crashes at start ([install.md](install.md#checked-2026-12-04)),
-so the Linux builds use clang; fixing it is optional, [improvements.md](../project/improvements.md) 10.11.
+from `cmake/game_lists.cmake` (the same file `tools/re/game_lists.py` writes). GCC builds
+and plays it too since 10.11 ([10.11-gcc.md](../project/roadmap/10.11-gcc.md)): `install.sh`
+takes GCC when there is one; `tools/docker/linux.sh -c gcc` builds with Debian's GCC (its own
+volume, `pux-linux-<arch>-gcc`); the packages stay on clang. The whole project is compiled
+without strict aliasing (`-fno-strict-aliasing`: the game reads one word as an integer and
+as a float, as the original's machine code does).
 
 ## Running without a screen
 

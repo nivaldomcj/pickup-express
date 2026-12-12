@@ -28,7 +28,7 @@ With your copy (the CD, a disc image such as `.cue`/`.bin`, or a folder), one co
 builds the programs and makes the game:
 
 ```sh
-./install.sh <your copy> <output folder>     # macOS, Linux (needs CMake, Ninja, clang)
+./install.sh <your copy> <output folder>     # macOS, Linux (needs CMake, Ninja, GCC or clang)
 install.cmd <your copy> <output folder>      # Windows 10/11 (fetches its own compiler)
 ```
 
