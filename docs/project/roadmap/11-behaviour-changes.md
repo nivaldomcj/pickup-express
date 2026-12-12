@@ -2,7 +2,7 @@
 
 Details of ROADMAP 11; the board with every step's status: [ROADMAP.md](../../../ROADMAP.md). Why each change, and its options: [improvements.md](../improvements.md).
 
-Improvements & refactors (decided 2026-12-05): everything that makes the port behave differently from the original goes here, never into the milestones. All are optional, maybe never done; they ship from 1.0.0 (the optional work that keeps the game faithful moved to section 10 on 2026-12-06, the user). Until then the port stays the original (menus unchanged; new abilities only as environment variables). Versions (user 2026-12-06, docs/project/versioning.md): the first behaviour change ships as 1.0.0, and from there changes need not keep the original's behaviour, files or LAN play with it; 2.0.0 and later each break with the MAJOR before. The faithful port is tagged v0.1.0
+Improvements & refactors (decided 2026-12-05): everything that makes the port behave differently from the original goes here, never into the milestones. All are optional, maybe never done; they ship from 1.0.0 (the optional work that keeps the game faithful moved to section 10 on 2026-12-06, the user). Until then the port stays the original (menus unchanged; new abilities only as environment variables). Versions (user 2026-12-06, docs/project/versioning.md): the first behaviour change ships as 1.0.0, and from there changes need not keep the original's behaviour, files or LAN play with it; 2.0.0 and later each break with the MAJOR before. The faithful port is tagged v0.1.0. 11.0, the code format and idiomatic C++ (was 10.12 and 10.13; moved by the user on 2026-12-11), has its own doc: [11.0-code-format-and-idiomatic-cpp.md](11.0-code-format-and-idiomatic-cpp.md)
 
 ## 11.1 More resolutions in Configurações
 

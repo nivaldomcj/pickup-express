@@ -16,8 +16,7 @@ go to the subject docs (`docs/port/`, `docs/game/`, …), which these link to.
 | [10.9-sound-out-of-focus.md](10.9-sound-out-of-focus.md) | 10.9, sound when the window loses focus |
 | [10.10-crash-log.md](10.10-crash-log.md) | 10.10, a crash log with the build's version |
 | [10.11-gcc.md](10.11-gcc.md) | 10.11, a GCC build |
-| [10.12-code-format.md](10.12-code-format.md) | 10.12, a readable code format |
-| [10.13-idiomatic-cpp.md](10.13-idiomatic-cpp.md) | 10.13, idiomatic C++ for the game code |
+| [11.0-code-format-and-idiomatic-cpp.md](11.0-code-format-and-idiomatic-cpp.md) | 11.0, the code format and idiomatic C++ (was 10.12, 10.13) |
 | [11-behaviour-changes.md](11-behaviour-changes.md) | 11, the behaviour changes from 1.0.0 (the why and the options: [improvements.md](../improvements.md)) |
 | [12-for-later.md](12-for-later.md) | 12, for later: the pre-public scrub, the distribution plan |
 | [v0.1.0.md](v0.1.0.md) | phases 0-3 and milestones 1-9, the faithful port (v0.1.0): the steps too long for the board |

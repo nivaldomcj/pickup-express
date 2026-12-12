@@ -70,12 +70,13 @@ Legend: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked · `[-]`
     - [x] 10.9.3 [The original on the XP VM](docs/project/roadmap/10.9-sound-out-of-focus.md#1093-the-original-on-the-xp-vm) — the docs commit (listened to by the user)
   - [ ] 10.10 [A crash log with the build's version](docs/project/roadmap/10.10-crash-log.md)
   - [ ] 10.11 [A GCC build](docs/project/roadmap/10.11-gcc.md)
-  - [ ] 10.12 [Readable code format](docs/project/roadmap/10.12-code-format.md)
-  - [ ] 10.13 [Idiomatic C++ for the game code](docs/project/roadmap/10.13-idiomatic-cpp.md)
 
 ## Later: behaviour changes, from 1.0.0
 
 - [ ] 11 [Improvements & refactors](docs/project/roadmap/11-behaviour-changes.md)
+  - [ ] 11.0 [Code format and idiomatic C++](docs/project/roadmap/11.0-code-format-and-idiomatic-cpp.md) (was 10.12, 10.13)
+    - [ ] 11.0.1 [Readable code format](docs/project/roadmap/11.0-code-format-and-idiomatic-cpp.md#1101-readable-code-format)
+    - [ ] 11.0.2 [Idiomatic C++ for the game code](docs/project/roadmap/11.0-code-format-and-idiomatic-cpp.md#1102-idiomatic-c-for-the-game-code)
   - [ ] 11.1 [More resolutions in Configurações](docs/project/roadmap/11-behaviour-changes.md#111-more-resolutions-in-configurações)
   - [ ] 11.2 [Widescreen](docs/project/roadmap/11-behaviour-changes.md#112-widescreen)
   - [ ] 11.3 [The window at 2x (1280 x 960) looks aliased](docs/project/roadmap/11-behaviour-changes.md#113-the-window-at-2x-1280-x-960-looks-aliased)

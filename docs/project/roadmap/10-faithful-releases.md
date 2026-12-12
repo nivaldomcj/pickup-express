@@ -6,7 +6,7 @@ Faithful releases, v0.x (the user, 2026-12-06): what keeps the game faithful to 
 
 ## When to tag a new MINOR
 
-When to tag a new MINOR (now v0.6.1; docs/project/versioning.md): `v0.N.0` when an item a player can get is done and checked: a disc supported (10.4 PUE1, 10.5 PUE2), the web build (10.7), the game installed without `Pickup.exe` (10.6), the music in the packages (10.8). Work players don't see (10.3 versioning, 10.10 crash log, 10.11 GCC, 10.12 format, 10.13 idiomatic C++) ships inside the next MINOR, or alone as a PATCH (`v0.N.1`), as do fixes. Before any tag: the native builds and their checks pass on every platform, the replays stay exact, and the game still plays the original on a LAN (the web build excepted). The last 0.x is tagged before the first item of section 11 goes in (that one is 1.0.0).
+When to tag a new MINOR (now v0.6.1; docs/project/versioning.md): `v0.N.0` when an item a player can get is done and checked: a disc supported (10.4 PUE1, 10.5 PUE2), the web build (10.7), the game installed without `Pickup.exe` (10.6), the music in the packages (10.8). Work players don't see (10.3 versioning, 10.10 crash log, 10.11 GCC) ships inside the next MINOR, or alone as a PATCH (`v0.N.1`), as do fixes. Before any tag: the native builds and their checks pass on every platform, the replays stay exact, and the game still plays the original on a LAN (the web build excepted). The last 0.x is tagged before the first item of section 11 goes in (that one is 1.0.0).
 
 ## 10.1 Listen to the native sound and CD music
 
