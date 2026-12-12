@@ -32,6 +32,25 @@ template <class A, class B>
 inline constexpr bool is_same = false;
 template <class A>
 inline constexpr bool is_same<A, A> = true;
+// The type without const and volatile (GCC before 13 has no __remove_cv).
+template <class T>
+struct remove_cv_t {
+    using type = T;
+};
+template <class T>
+struct remove_cv_t<const T> {
+    using type = T;
+};
+template <class T>
+struct remove_cv_t<volatile T> {
+    using type = T;
+};
+template <class T>
+struct remove_cv_t<const volatile T> {
+    using type = T;
+};
+template <class T>
+using remove_cv = typename remove_cv_t<T>::type;
 }  // namespace traits
 
 #if __SIZEOF_POINTER__ == 4
@@ -49,6 +68,14 @@ void* alloc(decltype(sizeof 0) n);
 void free(void* p);
 }  // namespace arena
 
+// The offsets are computed on integers, not by pointer arithmetic between the
+// arena's base and an object (ROADMAP 10.11): to the compiler a pointer made as
+// g_base + off can only point into what g_base points at, never into a block
+// operator new returned, so GCC's points-to analysis (-ftree-pta, -fipa-modref)
+// took stores into a fresh block (OpenChunk's header) as dead and dropped them.
+// A pointer turned into an integer escapes, and one made from an integer may
+// point anywhere: what the arena's pointers are.
+//
 // A 32-bit word to a pointer: 0 is null. The barrier keeps a null null when
 // the caller calls a method on it, as the original does on some objects that
 // test this for 0 (GtDevice::Release from the game's shutdown): without it the
@@ -57,7 +84,7 @@ void free(void* p);
 // build crashed so at its first start-up).
 template <class T>
 inline T* decode(unsigned off) {
-    T* p = off ? reinterpret_cast<T*>(arena::g_base + off) : nullptr;
+    T* p = off ? reinterpret_cast<T*>(reinterpret_cast<__UINTPTR_TYPE__>(arena::g_base) + off) : nullptr;
     __asm__("" : "+r"(p));
     return p;
 }
@@ -75,7 +102,7 @@ public:
     operator T*() const { return decode<T>(off_); }
     T* operator->() const { return *this; }
     template <class U = T>
-        requires(!traits::is_void<__remove_cv(U)>)
+        requires(!traits::is_void<traits::remove_cv<U>>)
     U& operator*() const {
         return *static_cast<U*>(*this);
     }
@@ -84,9 +111,9 @@ public:
 private:
     static unsigned encode(const void* p) {
         if (!p) return 0;
-        const char* c = static_cast<const char*>(p);
-        const unsigned long long d = static_cast<unsigned long long>(c - arena::g_base);
-        if (c < arena::g_base || d >> 32) arena::outside(p);
+        const auto c = reinterpret_cast<__UINTPTR_TYPE__>(p), base = reinterpret_cast<__UINTPTR_TYPE__>(arena::g_base);
+        const unsigned long long d = static_cast<unsigned long long>(c - base);
+        if (c < base || d >> 32) arena::outside(p);
         return static_cast<unsigned>(d);
     }
     unsigned off_;
@@ -191,7 +218,7 @@ constexpr unsigned vshift(unsigned off) {
         (void)off;
         return 0;
     } else {
-        using B = __remove_cv(O);
+        using B = traits::remove_cv<O>;
         static_assert(!(traits::is_void<B> || traits::is_same<B, char> || traits::is_same<B, unsigned char>),
                       "a raw offset into an untyped object: give the object's class");
         unsigned s = (__is_polymorphic(B) && off >= 4) ? kVptrExtra : 0;
@@ -201,7 +228,7 @@ constexpr unsigned vshift(unsigned off) {
 }
 template <class T, class O>
 inline T& at_off(O* o, unsigned off) {
-    return *reinterpret_cast<T*>(reinterpret_cast<char*>(const_cast<__remove_cv(O)*>(o)) + off + vshift<O>(off));
+    return *reinterpret_cast<T*>(reinterpret_cast<char*>(const_cast<traits::remove_cv<O>*>(o)) + off + vshift<O>(off));
 }
 // The accessors the sources use: field<T>(object, offset), at(object, offset).
 template <class T, class O>
@@ -210,7 +237,7 @@ inline T& field(O* o, unsigned off) {
 }
 template <class O>
 inline char* at(O* o, unsigned off) {
-    return reinterpret_cast<char*>(const_cast<__remove_cv(O)*>(o)) + off + vshift<O>(off);
+    return reinterpret_cast<char*>(const_cast<traits::remove_cv<O>*>(o)) + off + vshift<O>(off);
 }
 #if __SIZEOF_POINTER__ != 4
 template <class T, class O>

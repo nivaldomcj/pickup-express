@@ -25,6 +25,7 @@
 #include "cc/release.h"
 #include "cc/loaded.h"
 #include "cc/room.h"
+#include "cc/native/platform.h"
 #include "formats/ccf.h"
 #include "formats/files.h"
 #include "vehicle/build.h"
@@ -182,7 +183,7 @@ std::vector<uint8_t> flatten(Car& c) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+static int check_main(int argc, char** argv) {
     pux::cc::g_pue1 = true;  // PUE1's engine (src/cc/release.h)
     if (argc != 4) {
         std::fprintf(stderr, "usage: %s <disc> <town .ccf relative to the disc> <recording.pxr>\n", argv[0]);
@@ -321,4 +322,22 @@ int main(int argc, char** argv) {
     const bool ok = compared > 0 && total.worst < 1e-3;
     std::printf(ok ? "ok\n" : "FAILED\n");
     return ok ? 0 : 1;
+}
+
+// On a stack inside the arena, as pux-game runs the game: the check keeps the
+// original's objects on its stack, and their pointers are 32-bit arena offsets
+// (src/cc/native/stack.cpp; Linux and macOS x86-64 have their stacks far away).
+int main(int argc, char** argv) {
+    struct Args {
+        int argc;
+        char** argv;
+        int r;
+    } a{argc, argv, 0};
+    pux::cc::native::run_on_stack(
+        [](void* p) {
+            auto* a = static_cast<Args*>(p);
+            a->r = check_main(a->argc, a->argv);
+        },
+        &a, 64ul << 20);
+    return a.r;
 }

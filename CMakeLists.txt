@@ -52,6 +52,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
 endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
+  # The port reads the original's objects as its machine code does: the same
+  # bytes as a word here and a float there (src/game/core.h's at<T>, src/cc's
+  # casts). C++'s strict aliasing forbids that, and GCC's optimizer acted on it
+  # (the delivery AI read a null pointer, ROADMAP 10.11): no type-based aliasing.
+  add_compile_options(-fno-strict-aliasing)
 endif()
 
 # The build's name (10.3, docs/project/versioning.md): `git describe --tags --dirty`,

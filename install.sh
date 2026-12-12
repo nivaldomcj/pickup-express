@@ -63,14 +63,16 @@ case "$OS" in
     CXX_OPT=""
     ;;
   Linux)
-    # clang: a GCC build compiles but does not run yet (docs/port/install.md)
-    if have clang++; then CXX_OPT="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++";
-    else missing="$missing clang"; fi
+    # GCC when there is one, else clang (ROADMAP 10.11: GCC 13 or later, docs/port/install.md)
+    if have g++ && have gcc; then CXX_OPT="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++";
+    elif have clang++ && have clang; then CXX_OPT="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++";
+    else missing="$missing g++"; fi
     if [ -n "$missing" ]; then
       say "Needed first (missing:$missing):"
-      say "  Debian, Ubuntu:  sudo apt install cmake ninja-build clang"
-      say "  Fedora:          sudo dnf install cmake ninja-build clang"
-      say "  Arch:            sudo pacman -S cmake ninja clang"
+      say "  Debian, Ubuntu:  sudo apt install cmake ninja-build g++"
+      say "  Fedora:          sudo dnf install cmake ninja-build gcc-c++"
+      say "  Arch:            sudo pacman -S cmake ninja gcc"
+      say "(clang instead of GCC works too)"
       say "and SDL3's development files when your system has them (libsdl3-dev, SDL3-devel, sdl3),"
       say "else the X11/Wayland, ALSA/PulseAudio development files SDL needs to be built here."
       exit 1

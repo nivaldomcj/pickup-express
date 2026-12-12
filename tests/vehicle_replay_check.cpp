@@ -21,6 +21,7 @@
 #include "cc/gttexture.h"
 #include "cc/loaded.h"
 #include "cc/room.h"
+#include "cc/native/platform.h"
 #include "formats/ccf.h"
 #include "formats/files.h"
 #include "vehicle/build.h"
@@ -117,7 +118,7 @@ struct Observer : pux::cc::PhysObserver {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+static int check_main(int argc, char** argv) {
     if (argc != 5) {
         std::fprintf(stderr, "usage: %s <disc> <town .ccf relative to the disc> <vehicle folder/stem> <recording.pxr>\n", argv[0]);
         return 2;
@@ -226,4 +227,22 @@ int main(int argc, char** argv) {
     std::printf("position error over 1 cm from %s, over 1 m from %s\n", at(over_1cm).c_str(), at(over_1m).c_str());
     std::printf("position error after 1 s %.3g m, 5 s %.3g m, 10 s %.3g m, 20 s %.3g m\n", err_at[0], err_at[1], err_at[2], err_at[3]);
     return 0;
+}
+
+// On a stack inside the arena, as pux-game runs the game: the check keeps the
+// original's objects on its stack, and their pointers are 32-bit arena offsets
+// (src/cc/native/stack.cpp; Linux and macOS x86-64 have their stacks far away).
+int main(int argc, char** argv) {
+    struct Args {
+        int argc;
+        char** argv;
+        int r;
+    } a{argc, argv, 0};
+    pux::cc::native::run_on_stack(
+        [](void* p) {
+            auto* a = static_cast<Args*>(p);
+            a->r = check_main(a->argc, a->argv);
+        },
+        &a, 64ul << 20);
+    return a.r;
 }

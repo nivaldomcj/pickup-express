@@ -5,30 +5,43 @@
 # (pux-linux-<arch>); the sources are copied in from the repo (mounted
 # read-only), so the generated include lists are made inside.
 #
-#   tools/docker/linux.sh [-a arm64|amd64] build
-#   tools/docker/linux.sh [-a arm64|amd64] run <game folder> <out folder> [VAR=value ...]
+#   tools/docker/linux.sh [-a arm64|amd64] [-c clang|gcc] build
+#   tools/docker/linux.sh [-a arm64|amd64] [-c clang|gcc] run <game folder> <out folder> [VAR=value ...]
 #       pux-game hidden on <game folder> (mounted read-only at /disc), with its
 #       settings in <out folder>/settings and the given variables, e.g.
 #       PUX_SCRIPT=/repo/tools/native/express-end.txt PUX_SHOT=200:/out/menu.ppm
 #       (the repo is /repo, <out folder> is /out); its output in <out>/out.txt
 #       PUX_GAME_OPTIONS: the game's options after the folder (e.g. "-language english",
 #       PUE2, 10.5.8).
-#   tools/docker/linux.sh [-a arm64|amd64] shell [docker run options]
+#   tools/docker/linux.sh [-a arm64|amd64] [-c clang|gcc] shell [docker run options]
+#
+# -c: the compiler, clang (clang 19, the default) or gcc (Debian's GCC, 14 in trixie;
+# ROADMAP 10.11); a GCC build has its own volume (pux-linux-<arch>-gcc).
 #
 # amd64 on an arm64 Mac runs emulated (Docker Desktop: Rosetta or QEMU), slowly.
 set -eu
 ARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
-if [ "${1:-}" = -a ]; then ARCH=$2; shift 2; fi
-[ $# -ge 1 ] || { echo "usage: $0 [-a arm64|amd64] build | run <game folder> <out folder> [VAR=value ...] | shell" >&2; exit 2; }
+CC_NAME=clang
+while [ "${1:-}" = -a ] || [ "${1:-}" = -c ]; do
+  if [ "$1" = -a ]; then ARCH=$2; else CC_NAME=$2; fi
+  shift 2
+done
+case "$CC_NAME" in
+  clang) SUFFIX="" COMPILERS="" ;;
+  gcc) SUFFIX=-gcc COMPILERS="-e CC=gcc -e CXX=g++" ;;
+  *) echo "-c: clang or gcc" >&2; exit 2 ;;
+esac
+[ $# -ge 1 ] || { echo "usage: $0 [-a arm64|amd64] [-c clang|gcc] build | run <game folder> <out folder> [VAR=value ...] | shell" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 IMAGE=pux-linux-$ARCH
 docker build -q --platform "linux/$ARCH" -t "$IMAGE" "$ROOT/tools/docker/linux" >/dev/null
-VOL="pux-linux-$ARCH:/work"
+VOL="pux-linux-$ARCH$SUFFIX:/work"
 what=$1; shift
 case "$what" in
   build)
     # The build's name from here: the container's copy has no .git.
-    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" -e VERSION="$(sh "$ROOT/scripts/version.sh")" "$IMAGE" bash -c '
+    # shellcheck disable=SC2086
+    docker run --rm --platform "linux/$ARCH" -v "$ROOT":/repo:ro -v "$VOL" $COMPILERS -e VERSION="$(sh "$ROOT/scripts/version.sh")" "$IMAGE" bash -c '
 set -eu
 mkdir -p /work/src && cd /repo
 tar --exclude=./build --exclude="./build-*" --exclude=./extracted --exclude=./captures --exclude=./originals \
